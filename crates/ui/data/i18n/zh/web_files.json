@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} 已在您的下载文件夹中。请妥善保存：此文件就是您的项目。",
+ "web_files.saved": "{name} 已交给浏览器下载。请妥善保存该文件：它就是您的项目。",
  "web_files.opened": "已打开：{name}",
  "web_files.read_failed": "无法读取 {name}：{why}",
  "web_files.too_big": "{name} 大小为 {size} MB，浏览器最多接受 {max} MB。请在桌面版程序中打开。",

@@ -142,15 +142,15 @@ pub(super) fn plan(
     skip: &BTreeSet<i64>,
 ) -> Result<Vec<TagSpec>, Error> {
     let at = spots(db, prims)?;
-    let types = Types::load(db)?;
+    let mut types = Types::load(db)?;
     let own = ids_of(db, view)?;
+    let mut rows = tag_rows(db, Some(NO_LEVEL))?;
+    rows.retain(|r| own.contains(&r.0));
+    types.expect(rows.iter().map(|(id, s)| (*id, s.host)), new);
     let mut cx = Ctx { db, walls: BTreeMap::new() };
     let mut obs = Obstacles::new(vec![]);
     let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
-    for (id, s) in tag_rows(db, Some(NO_LEVEL))? {
-        if !own.contains(&id) {
-            continue;
-        }
+    for (id, s) in rows {
         if skip.contains(&id) {
             again.insert(s.host, id);
             continue;
@@ -188,12 +188,15 @@ impl Model {
             return Ok(vec![]);
         }
         let at = spots(db, prims)?;
-        let types = Types::load(db)?;
+        let mut types = Types::load(db)?;
+        let mut rows = tag_rows(db, Some(NO_LEVEL))?;
+        rows.retain(|(id, s)| own.contains(id) && at.contains_key(&s.host));
+        types.expect(rows.iter().map(|(id, s)| (*id, s.host)), &[]);
         let extra = hand::extras(db, NO_LEVEL)?;
         let mut cx = Ctx { db, walls: BTreeMap::new() };
         let mut out = vec![];
-        for (id, spec) in tag_rows(db, Some(NO_LEVEL))? {
-            let Some(p) = at.get(&spec.host).filter(|_| own.contains(&id)) else { continue };
+        for (id, spec) in rows {
+            let Some(p) = at.get(&spec.host) else { continue };
             let Some(mut i) = host_info(&mut cx, spec.host)? else { continue };
             types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
             let a = p.mid();

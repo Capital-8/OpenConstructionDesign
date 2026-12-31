@@ -8,7 +8,7 @@ use super::wire::{read_body, read_head, Head, ReadError, Resp};
 use super::{rpc, CallStats, McpCall, McpConfig};
 use crate::secret::{Secret, SecretError};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -99,11 +99,19 @@ impl Bucket {
 }
 
 struct Session {
+    id: u64,
+    /// Sessions open when this one opened, or dropped to make room.
+    beside: Vec<u64>,
     client: String,
     last_seen: Instant,
 }
 
 type Waker = Arc<dyn Fn() + Send + Sync>;
+
+/// (session or client, request id) of a `tools/call` being answered.
+pub(crate) type RequestKey = (String, String);
+/// Its stop flag and the calls it handed to the editor.
+pub(crate) type RunningCall = (crate::convo::CancelToken, Vec<super::CallGate>);
 
 pub(crate) struct Shared {
     current: RwLock<Current>,
@@ -116,6 +124,10 @@ pub(crate) struct Shared {
     in_flight: AtomicUsize,
     bucket: Mutex<Bucket>,
     sessions: Mutex<HashMap<String, Session>>,
+    /// Sessions that made room for a newer one, oldest first: their clients did not end them.
+    dropped: Mutex<VecDeque<(String, u64)>>,
+    /// Stop flags of the `tools/call` requests being answered, by (session or client, request id).
+    pub(crate) running: Mutex<HashMap<RequestKey, RunningCall>>,
     clients: Mutex<HashMap<String, ClientSeen>>,
     connects: Mutex<Vec<String>>,
     /// `(client, uri)` of every guide read, oldest first, until the editor takes them for the audit.
@@ -229,25 +241,56 @@ impl Shared {
     }
 
     pub(crate) fn open_session(&self, client: &str) -> Result<String, SecretError> {
-        let id = auth::random_text(SESSION_ID_BYTES)?;
+        let key = auth::random_text(SESSION_ID_BYTES)?;
+        self.add_session(key.clone(), client);
+        Ok(key)
+    }
+
+    /// The connection behind a stdio bridge whose client holds no session of its own.
+    pub(crate) fn bridge_session(&self, key: &str, client: &str) {
+        let known = lock(&self.sessions).get_mut(key).map(|s| s.last_seen = Instant::now()).is_some();
+        if !known {
+            self.add_session(key.to_string(), client);
+        }
+    }
+
+    pub(crate) fn conn_of(&self, key: &str) -> Option<super::Conn> {
+        let sessions = lock(&self.sessions);
+        let own = sessions.get(key)?;
+        Some(super::Conn { id: own.id, open: sessions.values().map(|s| s.id).collect(), beside: own.beside.clone() })
+    }
+
+    fn add_session(&self, key: String, client: &str) {
+        // one count over every server of this program, a restarted one included
+        static NEXT: AtomicU64 = AtomicU64::new(1);
         let mut sessions = lock(&self.sessions);
+        let mut dropped = lock(&self.dropped);
+        // a client that comes back with its key goes on as the connection it was
+        let back = dropped.iter().position(|(k, _)| *k == key).and_then(|i| dropped.remove(i));
         if sessions.len() >= MAX_SESSIONS {
             if let Some(oldest) = sessions
                 .iter()
                 .min_by_key(|s| s.1.last_seen)
                 .map(|s| s.0.clone())
             {
-                sessions.remove(&oldest);
+                if let Some(s) = sessions.remove(&oldest) {
+                    dropped.push_back((oldest, s.id));
+                }
+                if dropped.len() > 8 * MAX_SESSIONS {
+                    dropped.pop_front();
+                }
             }
         }
+        let beside = sessions.values().map(|s| s.id).chain(dropped.iter().map(|d| d.1)).collect();
         sessions.insert(
-            id.clone(),
+            key,
             Session {
+                beside,
+                id: back.map_or_else(|| NEXT.fetch_add(1, Ordering::Relaxed), |(_, id)| id),
                 client: client.to_string(),
                 last_seen: Instant::now(),
             },
         );
-        Ok(id)
     }
 
     pub(crate) fn session_client(&self, id: &str) -> Option<String> {
@@ -259,6 +302,7 @@ impl Shared {
 
     fn close_session(&self, id: &str) -> bool {
         let closed = lock(&self.sessions).remove(id);
+        lock(&self.dropped).retain(|(k, _)| k != id);
         let Some(s) = closed else {
             return false;
         };
@@ -326,6 +370,7 @@ impl McpHandle {
             };
         }
         lock(&self.shared.sessions).clear();
+        lock(&self.shared.dropped).clear();
         lock(&self.shared.clients).clear();
         self.shared.wake();
     }
@@ -474,6 +519,8 @@ fn start(
         conns: AtomicUsize::new(0),
         in_flight: AtomicUsize::new(0),
         sessions: Mutex::new(HashMap::new()),
+        dropped: Mutex::new(VecDeque::new()),
+        running: Mutex::new(HashMap::new()),
         clients: Mutex::new(HashMap::new()),
         connects: Mutex::new(Vec::new()),
         resource_reads: Mutex::new(Vec::new()),

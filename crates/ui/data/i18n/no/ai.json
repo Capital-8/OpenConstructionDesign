@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Vent til svaret er ferdig, eller stopp det.",
  "ai.err.needs_confirm": "Denne endringen krever din bekreftelse",
  "ai.err.needs_confirm.hint": "Åpne plankortet og bruk det selv.",
+ "ai.err.cut": "Svaret stoppet halvveis",
+ "ai.err.cut.hint": "Ingenting fra det er brukt på modellen. Trinn som allerede er ferdige, venter på plankortet: kontroller dem der, eller spør igjen.",
  "ai.err.context": "Forespørselen er for lang for AI-modellen",
  "ai.err.context.hint": "Reduser utvalget eller start en ny samtale.",
  "ai.err.disk": "Ikke nok diskplass",

@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Supply air",
  "mep.kind.return_air": "Return air",
  "mep.kind.exhaust_air": "Exhaust air",
+ "mep.kind.medical_gas": "Medical gases",
  "mep.kind.cold_water": "Cold water",
  "mep.kind.hot_water": "Hot water",
  "mep.kind.sanitary": "Sanitary",

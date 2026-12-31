@@ -554,13 +554,15 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             let o = pv(s.origin);
             out.push(g(Role::Move, o));
             out.push(g(Role::Rotate, o - polar(s.angle, ARM)));
-            let run = l.tread * (l.risers.saturating_sub(1)) as f64;
-            out.push(g(Role::Run, o + polar(s.angle, run)));
             let u = polar(s.angle, 1.0);
-            out.push(g(
-                Role::Width,
-                o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
-            ));
+            // a spiral has no flight: its size is radius, core and turn
+            if let Some(f) = l.flights.first() {
+                out.push(g(Role::Run, o + u * (l.tread * f.treads() as f64)));
+                out.push(g(
+                    Role::Width,
+                    o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
+                ));
+            }
             if let Some((depth, k1, t)) = landing_of(m, id, &s)? {
                 let l1 = t * (k1 - 1) as f64;
                 out.push(g(Role::Landing, o + u * (l1 + depth / 2.0)));
@@ -570,6 +572,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             }
         }
         Kind::Railing => match railing_host(m, id)? {
+            // no width to drag on a spiral
+            Some((st, _)) if matches!(m.stair(st)?.shape, StairShape::Spiral { .. }) => {}
             Some((st, side)) => {
                 let (at, _) = railing_edge(m, st, side)?;
                 out.push(g(Role::Width, at));
@@ -1007,7 +1011,7 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                 }
                 Role::Run => {
                     let l = m.stair_layout(id)?;
-                    let n = l.risers.saturating_sub(1).max(1) as f64;
+                    let n = l.flights.first().map_or(1, |f| f.treads()).max(1) as f64;
                     let run = (to - o).dot(polar(s.angle, 1.0));
                     if run <= 1e-3 {
                         return Err(Error::Invalid("stair run must be > 0".into()));
@@ -2020,6 +2024,13 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 return false;
             };
             if (a.now - a.grip.pos).len() > 1e-9 {
+                if a.grip.role == Role::Move {
+                    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+                        ed.say(crate::status::Severity::Refusal, why);
+                        ed.grip.snaps.clear();
+                        return true;
+                    }
+                }
                 let (g, to) = (a.grip.clone(), a.now);
                 let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, to)));
                 commit(ed, a.grip, f);
@@ -2130,6 +2141,10 @@ pub fn nudge(ed: &mut crate::editor::Editor, dx: i32, dy: i32, shift: bool) -> b
         .collect();
     if ts.is_empty() {
         return false;
+    }
+    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+        ed.say(crate::status::Severity::Refusal, why);
+        return true;
     }
     let step = ed.tool.grid.max(1e-6) * if shift { 10.0 } else { 1.0 };
     nudge_by(ed, ts, (f64::from(dx) * step, f64::from(dy) * step), &|ts, t| {
@@ -2338,6 +2353,16 @@ fn pulled(
     Some((crate::angle_aid::settle(from, p, &lines, grid, t.radius), axis, step))
 }
 
+/// Plan lines of the runs that follow a dragged run or device.
+fn followers(m: &Model, c: &Change) -> Result<Vec<Vec<V2>>, Error> {
+    let g = match c {
+        Change::Mep(id, s) => m.mep_follow_ghosts_run(*id, s)?,
+        Change::Comp(id, s) => m.mep_follow_ghosts_device(*id, s)?,
+        _ => return Ok(vec![]),
+    };
+    Ok(g.into_iter().map(|g| g.points.iter().map(|p| v2(p.0, p.1)).collect()).collect())
+}
+
 /// Moves the active grip to the chosen snap candidate and refreshes preview and dimensions.
 fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     let Some(a) = &ed.grip.active else {
@@ -2353,7 +2378,17 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
         (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
     }
     let (preview, error) = match compute(&ed.model, &g, to) {
-        Ok(c) => (preview_of(&ed.model, &c), None),
+        Ok(c) => {
+            let mut lines = preview_of(&ed.model, &c);
+            // the runs that follow, or why the edit is refused, are seen before the release
+            match followers(&ed.model, &c) {
+                Ok(l) => {
+                    lines.extend(l);
+                    (lines, None)
+                }
+                Err(e) => (lines, Some(crate::constraints_ui::report(&e))),
+            }
+        }
         Err(e) => (vec![], Some(crate::constraints_ui::report(&e))),
     };
     let d = dims_ed(ed, &g, to).unwrap_or_default();

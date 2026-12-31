@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "چھت، فرش یا لیول سے منسلک کیے بغیر کاپی ہونے والی دیواریں، اونچائی برقرار: {n}",
+ "modify_ops.loose_group": "گروپ {name} کی نقل الگ الگ عناصر ہیں، گروپ نہیں: جو حصہ نقل نہ ہونے والے عناصر کا بھی ہے، جیسے دوسری دیواروں پر جاتی مولڈنگ، وہ نقل نہیں ہوا",
  "modify_ops.op.done": "{op}: مکمل",
  "modify_ops.op.failed": "آپریشن لاگو نہیں ہوا: {why}",
  "modify_ops.op.select_first": "پہلے عناصر منتخب کریں",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "پردے کی دیوار چنیں",
  "modify_ops.con.refused": "ترمیم منسوخ: {why}۔ لاک ہٹائیں (اس کے بیج پر کلک کریں) یا قدر بدلیں",
  "modify_ops.con.breaks": "تبدیلی رکاوٹ توڑتی ہے",
+ "modify_ops.con.needs_straight": "“{rule}” کے لیے سیدھی لکیر درکار ہے، مگر {line} قوس بن جائے گی",
+ "modify_ops.con.would_collapse": "{line} کی کوئی لمبائی نہیں رہے گی",
  "modify_ops.con.added": "{title}: شامل کیا گیا",
  "modify_ops.con.removed": "رکاوٹ ہٹا دی گئی",
  "modify_ops.con.lock_length": "لمبائی کا لاک",

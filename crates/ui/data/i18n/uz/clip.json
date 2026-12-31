@@ -13,6 +13,8 @@
  "clip.cut_done": "Kesildi",
  "clip.pasted": "Joylashtirildi: {n}, o'tkazib yuborildi: {skipped}",
  "clip.materials_differ": "{n} ta material bu yerdagi nomlar bilan farq qiladi; mavjudlari saqlandi",
+ "clip.phases_missing": "Bu loyihada yo'q bosqichlar: {list}. Ularning elementlari joriy bosqichga buzish belgisisiz qo'yildi",
+ "clip.demolition_dropped": "Asl nusxada buzish belgisi bor, belgisiz qo'yildi: {list}",
  "clip.clip_empty": "Bufer bo'sh: avval elementlarni nusxalang",
  "clip.paste_hint": "Joylashtirish nuqtasini bosing. Enter kursorda joylashtiradi, Esc bekor qiladi",
  "clip.levels_prompt": "Qaysi qavatlarga joylashtirish",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Guruh tarqatildi, elementlar qoladi",
  "clip.edit_hint": "Nusxa elementlarini tahrirlang, so'ng tugating: barcha nusxalar yangilanadi",
  "clip.not_editing": "Hozir hech qanday guruh tahrirlanmayapti",
+ "clip.already_editing": "Guruh allaqachon tahrirlanmoqda: avval uni yakunlang yoki bekor qiling",
  "clip.member_added": "Tahrir tugagach guruhga qo'shiladi",
  "clip.member_removed": "Tahrir tugagach guruhdan chiqadi",
  "clip.group_updated": "Guruh barcha nusxalarda yangilandi",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Guruh ta'rifi o'chirildi",
  "clip.group_cancelled": "Guruhni tahrirlash bekor qilindi",
  "clip.group_delete_prompt": "Qaysi ta'rifni o'chirish kerak? Nusxalari bor guruh o'chirilmaydi",
- "src.stat.pinned": "mahkamlangan va o'tkazib yuborilgan"
+ "src.stat.pinned": "mahkamlangan va o'tkazib yuborilgan",
+ "clip.lone_member": "Element guruhga kiradi: guruhni tahrirlang yoki avval butun guruhni tanlang"
 }

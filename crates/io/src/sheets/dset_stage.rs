@@ -687,7 +687,10 @@ fn enlarged_parts(m: &Model, lay: &Lay, plans: &[LevelPlan]) -> Result<Vec<Enlar
     for (k, (_, level, _, d)) in plans.iter().enumerate() {
         let mut by: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
         for p in &d.prims {
-            if let ViewPrim::Edge { table: "stair", element, a, b, .. } = p {
+            if let ViewPrim::Edge { table: "stair", element, class, a, b } = p {
+                if *class == ddc_model::LineClass::Unbuilt {
+                    continue;
+                }
                 let bb = by.entry(*element).or_insert(NOWHERE);
                 grow(bb, [a.0, a.1]);
                 grow(bb, [b.0, b.1]);

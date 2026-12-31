@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "אין בחירה קודמת",
  "quick.sets.name": "קבוצה",
  "quick.sets.empty": "אין מה לשמור: הבחירה ריקה",
+ "quick.sets.left": "{n} רכיבים מהקבוצה לא נמצאו והושמטו",
  "quick.sets.saved": "נשמר “{name}” ({n})",
  "quick.sets.none": "אין קבוצות שמורות",
  "quick.clip.copied": "הפרמטרים הועתקו",

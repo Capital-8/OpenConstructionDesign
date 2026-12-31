@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Çatıya, döşemeye veya seviyeye bağlanmadan kopyalanan, yüksekliği korunan duvarlar: {n}",
+ "modify_ops.loose_group": "{name} grubunun kopyası grup değil, ayrı öğelerdir: kopyalanmayan öğelere de ait olan bir parça, örneğin başka duvarlardan da geçen bir profil, kopyalanmadı",
  "modify_ops.op.done": "{op}: tamamlandı",
  "modify_ops.op.failed": "İşlem uygulanmadı: {why}",
  "modify_ops.op.select_first": "Önce elemanları seçin",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Bir giydirme cephe seçin",
  "modify_ops.con.refused": "Düzenleme iptal edildi: {why}. Kilidi kaldırın (rozetine tıklayın) veya değeri değiştirin",
  "modify_ops.con.breaks": "düzenleme kısıtı bozar",
+ "modify_ops.con.needs_straight": "“{rule}” düz bir çizgi gerektirir, ancak {line} yaya dönüşürdü",
+ "modify_ops.con.would_collapse": "{line} uzunluksuz kalırdı",
  "modify_ops.con.added": "{title}: eklendi",
  "modify_ops.con.removed": "Kısıt kaldırıldı",
  "modify_ops.con.lock_length": "Uzunluk kilidi",

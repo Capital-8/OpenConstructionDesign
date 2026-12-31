@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Шатырға, еденге немесе деңгейге бекітілмей көшірілген қабырғалар, биіктігі сақталды: {n}",
+ "modify_ops.loose_group": "{name} тобының көшірмесі топ емес, жеке элементтер: көшірілмеген элементтерге де тиесілі бөлік, мысалы басқа қабырғалардан өтетін профиль, көшірілмеді",
  "modify_ops.op.done": "{op}: орындалды",
  "modify_ops.op.failed": "Операция қолданылмады: {why}",
  "modify_ops.op.select_first": "Алдымен элементтерді таңдаңыз",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Шынылы қабырғаны таңдаңыз",
  "modify_ops.con.refused": "Өңдеу бас тартылды: {why}. Бекітпені алып тастаңыз (белгісін басыңыз) немесе мәнін өзгертіңіз",
  "modify_ops.con.breaks": "өңдеу шектеуді бұзады",
+ "modify_ops.con.needs_straight": "«{rule}» үшін түзу сызық керек, бірақ {line} доғаға айналады",
+ "modify_ops.con.would_collapse": "{line} ұзындықсыз қалады",
  "modify_ops.con.added": "{title}: қосылды",
  "modify_ops.con.removed": "Шектеу алынып тасталды",
  "modify_ops.con.lock_length": "Ұзындықты бекіту",

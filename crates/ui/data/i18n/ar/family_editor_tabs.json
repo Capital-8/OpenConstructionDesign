@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "هذا الوسيط غير مقفل على مستوى: لا يوجد ما يُفتح قفله.",
+ "fe.ref.unresolved": "موضع المستوى {name} غير معروف: أصلح العائلة أولاً. لم يتغير شيء.",
  "cmd.mgr.family_editor": "محرر العائلات",
  "cmd.mgr.family_new": "عائلة جديدة",
  "cmd.mgr.family_flex": "عائلة مرنة",

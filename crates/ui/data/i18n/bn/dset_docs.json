@@ -68,6 +68,7 @@
  "dset.openings.sill": "সিল {v}",
  "dset.rooms_numbered": "নম্বর দেওয়া ঘর: {n}",
  "dset.axes_added": "যোগ করা অক্ষ: {n}",
+ "dset.kept_by_hand": "আপনার বসানো অবস্থায় রাখা হয়েছে: {n}",
  "dset.axes_will": "মডেলে অক্ষ নেই: প্রধান দেয়ালে যোগ করা হবে",
  "dset.dlg.stage": "ধাপ",
  "dset.dlg.axes": "অক্ষ না থাকলে যোগ করুন",

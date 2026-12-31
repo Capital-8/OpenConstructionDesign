@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Pričekaj da odgovor završi ili ga zaustavi.",
  "ai.err.needs_confirm": "Ova promjena treba tvoju potvrdu",
  "ai.err.needs_confirm.hint": "Otvori karticu plana i sam je primijeni.",
+ "ai.err.cut": "Odgovor je prekinut na pola",
+ "ai.err.cut.hint": "Ništa iz njega nije primijenjeno na model. Već dovršeni koraci čekaju na kartici plana: provjerite ih ondje ili pitajte ponovno.",
  "ai.err.context": "Zahtjev je predug za AI model",
  "ai.err.context.hint": "Smanji odabir ili započni novi razgovor.",
  "ai.err.disk": "Nema mjesta na disku",

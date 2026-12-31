@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "Ove su izmjene starije od datoteke: spremljena je nakon njih. Pri vraćanju se otvaraju kao zasebna kopija, a datoteka ostaje kakva jest.",
  "recover.untitled_note": "Ovaj projekt nikad nije spremljen",
  "recover.file_missing": "Datoteka projekta nije pronađena",
  "recover.banner": "Pronađen je nespremljeni rad iz ranije sesije za {name}",

@@ -344,7 +344,7 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
     }
     if widgets::Button::quiet(tr(ru, "shv.revision")).show(ui, th).clicked() {
         p.revs.push(Revision {
-            mark: (p.revs.len() + 1).to_string(),
+            mark: ddc_model::next_revision_mark(&p.revs),
             ..Default::default()
         });
         p.sel = Some(p.revs.len() - 1);
@@ -386,7 +386,7 @@ pub(super) fn save_props(ed: &mut Editor, ru: bool, p: &Props) -> Result<i64, St
     let revs: Vec<Revision> = p
         .revs
         .iter()
-        .filter(|r| !(r.mark.trim().is_empty() && r.description.trim().is_empty()))
+        .filter(|r| [&r.mark, &r.date, &r.description, &r.author].iter().any(|v| !v.trim().is_empty()))
         .cloned()
         .collect();
     let def_changed =
@@ -417,8 +417,10 @@ impl Props {
         let tpl = active
             .and_then(|id| ed.model.sheet(id).ok())
             .map(|mut s| {
-                // a sheet made by hand is none of the drawing set's: a later run would delete it
-                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()) && !k.starts_with(ddc_model::DSET_FIELD));
+                // a sheet made by hand is none of the drawing set's: a later run would delete it.
+                // An assembly's fields would hide everything but its elements in the new views
+                let own = [ddc_model::DSET_FIELD, ddc_model::ASSEMBLY_FIELD];
+                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()) && !own.iter().any(|o| k.starts_with(o)));
                 s
             })
             .unwrap_or_else(|| SheetDef::new("", ""));
@@ -437,5 +439,22 @@ impl Props {
             err: String::new(),
             sel: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod revision_tests {
+    use super::*;
+
+    #[test]
+    fn a_revision_with_only_date_and_author_is_stored() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut p = Props::new_with(&ed, false, None);
+        p.revs.push(Revision { date: "2027-01-05".into(), author: "Zz".into(), ..Default::default() });
+        p.revs.push(Revision::default());
+        let id = save_props(&mut ed, false, &p).unwrap();
+        let got = ed.model.revisions(id).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].author, "Zz");
     }
 }

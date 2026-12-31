@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "创建新族：输入其名称。",
  "cmd.mgr.family_flex.desc": "打开族编辑器中用于试验参数值的页面。",
  "cmd.props.verify_ai.desc": "将 AI 在所选构件中填写的值标记为您已核对。",
- "cmd.ai.mcp_settings.desc": "打开 AI 代理访问：让其他 AI 程序连接此模型，并复制它们的配置。",
+ "cmd.ai.mcp_settings.desc": "打开“连接 AI 代理”：让其他 AI 程序连接到此模型，并复制它们的设置。",
  "cmd.ai.receipt_undo.desc": "一步撤销最后应用的 AI 计划。",
  "cmd.data.merge_file.desc": "选择同事的项目副本，将其更改合并到您的项目中。",
  "cmd.data.compare_version.desc": "选择项目的另一个版本，查看新增、更改和删除的内容。",

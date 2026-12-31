@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Немає попереднього виділення",
  "quick.sets.name": "Набір",
  "quick.sets.empty": "Нічого зберігати: виділення порожнє",
+ "quick.sets.left": "Не знайдено елементів набору: {n}. Їх пропущено",
  "quick.sets.saved": "Збережено «{name}» ({n})",
  "quick.sets.none": "Збережених наборів немає",
  "quick.clip.copied": "Параметри скопійовано",

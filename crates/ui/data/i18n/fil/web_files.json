@@ -1,5 +1,5 @@
 {
- "web_files.saved": "Nasa download folder mo ang {name}. Itago ito: ang file na ito ang iyong proyekto.",
+ "web_files.saved": "Ibinigay sa browser ang {name} para i-download. Itago ang file: ito ang iyong proyekto.",
  "web_files.opened": "Nabuksan: {name}",
  "web_files.read_failed": "Hindi mabasa ang {name}: {why}",
  "web_files.too_big": "{size} MB ang {name}, hanggang {max} MB lang ang kaya ng browser. Buksan ito sa desktop program.",

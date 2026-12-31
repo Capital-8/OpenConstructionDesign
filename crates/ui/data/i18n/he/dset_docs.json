@@ -68,6 +68,7 @@
  "dset.openings.sill": "אדן {v}",
  "dset.rooms_numbered": "חדרים ממוספרים: {n}",
  "dset.axes_added": "צירים שנוספו: {n}",
+ "dset.kept_by_hand": "נשמרו כפי שהצבת: {n}",
  "dset.axes_will": "במודל אין צירים: הם יתווספו על הקירות הראשיים",
  "dset.dlg.stage": "שלב",
  "dset.dlg.axes": "הוסף צירים אם אין",

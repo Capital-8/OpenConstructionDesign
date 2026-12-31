@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "급기",
  "mep.kind.return_air": "환기(리턴)",
  "mep.kind.exhaust_air": "배기",
+ "mep.kind.medical_gas": "의료 가스",
  "mep.kind.cold_water": "냉수",
  "mep.kind.hot_water": "온수",
  "mep.kind.sanitary": "위생",

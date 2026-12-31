@@ -4,6 +4,7 @@
 //! (two clicks for the line; depth and view side are then dragged on the mark's grips), plan mark
 //! grips, elevations by compass sides. Each change is one model operation (undo/redo like other commands).
 
+use crate::fault::Said as _;
 use super::{Cmd, Editor};
 use crate::status::Severity;
 use crate::wall_tool::{Event, Key, Mode};
@@ -335,7 +336,7 @@ impl Editor {
                 Some(id)
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.add_fail", &[("e", e.to_string().as_str())]));
+                self.say(Severity::Error, crate::tr("edit_panels.sec.add_fail", &[("e", e.in_words().as_str())]));
                 None
             }
         }
@@ -348,7 +349,7 @@ impl Editor {
             .and_then(|_| self.reload())
         {
             Ok(()) => self.push(Cmd::EditView(id, s.clone())),
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.edit_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.edit_fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -358,7 +359,7 @@ impl Editor {
                 self.say(Severity::Info, crate::tr("edit_panels.sec.deleted", &[]));
                 self.push(Cmd::DeleteView(id));
             }
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.del_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.del_fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -384,7 +385,7 @@ impl Editor {
                 n
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.compass_fail", &[("e", e.to_string().as_str())]));
+                self.say(Severity::Error, crate::tr("edit_panels.sec.compass_fail", &[("e", e.in_words().as_str())]));
                 0
             }
         }

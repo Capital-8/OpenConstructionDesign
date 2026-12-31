@@ -520,3 +520,41 @@ fn the_link_key_of_a_frame_shares_the_hidden_set_instead_of_copying_it() {
     v.hide_link((1, 0));
     assert!(key != v.link_key(), "a set written again is never taken for the old one");
 }
+
+#[test]
+fn a_link_with_other_coordinates_moves_only_when_aligned() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let host = ddc_model::SiteProps { crs_code: "EPSG:25832".into(), base: (691_000.0, 5_335_000.0, 520.0), ..Default::default() };
+    a.ed.model.set_site(&host).unwrap();
+    let ctx = egui::Context::default();
+    apply(&mut State::default(), &mut a, Act::Add("missing/site.ifc".into()));
+    let mut st = std::mem::take(&mut a.links);
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    let mut d = link_model(&[((0.0, 0.0), (5.0, 0.0))]);
+    d.site = ddc_model::SiteProps { base: (691_040.0, 5_335_030.0, 520.0), ..host.clone() };
+    st.loaded.insert(id, Loaded::new(d));
+    sync(&mut st, &mut a, &ctx);
+    let still = Transform::default();
+    assert_eq!(st.list[0].xf, still, "nothing moves by itself");
+    let Some(georef::Fit::Off(o)) = fit_of(&mut st, &host, id, &still).cloned() else {
+        panic!("no offer");
+    };
+    assert!((o.dist - 50.0).abs() < 1e-6, "{o:?}");
+    let said = fit_lines(&georef::Fit::Off(o.clone()), &ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En));
+    assert!(said[0].contains("50.000 m"), "{said:?}");
+    apply(&mut st, &mut a, Act::Update(id, o.to, true));
+    sync(&mut st, &mut a, &ctx);
+    let xf = st.list[0].xf;
+    assert!((xf.dx - 40.0).abs() < 1e-6 && (xf.dy - 30.0).abs() < 1e-6);
+    assert_eq!(fit_of(&mut st, &host, id, &xf), Some(&georef::Fit::Aligned));
+    // a new load of the same link is compared afresh
+    let mut d = link_model(&[((0.0, 0.0), (5.0, 0.0))]);
+    d.site = host.clone();
+    st.loaded.insert(id, Loaded::new(d));
+    assert!(matches!(fit_of(&mut st, &host, id, &xf), Some(georef::Fit::Off(o)) if (o.dist - 50.0).abs() < 1e-6));
+    a.ed.undo();
+    sync(&mut st, &mut a, &ctx);
+    assert_eq!(st.list[0].xf, still);
+}

@@ -48,7 +48,7 @@ impl TagHost {
         };
         format!("H {k} {}", self.id())
     }
-    fn parse(s: &str) -> Option<Self> {
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         let v: Vec<&str> = s.split(' ').collect();
         let [h, k, id] = v[..] else { return None };
         if h != "H" {
@@ -89,7 +89,7 @@ pub struct TagText {
     pub mark: String,
     pub name: String,
     pub area: Option<f64>,
-    /// Floor finish id of a room, filled by `Model::plan_view` like its untagged `RoomTag`.
+    /// Floor finish id of a room: where the tag's type shows it, and for every tag of `Model::plan_view`.
     pub finish: Option<String>,
     /// Lines of the tag's type ([`TagText::typed_lines`]); None: the built-in text.
     pub rows: Option<Vec<Vec<TagCell>>>,
@@ -124,7 +124,10 @@ struct HostInfo {
     anchor: V2,
     normal: V2,
     along: V2,
+    /// The wall of an opening.
+    wall: Option<i64>,
     /// Side of the wall normal that faces outside (+1 / -1), 0 when the wall has no exterior face.
+    /// Set only by [`host_to_place`]: it takes the footprints of the whole level.
     outward: f64,
     text: TagText,
 }
@@ -188,7 +191,8 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: p,
                 normal: n,
                 along: d,
-                outward: exterior_side(cx, level, wall)?,
+                wall: Some(wall),
+                outward: 0.0,
                 text: TagText {
                     mark: match mark_of(db, id)? {
                         m if m.is_empty() => crate::keynotes::keynote_code(db, "opening", id)?.unwrap_or_default(),
@@ -218,6 +222,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: p,
                 normal: n,
                 along: d,
+                wall: None,
                 outward: 0.0,
                 text: TagText {
                     mark: crate::keynotes::keynote_code(db, "wall", id)?.unwrap_or(name),
@@ -247,6 +252,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 level,
                 anchor: v2(x, y),
                 normal: v2(0.0, 1.0),
+                wall: None,
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
@@ -274,6 +280,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 level,
                 anchor: v2(wx.unwrap_or(x), wy.unwrap_or(y)),
                 normal: v2(0.0, 1.0),
+                wall: None,
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
@@ -283,6 +290,17 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
             })
         }
     })
+}
+
+/// [`host_info`] with the side that faces outside, for a tag that is about to get a place.
+fn host_to_place(cx: &mut Ctx, fronts: &mut Fronts, h: TagHost) -> Result<Option<HostInfo>, Error> {
+    let Some(mut info) = host_info(cx, h)? else {
+        return Ok(None);
+    };
+    if let Some(w) = info.wall {
+        info.outward = exterior_side(cx, fronts, info.level, w)?;
+    }
+    Ok(Some(info))
 }
 
 /// Text height of a tag without a text style, mm on paper.
@@ -536,27 +554,7 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             db.execute("UPDATE dim SET refs=?1 WHERE id=?2", params![refs.join(";"), id])?;
         }
     }
-    // what a saved 3D view hides
-    let views: Vec<i64> = db
-        .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
-        .query_map([crate::views3d::VIEW3D_KIND], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    for view in views {
-        // a view that does not read must not stop a deletion
-        let Ok(Some(mut spec)) = crate::views3d::read_spec(db, view) else { continue };
-        let before = spec.hidden.len();
-        let mut kept = Vec::with_capacity(before);
-        for (table, id) in std::mem::take(&mut spec.hidden) {
-            if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
-                kept.push((table, id));
-            }
-        }
-        if kept.len() != before {
-            spec.hidden = kept;
-            inv = inv.then(crate::views3d::spec_inv(db, view)?);
-            crate::views3d::write_spec(db, view, &spec)?;
-        }
-    }
+    inv = crate::measure::let_go(db, inv)?;
     let listed = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1";
     if !db.prepare_cached(listed)?.exists(["issue_elem"])? {
         return Ok(inv);
@@ -727,10 +725,12 @@ fn plan_tags_without(
         db,
         walls: BTreeMap::new(),
     };
-    let types = tag_types::Types::load(db)?;
+    let mut types = tag_types::Types::load(db)?;
+    let rows = tag_rows(db, Some(level))?;
+    types.expect(rows.iter().map(|(id, s)| (*id, s.host)), new);
     let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
     let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level)?);
-    for (id, s) in tag_rows(db, Some(level))? {
+    for (id, s) in rows {
         if skip.contains(&id) {
             again.insert(s.host, id);
             continue;
@@ -743,8 +743,9 @@ fn plan_tags_without(
         }
     }
     let mut out = vec![];
+    let mut fronts = Fronts::default();
     for &h in new {
-        let mut info = host_info(&mut cx, h)?
+        let mut info = host_to_place(&mut cx, &mut fronts, h)?
             .ok_or_else(|| Error::Invalid(format!("tag: no such {} {}", h.table(), h.id())))?;
         let ty = match again.get(&h) {
             Some(id) => types.of_tag(*id),
@@ -763,20 +764,41 @@ fn plan_tags_without(
     Ok(out)
 }
 
+/// Which walls stand at the outside, for many walls of a level: the footprints of the level are
+/// read once and each wall is looked at once. Lives as long as the [`Ctx`] it is used with.
+#[derive(Default)]
+pub(super) struct Fronts {
+    feet: BTreeMap<i64, Vec<(i64, Vec<V2>)>>,
+    known: BTreeMap<(i64, i64), Option<u8>>,
+}
+
 /// Exterior face of a straight wall: a ray outward from the face midpoint hits no other walls.
-pub(super) fn exterior_face(cx: &mut Ctx, level: i64, id: i64) -> Result<u8, Error> {
-    Ok(exterior_face_of(cx, level, id)?.unwrap_or(1))
+pub(super) fn exterior_face(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<u8, Error> {
+    Ok(exterior_face_of(cx, fronts, level, id)?.unwrap_or(1))
 }
 
 /// Side of the wall's left normal that faces outside: +1 / -1; 0 when neither face is exterior.
-fn exterior_side(cx: &mut Ctx, level: i64, id: i64) -> Result<f64, Error> {
-    let Some(face) = exterior_face_of(cx, level, id)? else {
+fn exterior_side(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<f64, Error> {
+    let Some(face) = exterior_face_of(cx, fronts, level, id)? else {
         return Ok(0.0);
     };
     Ok(cx.wall(id)?.map_or(0.0, |w| if w.face(face) >= w.face(1 - face) { 1.0 } else { -1.0 }))
 }
 
-fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Error> {
+fn exterior_face_of(cx: &mut Ctx, fronts: &mut Fronts, level: i64, id: i64) -> Result<Option<u8>, Error> {
+    if let Some(face) = fronts.known.get(&(level, id)) {
+        return Ok(*face);
+    }
+    if !fronts.feet.contains_key(&level) {
+        fronts.feet.insert(level, feet_of(cx, level)?);
+    }
+    let face = free_face(cx, &fronts.feet[&level], id)?;
+    fronts.known.insert((level, id), face);
+    Ok(face)
+}
+
+/// Footprints of the walls of a level, by wall.
+fn feet_of(cx: &mut Ctx, level: i64) -> Result<Vec<(i64, Vec<V2>)>, Error> {
     let ids: Vec<i64> = {
         let mut st = cx.db.prepare("SELECT id FROM wall WHERE level=?1")?;
         let v = st
@@ -785,15 +807,20 @@ fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Err
         v
     };
     let mut feet = vec![];
-    for &o in ids.iter().filter(|&&o| o != id) {
+    for o in ids {
         if let Some(w) = cx.wall(o)? {
             let (o0, o1, l) = (w.face(0), w.face(1), w.len());
             let n = if w.arc.is_some() { 16 } else { 1 };
             let mut ring: Vec<V2> = (0..=n).map(|k| w.at(l * k as f64 / n as f64, o0)).collect();
             ring.extend((0..=n).rev().map(|k| w.at(l * k as f64 / n as f64, o1)));
-            feet.push(ring);
+            feet.push((o, ring));
         }
     }
+    Ok(feet)
+}
+
+/// The face of wall `id` with none of the other footprints in front of its middle.
+fn free_face(cx: &mut Ctx, feet: &[(i64, Vec<V2>)], id: i64) -> Result<Option<u8>, Error> {
     let Some(w) = cx.wall(id)? else {
         return Ok(None);
     };
@@ -802,7 +829,7 @@ fn exterior_face_of(cx: &mut Ctx, level: i64, id: i64) -> Result<Option<u8>, Err
         let (m, oth) = (w.at(l / 2.0, w.face(face)), w.at(l / 2.0, w.face(1 - face)));
         let d = m - oth;
         let n = d * (1.0 / d.len().max(1e-12));
-        if feet.iter().all(|f| !dim::ray_hits(m + n * 1e-4, n, f, 0.0)) {
+        if feet.iter().all(|(o, f)| *o == id || !dim::ray_hits(m + n * 1e-4, n, f, 0.0)) {
             return Ok(Some(face));
         }
     }
@@ -964,8 +991,10 @@ impl Model {
         };
         let mut out = vec![];
         let extra = hand::extras(&self.db, level)?;
-        let types = tag_types::Types::load(&self.db)?;
-        for (id, spec) in tag_rows(&self.db, Some(level))? {
+        let mut types = tag_types::Types::load(&self.db)?;
+        let rows = tag_rows(&self.db, Some(level))?;
+        types.expect(rows.iter().map(|(id, s)| (*id, s.host)), &[]);
+        for (id, spec) in rows {
             // a host moved to another level does not drag along a tag belonging to another view
             if let Some(mut i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
                 types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
@@ -985,6 +1014,16 @@ impl Model {
                         .and_then(|e| e.1)
                         .map(|o| (i.anchor.x + o.0, i.anchor.y + o.1)),
                 });
+            }
+        }
+        // read only when a type shows it
+        let says = |t: &Tag| t.text.rows.iter().flatten().flatten().any(|c| c.val == TagVal::Finish);
+        if out.iter().any(says) {
+            let finishes = self.plan_room_finishes(level);
+            for t in &mut out {
+                if let (true, TagHost::Room(id)) = (says(t), t.spec.host) {
+                    t.text.finish = finishes.get(&id).cloned();
+                }
             }
         }
         Ok(out)
@@ -1298,6 +1337,7 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
         v
     };
     let mut out = vec![];
+    let mut fronts = Fronts::default();
     for &wid in walls {
         let Some(w) = cx.wall(wid)? else { continue };
         if w.arc.is_some() || w.len() < 1e-6 {
@@ -1305,7 +1345,7 @@ fn wall_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec>
         }
         let (a, b) = (v2(w.a.0, w.a.1), v2(w.b.0, w.b.1));
         let dir = (b - a) * (1.0 / (b - a).len());
-        let face = exterior_face(&mut cx, level, wid)?;
+        let face = exterior_face(&mut cx, &mut fronts, level, wid)?;
         let w = cx.wall(wid)?.expect("wall cached");
         // outward is left of the axis when this face is left of the opposite one
         let side = if w.face(face) >= w.face(1 - face) {

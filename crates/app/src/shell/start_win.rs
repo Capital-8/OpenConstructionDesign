@@ -547,7 +547,7 @@ impl EditorApp {
         if self.big.busy() || self.ed.revision != self.chrome.start.rev0 {
             if self.ed.revision != self.chrome.start.rev0 {
                 if let Some(u) = self.chrome.start.pending_units.take() {
-                    self.ed.set_units(u);
+                    self.ed.start_units(u);
                 }
             }
             self.close_start();
@@ -907,6 +907,15 @@ impl EditorApp {
             ui.add_space(space::LG);
             self.start_ask(ui, act);
         }
+        if !crate::web_files::in_browser() {
+            let s = &mut self.sh;
+            let (th, c) = (&s.theme, &s.cat);
+            ui.add_space(space::XS);
+            let (title, sub) = (c.t("cmd.ai.mcp_settings"), c.t("start.connect_sub"));
+            if shell_kit::action_row(ui, th, &mut s.icons, "attach", &title, &sub, "", false).clicked() {
+                *act = Some(Act::Run("ai.mcp_settings"));
+            }
+        }
     }
 
     fn start_begin(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>, new_is_primary: bool) {
@@ -1080,7 +1089,7 @@ impl EditorApp {
         }
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
-            let typing = ctx.wants_keyboard_input();
+            let typing = super::pane_focus::keys_taken(&ctx);
             let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {
@@ -1252,6 +1261,9 @@ impl EditorApp {
                 }
             });
         });
+        if !ddc_ui::help::has_help(c.lang) {
+            ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("help_nav.help.english_only"))).wrap());
+        }
         ui.add_space(space::XS);
         for t in items {
             ui.horizontal_top(|ui| {
@@ -1624,6 +1636,21 @@ mod tests {
         let (head, items) = latest_news(&blocks, 2, &label);
         assert_eq!(head, "2026.11");
         assert_eq!(items, vec!["a".to_string(), "b [x.y]".to_string()]);
+    }
+
+    /// News in English say so in the person's language, and only where they are in English.
+    #[test]
+    fn english_news_say_they_are_english() {
+        for lang in [Lang::En, Lang::De, Lang::Fr, Lang::Hu] {
+            let mut sh = crate::ai::ui::tests_modes::Shell::new(lang, (1280.0, 1000.0));
+            assert!(project_seam::new_project(&mut sh.app, None));
+            sh.app.open_start();
+            let p = sh.settle();
+            let shown = |t: &str| p.text.iter().any(|x| x.replace('\n', " ").contains(t));
+            assert!(shown(&sh.app.sh.cat.t("start.news")), "{lang:?}: no news on the start screen");
+            let note = sh.app.sh.cat.t("help_nav.help.english_only");
+            assert_eq!(shown(&note), !ddc_ui::help::has_help(lang), "{lang:?}: {note}");
+        }
     }
 
     #[test]

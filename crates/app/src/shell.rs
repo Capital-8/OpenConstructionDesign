@@ -30,6 +30,7 @@ pub mod bar_place;
 pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
+pub mod highlight;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
@@ -70,12 +71,17 @@ mod ribbon_types;
 mod props_contract;
 #[cfg(test)]
 mod t2_tests;
+#[cfg(test)]
+mod view_btn_tests;
+pub(crate) mod late_3d;
 pub(crate) mod panels;
 pub(crate) mod project_seam;
 pub(crate) mod prop_head;
 pub(crate) mod prop_multi;
 mod tab_strip;
 pub(crate) mod prop_rows;
+pub(crate) mod recover_drafts;
+pub mod recover_old;
 pub mod recover_rows;
 pub mod recover_win;
 pub mod feedback_win;
@@ -111,9 +117,13 @@ mod ann_nav_tests;
 #[cfg(test)]
 mod nav_keys_tests;
 #[cfg(test)]
+mod pins_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;
+#[cfg(test)]
+mod narrow_props_tests;
 #[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
@@ -916,7 +926,7 @@ impl EditorApp {
         (self.section.is_some() && self.sview.level_tool).then_some("arch.level")
     }
 
-    fn label(&self, id: &str) -> String {
+    pub(crate) fn label(&self, id: &str) -> String {
         self.sh
             .reg
             .get(id)
@@ -1020,8 +1030,24 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        // pressed again behind a section or a sheet: the tool goes on where it draws, in 3D or the plan
+        let active = self.active_command();
+        let running = active == Some(if id == "str.wall" { "arch.wall" } else { id })
+            || self.ed.model_tool().is_some_and(|t| t.kind.commands().contains(&id));
+        if running && crate::quick::defaults::behind_a_view(self, active.unwrap_or(id)) {
+            if self.view3d && !self.plan.b.active() {
+                self.show_3d();
+            } else {
+                self.show_plan();
+            }
+            return true;
+        }
         if let Some(why) = cmd_effect::idle(self, id) {
             self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        if self.put_off_3d(id) {
             self.sh.palette.note_used(id);
             return true;
         }
@@ -1123,13 +1149,21 @@ impl EditorApp {
                 if sel.is_empty() {
                     sel.extend(self.ed.highlight());
                 }
-                let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
-                    .or(self.scene.focus)
-                    .or(self.scene.bounds);
-                if b.is_none() && self.view.section_box.is_none() {
+                let own = crate::view3d::boxdrag::bounds_of(&sel, &self.scene);
+                let b = own.or(self.scene.focus).or(self.scene.bounds);
+                let on = self.view.section_box.is_some();
+                if b.is_none() && !on {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
-                self.view.change_cut(|v| v.toggle_section_box(b));
+                if !(on && self.view.nav.late.away) {
+                    self.view.change_cut(|v| v.toggle_section_box(b));
+                } else if own.is_some() {
+                    // a box out of sight is not switched off unseen: it goes round the selection
+                    self.view.change_cut(|v| {
+                        (v.section_box, v.nav.level_view) = (None, None);
+                        v.toggle_section_box(own);
+                    });
+                }
                 self.show_3d();
                 self.section = None;
             }
@@ -1269,7 +1303,7 @@ impl EditorApp {
             self.panes.focus(if in_3d { Src::D3(self.panes.main) } else { Src::Plan(self.ed.level) });
         }
         self.view3d = in_3d;
-        if !in_3d {
+        if !in_3d && !crate::view_cmds::section_beside_plan(self) {
             self.section = None;
         }
     }
@@ -1307,7 +1341,7 @@ impl EditorApp {
             return;
         }
         crate::family_editor::grab_keys(ctx);
-        let typing = ctx.wants_keyboard_input();
+        let typing = crate::shell::pane_focus::keys_taken(ctx);
         // a window the person works in keeps the keys that would act on the model behind it
         let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let events = ctx.input(|i| i.events.clone());
@@ -1331,6 +1365,13 @@ impl EditorApp {
             else {
                 continue;
             };
+            // Ctrl+A while a dimension is typed belongs to the value, not to the model behind it
+            if key == egui::Key::A
+                && modifiers.command
+                && (crate::sel_dims::typing().is_some() || self.ed.grip.typing.is_some())
+            {
+                continue;
+            }
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
@@ -1540,6 +1581,8 @@ impl EditorApp {
             self.mode_layout_use(ctx, &n);
         }
         ddc_ui::z::begin(ctx);
+        // asked before any key is read: the Esc that ends a tool is not the one that closes the table
+        let nothing_runs = self.nothing_runs(ctx);
         self.mode_keys(ctx);
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
@@ -1577,7 +1620,9 @@ impl EditorApp {
         }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
-        self.table_esc(ctx);
+        if nothing_runs {
+            self.table_esc(ctx);
+        }
         crate::clip_tools::frame(self, ctx);
         crate::units_win::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
@@ -1702,6 +1747,8 @@ impl EditorApp {
         if let Some(r) = pl.get(PanelId::DataTable).filter(|_| shown.docks) {
             self.panel_table(ctx, r.height());
         }
+        crate::isolate::forget_gone(self);
+        highlight::bar(self, ctx);
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
         ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
@@ -1918,7 +1965,7 @@ impl EditorApp {
             return;
         }
         // Esc dismisses the card for good; an open menu draws alone, the card waits under it
-        let free = !ctx.wants_keyboard_input() && ctx.memory(|m| m.top_modal_layer().is_none());
+        let free = !crate::shell::pane_focus::keys_taken(ctx) && ctx.memory(|m| m.top_modal_layer().is_none());
         if free && was && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();
@@ -3259,6 +3306,45 @@ mod tests {
         let csp = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
         run(&mut a, vec![key(egui::Key::P, csp)]);
         assert!(a.sh.palette.open);
+    }
+
+    #[test]
+    fn ctrl_a_while_a_dimension_is_typed_leaves_the_selection() {
+        let mut a = app();
+        let t = a.ed.types[1].id;
+        a.ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: a.ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        a.ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        let run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            let size = egui::vec2(1280.0, 720.0);
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+            let input = egui::RawInput { screen_rect, events: ev, ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        };
+        let ctrl_a = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run(&mut a, vec![]);
+        crate::sel_dims::set_typing(Some((0, "12".into())));
+        run(&mut a, vec![ctrl_a.clone()]);
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        crate::sel_dims::set_typing(None);
+        run(&mut a, vec![ctrl_a]);
+        assert!(!a.ed.selection.is_empty(), "with no value typed it selects all");
     }
 
     /// Keyboard scenario through the window: "6000 Enter", then "<30 Enter", "3000 Enter".

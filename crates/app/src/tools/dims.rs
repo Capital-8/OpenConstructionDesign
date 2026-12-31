@@ -4,6 +4,7 @@
 //! or face by the click side; or grid lines; Tab: axis/face; click in empty space: line position, whole
 //! chain in one operation), DA — angular (two walls), DR — radial (arc wall).
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -36,6 +37,8 @@ pub struct DimTool {
     pub r: f64,
     /// Face mode takes the face away from the cursor (Tab: near face, axis, far face).
     pub far: bool,
+    /// Direction of the wall each picked reference lies on.
+    slants: Vec<(DimRef, V2)>,
 }
 
 pub enum DimOut {
@@ -88,6 +91,7 @@ impl DimTool {
             mode,
             attach: Attach::Face,
             refs: vec![],
+            slants: vec![],
             cursor: v2(0.0, 0.0),
             r: 0.15,
             far: false,
@@ -199,8 +203,50 @@ impl DimTool {
             .map(|(wall, q)| (DimRef::GridAt { grid, wall }, q, (a, b)))
     }
 
-    /// Chain direction: along the larger spread of references.
+    /// Takes a reference, noting which way its line runs: the tool's click and the assistant.
+    pub fn add_ref(&mut self, model: &ddc_model::Model, dim_ref: DimRef, at: V2) {
+        let ends = match dim_ref {
+            DimRef::WallEnd { wall, face, .. } => Some([0, 1].map(|end| DimRef::WallEnd { wall, face, end })),
+            // a grid crossing lies on its wall's axis
+            DimRef::AxisEnd { wall, .. } | DimRef::GridAt { wall, .. } => {
+                Some([0, 1].map(|end| DimRef::AxisEnd { wall, end }))
+            }
+            _ => None,
+        };
+        if let Some([Some(a), Some(b)]) = ends.map(|e| e.map(|r| model.dim_ref_point(&r).ok().flatten())) {
+            let d = v2(b.0 - a.0, b.1 - a.1);
+            self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
+        }
+        // a chain may also run along the grid line itself
+        if let DimRef::GridAt { grid, .. } = dim_ref {
+            if let Some(g) = model.grids().ok().and_then(|g| g.into_iter().find(|g| g.id == grid)) {
+                let d = v2(g.spec.b.0 - g.spec.a.0, g.spec.b.1 - g.spec.a.1);
+                self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
+            }
+        }
+        self.refs.push((dim_ref, at));
+    }
+
+    /// Along the walls, when every reference lies on one slanted line of walls running that way.
+    fn aligned(&self) -> Option<V2> {
+        let o = self.refs.first()?.1;
+        let far = self.refs.iter().map(|r| r.1 - o).max_by(|a, b| a.len().total_cmp(&b.len()))?;
+        let t = far * (1.0 / far.len().max(1e-12));
+        if t.x.abs() < 0.02 || t.y.abs() < 0.02 {
+            return None;
+        }
+        let along = |r: &(DimRef, V2)| {
+            (r.1 - o).cross(t).abs() < 1e-3
+                && self.slants.iter().any(|s| s.0 == r.0 && s.1.cross(t).abs() < 1e-3)
+        };
+        self.refs.iter().all(along).then_some(if t.x > 0.0 { t } else { t * -1.0 })
+    }
+
+    /// Chain direction: along slanted walls, else along the larger spread of references.
     pub fn dir(&self) -> V2 {
+        if let Some(t) = self.aligned() {
+            return t;
+        }
         let xs = self.refs.iter().map(|r| r.1.x);
         let ys = self.refs.iter().map(|r| r.1.y);
         let span = |it: &mut dyn Iterator<Item = f64>| {
@@ -243,9 +289,9 @@ impl DimTool {
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> DimOut {
         match self.mode {
             DimMode::Linear => {
-                if let Some(rf) = self.pick_ref(ed, p, r) {
-                    if !self.refs.iter().any(|x| x.0 == rf.0) {
-                        self.refs.push(rf);
+                if let Some((dim_ref, at)) = self.pick_ref(ed, p, r) {
+                    if !self.refs.iter().any(|x| x.0 == dim_ref) {
+                        self.add_ref(&ed.model, dim_ref, at);
                     }
                     return DimOut::Nothing;
                 }
@@ -316,7 +362,7 @@ impl DimTool {
         let f = OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => DimOut::Done(n),
-            Err(e) => DimOut::Error(crate::tr("edit_panels.dim.fail", &[("e", e.to_string().as_str())])),
+            Err(e) => DimOut::Error(crate::tr("edit_panels.dim.fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -424,8 +470,118 @@ fn mm_on(ed: &Editor, level: i64) -> f64 {
 
 /// `g`, the geometry of `a` now, as its style draws it at 1:`scale` (None: the scale of the plan).
 fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, scale: Option<f64>) -> Vec<Prim> {
-    let Some(s) = a.style.as_deref() else { return prims(g, len) };
-    styled(ed, s, g, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0))
+    let mut out = match a.style.as_deref() {
+        None => prims(g, len),
+        Some(s) => styled(ed, s, g, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0)),
+    };
+    // an elevation reads on screen as the sheet prints it
+    if let ddc_model::DimGeom::Spot { value, .. } = g {
+        for pr in &mut out {
+            if let Prim::Label(_, text) = pr {
+                *text = elevation_text(ed, *value);
+            }
+        }
+    }
+    out
+}
+
+/// Where the figure of a dimension stands in a drawing: off its natural place, m, and turned,
+/// degrees (None: level with the screen).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Spot {
+    pub by: V2,
+    pub rot: Option<f64>,
+}
+
+/// Middle of the line a figure stands on, the line's direction and the side of the figure.
+fn figure_line(g: &ddc_model::DimGeom) -> Option<(V2, V2, V2)> {
+    use ddc_model::DimGeom as G;
+    let round = |c: &(f64, f64), r: f64, a0: f64, a1: f64| {
+        let mid = a0 + (a1 - a0).rem_euclid(360.0) / 2.0;
+        let e = unit(mid);
+        (polar(v2(c.0, c.1), r, mid), v2(-e.y, e.x), e)
+    };
+    match g {
+        G::Linear(l) => {
+            let (a, b) = l.line(0.0);
+            let d = b - a;
+            (d.len() > 1e-9).then(|| ((a + b) * 0.5 + l.text_shift(), d * (1.0 / d.len()), l.n))
+        }
+        G::Angular { center, radius, a0, a1, .. } | G::Arc { center, radius, a0, a1, .. } => {
+            Some(round(center, *radius, *a0, *a1))
+        }
+        G::Radial { center, radius, angle } => {
+            let e = unit(*angle);
+            Some((v2(center.0, center.1) + e * (radius * 0.5), e, v2(-e.y, e.x)))
+        }
+        G::Spot { .. } => None,
+    }
+}
+
+/// The places of the figures of `level`, one per dimension, by the rule the sheets are laid out
+/// by: what is drawn, picked and dragged stands there.
+fn spots(ed: &Editor, level: i64, scale: Option<f64>) -> Arc<Vec<Spot>> {
+    let feet = ed.tool.units == crate::units::Units::Imperial;
+    let comma = crate::units::decimal_comma(crate::ui_lang());
+    ed.dim_spots(level, (scale.map(f64::to_bits), feet, comma), |ds| {
+        let mm = scale.map_or_else(|| mm_on(ed, level), |n| n / 1000.0);
+        let (len, plain) = (len_fn(ed), ddc_model::DimStyle::default());
+        let mut at = vec![];
+        let mut figures = vec![];
+        for (i, d) in ds.iter().enumerate() {
+            let Some((mid, along, out)) = figure_line(&d.geom) else { continue };
+            let text = prims_of(ed, d, &d.geom, &len, scale).into_iter().find_map(|x| match x {
+                Prim::Label(_, s) => Some(s),
+                _ => None,
+            });
+            let st = d.style.as_deref().unwrap_or(&plain);
+            at.push(i);
+            figures.push(ddc_io::sheets::Figure {
+                text: text.unwrap_or_default(),
+                mid: [mid.x / mm, mid.y / mm],
+                along: [along.x, along.y],
+                out: [out.x, out.y],
+                height: st.height_mm,
+                gap: st.text_gap_mm,
+            });
+        }
+        let mut all = vec![Spot::default(); ds.len()];
+        for (i, (by, rot)) in at.into_iter().zip(ddc_io::sheets::place_figures(&figures)) {
+            all[i] = Spot { by: v2(by[0], by[1]) * mm, rot: Some(rot) };
+        }
+        all
+    })
+}
+
+/// The place of the figure of dimension `id` of `level`.
+fn spot_of(ed: &Editor, level: i64, id: i64, scale: Option<f64>) -> Spot {
+    let i = ed.dims_on(level).ok().and_then(|ds| ds.iter().position(|d| d.id == id));
+    i.and_then(|i| spots(ed, level, scale).get(i).copied()).unwrap_or_default()
+}
+
+/// `pr` with its figure moved by `by`.
+fn moved_label(mut pr: Vec<Prim>, by: V2) -> Vec<Prim> {
+    for x in &mut pr {
+        if let Prim::Label(c, _) = x {
+            *c = *c + by;
+        }
+    }
+    pr
+}
+
+/// `+3.000`, `±0.000`, `-0.300`, or feet and inches.
+fn elevation_text(ed: &Editor, e: f64) -> String {
+    if ed.tool.units == crate::units::Units::Imperial {
+        return ddc_model::level_in_feet(e);
+    }
+    let sign = match e {
+        _ if e.abs() < 5e-4 => "\u{b1}",
+        _ if e > 0.0 => "+",
+        _ => "-",
+    };
+    let n = format!("{:.3}", if e.abs() < 5e-4 { 0.0 } else { e.abs() });
+    let n = if crate::units::decimal_comma(crate::ui_lang()) { n.replace('.', ",") } else { n };
+    format!("{sign}{n}")
 }
 
 /// `g` as style `s` draws it; `mm`: metres of a sheet millimetre.
@@ -456,7 +612,7 @@ pub(crate) fn chain_prims(ed: &Editor, s: &ddc_model::DimStyle, side: ddc_model:
 
 pub(crate) fn paint_chain(p: &egui::Painter, pr: &[Prim], s: &ddc_model::DimStyle, mm: f64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
     let col = s.color.map_or(t.text, |c| Color32::from_rgb(c[0], c[1], c[2]));
-    paint(p, pr, to_s, col, 0.0, Some(s.height_mm * mm), t);
+    paint(p, pr, to_s, col, 0.0, Some(s.height_mm * mm), None, t);
 }
 
 fn polar(c: V2, r: f64, deg: f64) -> V2 {
@@ -484,13 +640,13 @@ fn tick(out: &mut Vec<Prim>, m: V2, d: V2, n: V2) {
     out.push(Prim::Seg(m - k, m + k, 1.5, Part::Witness));
 }
 
-/// Angle text: whole degrees when whole, else one decimal.
+/// The figure of an angle as the default style writes it.
 fn deg_text(v: f64) -> String {
-    if (v - v.round()).abs() < 0.05 {
-        format!("{}\u{b0}", v.round() as i64)
-    } else {
-        format!("{}\u{b0}", crate::units::fmt_num(v, 1))
-    }
+    angle_text(&ddc_model::DimStyle::default(), v)
+}
+
+fn angle_text(s: &ddc_model::DimStyle, v: f64) -> String {
+    s.angle(v, if crate::units::decimal_comma(crate::ui_lang()) { "," } else { "." })
 }
 
 fn unit(a_deg: f64) -> V2 {
@@ -545,7 +701,7 @@ fn prims_as(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, k: &Look) -> Ve
                 k.end(&mut out, polar(c, *radius, a), v2(-rad.y, rad.x), rad, side);
             }
             let at = polar(c, radius + lift * 1.5, mid);
-            out.push(Prim::Label(at, deg_text(*value)));
+            out.push(Prim::Label(at, k.style.map_or_else(|| deg_text(*value), |(s, _)| angle_text(s, *value))));
         }
         G::Arc {
             center,
@@ -607,7 +763,11 @@ fn prims_as(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, k: &Look) -> Ve
 
 fn len_fn(ed: &Editor) -> impl Fn(f64) -> String {
     let u = ed.tool.units;
-    move |m| crate::units::display_length(m, u)
+    move |m| match u {
+        // to the eighth of an inch, as the sheet prints it
+        crate::units::Units::Imperial => ddc_model::feet_inches(m),
+        crate::units::Units::Metric => crate::units::display_length(m, u),
+    }
 }
 
 fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
@@ -628,8 +788,11 @@ pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64, scale: Option<f64>) -> Opt
     let px = r / 8.0;
     let mm = || scale.map_or_else(|| mm_on(ed, level), |n| n / 1000.0);
     let mut best: Option<(f64, i64, Part)> = None;
-    for d in ds.iter() {
-        for pr in prims_of(ed, d, &d.geom, &len, scale) {
+    let at = spots(ed, level, scale);
+    for (i, d) in ds.iter().enumerate() {
+        let spot = at.get(i).copied().unwrap_or_default();
+        let turn = unit(spot.rot.unwrap_or(0.0));
+        for pr in moved_label(prims_of(ed, d, &d.geom, &len, scale), spot.by) {
             let (dist, part) = match pr {
                 Prim::Seg(a, b, _, part) => (seg_dist(p, a, b), part),
                 Prim::Fill(_) => continue,
@@ -639,6 +802,7 @@ pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64, scale: Option<f64>) -> Opt
                     let hw = s.chars().count() as f64 * (3.5 * px).max(half * 0.6);
                     let hh = (7.0 * px).max(half);
                     let q = p - c;
+                    let q = v2(q.dot(turn), q.dot(v2(-turn.y, turn.x)));
                     if q.x.abs() > hw || q.y.abs() > hh {
                         continue;
                     }
@@ -712,6 +876,8 @@ pub struct DimSel {
     pub end: Option<usize>,
     /// The drag moves the value text of a linear dimension along and off its line.
     pub text: bool,
+    /// How far the figure pressed on stood from its natural place.
+    pub off: V2,
     /// The level whose dimensions these are; None: the level of the editor (a sheet viewport
     /// sets the level of its plan).
     pub level: Option<i64>,
@@ -757,6 +923,12 @@ pub fn label_of(g: &ddc_model::DimGeom) -> Option<V2> {
     })
 }
 
+/// Where the value of the selected dimension stands in the drawing.
+pub fn label_at(ed: &Editor, s: &DimSel) -> Option<V2> {
+    let a = s.current(ed)?;
+    label_of(&a.geom).map(|c| c + spot_of(ed, s.lv(ed), a.id, s.scale).by)
+}
+
 /// The shift of the value text after a drag from `from` to `to`: (along the line, off it).
 fn text_to(l: &ddc_geom::dim::Linear, from: V2, to: V2) -> V2 {
     let d = to - from;
@@ -772,7 +944,7 @@ pub fn shown(a: &ddc_model::Annot, s: &DimSel) -> ddc_model::DimGeom {
     match &a.geom {
         ddc_model::DimGeom::Linear(l) if s.text => {
             let mut m = *l;
-            m.text = text_to(l, from, to);
+            m.text = text_to(l, from - s.off, to);
             ddc_model::DimGeom::Linear(m)
         }
         g => dragged(a, from, to).map_or_else(|| g.clone(), |x| x.0),
@@ -780,7 +952,7 @@ pub fn shown(a: &ddc_model::Annot, s: &DimSel) -> ddc_model::DimGeom {
 }
 
 fn op_err(e: ddc_model::Error) -> String {
-    crate::tr("dims.err", &[("e", &e.to_string())])
+    crate::tr("dims.err", &[("e", &e.in_words())])
 }
 
 impl DimSel {
@@ -874,6 +1046,7 @@ impl DimSel {
                 self.pick(id);
                 self.text = part == Part::Label
                     && find_in(ed, self.lv(ed), id).is_some_and(|a| matches!(a.geom, ddc_model::DimGeom::Linear(_)));
+                self.off = spot_of(ed, self.lv(ed), id, self.scale).by;
                 self.drag = Some((id, p, p));
                 ed.selection.clear();
                 true
@@ -908,7 +1081,7 @@ impl DimSel {
             if d.len() < 1e-9 {
                 return Ok(false);
             }
-            let shift = text_to(l, from, to);
+            let shift = text_to(l, from - self.off, to);
             let f = OpFn(Arc::new(move |m| m.set_dim_text(id, Some((shift.x, shift.y)))));
             return ed.run_op(f).map(|_| true).map_err(op_err);
         }
@@ -1054,6 +1227,8 @@ fn text_m(ed: &Editor, a: &ddc_model::Annot) -> Option<f64> {
 }
 
 /// `text_m`: height of the value in the model; None: the size of screen captions.
+/// `rot`: turn of the values, degrees; None: level with the screen.
+#[allow(clippy::too_many_arguments)]
 fn paint(
     p: &egui::Painter,
     pr: &[Prim],
@@ -1061,6 +1236,7 @@ fn paint(
     col: Color32,
     extra: f32,
     text_m: Option<f64>,
+    rot: Option<f64>,
     t: &Tokens,
 ) {
     for x in pr {
@@ -1079,9 +1255,27 @@ fn paint(
                 egui::FontId::proportional(size),
                 col,
             );
-            let r = egui::Rect::from_center_size(to_s(*c), g.size());
-            p.rect_filled(r.expand(1.0), ddc_ui::theme::radius::SM, t.paper);
-            p.galley(r.min, g, col);
+            let turn = rot.map_or(0.0, |deg| {
+                let a = (to_s(polar(v2(0.0, 0.0), 1.0, deg)) - to_s(v2(0.0, 0.0))).angle();
+                // read from below or from the right, also in a turned view
+                let quarter = std::f32::consts::FRAC_PI_2;
+                match a {
+                    a if a >= quarter - 1e-4 => a - 2.0 * quarter,
+                    a if a < -quarter - 1e-4 => a + 2.0 * quarter,
+                    a => a,
+                }
+            });
+            if turn.abs() < 1e-4 {
+                let r = egui::Rect::from_center_size(to_s(*c), g.size());
+                p.rect_filled(r.expand(1.0), ddc_ui::theme::radius::SM, t.paper);
+                p.galley(r.min, g, col);
+                continue;
+            }
+            let (half, by) = (g.size() / 2.0, egui::emath::Rot2::from_angle(turn));
+            let at = |x: f32, y: f32| to_s(*c) + by * egui::vec2(x, y);
+            let (w, h) = (half.x + 1.0, half.y + 1.0);
+            p.add(egui::Shape::convex_polygon(vec![at(-w, -h), at(w, -h), at(w, h), at(-w, h)], t.paper, Stroke::NONE));
+            p.add(egui::epaint::TextShape::new(at(-half.x, -half.y), g, col).with_angle(turn));
         }
     }
 }
@@ -1098,10 +1292,13 @@ pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) 
         return 0;
     };
     let len = len_fn(ed);
-    for d in ds.iter() {
+    let at = spots(ed, level, None);
+    for (i, d) in ds.iter().enumerate() {
+        let spot = at.get(i).copied().unwrap_or_default();
         let own = d.style.as_deref().and_then(|s| s.color).map(|c| Color32::from_rgb(c[0], c[1], c[2]));
         let col = if d.orphan { t.ov().warning } else { own.unwrap_or(t.text) };
-        paint(p, &prims_of(ed, d, &d.geom, &len, None), to_s, col, 0.0, text_m(ed, d), t);
+        let pr = moved_label(prims_of(ed, d, &d.geom, &len, None), spot.by);
+        paint(p, &pr, to_s, col, 0.0, text_m(ed, d), spot.rot, t);
     }
     ds.len()
 }
@@ -1127,9 +1324,15 @@ pub fn draw_selected(
     let geom = shown(&a, sel);
     let len = len_fn(ed);
     for o in sel.more.iter().filter_map(|i| find(ed, *i)) {
-        paint(p, &prims_of(ed, &o, &o.geom, &len, None), to_s, ov.selection, 0.75, text_m(ed, &o), t);
+        let spot = spot_of(ed, ed.level, o.id, None);
+        let pr = moved_label(prims_of(ed, &o, &o.geom, &len, None), spot.by);
+        paint(p, &pr, to_s, ov.selection, 0.75, text_m(ed, &o), spot.rot, t);
     }
-    paint(p, &prims_of(ed, &a, &geom, &len, None), to_s, ov.selection, 0.75, text_m(ed, &a), t);
+    let spot = spot_of(ed, ed.level, a.id, None);
+    // a dragged figure already carries its move
+    let by = if sel.drag.is_some() && sel.text { v2(0.0, 0.0) } else { spot.by };
+    let pr = moved_label(prims_of(ed, &a, &geom, &len, None), by);
+    paint(p, &pr, to_s, ov.selection, 0.75, text_m(ed, &a), spot.rot, t);
     let hot = sel.drag.is_some() && sel.end.is_none() && !sel.text;
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {
@@ -1296,6 +1499,56 @@ mod tests {
         ds[0].id
     }
 
+    /// Three pieces of 100 mm in one line at 1:100: every figure has a place of its own, and it is
+    /// picked and dragged from there.
+    #[test]
+    fn figures_of_short_pieces_stand_apart_and_are_picked_where_they_stand() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        for k in 0..3 {
+            let x = f64::from(k) * 0.1;
+            let mut s = spec(lv, DimKind::Linear, vec![DimRef::Point((x, 0.0)), DimRef::Point((x + 0.1, 0.0))], 1.0);
+            s.dir = (1.0, 0.0);
+            s.side = -1.0;
+            add(&mut ed, s);
+        }
+        let (ds, at) = (ed.dims_on(lv).unwrap(), spots(&ed, lv, Some(100.0)));
+        let len = len_fn(&ed);
+        let boxes: Vec<(i64, V2, f64)> = ds
+            .iter()
+            .zip(at.iter())
+            .map(|(d, s)| {
+                let pr = moved_label(prims_of(&ed, d, &d.geom, &len, Some(100.0)), s.by);
+                let label = pr.into_iter().find_map(|x| if let Prim::Label(c, t) = x { Some((c, t)) } else { None });
+                let (c, t) = label.unwrap();
+                (d.id, c, ddc_io::sheets::text_width(&t, 2.5) * 0.1)
+            })
+            .collect();
+        for (i, a) in boxes.iter().enumerate() {
+            for b in &boxes[i + 1..] {
+                let apart = (a.1.x - b.1.x).abs() >= (a.2 + b.2) / 2.0 - 1e-9 || (a.1.y - b.1.y).abs() >= 0.2 - 1e-9;
+                assert!(apart, "{a:?} covers {b:?}");
+            }
+        }
+        let (id, c, _) = boxes[1];
+        assert_ne!(at[1].by, v2(0.0, 0.0));
+        assert_eq!(hit_in(&ed, lv, c, 0.01, Some(100.0)), Some((id, Part::Label)));
+        let mut s = DimSel { scale: Some(100.0), ..DimSel::default() };
+        assert!(s.press(&mut ed, c, 0.01, false));
+        assert!(s.text);
+        let steps = ed.undo_len();
+        assert_eq!(s.release(&mut ed), Ok(false), "a click moves nothing");
+        assert_eq!(ed.undo_len(), steps);
+        assert!(s.press(&mut ed, c, 0.01, false));
+        let to = c + v2(1.0, -1.0);
+        s.moved(to);
+        let g = shown(&s.current(&ed).unwrap(), &s);
+        let label = prims(&g, &len).into_iter().find_map(|x| if let Prim::Label(c, _) = x { Some(c) } else { None });
+        let from = prims(&ds[1].geom, &len).into_iter().find_map(|x| if let Prim::Label(c, _) = x { Some(c) } else { None });
+        let went = label.unwrap() - from.unwrap();
+        assert!((went - (at[1].by + v2(1.0, -1.0))).len() < 1e-9, "the figure stays under the pointer");
+    }
+
     /// A radius is taken on the arc itself; on a straight wall the tool asks for an arc wall.
     #[test]
     fn a_radial_dimension_takes_an_arc_wall_where_it_is_drawn() {
@@ -1318,6 +1571,93 @@ mod tests {
         assert!(matches!(t.click(&mut ed, top, 0.15), DimOut::Done(1)), "the arc is picked at its middle");
         let mut t = DimTool::new(DimMode::Radial);
         assert!(matches!(t.click(&mut ed, mid, 0.15), DimOut::Done(1)), "the chord centre picks the arc wall too");
+    }
+
+    /// The number on screen is the number on the sheet.
+    #[test]
+    fn elevations_and_angles_read_as_printed() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wall = ed.walls[0].id;
+        let top = ed.walls[0].height;
+        let refs = vec![DimRef::WallLevel { wall, top: true }, DimRef::Point((1.0, 1.0))];
+        let s = spec(ed.level, DimKind::Spot, refs, 0.0);
+        add(&mut ed, s);
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        let len = len_fn(&ed);
+        let label = prims_of(&ed, &d, &d.geom, &len, None)
+            .into_iter()
+            .find_map(|x| match x {
+                Prim::Label(_, s) => Some(s),
+                _ => None,
+            })
+            .expect("a label");
+        assert_eq!(label.replace(',', "."), format!("+{:.3}", d.geom.value()), "wall top {top}");
+        assert_eq!(deg_text(53.130102354).replace(',', "."), "53.13\u{b0}");
+        assert_eq!(deg_text(90.0), "90\u{b0}");
+    }
+
+    /// The finer fraction of the settings is for fields: a dimension reads as it is printed.
+    #[test]
+    fn a_dimension_in_feet_has_the_fraction_of_the_sheet() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.tool.units = crate::units::Units::Imperial;
+        let m = 0.0254 * (30.0 + 1.0 / 64.0 + 0.25);
+        let shown = len_fn(&ed)(m);
+        assert_eq!(shown, "2'-6 1/4\"");
+        assert_eq!(shown, ddc_io::sheets::format_length(m, ddc_io::sheets::LengthUnits::Imperial));
+        assert_ne!(shown, crate::units::format_length_den(m, crate::units::Units::Imperial, 64));
+    }
+
+    /// A wall at a slant reads its own length, not its shadow on an axis.
+    #[test]
+    fn a_slanted_wall_is_measured_along_itself() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (3.0, 4.0))]);
+        let mut t = DimTool::new(DimMode::Linear);
+        for p in [v2(0.0, 0.0), v2(3.0, 4.0)] {
+            assert!(matches!(t.click(&mut ed, p, 0.15), DimOut::Nothing));
+        }
+        assert!(matches!(t.click(&mut ed, v2(0.0, 4.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 5.0).abs() < 1e-6, "{}", d.geom.value());
+    }
+
+    /// A grid crossing a slanted wall is measured along the wall too.
+    #[test]
+    fn a_grid_crossing_a_slanted_wall_is_measured_along_it() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (3.0, 4.0))]);
+        grid(&mut ed, "1", (4.2, 0.6), (-0.6, 4.2));
+        ed.reload().unwrap();
+        let mut t = DimTool::new(DimMode::Linear);
+        t.attach = Attach::Axis;
+        for p in [v2(0.0, 0.0), v2(3.0, 1.5)] {
+            assert!(matches!(t.click(&mut ed, p, 0.15), DimOut::Nothing));
+        }
+        assert!(matches!(t.click(&mut ed, v2(0.0, 6.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 3.0).abs() < 1e-6, "{}", d.geom.value());
+    }
+
+    /// Crossings of one slanted grid line are measured along the grid.
+    #[test]
+    fn crossings_of_a_slanted_grid_read_the_distance_along_it() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((-0.4, 2.8), (2.8, 0.4)), ((2.6, 6.8), (5.8, 4.4))]);
+        grid(&mut ed, "1", (0.0, 0.0), (6.0, 8.0));
+        ed.reload().unwrap();
+        let grid = ed.model.grids().unwrap()[0].id;
+        let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+        let mut t = DimTool::new(DimMode::Linear);
+        for wall in ids {
+            let r = DimRef::GridAt { grid, wall };
+            let p = ed.model.dim_ref_point(&r).unwrap().unwrap();
+            t.add_ref(&ed.model, r, v2(p.0, p.1));
+        }
+        assert!(matches!(t.click(&mut ed, v2(6.0, 0.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 5.0).abs() < 1e-6, "{}", d.geom.value());
     }
 
     #[test]

@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Attendi la fine della risposta o fermala.",
  "ai.err.needs_confirm": "Questa modifica richiede la tua conferma",
  "ai.err.needs_confirm.hint": "Apri la scheda del piano e applicala tu.",
+ "ai.err.cut": "La risposta si è interrotta a metà",
+ "ai.err.cut.hint": "Nulla è stato applicato al modello. I passaggi già completati attendono nella scheda del piano: controllali o chiedi di nuovo.",
  "ai.err.context": "La richiesta è troppo lunga per il modello IA",
  "ai.err.context.hint": "Riduci la selezione o avvia una nuova conversazione.",
  "ai.err.disk": "Spazio su disco esaurito",

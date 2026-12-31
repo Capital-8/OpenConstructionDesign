@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ada di folder unduhan Anda. Simpan baik-baik: berkas ini adalah proyek Anda.",
+ "web_files.saved": "{name} telah diserahkan ke peramban untuk diunduh. Simpan berkasnya: itulah proyek Anda.",
  "web_files.opened": "Dibuka: {name}",
  "web_files.read_failed": "{name} tidak dapat dibaca: {why}",
  "web_files.too_big": "{name} berukuran {size} MB, peramban menerima paling banyak {max} MB. Buka di program desktop.",

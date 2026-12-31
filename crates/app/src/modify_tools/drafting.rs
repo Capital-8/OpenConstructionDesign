@@ -311,7 +311,7 @@ impl Lane {
                 }
             }
         }
-        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             let pressed = |k: egui::Key| ui.input(|i| i.key_pressed(k));
             if pressed(egui::Key::Escape) {
                 let had = !self.free.pts.is_empty();

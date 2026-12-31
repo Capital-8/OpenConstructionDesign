@@ -452,7 +452,7 @@ pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         _ => return Err(bad("run", "needs mep:ID")),
     };
     let s = c.ed.model.mep_run(run).map_err(|_| {
-        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; query_elements category mep lists them"))
+        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; {} lists them", super::advice::rows_call("mep")))
     })?;
     let kind = match a["kind"].as_str() {
         Some("transition") => Kind::Transition,

@@ -13,6 +13,8 @@
  "clip.cut_done": "切り取りました",
  "clip.pasted": "貼り付けました: {n}、スキップ: {skipped}",
  "clip.materials_differ": "{n} 件の材質は、ここで同じ名前のものと異なります。既存のものを維持しました",
+ "clip.phases_missing": "このプロジェクトにないフェーズ: {list}。要素は現在のフェーズに貼り付けられ、解体の指定はありません",
+ "clip.demolition_dropped": "元の要素には解体の指定があり、指定なしで貼り付けました: {list}",
  "clip.clip_empty": "クリップボードは空です: 先に要素をコピーしてください",
  "clip.paste_hint": "挿入位置をクリックします。Enter でカーソル位置に貼り付け、Esc でキャンセルします",
  "clip.levels_prompt": "どの階に貼り付けますか",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "グループを解除しました。要素は残ります",
  "clip.edit_hint": "インスタンスの要素を編集して完了します。すべてのインスタンスが更新されます",
  "clip.not_editing": "編集中のグループはありません",
+ "clip.already_editing": "グループはすでに編集中です: 先に完了するか取り消してください",
  "clip.member_added": "編集完了時にグループに加わります",
  "clip.member_removed": "編集完了時にグループから外れます",
  "clip.group_updated": "すべてのインスタンスでグループを更新しました",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "グループ定義を削除しました",
  "clip.group_cancelled": "グループ編集を取り消しました",
  "clip.group_delete_prompt": "どの定義を削除しますか? インスタンスを持つグループは削除されません",
- "src.stat.pinned": "固定されてスキップされたもの"
+ "src.stat.pinned": "固定されてスキップされたもの",
+ "clip.lone_member": "この要素はグループに属しています。グループを編集するか、先にグループ全体を選択してください"
 }

@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille",
  "sheets.redline.few": "Cette annotation demande plus de points",
  "sheets.redline.hint": "Annotation : cliquez des points sur la feuille, Entrée ou un double-clic la place, Échap annule",
- "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes"
+ "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes",
+ "sheets.paper.warn_overlap": "« {title} » : les vues se dessinent l'une sur l'autre"
 }

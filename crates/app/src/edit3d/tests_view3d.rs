@@ -11,6 +11,12 @@ use egui::{Event, Key, PointerButton, Pos2};
 
 #[path = "edit_mouse_tests.rs"]
 mod edit_mouse;
+#[path = "run_mouse_tests.rs"]
+mod run_mouse;
+#[path = "tools_mouse_tests.rs"]
+mod tools_mouse;
+#[path = "modify_way_tests.rs"]
+mod modify_way;
 
 struct Rig {
     a: EditorApp,
@@ -377,6 +383,56 @@ fn a_saved_view_keeps_its_hidden_column() {
     assert_eq!(r.draws(c, w), (true, true));
     saved::apply(&mut r.a, Action::Restore(id));
     assert_eq!(r.draws(c, w), (false, true));
+}
+
+#[test]
+fn an_opened_saved_view_is_not_left_isolated() {
+    use crate::view3d::{saved, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    saved::apply(&mut r.a, Action::Save("v".into()));
+    let id = r.a.view.nav.current.expect("saved");
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("mod.isolate"));
+    assert_eq!(r.draws(c, w), (true, false));
+    saved::apply(&mut r.a, Action::Restore(id));
+    assert_eq!(r.draws(c, w), (true, true));
+}
+
+#[test]
+fn reveal_shows_what_the_open_saved_view_hides() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    r.a.view.nav.set_view_hidden([column_sel(c)].into());
+    assert_eq!(r.draws(c, w), (false, true));
+    assert!(r.a.run("mod.reveal"));
+    assert_eq!(r.draws(c, w), (true, true));
+}
+
+#[test]
+fn a_wall_that_takes_the_number_of_a_hidden_one_is_drawn() {
+    for saved in [false, true] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        let c = r.column((2.0, 2.0));
+        r.a.ed.commit_walls(vec![(v2(0.0, 5.0), v2(4.0, 5.0))]);
+        let w = *r.walls().iter().max().unwrap();
+        if saved {
+            r.a.view.nav.set_view_hidden([Sel::Wall(w)].into());
+        } else {
+            r.a.ed.selection = vec![Sel::Wall(w)];
+            assert!(r.a.run("mod.hide"));
+        }
+        crate::isolate::forget_gone(&mut r.a);
+        assert_eq!(r.draws(c, w), (true, false), "hidden while it is there");
+        r.a.ed.undo();
+        crate::isolate::forget_gone(&mut r.a);
+        r.a.ed.commit_walls(vec![(v2(0.0, 6.0), v2(4.0, 6.0))]);
+        assert!(r.walls().contains(&w), "the number is taken again");
+        assert_eq!(r.draws(c, w), (true, true), "saved {saved}");
+        assert!(!r.a.plan.b.vis.temp_on(), "nothing is hidden any more");
+    }
 }
 
 #[test]
@@ -793,4 +849,72 @@ fn a_broken_gap_rule_is_named_without_properties() {
         // the window ticks this each frame with its tasks
         crate::gap_ui::tick(&mut r.a.ed);
     }
+}
+
+impl Rig {
+    /// Bodies of the storeys that are not active: whether wall y=0 and the column at (2, 2) are
+    /// drawn, and how many bodies there are.
+    fn away(&mut self) -> (bool, bool, usize) {
+        self.settle();
+        let other = self.a.scene.meshes.iter().filter(|m| m.element == crate::editor::levels::OTHER_LEVEL);
+        let boxes: Vec<Aabb> = other.map(|m| ddc_render::scene::mesh_box(m)).collect();
+        let wall = |b: &Aabb| b.max.y < 0.5 && b.max.x - b.min.x > 3.0;
+        let column = |b: &Aabb| b.min.x > 1.5 && b.max.x < 2.5 && b.min.y > 1.5 && b.max.y < 2.5;
+        (boxes.iter().any(wall), boxes.iter().any(column), boxes.len())
+    }
+}
+
+/// What was hidden or isolated on one level is so after another level becomes active.
+#[test]
+fn hidden_and_isolated_things_stay_so_on_another_level() {
+    let mut r = Rig::new(&BOX);
+    let (low, w) = (r.a.ed.level, r.walls()[0]);
+    let c = r.column((2.0, 2.0));
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    let (wall, column, all) = r.away();
+    assert!(wall && column && all >= 5, "{all} bodies");
+    let on_low = |r: &mut Rig, cmd: &str| {
+        r.a.ed.set_level(low);
+        r.settle();
+        r.a.ed.selection = vec![Sel::Wall(w), column_sel(c)];
+        assert!(r.a.run(cmd));
+        r.a.ed.set_level(up);
+    };
+    on_low(&mut r, "mod.hide");
+    let (wall, column, left) = r.away();
+    assert!(!wall && !column && left >= 3 && left < all, "{left} of {all}");
+    // every storey is built anew, the scene keeps its equal bodies of before
+    r.a.ed.model.add_level("Roof", 6.0).unwrap();
+    r.a.ed.reload().unwrap();
+    assert_eq!(r.away(), (false, false, left), "after a rebuild of all storeys");
+    assert!(r.a.run("mod.reveal"));
+    assert_eq!(r.away(), (true, true, all));
+    on_low(&mut r, "mod.isolate");
+    let (wall, column, left) = r.away();
+    assert!(wall && column && left < all - 2, "{left} of {all}");
+    r.a.ed.model.add_level("Attic", 9.0).unwrap();
+    r.a.ed.reload().unwrap();
+    assert_eq!(r.away(), (true, true, left), "after a rebuild of all storeys");
+    assert!(r.a.run("mod.reveal"));
+    // the set of a saved view
+    r.a.view.nav.set_view_hidden([Sel::Wall(w)].into());
+    let (wall, column, _) = r.away();
+    assert!(!wall && column);
+}
+
+#[test]
+fn hiding_the_category_of_a_column_takes_the_columns_of_every_level() {
+    let mut r = Rig::new(&BOX);
+    r.column((2.0, 2.0));
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.set_level(up);
+    let c = r.column((3.0, 2.0));
+    assert!(r.away().1, "the column below shows");
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("view.hide_cat_3d"));
+    let (wall, column, _) = r.away();
+    assert!(wall && !column);
 }

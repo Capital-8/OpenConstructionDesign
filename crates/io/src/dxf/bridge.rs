@@ -104,6 +104,8 @@ struct Ctx<'a> {
     copies: usize,
     /// Box endless lines of the current list are cut to.
     ray_box: Option<super::lower::Box2>,
+    /// Layers the file has frozen.
+    frozen: HashSet<String>,
 }
 
 type P3 = [f64; 3];
@@ -137,16 +139,29 @@ impl Ctx<'_> {
         *self.rep.dropped_types.entry(rec.trim().to_string()).or_default() += 1;
     }
 
+    /// Names an object the drawing itself does not show; it is not an unknown one.
+    fn leave_out(&mut self, why: &str) {
+        *self.rep.dropped.entry(dropped_kind(why).to_string()).or_default() += 1;
+        *self.rep.dropped_types.entry(why.to_string()).or_default() += 1;
+    }
+
     /// Imports a list, joining the records that make one object and lowering those that have
     /// plan geometry but no typed form.
-    /// Without `paper` the objects of paper layouts are only counted.
+    /// Without `paper` the objects of paper layouts are only counted, as are always the objects
+    /// the drawing hides.
     fn entities(&mut self, list: &[Entity], block: Option<i64>, paper: bool) -> Result<(), Error> {
         let mut k = 0;
         while k < list.len() {
             let start = k;
             k += 1;
-            if !paper && super::lower::in_paper(&list[start]) {
-                self.rep.paper += usize::from(!is_part(&list[start]));
+            let on_paper = !paper && super::lower::in_paper(&list[start]);
+            let unseen = super::lower::unseen(&list[start], &self.frozen, block.is_some());
+            if on_paper || unseen.is_some() {
+                match unseen.filter(|_| !on_paper) {
+                    _ if is_part(&list[start]) => {}
+                    Some(why) => self.leave_out(why),
+                    None => self.rep.paper += 1,
+                }
                 if matches!(&list[start], Entity::Unknown(r) if r[0].value.trim() == "POLYLINE") {
                     k += super::lower::vertex_run(&list[k..]);
                 }
@@ -257,6 +272,23 @@ impl Ctx<'_> {
         self.grow(block, reach(e));
         let db = self.db;
         let lim = self.lim;
+        let tilted = |c: &Common| super::expand::flip_of(c).is_none();
+        match e {
+            Entity::Circle(Circle { common, .. })
+            | Entity::Arc(Arc { common, .. })
+            | Entity::LwPolyline(LwPolyline { common, .. })
+            | Entity::Text(Text { common, .. })
+                if tilted(common) =>
+            {
+                self.drop_kind("OBJECT (tilted)");
+                return Ok(());
+            }
+            Entity::Insert(i) if tilted(&i.common) => {
+                self.drop_kind("INSERT (tilted)");
+                return Ok(());
+            }
+            _ => {}
+        }
         let world = super::expand::unflip(e);
         match world.as_ref().unwrap_or(e) {
             Entity::Line(l) => {
@@ -655,6 +687,7 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
             extent: HashMap::new(),
             copies,
             ray_box: None,
+            frozen: super::lower::frozen_layers(doc),
         };
         let has_ray = |l: &[Entity]| l.iter().any(|e| matches!(e, Entity::Unknown(r) if super::lower::ray(r).is_some()));
         let ray_box = |l: &[Entity], paper: bool| {
@@ -1824,6 +1857,83 @@ mod tests {
     }
 
     #[test]
+    fn what_the_drawing_hides_stays_out_and_is_counted() {
+        let hide = |mut e: Entity| {
+            match &mut e {
+                Entity::Line(x) => x.common.extra.push(Pair::new(60, "1")),
+                Entity::Circle(x) => x.common.extra.push(Pair::new(60, "1")),
+                _ => unreachable!(),
+            }
+            e
+        };
+        let frozen_line = || {
+            let mut l = line_ent();
+            if let Entity::Line(x) = &mut l {
+                x.common.layer = "Furniture".into();
+            }
+            l
+        };
+        let raw = |v: &[(i32, &str)]| Entity::Unknown(v.iter().map(|(c, t)| Pair::new(*c, *t)).collect());
+        let insert = |layer: &str| {
+            Entity::Insert(Insert {
+                common: Common::on_layer(layer),
+                block: "B".into(),
+                scale: [1.0; 3],
+                ..Default::default()
+            })
+        };
+        let mut b = Block::new("B");
+        b.entities = vec![line_ent(), hide(line_ent()), frozen_line(), circle(2.0)];
+        let mut frozen = layer("FURNITURE", 3, 25);
+        frozen.flags = 1;
+        let mut d = DxfDocument::default();
+        d.layers = vec![layer("0", 7, 25), frozen];
+        d.blocks = vec![b];
+        d.entities = vec![
+            line_ent(),
+            hide(circle(1.0)),
+            frozen_line(),
+            raw(&[(0, "POLYLINE"), (8, "0"), (60, "1")]),
+            raw(&[(0, "VERTEX"), (8, "0"), (10, "0"), (20, "0")]),
+            raw(&[(0, "VERTEX"), (8, "0"), (10, "1"), (20, "0")]),
+            raw(&[(0, "SEQEND"), (8, "0")]),
+            insert("0"),
+            insert("Furniture"),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        // one line in the plan and one in the block, the circle of the block, one insert
+        let got = ["d_line", "d_arc", "d_polyline", "d_insert"].map(|t| count(&m, t));
+        assert_eq!(got, [2, 1, 0, 1]);
+        assert_eq!(rep.dropped_types.get("OBJECT (hidden)"), Some(&3), "{rep:?}");
+        assert_eq!(rep.dropped_types.get("OBJECT (frozen layer)"), Some(&3), "{rep:?}");
+        assert_eq!(rep.skipped_unknown, 0);
+    }
+
+    #[test]
+    fn layer_0_of_a_block_follows_its_insert_when_layer_0_is_frozen() {
+        let mut b = Block::new("B");
+        b.entities = vec![line_ent()];
+        let mut zero = layer("0", 7, 25);
+        zero.flags = 1;
+        let mut d = DxfDocument::default();
+        d.layers = vec![zero, layer("WALLS", 3, 25)];
+        d.blocks = vec![b];
+        d.entities = vec![
+            line_ent(),
+            Entity::Insert(Insert {
+                common: Common::on_layer("WALLS"),
+                block: "B".into(),
+                scale: [1.0; 3],
+                ..Default::default()
+            }),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        import_into(&mut m, &d).unwrap();
+        assert_eq!((count(&m, "d_line"), count(&m, "d_insert")), (1, 1), "only the line of the block");
+    }
+
+    #[test]
     fn import_into_skips_zero_radius_circle() {
         let mut d = DxfDocument::default();
         d.entities = vec![circle(0.0), circle(f64::NAN), circle(2.0)];
@@ -1841,6 +1951,25 @@ mod tests {
         assert_eq!(count(&m, "d_line"), 2);
         assert_eq!(count(&m, "d_arc"), 1);
         assert_eq!(rep.arcs, 1);
+    }
+
+    #[test]
+    fn import_names_objects_on_a_tilted_plane() {
+        let mut c = Common::on_layer("0");
+        c.extra = vec![Pair::new(210, "1"), Pair::new(220, "0"), Pair::new(230, "0")];
+        let mut d = DxfDocument::default();
+        d.blocks.push(Block::new("B"));
+        d.entities = vec![
+            line_ent(),
+            Entity::Circle(Circle { common: c.clone(), center: [0.0; 3], radius: 1.0 }),
+            Entity::Text(Text { common: c.clone(), pos: [0.0; 3], height: 0.2, text: "T".into(), rotation: 0.0, style: None }),
+            Entity::Insert(Insert { common: c, block: "B".into(), ..Default::default() }),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        assert_eq!((rep.lines, rep.circles, rep.texts, rep.inserts), (1, 0, 0, 0));
+        assert_eq!(rep.dropped_types.get("OBJECT (tilted)"), Some(&2), "{:?}", rep.dropped_types);
+        assert_eq!(rep.dropped_types.get("INSERT (tilted)"), Some(&1));
     }
 
     #[test]

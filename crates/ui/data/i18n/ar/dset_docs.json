@@ -68,6 +68,7 @@
  "dset.openings.sill": "الجلسة {v}",
  "dset.rooms_numbered": "غرف تم ترقيمها: {n}",
  "dset.axes_added": "محاور مضافة: {n}",
+ "dset.kept_by_hand": "أُبقيت كما وضعتها: {n}",
  "dset.axes_will": "لا محاور في النموذج: ستضاف على الجدران الرئيسية",
  "dset.dlg.stage": "المرحلة",
  "dset.dlg.axes": "إضافة محاور إن لم توجد",

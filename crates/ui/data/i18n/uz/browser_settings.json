@@ -21,6 +21,10 @@
  "browser.level.new": "Yangi qavat…",
  "browser.reset_search": "Qidiruvni tozalash",
  "props.title": "Xususiyatlar",
+ "props.find": "Xususiyatni topish",
+ "props.pins.title": "Qadalgan",
+ "props.pins.pin": "Yuqoriga qadash",
+ "props.pins.unpin": "Qadashni bekor qilish",
  "props.instance": "Nusxa",
  "props.type": "Tur",
  "props.wall": "Devor",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "Tizim xususiyatlari",
  "browser.selected": "tanlangan: {what}",
  "browser.search_hint": "Loyihadan qidirish…",
+ "browser.unused": "Ishlatilmagan",
+ "browser.type_unused": "ishlatilmayapti",
+ "browser.n_versions": "{n} ta variant",
+ "browser.n_in_project": "Loyihada {n}",
  "browser.import_types": "Boshqa loyihadan turlarni import qilish",
  "job.no_cancel": "Bu bosqichni to'xtatib bo'lmaydi: tugashini kuting",
  "recover.later": "Keyinroq",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "Ichki",
  "wall_ext.auto": "Avtomatik",
  "wall_ext.auto_is": "Avtomatik ({side})",
- "settings.density.touch": "Sensorli"
+ "settings.density.touch": "Sensorli",
+ "browser.highlight.count": "{name}: elementlar {n}, shu sathda {here}",
+ "browser.highlight.zoom": "Ularga yaqinlashtirish"
 }

@@ -24,6 +24,18 @@ pub struct State {
     pub ox: String,
     pub oy: String,
     pub error: Option<String>,
+    /// The fields as they started, or as last created or cancelled: nothing to ask about.
+    settled: [String; 9],
+}
+
+impl State {
+    fn texts(&self) -> [String; 9] {
+        [
+            &self.x_count, &self.x_step, &self.x_start, &self.y_count, &self.y_step, &self.y_start,
+            &self.angle, &self.ox, &self.oy,
+        ]
+        .map(|t| t.trim().to_string())
+    }
 }
 
 impl Default for State {
@@ -41,6 +53,7 @@ impl Default for State {
             ox: s("0"),
             oy: s("0"),
             error: None,
+            settled: ["4", "6", "1", "3", "6", "A", "0", "0", "0"].map(s),
         }
     }
 }
@@ -56,6 +69,50 @@ pub fn register(app: &mut crate::shell::EditorApp) {
 /// Opens the window; it draws from the next frame on.
 pub fn open() {
     WIN.with(|w| w.borrow_mut().open = true);
+}
+
+/// 1 while the fields hold values that no grid was made from.
+pub(crate) fn draft_count() -> usize {
+    WIN.with(|w| {
+        let w = w.borrow();
+        usize::from(w.texts() != w.settled)
+    })
+}
+
+pub(crate) fn discard_drafts() {
+    WIN.with(|w| {
+        let open = w.borrow().open;
+        *w.borrow_mut() = State { open, ..State::default() };
+    });
+}
+
+/// Creates the typed grid; false when it is refused: the window opens and says why.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    if draft_count() == 0 {
+        return true;
+    }
+    let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let ok = match lines_of(&st, ed.tool.units) {
+        Ok(ls) if ls.is_empty() => true,
+        Ok(ls) => {
+            st.error = create(ed, &ls).err();
+            st.error.is_none()
+        }
+        // the window names the wrong field by itself
+        Err(_) => false,
+    };
+    if ok {
+        (st.open, st.settled) = (false, st.texts());
+    } else {
+        st.open = true;
+    }
+    WIN.with(|w| *w.borrow_mut() = st);
+    ok
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test() {
+    WIN.with(|w| w.borrow_mut().x_count = "9".into());
 }
 
 fn number(s: &str) -> Option<f64> {
@@ -204,6 +261,7 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
     st.open = open && !done;
     if done {
         st.error = None;
+        st.settled = st.texts();
     }
     WIN.with(|w| *w.borrow_mut() = st);
 }
@@ -212,6 +270,50 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
 mod tests {
     use super::*;
     use crate::units::Units;
+
+    #[test]
+    fn typed_grid_values_are_there_when_the_window_opens_again() {
+        use crate::layout_contract::{driven_ctx, pass_on};
+        let mut ed = Editor::new_in_memory().unwrap();
+        open();
+        WIN.with(|w| w.borrow_mut().x_count = "9".into());
+        let (ctx, mut th) = driven_ctx();
+        let id = egui::Id::new(("ddc.dialog", "grid_set"));
+        let mut draw = |c: &egui::Context| window(c, &mut ed, false);
+        for _ in 0..3 {
+            pass_on(&ctx, &mut th, id, (853.0, 480.0), vec![], &mut draw);
+        }
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        pass_on(&ctx, &mut th, id, (853.0, 480.0), vec![esc], &mut draw);
+        assert!(WIN.with(|w| !w.borrow().open), "Esc closes the window");
+        open();
+        pass_on(&ctx, &mut th, id, (853.0, 480.0), vec![], &mut draw);
+        assert_eq!(WIN.with(|w| w.borrow().x_count.clone()), "9");
+        WIN.with(|w| *w.borrow_mut() = State::default());
+    }
+
+    #[test]
+    fn a_typed_grid_is_asked_about_and_created_on_exit() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        discard_drafts();
+        assert_eq!(draft_count(), 0, "the values it starts with are no edit");
+        WIN.with(|w| w.borrow_mut().x_count = "many".into());
+        assert_eq!(draft_count(), 1);
+        assert!(!save_drafts(&mut ed), "no number");
+        assert!(is_open() && draft_count() == 1, "the window shows what is wrong");
+        WIN.with(|w| w.borrow_mut().x_count = "5".into());
+        let before = ed.model.grids().unwrap().len();
+        assert!(save_drafts(&mut ed));
+        assert_eq!(ed.model.grids().unwrap().len(), before + 8);
+        assert_eq!(draft_count(), 0);
+        // the same names again are refused by the model
+        WIN.with(|w| w.borrow_mut().x_step = "7".into());
+        assert!(!save_drafts(&mut ed));
+        assert!(WIN.with(|w| w.borrow().error.is_some()));
+        discard_drafts();
+        assert_eq!(draft_count(), 0);
+        WIN.with(|w| *w.borrow_mut() = State::default());
+    }
 
     #[test]
     fn defaults_make_seven_lines_and_one_undo_step() {

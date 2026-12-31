@@ -163,6 +163,25 @@ fn sel_keys_roundtrip() {
     assert_eq!(sel_from_key("panel.x", 1), None);
 }
 
+/// The model lets a saved view go of deleted elements: it must find the row the view means.
+#[test]
+fn the_model_knows_the_table_of_every_kind_a_view_hides() {
+    use crate::editor::structx::{CORE_BASE, CORE_KINDS, STRUCT_BASE};
+    use crate::scene_ids::{EXT_FREEFORM, EXT_REBAR, EXT_SOLID, EXT_TOPO};
+    let plain = [Sel::Wall(7), Sel::Opening(7), Sel::Curtain(7), Sel::Slab(7), Sel::Room(7), Sel::Mep(7), Sel::Comp(7), Sel::Mass(7)];
+    let codes = [EXT_SOLID, EXT_REBAR, EXT_TOPO, EXT_FREEFORM].into_iter();
+    let codes = codes.chain((0..ddc_model::STRUCT_KINDS.len() as u16).map(|i| STRUCT_BASE + i));
+    let codes = codes.chain((0..CORE_KINDS.len() as u16).map(|i| CORE_BASE + i));
+    for (s, old) in plain.into_iter().map(|s| (s, None)).chain(codes.map(|c| (Sel::Ext(c, 7), Some(format!("ext.{c}"))))) {
+        let want = crate::isolate::row_of(s).unwrap();
+        for kind in old.into_iter().chain(sel_key(s).map(|k| k.0)) {
+            assert_eq!(ddc_model::view3d_hidden_row(&kind, 7), Some((want.0.as_str(), 7)), "{kind}");
+        }
+    }
+    let panel = sel_key(Sel::Panel(7, 2)).unwrap();
+    assert_eq!(ddc_model::view3d_hidden_row(&panel.0, 7), Some(("curtain_wall", 7)));
+}
+
 /// A view holds the kind's name: its place in the kind lists moves when a kind is added.
 #[test]
 fn a_saved_view_names_the_kind_of_a_structural_element() {
@@ -555,6 +574,7 @@ fn the_colour_step_asks_the_model_once_per_wall_type() {
         base: None,
         lean: ddc_geom::wall_lean::Lean::PLAIN,
         offset0: None,
+        top_auto: false,
     };
     ed.walls = (0..N).map(wall).collect();
     let meshes = (0..N)

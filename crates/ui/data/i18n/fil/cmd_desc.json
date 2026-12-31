@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Gumagawa ng bagong family: i-type ang pangalan nito.",
  "cmd.mgr.family_flex.desc": "Binubuksan ang editor ng family sa pahina para sumubok ng mga halaga ng parameter.",
  "cmd.props.verify_ai.desc": "Minamarkahang nasuri mo na ang mga halagang inilagay ng AI sa mga piniling elemento.",
- "cmd.ai.mcp_settings.desc": "Binubuksan ang access ng AI agent: payagang kumonekta ang ibang AI program sa modelong ito at kopyahin ang setup nila.",
+ "cmd.ai.mcp_settings.desc": "Binubuksan ang “Ikonekta ang AI agent”: hayaang kumonekta ang ibang AI program sa modelong ito at kopyahin ang kanilang setup.",
  "cmd.ai.receipt_undo.desc": "Ina-undo sa isang hakbang ang huling inilapat na plano ng AI.",
  "cmd.data.merge_file.desc": "Piliin ang kopya ng proyekto ng kasamahan para isama ang mga pagbabago niya sa iyo.",
  "cmd.data.compare_version.desc": "Pumili ng ibang bersyon ng proyekto para makita ang nadagdag, nabago at natanggal.",

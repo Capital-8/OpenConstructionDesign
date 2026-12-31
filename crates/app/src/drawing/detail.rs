@@ -7,6 +7,7 @@
 //! their holes. Line styles are matched by the pen's weight and dash pattern (created when no
 //! style has them), text styles by height. The drawing itself is only read.
 
+use crate::fault::Said as _;
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
@@ -534,10 +535,10 @@ impl Drawings {
                     ("lines", counts[0].1),
                     ("texts", counts[1].1),
                     ("regions", counts[2].1),
-                    ("e", &e.to_string()),
+                    ("e", &e.in_words()),
                 ],
             ),
-            Err(e) => crate::tr("detail_items.st.failed", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("detail_items.st.failed", &[("e", &e.in_words())]),
         }
     }
 }

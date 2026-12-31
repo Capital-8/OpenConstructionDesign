@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Espere a que termine la respuesta o deténgala.",
  "ai.err.needs_confirm": "Este cambio necesita su confirmación",
  "ai.err.needs_confirm.hint": "Abra la tarjeta del plan y aplíquelo usted.",
+ "ai.err.cut": "La respuesta se cortó a la mitad",
+ "ai.err.cut.hint": "No se aplicó nada al modelo. Los pasos ya terminados esperan en la tarjeta del plan: revísalos allí o vuelve a preguntar.",
  "ai.err.context": "La solicitud es demasiado larga para el modelo de IA",
  "ai.err.context.hint": "Reduzca la selección o inicie una conversación nueva.",
  "ai.err.disk": "No hay espacio en disco",

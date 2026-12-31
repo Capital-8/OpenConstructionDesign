@@ -286,3 +286,19 @@ fn a_full_pass_and_an_edit_give_the_same_place() {
     let scene = s.m.component_scene(ddc_geom::component::Lod::Medium, None).unwrap();
     assert_eq!(scene.instances.iter().find(|i| i.id == c).unwrap().placement.matrix(), at);
 }
+
+#[test]
+fn a_copied_group_of_a_roof_and_its_panel_is_an_instance() {
+    let mut s = shed(":memory:");
+    let t = family(&mut s.m, "Panel", "none", false, None);
+    let c = s.put(t, 5.0, 4.0);
+    let (group, _) = s.m.group_create("Roof", &[("roof", s.roof), ("comp", c)]).unwrap();
+    s.m.copy_elements(&[Target::Roof(s.roof), Target::Component(c)], &[(20.0, 0.0)]).unwrap();
+    let copies = s.m.group_instances(group).unwrap();
+    assert_eq!(copies.len(), 2, "the copy belongs to the group");
+    for i in copies {
+        assert_eq!(s.m.group_members(i.id).unwrap().len(), 2);
+    }
+    s.m.undo().unwrap();
+    assert_eq!(s.m.group_instances(group).unwrap().len(), 1);
+}

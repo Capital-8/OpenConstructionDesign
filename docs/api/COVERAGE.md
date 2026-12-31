@@ -439,6 +439,7 @@ Every interactive command is one row below, with one of these kinds.
 | `site.properties` | dialog |  | opens site properties window |
 | `site.smooth` | api | `edit_terrain:smooth` | smooth toposolid region |
 | `site.subregion` | api | `elem_set:toposolid.regions` | add toposolid subregion (a regions row) |
+| `site.survey_point` | api | `set_georef` | picks and types known points; the georeference they give is set_georef |
 | `site.toposolid` | api | `create_terrain` | create toposolid from points |
 | `site.toposolid_import` | api | `create_terrain` | import terrain file into toposolid |
 | `sketch.link_loop` | api | `edit_boundary_links:link` | link sketch edges to wall loop |

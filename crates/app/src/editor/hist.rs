@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Undo stack for the "History" panel: a step label key by command kind, jumping to a step.
+use crate::fault::Said as _;
 use super::{Cmd, Editor};
 use crate::drawing::history::Step;
 
@@ -232,6 +233,11 @@ impl Editor {
         }
     }
 
+    /// The next Ctrl+Z takes back a cut of the 3D view and nothing else.
+    pub fn top_is_cut(&self) -> bool {
+        self.drag.is_none() && !self.drawing() && matches!(self.undo.last(), Some(Cmd::SectionBox(..)))
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -265,6 +271,33 @@ impl Editor {
     /// Brings back entry `id` only while it is the next redo step.
     pub fn redo_entry(&mut self, id: u64) -> bool {
         self.step_entry(id, false)
+    }
+
+    /// Takes back every step made after `pushes`, all or none; redo brings each one back.
+    /// What the assistant may do is no part of the edit and stays as it is now.
+    pub(crate) fn undo_since(&mut self, pushes: u64) -> bool {
+        use crate::ai::ui::connect::{reach_of, switch_reach};
+        let reach = reach_of(&self.model);
+        let mut taken = 0;
+        while let Some(id) = self.entry_since(pushes) {
+            self.status = None;
+            if !self.undo_entry(id) {
+                let why = self.status.take().unwrap_or_else(|| crate::tr("undo.entry_busy", &[]));
+                for _ in 0..taken {
+                    self.redo();
+                }
+                self.say(crate::status::Severity::Refusal, why);
+                return false;
+            }
+            taken += 1;
+        }
+        if reach_of(&self.model) != reach {
+            if let Err(e) = switch_reach(&self.model, reach) {
+                self.say(crate::status::Severity::Error, e.in_words());
+                return false;
+            }
+        }
+        true
     }
 
     fn step_entry(&mut self, id: u64, undo: bool) -> bool {
@@ -393,7 +426,7 @@ impl Editor {
         let wrote = match self.model.set_display_units(u.key()) {
             Ok(wrote) => wrote,
             Err(e) => {
-                self.say(crate::status::Severity::Error, e.to_string());
+                self.say(crate::status::Severity::Error, e.in_words());
                 return false;
             }
         };

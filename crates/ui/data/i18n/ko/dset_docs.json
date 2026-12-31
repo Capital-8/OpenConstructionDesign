@@ -68,6 +68,7 @@
  "dset.openings.sill": "창대 {v}",
  "dset.rooms_numbered": "번호를 부여한 실: {n}",
  "dset.axes_added": "추가된 축선: {n}",
+ "dset.kept_by_hand": "직접 배치한 대로 유지: {n}",
  "dset.axes_will": "모델에 축선이 없음: 주요 벽에 축선을 추가한다",
  "dset.dlg.stage": "단계",
  "dset.dlg.axes": "축선이 없으면 추가",

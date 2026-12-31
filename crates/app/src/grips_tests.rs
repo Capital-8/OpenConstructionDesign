@@ -204,6 +204,28 @@ fn stair_run_and_railing_path() {
 }
 
 #[test]
+fn stair_grips_stand_on_the_stair() {
+    let mut t = base();
+    let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+    sp.shape = StairShape::L { left: true, first: None };
+    let s = t.m.add_stair(&sp).unwrap();
+    let l = t.m.stair_layout(s).unwrap();
+    let first = l.tread * l.flights[0].treads() as f64;
+    let g = find(&t.m, Kind::Stair, s, Role::Run);
+    assert!((g.pos - v2(first, 0.0)).len() < 1e-9, "run grip at the end of the first flight: {:?}", g.pos);
+    apply(&mut t.m, &g, v2(l.flights[0].treads() as f64 * 0.28, 0.0)).unwrap();
+    assert!((t.m.stair(s).unwrap().tread.unwrap() - 0.28).abs() < 1e-12);
+    sp.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+    t.m.update_stair(s, &sp).unwrap();
+    let roles = grips(&t.m, Kind::Stair, s).unwrap();
+    assert!(roles.iter().all(|g| !matches!(g.role, Role::Run | Role::Width)), "a spiral has no flight to drag");
+    for key in ["geom.width", "geom.tread", "geom.landing"] {
+        let row = crate::geom_props::rows().into_iter().find(|r| r.kind == "stair" && r.key == key).unwrap();
+        assert!((row.get)(&t.m, s).is_err(), "{key} of a spiral changes nothing");
+    }
+}
+
+#[test]
 fn grid_level_extents() {
     let mut t = base();
     let g =
@@ -963,4 +985,56 @@ fn an_arc_wall_has_no_middle_move_grip() {
     assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().any(|g| g.role == Role::Move));
     t.m.set_wall_bulge(w, -0.25).unwrap();
     assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().all(|g| g.role != Role::Move));
+}
+
+/// The branch is drawn where it will go while the main's corner is dragged; nothing is written.
+#[test]
+fn a_dragged_run_shows_the_run_that_follows_and_why_it_may_not_leave_a_device() {
+    use crate::editor::{Editor, Sel};
+    use crate::wall_tool::Event;
+    crate::lang_on_this_thread(false);
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let m = &mut ed.model;
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pipe = |p| RunSpec::pipe(cw, lv, PipeMaterial::Copper, 22, p).unwrap();
+    let a = m.add_mep_run(&pipe(vec![(0.0, 0.0, 2.0), (5.0, 0.0, 2.0)])).unwrap();
+    let b = m.add_mep_run(&pipe(vec![(5.0, 0.0, 2.0), (5.0, 5.0, 2.0)])).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let section = ddc_model::MepSection::new(ddc_model::MepDomain::Duct, ddc_model::MepShape::Round { d: 0.4 });
+    m.add_mep_run(&RunSpec::new(sa, lv, section, vec![(0.0, 20.0, 2.9), (8.0, 20.0, 2.9)])).unwrap();
+    let mut place = CompSpec::at(lv, 0, 3.0, 22.0);
+    place.at.2 = 2.7;
+    let dev = ddc_model::DeviceSpec {
+        family: "Supply Diffuser".into(),
+        ty: "600x600".into(),
+        place,
+        system: Some(sa),
+        flow: None,
+    };
+    let stub = m.mep_place(&dev).unwrap().runs[0];
+    ed.reload().unwrap();
+    let grab = |ed: &mut Editor, id: i64, i: usize| {
+        ed.selection = vec![Sel::Mep(id)];
+        let at = find(&ed.model, Kind::Mep, id, Role::Vertex(i)).pos;
+        ed.handle(Event::Press(at));
+        assert!(ed.grip.active.is_some(), "the press takes the grip");
+        at
+    };
+    grab(&mut ed, a, 1);
+    ed.handle(Event::Move(v2(7.0, 0.0)));
+    let g = ed.grip.active.as_ref().unwrap();
+    assert!(g.error.is_none(), "{:?}", g.error);
+    assert_eq!(g.preview.len(), 2, "{:?}", g.preview);
+    assert!((g.now - v2(7.0, 0.0)).len() < 1e-6, "{:?}", g.now);
+    let l = &g.preview[1];
+    assert!((l[0] - g.now).len() < 1e-6 && (l[l.len() - 1] - v2(5.0, 5.0)).len() < 1e-6, "{l:?}");
+    assert_eq!(ed.model.mep_run(b).unwrap().points[0], (5.0, 0.0, 2.0), "written during the drag");
+    ed.handle(Event::Release(v2(7.0, 0.0)));
+    assert!(near2((ed.model.mep_run(b).unwrap().points[0].0, 0.0), (7.0, 0.0)));
+
+    let at = grab(&mut ed, stub, 0);
+    ed.handle(Event::Move(at + v2(0.0, 1.0)));
+    let g = ed.grip.active.as_ref().unwrap();
+    assert!(g.error.is_some() && !g.preview.is_empty(), "{:?}", g.error);
 }

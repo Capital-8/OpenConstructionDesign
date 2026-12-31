@@ -6,6 +6,7 @@
 //! click is one undo step); AD — dimension chains along the selected walls (no selection — whole level).
 //! A tag shows "?" for an empty number. Plan tag drawing — [`draw_tags`].
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -91,6 +92,23 @@ pub(crate) fn taken_marks(ed: &Editor, h: TagHost) -> std::collections::BTreeSet
     taken
 }
 
+/// "D12 also on 2 doors": `mark` of `host` is used by another element of its group.
+pub(crate) fn dup_warning(ed: &Editor, host: TagHost, mark: &str) -> Option<String> {
+    let n = ed.model.other_marks(host, mark).ok()?;
+    if n == 0 {
+        return None;
+    }
+    let key = match host {
+        TagHost::Room(_) => "tags.dup_room",
+        TagHost::Opening(id) => match ed.openings.iter().find(|o| o.id == id).map(|o| o.kind) {
+            Some(crate::opening_tool::Kind::Window) => "tags.dup_window",
+            _ => "tags.dup_door",
+        },
+        _ => return None,
+    };
+    Some(crate::tr(key, &[("mark", mark.trim()), ("n", &n.to_string())]))
+}
+
 /// Inline edit of a tag head (double click): the number/mark of a door, window or room, plus
 /// the room name. Enter writes it as one operation, Esc drops it.
 #[derive(Clone, Debug, PartialEq)]
@@ -165,19 +183,7 @@ impl TagEdit {
 
     /// "D12 also on 2 doors": the typed mark is already used; it is still written.
     pub fn warning(&self, ed: &Editor) -> Option<String> {
-        let n = ed.model.other_marks(self.host, &self.mark).ok()?;
-        if n == 0 {
-            return None;
-        }
-        let key = match self.host {
-            TagHost::Room(_) => "tags.dup_room",
-            TagHost::Opening(id) => match ed.openings.iter().find(|o| o.id == id).map(|o| o.kind) {
-                Some(crate::opening_tool::Kind::Window) => "tags.dup_window",
-                _ => "tags.dup_door",
-            },
-            _ => return None,
-        };
-        Some(crate::tr(key, &[("mark", self.mark.trim()), ("n", &n.to_string())]))
+        dup_warning(ed, self.host, &self.mark)
     }
 
     pub fn changed(&self) -> bool {
@@ -197,7 +203,7 @@ impl TagEdit {
             Err(e) if e.to_string().contains("element is pinned") => {
                 AnnOut::Error(crate::tr("tags.locked", &[]))
             }
-            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.in_words())])),
         }
     }
 }
@@ -220,8 +226,19 @@ fn screen_fmt() -> TagFmt {
 
 /// Tag labels: the lines of its type, else the built-in ones (first is number/mark, "?" when empty).
 pub fn tag_lines(t: &Tag) -> Vec<String> {
-    if let Some(l) = t.text.rows.as_ref().and_then(|_| t.text.typed_lines(&screen_fmt())) {
-        return l;
+    if t.text.rows.is_some() {
+        let mut text = t.text.clone();
+        // a finish of the catalogue has a name, one typed by hand is its own
+        if let Some(f) = &mut text.finish {
+            let key = format!("dset.finish.{f}");
+            let name = crate::tr(&key, &[]);
+            if name != key {
+                *f = name;
+            }
+        }
+        if let Some(l) = text.typed_lines(&screen_fmt()) {
+            return l;
+        }
     }
     let mark = if t.text.mark.trim().is_empty() {
         "?".to_string()
@@ -369,8 +386,9 @@ pub fn draw_tag_list(
         }
         match tag.cat {
             TagCat::Door => {
-                p.rect_filled(r, r.height() / 2.0, t.paper);
-                p.rect_stroke(r, r.height() / 2.0, st, egui::StrokeKind::Inside);
+                // square as on the sheets
+                p.rect_filled(r, 0.0, t.paper);
+                p.rect_stroke(r, 0.0, st, egui::StrokeKind::Inside);
             }
             TagCat::Window => {
                 let c = r.center();
@@ -543,7 +561,7 @@ impl AnnTool {
                 let f = OpFn(Arc::new(move |m| m.tag_element(lv, h, leader).map(|_| ())));
                 match ed.run_op(f) {
                     Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_ok", &[])),
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.in_words())])),
                 }
             }
             AnnMode::Number => {
@@ -565,12 +583,13 @@ impl AnnTool {
                             next = ddc_model::next_mark(&next);
                         }
                         self.next = next;
-                        AnnOut::Done(crate::tr(
-                            "sketch_edit.num_ok",
-                            &[("s", &s), ("next", &self.next)],
-                        ))
+                        let mut said = crate::tr("sketch_edit.num_ok", &[("s", &s), ("next", &self.next)]);
+                        if let Some(w) = dup_warning(ed, h, &s) {
+                            said = format!("{said} \u{b7} {w}");
+                        }
+                        AnnOut::Done(said)
                     }
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.in_words())])),
                 }
             }
         }
@@ -684,7 +703,7 @@ impl TagAllDlg {
                 let n = n.load(std::sync::atomic::Ordering::Relaxed);
                 AnnOut::Done(crate::tr("sketch_edit.arranged", &[("n", &n.to_string())]))
             }
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 
@@ -692,7 +711,7 @@ impl TagAllDlg {
         let (view, cats, leader) = (self.target(ed), self.chosen(), self.leader);
         let n = match ed.model.untagged_in(view, &cats) {
             Ok(v) => v.len(),
-            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         };
         if n == 0 {
             return AnnOut::Done(crate::tr("sketch_edit.tag_all_done", &[]));
@@ -700,7 +719,7 @@ impl TagAllDlg {
         let f = OpFn(Arc::new(move |m| m.tag_all_in(view, &cats, leader).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_all_ok", &[("n", &n.to_string())])),
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 }
@@ -740,7 +759,7 @@ pub fn dim_auto(ed: &mut Editor) -> AnnOut {
                 &[("after", &after.to_string()), ("before", &before.to_string())],
             ))
         }
-        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.to_string())])),
+        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.in_words())])),
     }
 }
 
@@ -993,6 +1012,29 @@ mod tests {
         let mut lane = lane_edit(&mut ed, TagHost::Opening(d));
         lane.finish_tag_edit(&mut ed, true);
         assert_eq!(ed.undo_len(), n);
+    }
+
+    #[test]
+    fn a_room_number_used_twice_is_said_by_the_field_and_the_numbering_tool() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        room(&mut ed);
+        let mut add = |number: &str, x: f64| {
+            let (level, name) = (ed.level, "R".to_string());
+            let spec = ddc_model::RoomSpec { level, name, number: number.into(), point: (x, 2.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        let (_, b) = (add("7", 2.0), add("8", 4.0));
+        ed.reload().unwrap();
+        let twice = crate::tr("tags.dup_room", &[("mark", "7"), ("n", "1")]);
+        ed.edit_room(b, |s| s.number = "7".into());
+        assert!(ed.status.as_deref().is_some_and(|s| s.contains(&twice)), "{:?}", ed.status);
+        let mut t = AnnTool::new(AnnMode::Number);
+        t.cat = NumCat::Room;
+        t.next = "7".into();
+        match t.click(&mut ed, v2(3.0, 2.0), 0.1) {
+            AnnOut::Done(s) => assert!(s.contains(&twice), "{s}"),
+            _ => panic!("numbered"),
+        }
     }
 
     #[test]

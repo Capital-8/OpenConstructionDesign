@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "फ़ाइल पढ़ी जा रही है",
  "job.stage.check": "प्रोजेक्ट की जाँच",
+ "job.stage.requant": "मात्राएँ दोबारा गिनी जा रही हैं",
  "job.stage.done": "हो गया",
  "job.kind.wall": "दीवारें",
  "job.kind.opening": "दरवाज़े और खिड़कियाँ",

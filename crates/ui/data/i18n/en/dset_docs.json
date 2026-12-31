@@ -68,6 +68,7 @@
  "dset.openings.sill": "Sill {v}",
  "dset.rooms_numbered": "Rooms numbered: {n}",
  "dset.axes_added": "Axes added: {n}",
+ "dset.kept_by_hand": "Kept as you placed them: {n}",
  "dset.axes_will": "The model has no axes: they will be added on its main walls",
  "dset.dlg.stage": "Stage",
  "dset.dlg.axes": "Add axes if there are none",

@@ -313,6 +313,9 @@ pub(crate) struct WallQ<'a> {
     pub free_ends: usize,
 }
 
+/// Position of the first tier row of a stacked wall in `wall_qty`.
+pub(crate) const TIER_POS: i64 = 3000;
+
 pub(crate) type QtyRow = (i64, i64, String, f64, f64);
 
 /// What `adjust_rows` reads once for the walls of one build.
@@ -358,7 +361,7 @@ pub(crate) fn adjust_rows(db: &Connection, read: &mut Dressing, w: &WallQ, rows:
                 .sum();
             rows.push((
                 w.id,
-                3000 + k as i64,
+                TIER_POS + k as i64,
                 format!("stack:{name}"),
                 t.thickness * w.len,
                 (t.thickness * (w.len * band - cut)).max(0.0),

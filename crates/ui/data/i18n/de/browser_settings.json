@@ -22,6 +22,10 @@
  "browser.level.new": "Neues Geschoss…",
  "browser.reset_search": "Suche leeren",
  "props.title": "Eigenschaften",
+ "props.find": "Eigenschaft suchen",
+ "props.pins.title": "Angeheftet",
+ "props.pins.pin": "Oben anheften",
+ "props.pins.unpin": "Lösen",
  "props.instance": "Exemplar",
  "props.type": "Typ",
  "props.wall": "Wand",
@@ -181,6 +185,10 @@
  "browser.menu.system_props": "Systemeigenschaften",
  "browser.selected": "gewählt: {what}",
  "browser.search_hint": "Projekt durchsuchen…",
+ "browser.unused": "Nicht verwendet",
+ "browser.type_unused": "nicht verwendet",
+ "browser.n_versions": "{n} Varianten",
+ "browser.n_in_project": "{n} im Projekt",
  "browser.import_types": "Typen aus einem anderen Projekt importieren",
  "job.no_cancel": "Dieser Schritt kann nicht gestoppt werden: auf den Abschluss warten",
  "recover.later": "Später",
@@ -198,5 +206,7 @@
  "wall_ext.exterior": "Außen",
  "wall_ext.interior": "Innen",
  "wall_ext.auto": "Automatisch",
- "wall_ext.auto_is": "Automatisch ({side})"
+ "wall_ext.auto_is": "Automatisch ({side})",
+ "browser.highlight.count": "{name}: Elemente {n}, auf dieser Ebene {here}",
+ "browser.highlight.zoom": "Darauf zoomen"
 }

@@ -96,6 +96,7 @@
  "quick.sel.no_prev": "前回の選択がありません",
  "quick.sets.name": "セット",
  "quick.sets.empty": "保存するものがありません: 選択が空です",
+ "quick.sets.left": "セットの {n} 個の要素が見つからないため除外しました",
  "quick.sets.saved": "「{name}」を保存しました ({n})",
  "quick.sets.none": "保存された選択セットはありません",
  "quick.clip.copied": "パラメータをコピーしました",

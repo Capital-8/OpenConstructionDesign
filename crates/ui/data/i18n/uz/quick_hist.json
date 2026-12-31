@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Oldingi tanlov yo'q",
  "quick.sets.name": "To'plam",
  "quick.sets.empty": "Saqlash uchun hech narsa yo'q: tanlov bo'sh",
+ "quick.sets.left": "To‘plamning {n} ta elementi topilmadi va tashlab ketildi",
  "quick.sets.saved": "“{name}” saqlandi ({n})",
  "quick.sets.none": "Saqlangan to'plamlar yo'q",
  "quick.clip.copied": "Parametrlar nusxalandi",

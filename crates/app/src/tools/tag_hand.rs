@@ -5,6 +5,7 @@
 //! Shift adds to the selection and the selected tags move together. Reset, align and delete work
 //! on the selection, each as one undo step. Placement made here is kept by a rebuilt drawing set.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
@@ -60,7 +61,7 @@ fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<usize, ddc_m
         seen.store(f(m)?, std::sync::atomic::Ordering::Relaxed);
         Ok(())
     }));
-    ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+    ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.in_words())]))?;
     Ok(n.load(std::sync::atomic::Ordering::Relaxed) > 0)
 }
 
@@ -206,7 +207,7 @@ impl TagSel {
                     .model
                     .sql()
                     .query_row("SELECT px, py FROM room WHERE id=?1", [room], |r| Ok((r.get(0)?, r.get(1)?)))
-                    .map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+                    .map_err(|e| crate::tr("dims.err", &[("e", &e.in_words())]))?;
                 let off = (centre.x + d.x - px, centre.y + d.y - py);
                 let spec = ddc_model::TagSpec {
                     level: self.level.unwrap_or(ed.level),
@@ -343,7 +344,7 @@ pub(crate) fn key_anchor(ed: &Editor, tags: &TagSel, dims: &super::dims::DimSel)
     if let Some(t) = tags.ids.iter().find_map(|i| tags.tag(ed, *i)) {
         return Some(v2(t.head.0, t.head.1));
     }
-    super::dims::label_of(&dims.current(ed)?.geom)
+    super::dims::label_at(ed, dims)
 }
 
 /// Right-click menu of the selected tags or dimension; `open` is the pointer (screen, model)

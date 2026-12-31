@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Chờ câu trả lời kết thúc hoặc dừng nó.",
  "ai.err.needs_confirm": "Thay đổi này cần bạn xác nhận",
  "ai.err.needs_confirm.hint": "Mở thẻ kế hoạch và tự áp dụng.",
+ "ai.err.cut": "Câu trả lời bị dừng giữa chừng",
+ "ai.err.cut.hint": "Chưa có gì từ câu trả lời được áp dụng vào mô hình. Các bước đã xong đang chờ trên thẻ kế hoạch: kiểm tra ở đó hoặc hỏi lại.",
  "ai.err.context": "Yêu cầu quá dài đối với mô hình AI",
  "ai.err.context.hint": "Thu hẹp vùng chọn hoặc bắt đầu cuộc hội thoại mới.",
  "ai.err.disk": "Hết dung lượng đĩa",

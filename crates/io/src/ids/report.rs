@@ -413,7 +413,7 @@ pub fn xlsx_with(r: &Report, l: &Labels) -> Result<Vec<u8>, String> {
     ];
     let widths = [36.0, 36.0, 16.0, 10.0, 12.0, 40.0, 30.0, 60.0];
     put_sheet(&mut wb, &sheet_name(&l.failures, "Failures"), &head, &widths, &rows)?;
-    wb.save_to_buffer().map_err(|e| e.to_string())
+    wb.save_to_buffer().map(crate::fsutil::named_app).map_err(|e| e.to_string())
 }
 
 fn fail_row(l: &Labels, x: &SpecResult, f: &super::Fail, why: Option<&super::Reason>) -> Vec<Cell> {

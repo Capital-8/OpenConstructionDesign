@@ -192,6 +192,9 @@ fn dash_pattern(d: &[f64], k: f64) -> Vec<f32> {
         .collect()
 }
 
+/// Report name of an object on a plane that is not horizontal.
+const TILTED: &str = "OBJECT (tilted)";
+
 /// Extrusion direction (groups 210/220/230) of an entity: `Some(true)` - (0,0,-1), x is mirrored;
 /// `Some(false)` - normal; `None` - the plane is not horizontal, takes no part in the plan.
 pub(super) fn plan_flip(c: &Common) -> Option<bool> {
@@ -786,6 +789,7 @@ impl Underlay {
                 }
                 DEntity::Circle(ci) => {
                     let Some(flip) = plan_flip(&ci.common) else {
+                        *u.unknown.entry(TILTED.into()).or_default() += 1;
                         continue;
                     };
                     let mut c = p(ci.center);
@@ -813,6 +817,7 @@ impl Underlay {
                 }
                 DEntity::Arc(a) => {
                     let Some(flip) = plan_flip(&a.common) else {
+                        *u.unknown.entry(TILTED.into()).or_default() += 1;
                         continue;
                     };
                     // Extrusion (0,0,-1): x is mirrored, angles 180-a, direction reversed.
@@ -841,6 +846,10 @@ impl Underlay {
                     });
                 }
                 DEntity::Text(t) => {
+                    if plan_flip(&t.common).is_none() {
+                        *u.unknown.entry(TILTED.into()).or_default() += 1;
+                        continue;
+                    }
                     let world = crate::dxf::unflip(e);
                     let t = match &world {
                         Some(DEntity::Text(w)) => w,
@@ -950,7 +959,7 @@ impl Underlay {
             })
             .collect();
         // layers absent from the table but present in the geometry
-        let mut seen: HashSet<String> = u.layers.iter().map(|l| l.name.clone()).collect();
+        let mut seen: HashSet<String> = u.layers.iter().map(|l| l.name.to_uppercase()).collect();
         let used: Vec<String> = u
             .lines
             .iter()
@@ -961,7 +970,7 @@ impl Underlay {
             .cloned()
             .collect();
         for name in used {
-            if seen.insert(name.clone()) {
+            if seen.insert(name.to_uppercase()) {
                 u.layers.push(ULayer {
                     name,
                     color: None,
@@ -984,6 +993,7 @@ impl Underlay {
         for (k, n) in [
             ("INSERT (block not in the file)", ex.report.missing_blocks),
             ("INSERT (tilted or zero scale)", ex.report.skipped_degenerate),
+            (TILTED, ex.report.tilted),
             ("INSERT (block inside itself)", ex.report.cycles),
             ("INSERT (nested too deep)", ex.report.depth_exceeded),
             ("OBJECT LIMIT", usize::from(ex.report.truncated)),
@@ -1062,7 +1072,7 @@ impl Underlay {
                     c: (c[0], c[1]),
                     r,
                     a0,
-                    a1,
+                    a1: if a1 > a0 { a1 } else { a1 + TAU },
                     pen,
                 }),
                 Geom::Text {
@@ -1310,6 +1320,7 @@ impl Underlay {
 
     fn lwpoly(&mut self, pl: &LwPolyline, unit: f64, dashed: bool, pen: u32) {
         let Some(flip) = plan_flip(&pl.common) else {
+            *self.unknown.entry(TILTED.into()).or_default() += 1;
             return;
         };
         let sgn = if flip { -1.0 } else { 1.0 };

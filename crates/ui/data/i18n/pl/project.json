@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}” jest otwarty w innym oknie OpenConstructionDesign, więc nie można do niego zapisać. Zamknij go tam albo wybierz inną nazwę.",
  "project.newer.title": "Plik z nowszej wersji",
  "project.newer.body": "Projekt zapisała nowsza wersja OpenConstructionDesign (format {found}; ta wersja odczytuje do {supported}). Zaktualizuj program, aby go otworzyć. Plik nie został zmieniony.",
+ "project.newer.page": "Ten plik zapisała nowsza wersja. Odśwież stronę, aby go otworzyć. Plik nie został zmieniony.",
  "project.damaged.title": "Plik jest uszkodzony",
  "project.damaged.body": "Nie udało się odczytać projektu: {detail}. Plik nie został zmieniony.",
  "project.damaged.prev": "Poprzednia kopia: {name}, zapisana {date}. Otworzy się tylko do odczytu; Zapisz poprosi o nową nazwę.",

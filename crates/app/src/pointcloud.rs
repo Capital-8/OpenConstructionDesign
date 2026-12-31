@@ -970,7 +970,7 @@ fn start(ui: &mut PcUi, path: std::path::PathBuf, cat: &ddc_ui::Catalog) {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
-    let typing = app.pointcloud.open && ctx.wants_keyboard_input();
+    let typing = app.pointcloud.open && crate::shell::pane_focus::keys_taken(ctx);
     app.pointcloud.holding = typing || ctx.input(|i| i.pointer.any_down());
     if store::frame(app) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -1424,6 +1424,11 @@ fn cancelled_row(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, k
     .inner
 }
 
+/// A height of the scan with its unit, in the units of the project.
+fn height(cat: &ddc_ui::Catalog, v: f64, u: crate::units::Units) -> String {
+    crate::units::display_length_lang(v, u, cat.lang)
+}
+
 /// Plan slice, floors to make levels at, and the deviation of the model from the scan.
 fn work(
     ui: &mut egui::Ui,
@@ -1439,7 +1444,7 @@ fn work(
     ui.separator();
     let mut on = slice_on();
     let (lo, hi) = crate::pointcloud_fit::BAND;
-    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &format!("{lo:.1}")), ("hi", &format!("{hi:.1}"))]);
+    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &height(cat, lo, crate::units::active_units())), ("hi", &height(cat, hi, crate::units::active_units()))]);
     ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
     if on != slice_on() {
         set_slice_on(on);
@@ -1478,7 +1483,7 @@ fn work(
     }
     for &z in floors.iter().take(12) {
         ui.horizontal(|ui| {
-            ui.label(cat.tf("pointcloud.floor_at", &[("z", &format!("{z:.2}"))]));
+            ui.label(cat.tf("pointcloud.floor_at", &[("z", &height(cat, z, crate::units::active_units()))]));
             let (l, t) = (cat.t("pointcloud.floor_add"), cat.t("pointcloud.floor_add_tip"));
             if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
                 act.level_at = Some(z);
@@ -1570,6 +1575,23 @@ fn num(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_heights_follow_the_project_units() {
+        use crate::units::Units;
+        let en = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        assert!(height(&en, 2.8, Units::Metric).ends_with("mm"), "{}", height(&en, 2.8, Units::Metric));
+        let feet = height(&en, 3.048, Units::Imperial);
+        assert!(feet.contains('\''), "{feet}");
+        for key in ["pointcloud.floor_at", "pointcloud.slice_tip"] {
+            for &lang in ddc_ui::Lang::ALL {
+                let text = ddc_ui::Catalog::new(lang).t(key);
+                for unit in ["} m", "} \u{43c}"] {
+                    assert!(!text.contains(unit), "{}: {text}", lang.code());
+                }
+            }
+        }
+    }
 
     fn entry(n: usize, rgb: bool) -> Entry {
         let mut c = Cloud {

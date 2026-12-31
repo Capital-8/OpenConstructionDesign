@@ -13,6 +13,8 @@
  "clip.cut_done": "Geknipt",
  "clip.pasted": "Geplakt: {n}, overgeslagen: {skipped}",
  "clip.materials_differ": "{n} materialen verschillen van dezelfde namen hier; de bestaande zijn behouden",
+ "clip.phases_missing": "Fasen die niet in dit project staan: {list}. De elementen zijn in de huidige fase geplakt, zonder sloopmarkering",
+ "clip.demolition_dropped": "In het origineel gemarkeerd voor sloop, zonder die markering geplakt: {list}",
  "clip.clip_empty": "Het klembord is leeg: kopieer eerst elementen",
  "clip.paste_hint": "Klik op het invoegpunt. Enter plakt op de cursor, Esc annuleert",
  "clip.levels_prompt": "Plakken naar welke verdiepingen",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Groep opgeheven, elementen blijven bestaan",
  "clip.edit_hint": "Bewerk de instantie-elementen en rond af: elke instantie wordt bijgewerkt",
  "clip.not_editing": "Er wordt geen groep bewerkt",
+ "clip.already_editing": "Er wordt al een groep bewerkt: rond dat eerst af of annuleer het",
  "clip.member_added": "Voegt zich bij de groep wanneer de bewerking eindigt",
  "clip.member_removed": "Verlaat de groep wanneer de bewerking eindigt",
  "clip.group_updated": "Groep bijgewerkt in elke instantie",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Groepsdefinitie verwijderd",
  "clip.group_cancelled": "Groepsbewerking geannuleerd",
  "clip.group_delete_prompt": "Welke definitie verwijderen? Een groep met instanties wordt niet verwijderd",
- "src.stat.pinned": "vastgezet en overgeslagen"
+ "src.stat.pinned": "vastgezet en overgeslagen",
+ "clip.lone_member": "Dit element hoort bij een groep: bewerk de groep of selecteer eerst de hele groep"
 }

@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "vaatii vaakasuoran työtason",
  "e3d.err.no_layers": "tyypissä ei ole kerroksia",
  "e3d.err.noop": "mitään ei muuttunut",
+ "e3d.err.off_slope": "osa siirtyisi pois tältä katon lappeelta: siirrä sitä vähemmän tai vie se ensin kauemmas reunasta",
  "e3d.err.opening": "aukon on oltava yli 10 mm ja pysyä seinän sisällä",
  "e3d.err.thickness": "paksuuden on oltava yli 5 mm",
  "e3d.err.tilt": "vain palkit ja pilarit voidaan kallistaa",

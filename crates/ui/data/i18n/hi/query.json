@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# room",
   "other": "# rooms"
- }
+ },
+ "query.err.no_material": "“{name}” नाम की कोई सामग्री नहीं: नाम बदला या हटाया गया है।"
 }

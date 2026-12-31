@@ -26,7 +26,7 @@ pub fn mode_combo(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
     };
     let mut next = mode;
     let items: Vec<String> = MODES.iter().map(|k| cat.t(k)).collect();
-    super::opt_field::pick(ui, "roof_mode", &mut next, &items, false);
+    ddc_ui::widgets::field::in_row_named(&cat.t("clash.mode"), || super::opt_field::pick(ui, "roof_mode", &mut next, &items, false));
     if next != mode {
         o.pick = next == 1;
         o.walls = next == 2;

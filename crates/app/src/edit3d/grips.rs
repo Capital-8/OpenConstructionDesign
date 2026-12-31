@@ -824,6 +824,8 @@ impl Provider for Builtin {
                 if !(o.width > 0.01 && o.height > 0.01) {
                     return Err(bad("e3d.err.opening"));
                 }
+                m.opening_free(id, &o, &[])?;
+                m.opening_under_top(wall, Some(id), &o)?;
                 m.update_opening(id, &o)
             }
             Role3::Elevation => {
@@ -998,7 +1000,14 @@ pub fn clamp_opening(
 ) -> Result<OpeningSpec, Error> {
     let len = m.wall_length(wall)?;
     let w = wall_spec(m, wall)?;
-    let top = wall_top(m, wall, w.height);
+    // a line drawn by hand is the limit where the opening stands; a roof may still make way
+    let top = match m.wall_top_profile(wall)?.filter(|_| !m.wall_top_auto(wall)) {
+        Some(p) => {
+            let e = m.opening_margin(wall, o.width)?;
+            ddc_geom::top::min_height(&p, o.along - e, o.along + o.width + e).max(o.sill + o.height)
+        }
+        None => wall_top(m, wall, w.height),
+    };
     let mut o = o.clone();
     match role {
         Role3::Along => {

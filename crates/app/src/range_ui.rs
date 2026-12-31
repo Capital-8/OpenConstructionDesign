@@ -156,14 +156,20 @@ fn close_step(
 fn closing(ctx: &egui::Context, ed: &mut Editor, st: &mut Win, level: i64, ru: bool) -> bool {
     use crate::unsaved::{Choice, Switch};
     let (libs, styles) = (crate::range_libs::is_dirty(), st.styles.changed());
-    let choice: Option<Choice> = if libs || styles {
+    let (range, pens) = (st.draft != st.saved, st.pens != st.pens_saved);
+    let plan = range || pens;
+    let choice: Option<Choice> = if libs || styles || plan {
         // (key of the question text, name of the edited entry, key of the Apply label)
-        let (body_key, entry, apply) = if libs && !styles {
+        let (body_key, entry, apply) = if plan && !libs && !styles {
+            let tab = if range { "draw_quality.tab.range" } else { "draw_quality.tab.pens" };
+            ("draw_quality.unsaved.both_body", crate::tr_lang(ru, tab, &[]), "draw_quality.apply")
+        } else if libs && !styles && !plan {
             ("draw_quality.unsaved.lib_body", crate::range_libs::dirty_name(ru), "draw_quality.lib.save")
-        } else if styles && !libs {
+        } else if styles && !libs && !plan {
             ("draw_quality.unsaved.styles_body", crate::tr_lang(ru, "draw_quality.styles.name", &[]), "draw_quality.apply")
         } else {
-            ("draw_quality.unsaved.both_body", crate::range_libs::dirty_name(ru), "draw_quality.apply")
+            let name = if libs { crate::range_libs::dirty_name(ru) } else { crate::tr_lang(ru, "draw_quality.title", &[]) };
+            ("draw_quality.unsaved.both_body", name, "draw_quality.apply")
         };
         crate::unsaved::ask(
             ctx,
@@ -178,14 +184,20 @@ fn closing(ctx: &egui::Context, ed: &mut Editor, st: &mut Win, level: i64, ru: b
         None
     };
     st.close_asked = false;
-    match close_step(libs, styles, choice) {
+    match close_step(libs || plan, styles, choice) {
         Switch::Now => true,
         Switch::DiscardThenGo => {
             crate::range_libs::discard();
             st.styles.revert();
+            (st.draft, st.pens) = (st.saved, st.pens_saved.clone());
             true
         }
-        Switch::ApplyThenGo => commit(ed, st, libs, styles, level),
+        Switch::ApplyThenGo => {
+            let ok = commit(ed, st, libs, styles, level);
+            // refused: the window stays on the field instead of asking again
+            st.close_req = !ok;
+            ok
+        }
         Switch::Ask => {
             st.close_asked = true;
             false
@@ -197,7 +209,24 @@ fn closing(ctx: &egui::Context, ed: &mut Editor, st: &mut Win, level: i64, ru: b
     }
 }
 
-/// Writes the library entry, then the styles, into the model; a refusal shows its tab, false.
+/// Writes the view range and the pen weights when edited; a refusal shows its tab, false.
+fn commit_plan(ed: &mut Editor, st: &mut Win, level: i64) -> bool {
+    if st.draft != st.saved {
+        let shown = st.level.unwrap_or(level);
+        if !(storable(&st.draft) && apply_range(ed, st, shown)) {
+            st.tab = Tab::Range;
+            return false;
+        }
+    }
+    if st.pens != st.pens_saved && !(st.pens.check() && apply_pens(ed, st)) {
+        st.tab = Tab::Pens;
+        return false;
+    }
+    true
+}
+
+/// Writes the library entry, the styles, the view range and the pens into the model; a refusal
+/// shows its tab, false.
 fn commit(ed: &mut Editor, st: &mut Win, libs: bool, styles: bool, level: i64) -> bool {
     let mut ok = true;
     if libs {
@@ -215,7 +244,7 @@ fn commit(ed: &mut Editor, st: &mut Win, libs: bool, styles: bool, level: i64) -
             st.tab = Tab::Styles;
         }
     }
-    ok
+    ok && commit_plan(ed, st, level)
 }
 
 /// Drafts a project close or swap would lose: the edited library entry (its name) and whether
@@ -226,12 +255,19 @@ pub fn drafts(ru: bool) -> (Option<String>, bool) {
     (line, styles)
 }
 
+/// Whether the view range and the pen weights hold edits a close or swap would lose.
+pub fn drafts_plan() -> (bool, bool) {
+    WIN.with(|w| w.try_borrow().map_or((false, false), |w| (w.draft != w.saved, w.pens != w.pens_saved)))
+}
+
 /// Discard on the project question: the same drop as Discard on this window's question.
 pub fn discard_drafts() {
     crate::range_libs::discard();
     WIN.with(|w| {
         let mut w = w.borrow_mut();
         w.styles.revert();
+        w.draft = w.saved;
+        w.pens = w.pens_saved.clone();
         (w.close_req, w.close_asked) = (false, false);
     });
 }
@@ -245,7 +281,7 @@ pub fn save_drafts(ed: &mut Editor) -> bool {
     if let (true, Ok(p), Ok(h)) = (libs, ed.model.drawq_patterns(), ed.model.drawq_hatches()) {
         (st.patterns, st.hatches) = (p, h);
     }
-    let ok = !(libs || styles) || commit(ed, &mut st, libs, styles, level);
+    let ok = commit(ed, &mut st, libs, styles, level);
     if !ok {
         st.open = true;
     }
@@ -276,7 +312,9 @@ pub fn open() {
     WIN.with(|w| {
         let mut w = w.borrow_mut();
         w.open = true;
-        w.level = None;
+        if w.draft == w.saved {
+            w.level = None;
+        }
     });
 }
 
@@ -458,8 +496,11 @@ fn reload(st: &mut Win, ed: &Editor, level: i64) {
         .filter(|l| l.0 != level)
         .map(|l| (l.1, l.2 - here))
         .collect();
-    st.pens = ed.model.drawq_pens().unwrap_or_default();
-    st.pens_saved = st.pens.clone();
+    // pen weights are project-wide: unstored ones stay over a level change or a reopening
+    if st.pens == st.pens_saved {
+        st.pens = ed.model.drawq_pens().unwrap_or_default();
+        st.pens_saved = st.pens.clone();
+    }
     st.patterns = ed.model.drawq_patterns().unwrap_or_default();
     st.hatches = ed.model.drawq_hatches().unwrap_or_default();
     st.styles.follow_level(ed, level);
@@ -490,7 +531,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let level = a.ed.level;
-    if st.level != Some(level) {
+    // an unsaved view range keeps its level, as a style draft does
+    if st.level != Some(level) && (st.level.is_none() || st.draft == st.saved) {
         reload(&mut st, &a.ed, level);
     }
     // an unsaved style draft keeps its level; once applied or reverted it follows this one
@@ -512,7 +554,23 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             tab_bar(ui, &mut st.tab, &tab_names(&|k| t(ru, k)));
             ui.separator();
             match st.tab {
-                Tab::Range => range_tab(ui, ed, &mut st, &cols, units, level, ru),
+                Tab::Range => {
+                    let own = st.level.unwrap_or(level);
+                    if own != level {
+                        let name = ed
+                            .model
+                            .level_list()
+                            .unwrap_or_default()
+                            .into_iter()
+                            .find(|l| l.0 == own)
+                            .map_or_else(|| own.to_string(), |l| l.1);
+                        kit::warn_note(
+                            ui,
+                            crate::tr_lang(ru, "draw_quality.range.other_level", &[("level", name.as_str())]),
+                        );
+                    }
+                    range_tab(ui, ed, &mut st, &cols, units, own, ru);
+                }
                 Tab::Pens => pens_tab(ui, ed, &mut st, ru),
                 Tab::Styles => {
                     let (pens, pats) = (st.pens_saved.clone(), st.patterns.clone());
@@ -1298,6 +1356,36 @@ mod tests {
         let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(keys(&en), keys(&ru));
         assert!(!keys(&en).is_empty());
+    }
+
+    #[test]
+    fn unstored_pens_and_view_range_are_drafts_until_stored() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        crate::range_libs::discard();
+        WIN.with(|w| {
+            let mut w = w.borrow_mut();
+            *w = Win::default();
+            reload(&mut w, &ed, level);
+            w.draft.cut += 0.1;
+            w.pens.pens[0].columns[0].1 += 0.05;
+        });
+        assert_eq!(drafts_plan(), (true, true));
+        // another reading of the level (reopening) keeps the typed weights
+        WIN.with(|w| reload(&mut w.borrow_mut(), &ed, level));
+        assert!(drafts_plan().1);
+        WIN.with(|w| w.borrow_mut().draft.cut += 0.1);
+        let ctx = font_ctx();
+        let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+        st.close_req = true;
+        let _ = ctx.run(Default::default(), |c| {
+            assert!(!closing(c, &mut ed, &mut st, level, false), "closing asks");
+        });
+        assert!(st.close_asked);
+        WIN.with(|w| *w.borrow_mut() = st);
+        assert!(save_drafts(&mut ed));
+        assert_eq!(drafts_plan(), (false, false));
+        assert_eq!(ed.model.drawq_pens().unwrap(), WIN.with(|w| w.borrow().pens.clone()));
     }
 
     #[test]

@@ -31,6 +31,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "opening", "reveal")? {
         db.execute_batch("ALTER TABLE opening ADD COLUMN reveal TEXT")?;
     }
+    // every edit asks whether any opening has a rule; partial: empty in a file without one
+    db.execute_batch("CREATE INDEX IF NOT EXISTS opening_reveal ON opening(id) WHERE reveal IS NOT NULL")?;
     Ok(())
 }
 
@@ -201,16 +203,20 @@ pub(crate) struct Around<'a> {
     strips: &'a [Strip],
     /// Plan rings of each wall, all layers, with their box.
     walls: Vec<(Vec<Vec<V2>>, [f64; 4])>,
+    /// Top line of each wall that has one; the others end at their height.
+    tops: Vec<Option<TopLine>>,
 }
 
+type TopLine = Vec<(f64, f64)>;
+
 impl<'a> Around<'a> {
-    pub fn new(strips: &'a [Strip], rings: &[Vec<Vec<BulgeRing>>]) -> Self {
+    pub fn new(strips: &'a [Strip], rings: &[Vec<Vec<BulgeRing>>], tops: Vec<Option<TopLine>>) -> Self {
         let walls = rings.iter().map(|w| {
             let r: Vec<Vec<V2>> = w.iter().flatten().map(|g| g.tessellate(ddc_geom::arc::CHORD_SAG)).collect();
             let b = bounds(r.iter().flatten());
             (r, b)
         });
-        Around { strips, walls: walls.collect() }
+        Around { strips, walls: walls.collect(), tops }
     }
 
     /// A wall across wall `i` touches the plan `quad` somewhere between the heights `z`. One that
@@ -222,10 +228,21 @@ impl<'a> Around<'a> {
             j != i
                 && (d.x * e.y - d.y * e.x).abs() > Tol::default().angle
                 && s.base < z.1 - EPS
-                && s.base + s.height > z.0 + EPS
                 && b[0] <= q[2] && q[0] <= b[2] && b[1] <= q[3] && q[1] <= b[3]
-                && rings.iter().any(|r| area(&clip_convex(r, quad)).abs() > 1e-7)
+                && rings.iter().any(|r| {
+                    let c = clip_convex(r, quad);
+                    area(&c).abs() > 1e-7 && s.base + self.top(j, &c) > z.0 + EPS
+                })
         })
+    }
+
+    /// The highest point of wall `j` above its base within the plan piece `at`.
+    fn top(&self, j: usize, at: &[V2]) -> f64 {
+        let s = &self.strips[j];
+        let Some(line) = self.tops.get(j).and_then(|t| t.as_ref()) else { return s.height };
+        let (a, d) = (s.a, s.dir());
+        let (u0, u1) = at.iter().map(|p| (*p - a).dot(d)).fold((f64::MAX, f64::MIN), |m, u| (m.0.min(u), m.1.max(u)));
+        ends(line, u0, u1).1
     }
 }
 

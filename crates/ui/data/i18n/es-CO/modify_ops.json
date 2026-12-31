@@ -18,6 +18,8 @@
  "modify_ops.bind.pick_cw": "Seleccione un muro cortina",
  "modify_ops.con.refused": "Edición cancelada: {why}. Quite el bloqueo (haga clic en su distintivo) o cambie el valor",
  "modify_ops.con.breaks": "la edición rompe las restricciones",
+ "modify_ops.con.needs_straight": "«{rule}» necesita una línea recta, pero {line} pasaría a ser un arco",
+ "modify_ops.con.would_collapse": "{line} quedaría sin longitud",
  "modify_ops.con.added": "{title}: añadido",
  "modify_ops.con.removed": "Restricción eliminada",
  "modify_ops.con.lock_length": "Bloqueo de longitud",

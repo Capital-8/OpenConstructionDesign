@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Não há seleção anterior",
  "quick.sets.name": "Conjunto",
  "quick.sets.empty": "Nada para salvar: a seleção está vazia",
+ "quick.sets.left": "{n} elementos do conjunto não foram encontrados e ficaram de fora",
  "quick.sets.saved": "“{name}” salvo ({n})",
  "quick.sets.none": "Não há conjuntos salvos",
  "quick.clip.copied": "Parâmetros copiados",

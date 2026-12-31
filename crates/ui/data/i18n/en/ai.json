@@ -72,6 +72,8 @@
  "ai.err.busy.hint": "Wait for the answer to end or stop it.",
  "ai.err.needs_confirm": "This change needs your confirmation",
  "ai.err.needs_confirm.hint": "Open the plan card and apply it yourself.",
+ "ai.err.cut": "The answer stopped half way",
+ "ai.err.cut.hint": "Nothing from it was applied to the model. Steps it had already finished wait on the plan card: check them there, or ask again.",
  "ai.err.context": "The request is too long for the AI model",
  "ai.err.context.hint": "Reduce the selection or start a new conversation.",
  "ai.err.disk": "Out of disk space",

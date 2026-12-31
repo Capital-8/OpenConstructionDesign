@@ -62,9 +62,9 @@ pub fn install(app: &mut EditorApp) {
     app.register_command("arch.roof_edges", props_or_list);
 }
 
-/// Edge elements selected in 3D.
+/// Edge elements selected in a 3D view on screen.
 pub fn selected(a: &EditorApp) -> Vec<Elem> {
-    a.view.e3.sel.iter().filter_map(|t| elem(*t)).collect()
+    crate::view_cmds::sel_3d(a).iter().filter_map(|t| elem(*t)).collect()
 }
 
 /// One selected element shows its properties; otherwise the level's element list.

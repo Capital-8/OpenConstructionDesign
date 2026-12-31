@@ -4,6 +4,7 @@
 //! dragging with alignment guides, scale selection, the active viewport with cropping,
 //! the "Sheets" section of the browser, sheet sets, printing a set to PDF (single or per sheet) and DXF.
 
+use crate::fault::Said as _;
 use crate::doc_lang::doc_lang;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
@@ -183,7 +184,12 @@ fn plan_of(def: &ViewportDef) -> Option<i64> {
     }
 }
 
-/// The model point (m) under sheet point `s` (mm) of a plan viewport.
+/// The viewports with the centres they are drawn at.
+fn drawn_at(c: &Composed, vps: &[(i64, ViewportDef)]) -> Vec<(i64, ViewportDef)> {
+    vps.iter().map(|(v, d)| (*v, ViewportDef { center: c.centre_of(*v, d), ..d.clone() })).collect()
+}
+
+/// The model point (m) under sheet point `s` (mm) of a plan viewport; `def` from [`drawn_at`].
 fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
     ddc_geom::v2(
         pl.model_c[0] + (s[0] - def.center.0) * pl.scale / 1000.0,
@@ -191,7 +197,7 @@ fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
     )
 }
 
-/// The sheet point (mm) of a model point of a plan viewport.
+/// The sheet point (mm) of a model point of a plan viewport; `def` from [`drawn_at`].
 fn sheet_at(pl: &io::Placed, def: &ViewportDef, q: ddc_geom::V2) -> [f64; 2] {
     [
         def.center.0 + (q.x - pl.model_c[0]) * 1000.0 / pl.scale,
@@ -420,10 +426,11 @@ pub fn schedule_key(c: Cat) -> String {
 /// Model schedule for a sheet: the same columns and format as the schedule window, words in the
 /// document language; rooms, doors and windows of the whole building ([`schedule::build_building`]).
 pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
-    if schedule::views::is_key(key) {
-        return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
-    }
     let lang = doc_lang(&ed.model);
+    let _marks = numbers_of(lang);
+    if schedule::views::is_key(key) {
+        return schedule::views::sheet_table(ed, key, lang);
+    }
     schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).apply(t))
 }
 
@@ -437,10 +444,18 @@ pub fn printed_table(ed: &Editor, key: &str) -> Option<io::Table> {
 /// Same, in the language of the sheet words: the sheet knows the total line by its word, so a
 /// table in another language would get a second one.
 fn printed_table_in(ed: &Editor, key: &str, lang: Lang) -> Option<io::Table> {
+    let _marks = numbers_of(lang);
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, lang);
     }
     schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).printed(t))
+}
+
+/// A printed schedule writes its numbers as the sheet's language does, like the tags and
+/// dimensions beside it, not as the interface does.
+fn numbers_of(lang: Lang) -> crate::units::LookGuard {
+    let mark = crate::units::DecimalMark::for_lang(lang);
+    crate::units::Look { lang, mark, ..crate::units::Look::now() }.enter()
 }
 
 /// What a printed category schedule gets beyond its cells: the order a reader looks things up in
@@ -651,22 +666,33 @@ impl ExportPage {
 }
 
 /// Sheets `ids` as every file of them is composed, the same as the print window: the words of
-/// the document language, the project's schedules, the units, numbered within the set.
+/// the document language, the project's schedules, the units, and each sheet's place in the project.
 pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
+    let mut out = vec![];
+    export_pages_each(ed, ids, |p| {
+        out.push(p);
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// [`export_pages`] a sheet at a time, so a large set is not held in memory.
+pub fn export_pages_each(ed: &Editor, ids: &[i64], mut each: impl FnMut(ExportPage) -> Result<(), String>) -> Result<(), String> {
     let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
     let lang = doc_lang(&ed.model);
-    let mut out = vec![];
+    let all = ed.model.sheets().map_err(|e| e.to_string())?;
     for (k, &id) in ids.iter().enumerate() {
         let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
-        let c = with_ctx_in(ed, lang, Some((k + 1, ids.len())), None, Some(&refs), |ctx| {
+        let index = Some(print::stamp_index(1, &all, ids, k));
+        let c = with_ctx_in(ed, lang, index, None, Some(&refs), |ctx| {
             io::print_composed(&ed.model, id, ctx)
         })
         .map_err(|e| format!("{}: {}", def.number, e.0))?;
         let size = (c.drawing.width, c.drawing.height);
         let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
-        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank });
+        each(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank })?;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The words and tables of a DWG of `sheets`: the document language (English when the project
@@ -1209,7 +1235,7 @@ fn layer_color(t: &Tokens, layer: usize) -> Color32 {
         // hatching is a light hairline under the cut outline, as on paper
         "Hatch" => t.text_dim.gamma_multiply(0.5),
         "Grid" | "Levels" | "Dims" => t.text_dim,
-        "Projection" => t.projected,
+        "Projection" | "Unbuilt" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,
     }
@@ -1222,8 +1248,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool) {
 
 fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut Sheets) {
     let Some(id) = st.active else { return };
-    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+    crate::shell::pane_focus::land_canvas(ui, &resp);
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.viewport);
     let Ok(def) = ed.model.sheet(id) else {
@@ -1302,6 +1328,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     painter.rect_filled(paper, 0.0, t.paper);
 
     let vps: Vec<(i64, ViewportDef)> = ed.model.viewports(id).unwrap_or_default();
+    let drawn = drawn_at(&c, &vps);
     let vp_index = |vid: i64| vps.iter().position(|v| v.0 == vid);
     let moving: Vec<PlacedKind> = st
         .drag
@@ -1415,7 +1442,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     // active viewport: crop frame and side handles
     let act = st.active_vp.and_then(|v| {
         let p = placed_of(PlacedKind::Viewport(v))?;
-        let def = vps.iter().find(|x| x.0 == v)?.1.clone();
+        let def = drawn.iter().find(|x| x.0 == v)?.1.clone();
         Some((v, p.clone(), def))
     });
     // the selection belongs to one viewport: without it Delete has nothing to take
@@ -1479,7 +1506,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
-        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
+        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &drawn, &to_m, &to_s, &painter, t.accent, ru);
         return;
     }
     let press = ui.input(|i| i.pointer.press_origin());
@@ -1582,7 +1609,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         if let Some(g) = st.drag.take() {
             if g.delta[0].abs() + g.delta[1].abs() > 1e-3 {
-                commit_move(ed, id, &g.items, g.delta);
+                commit_move(ed, id, &c, &g.items, g.delta);
             }
         }
     }
@@ -1657,7 +1684,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         st.crop = None;
     }
-    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || resp.has_focus()) {
+    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || crate::shell::pane_focus::canvas_focused(&resp)) {
         if ui.input(|i| i.key_pressed(egui::Key::Delete)) {
             let (mut vs, mut ss, mut legs) = (vec![], vec![], vec![]);
             for kind in std::mem::take(&mut st.sel) {
@@ -1695,7 +1722,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         });
         if nd != [0.0, 0.0] {
-            commit_move(ed, id, &st.sel.clone(), nd);
+            commit_move(ed, id, &c, &st.sel.clone(), nd);
         }
     }
 
@@ -1847,17 +1874,18 @@ fn run_steps(ed: &mut Editor, steps: Vec<Step>) {
         return;
     }
     if let Err(e) = ed.apply_ext(crate::mass_tools::steps_rec("undo.sheet.items", steps)) {
-        ed.say(Severity::Error, e.to_string());
+        ed.say(Severity::Error, e.in_words());
     }
 }
 
-fn commit_move(ed: &mut Editor, sheet: i64, items: &[PlacedKind], d: [f64; 2]) {
+fn commit_move(ed: &mut Editor, sheet: i64, c: &Composed, items: &[PlacedKind], d: [f64; 2]) {
     let (mut moves, mut sched, mut legs) = (vec![], vec![], vec![]);
     for kind in items {
         match kind {
             PlacedKind::Viewport(v) => {
                 if let Ok(def) = ed.model.viewport(*v) {
-                    moves.push((*v, (def.center.0 + d[0], def.center.1 + d[1])));
+                    let at = c.centre_of(*v, &def);
+                    moves.push((*v, (at.0 + d[0], at.1 + d[1])));
                 }
             }
             PlacedKind::Schedule(s) => {
@@ -2268,19 +2296,20 @@ fn bar_item(
         }
         Item::Scale => {
             if let Some((vid, v)) = cx.sel_vp {
-                let vals = scale_choices(v.scale, false);
-                let labels: Vec<String> = vals.iter().map(|s| scale_label(*s, ru)).collect();
+                let u = ed.tool.units;
+                let vals = scale_choices(v.scale, false, u);
+                let labels: Vec<String> = vals.iter().map(|s| offered_label(*s, ru, u)).collect();
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == v.scale).unwrap_or(0);
                 widgets::form::label(ui, th, tr(ru, "shv.scale"), control::DROPDOWN_W);
-                let r = widgets::dropdown(
+                let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || widgets::dropdown(
                     ui,
                     th,
                     ("sheet.scale", *vid),
                     &mut i,
                     &names,
                     Some(control::BUTTON_MIN_W + space::LG),
-                );
+                ));
                 let changed = r.changed();
                 bar_tip(r, th, ru, it);
                 if changed && vals[i] != v.scale {
@@ -2311,7 +2340,8 @@ fn bar_item(
                     .hint(tr(ru, "shv.view_title"))
                     .width(control::DROPDOWN_W)
                     .show(ui, th);
-                st.title_buf = Some((*vid, buf.clone()));
+                // kept only while it is typed: undo and edits made elsewhere show at once
+                st.title_buf = out.response.has_focus().then(|| (*vid, buf.clone()));
                 bar_tip(out.response, th, ru, it);
                 if out.committed && buf != v.title {
                     let mut nd = v.clone();
@@ -2388,9 +2418,10 @@ fn reset_crop(ed: &mut Editor, ru: bool, cx: &BarCx, v: i64) {
             let e = io::extent(&view);
             let ec = [(e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0];
             let mut nd = d.clone();
+            let at = cx.c.centre_of(v, d);
             nd.center = (
-                d.center.0 + (ec[0] - p.model_c[0]) * 1000.0 / p.scale,
-                d.center.1 + (ec[1] - p.model_c[1]) * 1000.0 / p.scale,
+                at.0 + (ec[0] - p.model_c[0]) * 1000.0 / p.scale,
+                at.1 + (ec[1] - p.model_c[1]) * 1000.0 / p.scale,
             );
             nd.crop = None;
             if let Err(e) = op_in(ed, ru, move |m| m.update_viewport(v, &nd)) {
@@ -2400,17 +2431,36 @@ fn reset_crop(ed: &mut Editor, ru: bool, cx: &BarCx, v: i64) {
     }
 }
 
-/// Scales offered by a scale dropdown: the standard ones, the current custom one first, and
-/// «fit to sheet» (0) first when `with_fit`.
-fn scale_choices(cur: f64, with_fit: bool) -> Vec<f64> {
+/// Scales of a feet and inches project: the architect's (48 is 1/4" = 1'-0") and the engineer's
+/// (240 is 1" = 20').
+const FEET_SCALES: [f64; 20] = [
+    1.0, 2.0, 4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0, 64.0, 96.0, 120.0, 128.0, 192.0, 240.0, 360.0, 384.0, 480.0,
+    600.0, 1200.0,
+];
+
+/// A scale in a dropdown, written as the sheet prints it.
+fn offered_label(s: f64, ru: bool, u: Units) -> String {
+    match u {
+        Units::Imperial if s > 0.0 => io::scale_text(s, lu(u)),
+        _ => scale_label(s, ru),
+    }
+}
+
+/// Scales offered by a scale dropdown: the standard ones of the project units, the current
+/// custom one first, and «fit to sheet» (0) first when `with_fit`.
+fn scale_choices(cur: f64, with_fit: bool, u: Units) -> Vec<f64> {
+    let standard: &[f64] = match u {
+        Units::Imperial => &FEET_SCALES,
+        Units::Metric => &SCALES,
+    };
     let mut v: Vec<f64> = Vec::new();
     if with_fit {
         v.push(0.0);
     }
-    if cur > 0.0 && !SCALES.contains(&cur) {
+    if cur > 0.0 && !standard.contains(&cur) {
         v.push(cur);
     }
-    v.extend(SCALES);
+    v.extend_from_slice(standard);
     v
 }
 
@@ -2573,11 +2623,12 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
         ui.add_space(space::SM);
         ui.horizontal(|ui| {
             ui.label(tr(ru, "shv.scale"));
-            let vals = scale_choices(0.0, true);
-            let labels: Vec<String> = vals.iter().map(|s| scale_label(*s, ru)).collect();
+            let u = ed.tool.units;
+            let vals = scale_choices(0.0, true, u);
+            let labels: Vec<String> = vals.iter().map(|s| offered_label(*s, ru, u)).collect();
             let names: Vec<&str> = labels.iter().map(String::as_str).collect();
             let mut i = vals.iter().position(|s| *s == p.scale).unwrap_or(0);
-            let r = ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None);
+            let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None));
             if r.changed() {
                 p.scale = vals[i];
             }
@@ -3792,6 +3843,26 @@ pub(crate) fn build_demo(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_sheet_exported_alone_keeps_its_place_in_the_project() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ids: Vec<i64> = ["A-101", "A-102"]
+            .iter()
+            .map(|n| {
+                let mut d = SheetDef::new(n, "s");
+                d.standard = "gost".into();
+                ed.model.add_sheet(&d).unwrap()
+            })
+            .collect();
+        let words = |p: &ExportPage| {
+            let text = |m: &Mark| if let Mark::Text { s, .. } = m { Some(s.clone()) } else { None };
+            p.drawing.marks.iter().filter_map(|(_, m)| text(m)).collect::<Vec<_>>()
+        };
+        let both = export_pages(&ed, &ids).unwrap();
+        let alone = export_pages(&ed, &ids[1..]).unwrap();
+        assert_eq!(words(&alone[0]), words(&both[1]));
+    }
+
     /// #74: a computed room perimeter prints to the millimetre, like the wall lengths beside it.
     #[test]
     fn printed_lengths_are_whole_millimetres() {
@@ -3961,6 +4032,35 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         assert!(rows(&ed) > before, "new wall must reach the sheet");
+    }
+
+    #[test]
+    fn a_schedule_on_a_sheet_takes_the_decimal_mark_of_the_document_language() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("L1", 0.0).unwrap();
+        ed.level = level;
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wall_type = ed.model.add_wall_type("W", &[layer]).unwrap();
+        ed.model
+            .add_walls(&[ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (5.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: Some(0.0),
+            }])
+            .unwrap();
+        let _ = ed.model.set_document_lang(Some("de")).unwrap();
+        ed.reload().unwrap();
+        let ui = crate::units::ui_decimal_mark();
+        for t in [schedule_table(&ed, "walls"), printed_table(&ed, "walls")] {
+            let cells: Vec<String> = t.unwrap().rows.concat();
+            assert!(cells.iter().any(|c| c == "15,00"), "{cells:?}");
+            assert!(!cells.iter().any(|c| c == "15.00"), "{cells:?}");
+        }
+        assert_eq!(crate::units::ui_decimal_mark(), ui, "the interface keeps its own");
     }
 
     #[test]
@@ -4423,16 +4523,26 @@ mod tests {
 
     #[test]
     fn scale_choices_keep_a_custom_scale_and_fit() {
-        let std = scale_choices(100.0, false);
+        let std = scale_choices(100.0, false, Units::Metric);
         assert_eq!(std, SCALES.to_vec());
-        let custom = scale_choices(333.0, false);
+        let custom = scale_choices(333.0, false, Units::Metric);
         assert_eq!(custom[0], 333.0);
         assert_eq!(custom.len(), SCALES.len() + 1);
-        let fit = scale_choices(0.0, true);
+        let fit = scale_choices(0.0, true, Units::Metric);
         assert_eq!(fit[0], 0.0);
         assert_eq!(fit.len(), SCALES.len() + 1);
         assert_eq!(scale_label(0.0, false), tr(false, "shv.fit_to_sheet"));
         assert_eq!(scale_label(50.0, true), "1:50");
+    }
+
+    #[test]
+    fn a_feet_project_offers_and_names_its_own_scales() {
+        let offered = scale_choices(48.0, false, Units::Imperial);
+        assert_eq!(offered, FEET_SCALES.to_vec(), "1/4 inch to the foot is a standard one");
+        assert_eq!(offered_label(48.0, false, Units::Imperial), "1/4\" = 1'-0\"");
+        assert_eq!(offered_label(240.0, false, Units::Imperial), "1\" = 20'");
+        assert_eq!(offered_label(48.0, false, Units::Metric), "1:48");
+        assert_eq!(scale_choices(100.0, false, Units::Imperial)[0], 100.0, "a metric scale in use stays offered");
     }
 
     #[test]

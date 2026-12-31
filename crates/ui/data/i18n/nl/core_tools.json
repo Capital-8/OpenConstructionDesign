@@ -24,6 +24,7 @@
  "selcat.room_sep": "Ruimtescheiders",
  "selcat.zone": "Gebieden",
  "tool.err.zone_taken": "De ruimte zit al in een zone",
+ "tool.err.has_railing": "Daar staat al een balustrade",
  "tool.err.level_taken": "Er bestaat al een verdieping op deze hoogte",
  "core_tools.mode.contour": "Omtrek door klikken",
  "core_tools.mode.pick": "Binnen een wandlus",

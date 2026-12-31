@@ -68,6 +68,7 @@
  "dset.openings.sill": "Deraza tokchasi {v}",
  "dset.rooms_numbered": "Raqamlangan xonalar: {n}",
  "dset.axes_added": "Qo'shilgan o'qlar: {n}",
+ "dset.kept_by_hand": "Siz joylashtirgandek qoldirildi: {n}",
  "dset.axes_will": "Modelda o'qlar yo'q: ular asosiy devorlarga qo'shiladi",
  "dset.dlg.stage": "Bosqich",
  "dset.dlg.axes": "O'qlar bo'lmasa, qo'shish",

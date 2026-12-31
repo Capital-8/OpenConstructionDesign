@@ -117,6 +117,8 @@ pub struct CutState {
     pub free: Option<super::free_plane::FreePlane>,
     pub turn: f32,
     z0: f64,
+    /// The section fill; kept only by a step that changes it, no part of the cut itself.
+    caps: Option<bool>,
 }
 
 impl PartialEq for CutState {
@@ -135,11 +137,12 @@ impl CutState {
             free: v.free,
             turn: v.turn,
             z0: v.nav.elevation.unwrap_or(0.0),
+            caps: Some(v.nav.caps),
         }
     }
 
     fn with_box(mut self, b: Aabb) -> Self {
-        self.section_box = Some(b);
+        (self.section_box, self.caps) = (Some(b), None);
         self
     }
 
@@ -160,6 +163,7 @@ impl CutState {
         v.section_box = self.section_box;
         v.section_plane = self.plane;
         v.nav.level_view = self.level_view;
+        v.nav.caps = self.caps.unwrap_or(v.nav.caps);
     }
 }
 
@@ -308,7 +312,10 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     }
     // only read: the shell calls this twice a frame; the view lets the hold go when it draws again
     if !v.boxed.hold {
-        if let Some((before, after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
+        if let Some((mut before, mut after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
+            if before.caps == after.caps {
+                (before.caps, after.caps) = (None, None);
+            }
             ed.push_section_box(before, after);
         }
     }
