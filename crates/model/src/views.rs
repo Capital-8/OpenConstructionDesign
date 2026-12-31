@@ -921,18 +921,7 @@ impl Model {
         if let Some(sq) = &square {
             sq.grid_chains(&mut prims);
         } else if no_annots && !prims.iter().any(|p| matches!(p, ViewPrim::Cut { .. })) {
-            // a frame-only level (no walls cut): the axis chains span the grid itself
-            let mut gbb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-            for p in &prims {
-                if let ViewPrim::Grid { a, b, .. } = p {
-                    for q in [a, b] {
-                        gbb = [gbb[0].min(q.0), gbb[1].min(q.1), gbb[2].max(q.0), gbb[3].max(q.1)];
-                    }
-                }
-            }
-            if gbb[0].is_finite() {
-                crate::views_axes::grid_chains(&mut prims, gbb);
-            }
+            crate::views_axes::frame_chains(&mut prims);
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
         ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;

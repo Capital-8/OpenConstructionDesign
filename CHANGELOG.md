@@ -63,6 +63,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Tables on sheets in Arabic and Hebrew now run their columns from the right, and a long table goes on to the left.
 - A copy of a sheet from a ready drawing set, or a new sheet made from one, is no longer deleted when the set is made again.
 - Tags in a drawing set and on sheets keep clear of a tag you placed by hand; before, another tag could be printed over it.
+- A frame without walls on a turned grid gets its axis dimensions, on the plan and from Auto dimensions; before, it had none.
 
 ### What changes in existing projects
 
