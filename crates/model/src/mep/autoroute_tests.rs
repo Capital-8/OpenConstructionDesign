@@ -1356,3 +1356,26 @@ fn undo_of_a_deleted_system_gives_its_circuits_their_network_back() {
     m.undo().unwrap();
     assert_eq!(m.circuits(None).unwrap()[0].spec.system, Some(sys));
 }
+
+/// With no feeder asked for, a second step leaves the same board connection as the first.
+#[test]
+fn a_second_step_from_the_same_board_connection_reaches_its_devices() {
+    let (mut m, l, panel, sockets) = office();
+    let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+    let (first, second) = devs.split_at(2);
+    for (d, later) in [(first, second.to_vec()), (second, Vec::new())] {
+        let part = LayoutPart {
+            layer: 2.7,
+            ceiling: 3.0,
+            soffit: 3.0,
+            riser: (0.0, 1_000.0, 2),
+            lowest: true,
+            later,
+            ..LayoutPart::default()
+        };
+        let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part), None).unwrap();
+        assert!(plan.metrics.failed.is_empty(), "{} devices: {:?}", d.len(), plan.metrics.failed);
+        m.mep_build(&plan.build).unwrap();
+    }
+    assert_eq!(m.panel_schedule(panel).unwrap().rows.iter().filter(|r| r.length <= 0.0).count(), 0);
+}
