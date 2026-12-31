@@ -417,7 +417,8 @@ impl Props {
         let tpl = active
             .and_then(|id| ed.model.sheet(id).ok())
             .map(|mut s| {
-                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()));
+                // a sheet made by hand is none of the drawing set's: a later run would delete it
+                s.fields.retain(|k, _| !AUTO.contains(&k.as_str()) && !k.starts_with(ddc_model::DSET_FIELD));
                 s
             })
             .unwrap_or_else(|| SheetDef::new("", ""));
