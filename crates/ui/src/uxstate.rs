@@ -59,17 +59,41 @@ pub struct UxState {
     pub project: String,
 }
 
-/// Write via a temporary file and rename: a crash never leaves a half-written file.
+/// Renames over `to`; Windows refuses for a moment while another window reads or replaces it.
+fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
+    const SHARING_VIOLATION: i32 = 32;
+    let mut left = 20;
+    loop {
+        match std::fs::rename(from, to) {
+            Err(e)
+                if cfg!(windows)
+                    && left > 0
+                    && (e.kind() == std::io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(SHARING_VIOLATION)) =>
+            {
+                left -= 1;
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            r => return r,
+        }
+    }
+}
+
+/// Write via a temporary file and rename: a crash never leaves a half-written file. The temporary
+/// file is this writer's own: two windows of the program may save at the same moment.
 pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // a browser page has no process number
+    let pid = if cfg!(target_arch = "wasm32") { 0 } else { std::process::id() };
     let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".tmp");
+    name.push(format!(".{pid}-{n}.tmp"));
     let tmp = path.with_file_name(name);
     let res = (|| {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(text.as_bytes())?;
         f.sync_all()?;
         drop(f);
-        std::fs::rename(&tmp, path)
+        rename_over(&tmp, path)
     })();
     if res.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -163,6 +187,38 @@ impl UxState {
 mod tests {
     use super::*;
 
+    /// Two windows of the program save into one folder: no save fails and the file stays whole.
+    #[test]
+    fn saves_at_the_same_moment_all_succeed() {
+        let dir = std::env::temp_dir().join(format!("ddc-ux-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let start = std::sync::Barrier::new(4);
+        let failed = std::sync::Mutex::new(vec![]);
+        std::thread::scope(|sc| {
+            for w in 0..4 {
+                let (dir, start, failed) = (&dir, &start, &failed);
+                sc.spawn(move || {
+                    let mut s = UxState::default();
+                    s.open_project(&format!("{w}.ddc"), 1.0);
+                    for i in 0..25 {
+                        start.wait();
+                        // no panic here: the others would wait for this writer for ever
+                        if let Err(e) = s.save(dir) {
+                            failed.lock().unwrap().push(format!("writer {w}, save {i}: {e}"));
+                        }
+                    }
+                });
+            }
+        });
+        let failed = failed.into_inner().unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
+        let (s, bad) = UxState::load(Some(&dir));
+        assert!(bad.is_none(), "the file is damaged");
+        assert_eq!(s.projects.len(), 1);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "a temporary file is left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn roundtrip_and_defaults() {
         let mut s = UxState::default();
@@ -184,7 +240,8 @@ mod tests {
         assert!(UxState::from_json("nope").is_err());
         let dir = std::env::temp_dir().join(format!("ddc-ux-{}", std::process::id()));
         b.save(&dir).unwrap();
-        assert!(!dir.join("ux.json.tmp").exists());
+        let left = |d: &Path| std::fs::read_dir(d).unwrap().filter(|f| f.as_ref().unwrap().path().extension().is_some_and(|x| x == "tmp")).count();
+        assert_eq!(left(&dir), 0);
         let (l, bad) = UxState::load(Some(&dir));
         assert!(l.tips_done && bad.is_none());
         // a corrupt file is kept aside, not silently replaced
