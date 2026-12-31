@@ -1712,6 +1712,14 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
         };
+        // the cut passes above or below: dashed in the closed wall
+        for (id, l) in ed.off_cut_lines() {
+            let col = if selset.contains(&Sel::Opening(id)) { ov.selection } else { self.b.vis.gfx.line(Sel::Opening(id), t.projected) };
+            for [a, b] in l {
+                let st = Stroke::new(t.lw[2], col);
+                painter.extend(egui::Shape::dashed_line(&[to_s(a), to_s(b)], st, overlay::GHOST_DASH.0, overlay::GHOST_DASH.1));
+            }
+        }
         for (id, mut sym) in ed.opening_symbols() {
             if ed.shaped.contains(&id) {
                 // the wall is drawn with its real hole

@@ -275,7 +275,8 @@ pub(super) fn level_items(
         .rev()
         .map(|(id, n, z)| {
             let mark = crate::editor::levels::elevation_mark(*z, units, ru);
-            (*id, format!("{n}   {mark}"))
+            // the sign stays before the number after a right-to-left name
+            (*id, format!("{n}   {}", ddc_ui::rtl::isolate_ltr_if(&mark, ddc_ui::rtl::contains_rtl(n))))
         })
         .collect()
 }
@@ -766,6 +767,14 @@ mod tests {
         assert_eq!(unit_text(Units::Metric, false), "mm");
         assert_ne!(unit_text(Units::Metric, true), "mm");
         assert_eq!(unit_text(Units::Imperial, false), "");
+    }
+
+    #[test]
+    fn a_level_with_an_arabic_name_keeps_the_sign_before_its_height() {
+        let lv = vec![(1, "المستوى 1".to_string(), 0.0)];
+        let row = &level_items(&lv, Units::Metric, false)[0].1;
+        let shown = ddc_ui::rtl::display_for(row, true);
+        assert!(shown.contains("\u{b1}0.000"), "{shown}");
     }
 
     #[test]

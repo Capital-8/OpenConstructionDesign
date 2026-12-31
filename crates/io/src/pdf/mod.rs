@@ -98,6 +98,19 @@ pub enum Item {
     },
 }
 
+impl Item {
+    pub fn layer_mut(&mut self) -> &mut usize {
+        match self {
+            Item::Polyline { layer, .. }
+            | Item::Arc { layer, .. }
+            | Item::Text { layer, .. }
+            | Item::Fill { layer, .. }
+            | Item::Image { layer, .. }
+            | Item::Picture { layer, .. } => layer,
+        }
+    }
+}
+
 /// Points of a circular arc counter-clockwise from `a0` to `a1` degrees, no chord farther than
 /// `chord` from the arc; both ends included.
 pub fn arc_points(c: [f64; 2], r: f64, a0: f64, a1: f64, chord: f64) -> Vec<[f64; 2]> {

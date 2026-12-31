@@ -538,6 +538,9 @@ impl Model {
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
+        let off_cut = self.openings_off_cut(spec.level, spec.cut_height)?;
+        let double_from = self.detail_rules()?.door_double_from;
+        let (phases, shown) = (self.phase_index()?, self.view_phase(crate::phases::ViewKey::Plan(spec.level))?);
         let hosts: std::collections::HashSet<i64> =
             self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
         let all = sets.iter().enumerate().flat_map(|(s, ((walls, joined, crossed), cut))| {
@@ -583,10 +586,9 @@ impl Model {
                     })
                 })?
                 .collect::<Result<_, _>>()?;
-            let cut: Vec<OpRow> = ops
-                .into_iter()
-                .filter(|o| rel >= o.sill && rel < o.sill + o.height)
-                .collect();
+            let (cut, uncut): (Vec<OpRow>, Vec<OpRow>) =
+                ops.into_iter().partition(|o| rel >= o.sill && rel < o.sill + o.height);
+            let uncut = uncut.iter().filter(|o| own && off_cut.contains(&o.id));
             // cut by a placed component: the section of the cut body, not the rectangles
             let holed = match hosts.contains(&w.id) {
                 true => self.cut_section_layers("wall", w.id, z)?,
@@ -728,6 +730,28 @@ impl Model {
                 }
             }
             let (right, left) = (w.offset0, w.offset0 + w.total);
+            // an opening the plane passes above or below is hidden in the wall it cuts: dashed
+            for o in uncut {
+                let mid = o.along + o.width / 2.0;
+                if profiled.is_some_and(|t| !high_spans(t, rel).iter().any(|h| h.0 <= mid && mid <= h.1)) {
+                    continue;
+                }
+                let flat = w.arc.as_ref().map(|ax| (ax.opening_axis(o.along, o.width).0, ax.tangent_at(mid)));
+                let at = |t: f64, f: f64| match flat {
+                    Some((a, d)) => (a.x + d.x * t - d.y * f, a.y + d.y * t + d.x * f),
+                    None => w.at(t, f),
+                };
+                let (axis, s, e) = ((right + left) / 2.0, o.along, o.along + o.width);
+                for (a, b) in [((s, right), (s, left)), ((e, right), (e, left)), ((s, axis), (e, axis))] {
+                    prims.push(ViewPrim::Edge {
+                        table: "opening",
+                        element: o.id,
+                        class: LineClass::Overhead,
+                        a: at(a.0, a.1),
+                        b: at(b.0, b.1),
+                    });
+                }
+            }
             for o in &cut {
                 // on an arc the leaf and the glass stand on the opening's own straight axis
                 let flat = w.arc.as_ref().map(|ax| {
@@ -740,36 +764,42 @@ impl Model {
                 };
                 match o.kind.as_str() {
                     "door" => {
-                        let (th, tf) = if o.hinge {
-                            (o.along + o.width, o.along)
-                        } else {
-                            (o.along, o.along + o.width)
+                        let (s, e) = (o.along, o.along + o.width);
+                        let two = o.width >= double_from;
+                        // a wide door has two leaves, hung at both sides, as its body has
+                        let leaves = match (two, o.hinge) {
+                            (true, _) => vec![(s, s + o.width / 2.0), (e, e - o.width / 2.0)],
+                            (false, true) => vec![(e, s)],
+                            (false, false) => vec![(s, e)],
                         };
-                        let face = if o.side { right } else { left };
-                        let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
-                        let m = if o.side { (-n.0, -n.1) } else { n };
-                        let hp = off(th, face);
-                        let closed = off(tf, face);
-                        let open = (hp.0 + m.0 * o.width, hp.1 + m.1 * o.width);
-                        let u = (closed.0 - hp.0, closed.1 - hp.1);
-                        let cross = u.0 * m.1 - u.1 * m.0;
-                        let (a0, a1) = if cross > 0.0 {
-                            (ang(u), ang(m))
-                        } else {
-                            (ang(m), ang(u))
-                        };
-                        prims.push(ViewPrim::DoorLeaf {
-                            opening: o.id,
-                            a: hp,
-                            b: open,
-                        });
-                        prims.push(ViewPrim::DoorSwing {
-                            opening: o.id,
-                            center: hp,
-                            radius: o.width,
-                            a0,
-                            a1,
-                        });
+                        let long = if two { o.width / 2.0 } else { o.width };
+                        for (th, tf) in leaves {
+                            let face = if o.side { right } else { left };
+                            let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
+                            let m = if o.side { (-n.0, -n.1) } else { n };
+                            let hp = off(th, face);
+                            let closed = off(tf, face);
+                            let open = (hp.0 + m.0 * long, hp.1 + m.1 * long);
+                            let u = (closed.0 - hp.0, closed.1 - hp.1);
+                            let cross = u.0 * m.1 - u.1 * m.0;
+                            let (a0, a1) = if cross > 0.0 {
+                                (ang(u), ang(m))
+                            } else {
+                                (ang(m), ang(u))
+                            };
+                            prims.push(ViewPrim::DoorLeaf {
+                                opening: o.id,
+                                a: hp,
+                                b: open,
+                            });
+                            prims.push(ViewPrim::DoorSwing {
+                                opening: o.id,
+                                center: hp,
+                                radius: long,
+                                a0,
+                                a1,
+                            });
+                        }
                     }
                     "window" => {
                         for f in [right, (right + left) / 2.0, left] {
@@ -784,7 +814,8 @@ impl Model {
                 }
             }
             if own {
-                ops_all.extend(cut.into_iter().map(|o| (i, o)));
+                // a door that the phases of the view leave out is not measured
+                ops_all.extend(cut.into_iter().filter(|o| phases.show("opening", o.id, shown) != crate::phases::PhaseShow::Hidden).map(|o| (i, o)));
             }
         }
         let walls = &sets[0].0 .0;
@@ -853,7 +884,11 @@ impl Model {
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_arriving(spec.level)?);
         prims.extend(self.railings_plan(spec.level, spec.cut_height)?);
-        let symbols = self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?;
+        let mut symbols = self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?;
+        if !off_cut.is_empty() {
+            let fills = self.opening_fills()?;
+            symbols.retain(|p| !matches!(p, ViewPrim::Edge { element, .. } if fills.get(element).is_some_and(|o| off_cut.contains(o))));
+        }
         self.drop_filled_symbols(&symbols, &mut prims)?;
         prims.extend(symbols);
         prims.extend(self.components_cut(spec.level, crate::view_gfx::plan_lod(db, spec.level)?, spec.cut_height)?);
@@ -1057,7 +1092,20 @@ impl Model {
         Ok(out)
     }
 
-    /// Level stairs in plan: outlines and risers below the cut are projected, above it are "behind"
+    /// Doors, windows and voids of the level that a plan cut at `cut` passes above or below, in
+    /// walls it does cut: the plan shows them dashed in the closed wall.
+    pub fn openings_off_cut(&self, level: i64, cut: f64) -> Result<std::collections::HashSet<i64>, Error> {
+        let top = self.plan_default_top(level, cut)?;
+        let mut st = self.db.prepare_cached(
+            "SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 \
+             AND ?2 >= w.base_offset AND ?2 < w.base_offset + w.height AND w.base_offset + o.sill <= ?3 \
+             AND NOT (?2 >= w.base_offset + o.sill AND ?2 < w.base_offset + o.sill + o.height)",
+        )?;
+        let v = st.query_map(rusqlite::params![level, cut, top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    /// Level stairs in plan: outlines and risers below the cut are projected, above it are overhead
     /// (dashed), plus the break line and the up arrow with its head.
     pub fn stairs_plan(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
         let ids: Vec<i64> = {
@@ -1092,7 +1140,7 @@ impl Model {
                 e(*a, *b, LineClass::Projection);
             }
             for (a, b) in &p.above {
-                e(*a, *b, LineClass::Beyond);
+                e(*a, *b, LineClass::Overhead);
             }
             let poly = |v: &[ddc_geom::V2]| v.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>();
             let mut lines = vec![];
@@ -1454,6 +1502,41 @@ pub(crate) mod tests {
             cut_height: h,
             grids: vec![],
         }
+    }
+
+    #[test]
+    fn a_wide_door_is_drawn_with_two_leaves() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let w = m.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap();
+        let wide = OpeningSpec { along: 1.0, width: 1.8, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &wide).unwrap();
+        let v = m.plan_view(&spec(lv, 1.2)).unwrap();
+        let of = |p: &&ViewPrim| matches!(p, ViewPrim::DoorSwing { opening, .. } | ViewPrim::DoorLeaf { opening, .. } if *opening == o);
+        assert_eq!(v.prims.iter().filter(of).count(), 4, "two leaves, two arcs");
+        for p in v.prims.iter().filter(of) {
+            if let ViewPrim::DoorSwing { radius, .. } = p {
+                assert!((radius - 0.9).abs() < 1e-9, "{radius}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_opening_the_cut_misses_is_dashed_in_its_wall() {
+        let (m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let seen = |cut: f64| -> Vec<(i64, LineClass)> {
+            let v = m.plan_view(&spec(lv, cut)).unwrap();
+            let e = v.prims.iter().filter_map(|p| match p {
+                ViewPrim::Edge { table: "opening", element, class, .. } => Some((*element, *class)),
+                _ => None,
+            });
+            e.collect()
+        };
+        let (door, window): (i64, i64) = m.sql().query_row("SELECT min(id), max(id) FROM opening", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(seen(1.2), vec![], "both are cut");
+        assert_eq!(seen(0.5), vec![(window, LineClass::Overhead); 3], "the window is above");
+        let high = seen(2.6);
+        assert_eq!(high.len(), 6, "both are below: {high:?}");
+        assert!(high.iter().any(|e| e.0 == door));
     }
 
     #[test]
