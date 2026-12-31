@@ -1302,7 +1302,7 @@ pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     project_changed(a);
     track_focus(ctx);
-    if !ctx.wants_keyboard_input() || crate::schedule::ui::grid_focused(ctx) {
+    if !crate::shell::pane_focus::keys_taken(ctx) || crate::schedule::ui::grid_focused(ctx) {
         let (events, shift) = ctx.input(|i| (i.events.clone(), i.modifiers.shift));
         let focus = with(|s| s.focus);
         let over = with(|s| s.dialog.is_some()) || over_window(ctx);

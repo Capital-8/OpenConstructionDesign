@@ -679,7 +679,7 @@ pub fn grab_keys(ctx: &egui::Context) {
         let Some((rect, layer)) = st.win.filter(|_| st.open) else {
             return;
         };
-        if ctx.wants_keyboard_input() {
+        if crate::shell::pane_focus::keys_taken(ctx) {
             return;
         }
         if st.ask.is_some() || st.ow.is_some() {

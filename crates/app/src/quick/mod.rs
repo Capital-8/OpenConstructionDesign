@@ -449,7 +449,7 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     if app.quick.typing.0 != Some(nr) {
         // a temporary dimension being typed also takes this frame's Enter
         let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
-        app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
+        app.quick.typing = (Some(nr), crate::shell::pane_focus::keys_taken(ctx) || dim);
     }
 }
 
@@ -461,7 +461,7 @@ pub fn takes_typing(app: &EditorApp) -> bool {
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // the field that took this Enter has already let go of the focus
-    if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+    if app.quick.typing.1 || crate::shell::pane_focus::keys_taken(ctx) || !idle(app) || app.quick.menu.is_some() {
         return;
     }
     // Enter and Space belong to the elevation typed for a new level

@@ -518,8 +518,10 @@ impl Viewport {
         if self.boxed.begin_frame() {
             ui.ctx().request_repaint();
         }
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        // walking, the view takes the letters itself and holds the focus for it
+        let sense = if self.nav.walk.is_some() { Sense::click_and_drag() } else { crate::shell::pane_focus::CANVAS };
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         let resp = crate::nav_scheme::over_handles(ui, resp);
         let screen = ui.ctx().screen_rect();
         let same_window = self.screen.replace(screen) == Some(screen);
@@ -648,7 +650,8 @@ impl Viewport {
         if scheme == crate::nav_scheme::Scheme::Game
             && self.nav.walk.is_none()
             && (resp.hovered() || resp.dragged())
-            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
+            && crate::shell::pane_focus::focused(ui.ctx()).is_none_or(|f| f == resp.id)
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
@@ -1258,7 +1261,8 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
 
 /// F over the view fits it, unless a field, button or window has the keyboard.
 fn fit_key(ui: &egui::Ui, resp: &egui::Response) -> bool {
-    resp.hovered()
+    (resp.hovered() || crate::shell::pane_focus::canvas_focused(resp))
+        && !crate::shell::pane_focus::focus_on_another(resp)
         && ui.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::F))
         && crate::nav_keys::keyboard_free(ui.ctx(), Some(resp.id))
 }

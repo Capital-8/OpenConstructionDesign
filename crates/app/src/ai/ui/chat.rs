@@ -708,7 +708,7 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
         st.point.esc();
         return;
     }
-    if !ui.memory(|m| m.focused().is_some())
+    if crate::shell::pane_focus::focused(ui.ctx()).is_none()
         && ui.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Slash))
     {
         st.point.toggle();
@@ -774,7 +774,7 @@ fn key_at(ui: &Ui, st: &PanelUi, cx: &Cx<'_>) -> logic::KeyAt {
         st.canvas_tool || ed.tool_armed() || !ed.wall_idle();
     logic::KeyAt {
         focus_in: kit::focus_inside(ui, ui.max_rect()),
-        typing: ctx.wants_keyboard_input(),
+        typing: crate::shell::pane_focus::keys_taken(ctx),
         composer: st.composer_focused,
         canvas_free: crate::ui_kit::canvas_owns_keys(ctx),
         canvas_esc: tool || ed.drag.is_some() || !ed.selection.is_empty(),

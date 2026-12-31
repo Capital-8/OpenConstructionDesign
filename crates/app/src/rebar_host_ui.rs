@@ -148,7 +148,7 @@ fn blocks(ru: bool, m: &Model, sets: &[(i64, String, i64)], hosts: &[(String, i6
 fn bar(ctx: &egui::Context, ru: bool, n: usize, hosts: &[(String, i64)], why: &Blocks) -> Out {
     let mut out = Out::Wait;
     let (can_move, can_copy) = (why.to_move.is_none(), why.to_copy.is_none());
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let key = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
         if key(egui::Modifiers::NONE, egui::Key::Escape) {
             out = Out::Cancel;

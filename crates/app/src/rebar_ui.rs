@@ -510,7 +510,7 @@ pub fn note_view_area(ctx: &egui::Context, area: egui::Rect) {
 fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: bool) -> BarOut {
     let ready = !hs.is_empty();
     let mut out = BarOut::Wait;
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let none = egui::Modifiers::NONE;
         if ctx.input_mut(|i| i.consume_key(none, egui::Key::Escape)) {
             out = BarOut::Cancel;

@@ -153,7 +153,7 @@ fn rehost(m: &mut Model, el: Sel, host: CompHost) -> Result<(), Error> {
 fn bar(ctx: &egui::Context, host: Option<CompHost>, why: Option<&str>) -> Out {
     let mut out = Out::Wait;
     let ready = host.is_some() && why.is_none();
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let key = |k| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
         if key(egui::Key::Escape) {
             out = Out::Cancel;

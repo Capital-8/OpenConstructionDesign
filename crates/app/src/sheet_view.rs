@@ -1234,8 +1234,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool) {
 
 fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut Sheets) {
     let Some(id) = st.active else { return };
-    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+    crate::shell::pane_focus::land_canvas(ui, &resp);
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.viewport);
     let Ok(def) = ed.model.sheet(id) else {
@@ -1669,7 +1669,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         st.crop = None;
     }
-    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || resp.has_focus()) {
+    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || crate::shell::pane_focus::canvas_focused(&resp)) {
         if ui.input(|i| i.key_pressed(egui::Key::Delete)) {
             let (mut vs, mut ss, mut legs) = (vec![], vec![], vec![]);
             for kind in std::mem::take(&mut st.sel) {

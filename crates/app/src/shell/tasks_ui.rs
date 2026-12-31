@@ -314,7 +314,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     note_runs(app);
     let overlay = overlay || super::tasks_list::is_open(ctx);
     let pass = ctx.cumulative_pass_nr();
-    let focused = ctx.memory(|m| m.focused().is_some());
+    let focused = super::pane_focus::focused(ctx).is_some();
     let left_field = !focused && app.chrome.tasks.focus_at.is_some_and(|p| p + 1 >= pass);
     if focused {
         app.chrome.tasks.focus_at = Some(pass);

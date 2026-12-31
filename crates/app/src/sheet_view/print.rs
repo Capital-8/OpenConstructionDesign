@@ -646,7 +646,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &Prin
     let s = th.sem();
     let pages = ids.len();
     p.page = p.page.min(pages.saturating_sub(1));
-    let typing = ui.ctx().wants_keyboard_input();
+    let typing = crate::shell::pane_focus::keys_taken(ui.ctx());
     let (prev_key, next_key) = if typing {
         (false, false)
     } else {

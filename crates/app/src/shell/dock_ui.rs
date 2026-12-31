@@ -574,7 +574,7 @@ impl EditorApp {
     pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
         if !self.table_shown()
             || self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
+            || crate::shell::pane_focus::keys_taken(ctx)
             || !ui_kit::canvas_owns_keys(ctx)
             || egui::Popup::is_any_open(ctx)
             || !self.seq_ready()

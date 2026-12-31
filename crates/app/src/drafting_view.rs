@@ -805,8 +805,8 @@ pub fn show(
     t: &Tokens,
     lane: &mut crate::modify_tools::Lane,
 ) {
-    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+    crate::shell::pane_focus::land_canvas(ui, &resp);
     let (mut c, mut px, fitted) = with(|s| (s.center, s.px, s.fitted));
     if fitted != Some(id) || px <= 0.0 {
         (c, px) = fit(ed, id, rect.size());
