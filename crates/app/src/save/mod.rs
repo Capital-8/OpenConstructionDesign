@@ -625,7 +625,9 @@ fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
     }
     let warn = o.report.not_written_total > 0
         || o.report.target_changed
-        || o.report.replaced_unknown;
+        || o.report.replaced_unknown
+        // the report lists them: the strip must not look like a whole file
+        || !crate::export_job::left_out(&o.report.warnings).is_empty();
     let source_is_ifc = r.plan.source.as_ref().is_some_and(|s| s.is_ifc);
     let mut strip = Strip::new(text, warn, Some(written_file(&r.target, &o)));
     strip.has_report = true;

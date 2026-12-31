@@ -123,7 +123,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let draft = Rc::new(RefCell::new(None));
     let (d1, d2, o1, o2) = (draft.clone(), draft, opts.clone(), opts);
     let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
-    let lost = Rc::new(std::cell::Cell::new(0));
+    let lost = Rc::new(RefCell::new(Vec::new()));
     let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
@@ -133,7 +133,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let d = d2.borrow_mut().take().ok_or("no draft")?;
             let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
-            lost2.set(warnings.iter().filter(|w| w.contains("left out")).count());
+            *lost2.borrow_mut() = crate::export_job::left_out(&warnings);
             for x in &warnings {
                 eprintln!("IFC: {x}");
             }
@@ -145,13 +145,18 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
             crate::star::succeeded(a);
         }
+        let lost = lost.borrow();
+        let ok = done.is_ok();
         a.ed.status = Some(match done {
-            Ok(()) if lost.get() > 0 => {
-                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.get().to_string()), ("path", &n3)])
+            Ok(()) if !lost.is_empty() => {
+                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.len().to_string()), ("path", &n3)])
             }
             Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
             Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
         });
+        if ok {
+            crate::export_job::say_named(&mut a.ed.status, &lost);
+        }
     });
     run_steps(a, "job.title.export", SAVE_STAGES, name, steps, done);
 }

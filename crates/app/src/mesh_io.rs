@@ -549,6 +549,7 @@ fn report(a: &mut EditorApp, fmt: &str, path: &Path, done: Result<Report, String
             } else {
                 let n = r.issues.len().to_string();
                 status(a, "mx.partial", &[("fmt", fmt), ("path", &shown), ("n", &n)]);
+                crate::export_job::say_named(&mut a.ed.status, &r.issues);
             }
         }
         Err(e) => status(a, "mx.failed", &[("fmt", fmt), ("error", &e)]),
@@ -794,6 +795,16 @@ mod tests {
         assert_eq!(r.parts, 5);
         assert!(r.issues.is_empty(), "{:?}", r.issues);
         assert!(std::fs::read(&p).unwrap().starts_with(b"PK"));
+    }
+
+    #[test]
+    fn a_partial_mesh_export_names_what_is_left_out() {
+        let mut a = EditorApp::new(room(), None, "test".into());
+        let issues = vec!["solid 3: no body".to_string()];
+        let r = Report { parts: 1, triangles: 2, issues, exact: 0, faceted: vec![] };
+        report(&mut a, "OBJ", Path::new("m.obj"), Ok(r));
+        let said = a.ed.status.unwrap();
+        assert!(said.contains("solid 3: no body"), "{said}");
     }
 
     #[test]
