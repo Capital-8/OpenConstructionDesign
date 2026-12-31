@@ -176,11 +176,22 @@ pub struct ModTool {
     pub trial: crate::trial::Trial,
     /// Kinds `Lane::start` already left out of `targets`; keeps the final status a warning.
     pub held_back: String,
+    /// Shifts of the copies made from the same originals.
+    laid: Series<V2>,
     /// Drafting view: points are not snapped to the (hidden) plan.
     pub free: bool,
     pub ghost: Ghost,
     /// A body drag took the cursor past the snap: no marker for a point that is not used.
     pub unbound: bool,
+    /// The tool stayed after a result: Enter with nothing typed is done with it.
+    made: bool,
+}
+
+/// What an array repeats: a displacement, or a sweep (radians) about a centre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Along {
+    Line(V2),
+    Turn(V2, f64),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -272,10 +283,57 @@ pub(crate) fn target(s: Sel) -> Option<Target> {
 /// Shortest reference or target length the scale tool accepts, m.
 const SCALE_EPS: f64 = 1e-6;
 
+/// Clicks nearer than this are one point, m: no distance, no direction, a copy on its original.
+const SAME_POINT: f64 = 1e-6;
+
+/// Copies laid one after another, each with the id of its undo entry: none goes twice to one place.
+/// An undone copy frees its place; any other edit ends the row.
+#[derive(Clone, Debug)]
+pub(crate) struct Series<T>(Vec<(u64, T)>);
+
+impl<T> Default for Series<T> {
+    fn default() -> Self {
+        Self(vec![])
+    }
+}
+
+impl<T> Series<T> {
+    pub(crate) fn has(&mut self, ed: &Editor, same: impl Fn(&T) -> bool) -> bool {
+        let (_, ids) = ed.undo_entries();
+        self.0.retain(|x| ids.contains(&x.0));
+        if self.0.last().map(|x| &x.0) != ids.last() {
+            self.0.clear();
+        }
+        self.0.iter().any(|x| same(&x.1))
+    }
+
+    pub(crate) fn push(&mut self, ed: &Editor, place: T) {
+        if let Some(&id) = ed.undo_entries().1.last() {
+            self.0.push((id, place));
+        }
+    }
+}
+
+fn same_point() -> Out {
+    Out::Refused(crate::tr("drafting_tools.free.zero", &[]))
+}
+
 /// Factor of the scale tool: new length (base to `c`) over reference length (base to `r`).
 fn scale_factor(o: V2, r: V2, c: V2) -> Option<f64> {
     let (l0, l1) = ((r - o).len(), (c - o).len());
     (l0 >= SCALE_EPS && l1 >= SCALE_EPS).then(|| l1 / l0)
+}
+
+/// Steps of a radial array: at a full circle the last copy does not fall on the original.
+fn turn_parts(total: f64, n: usize) -> f64 {
+    let full = (total.abs() - std::f64::consts::TAU).abs() < 1e-9;
+    (if full { n } else { n - 1 }) as f64
+}
+
+/// Two placements of a radial array fall on one another.
+fn laps(total: f64, n: usize) -> bool {
+    let step = total / turn_parts(total, n) / std::f64::consts::TAU;
+    (1..n).map(|k| step * k as f64).any(|t| (t - t.round()).abs() < 1e-9)
 }
 
 fn ang(v: V2) -> f64 {
@@ -419,9 +477,11 @@ impl ModTool {
             snap_raw: None,
             trial: Default::default(),
             held_back: String::new(),
+            laid: Series::default(),
             free: false,
             ghost: Default::default(),
             unbound: false,
+            made: false,
         }
     }
 
@@ -475,6 +535,23 @@ impl ModTool {
         let p = if self.selecting { p } else { self.resolve(ed, p) };
         self.snap_raw = None;
         self.click(ed, p)
+    }
+
+    /// Does a click at `p`, or Enter, write the selection now? Only a beginning is false.
+    pub(crate) fn next_writes(&self, ed: &Editor, p: Option<V2>) -> bool {
+        if self.selecting {
+            return false;
+        }
+        let n = self.pts.len();
+        match (self.op, p) {
+            (Op::Move | Op::Copy | Op::MirrorDraw, Some(_)) => n == 1,
+            (Op::Rotate | Op::Scale, Some(_)) => n == 2,
+            (Op::Array, Some(_)) => n == if self.opts.radial { 2 } else { 1 },
+            (Op::Mirror, Some(p)) => n == 1 || wall_at(ed, p, self.r).is_some(),
+            (Op::Array, None) => self.typed_array(ed.tool.units).is_some(),
+            (op, None) => op.needs_selection() && !self.input.is_empty(),
+            _ => false,
+        }
     }
 
     /// The selection box center (the rotation center by default).
@@ -708,18 +785,206 @@ impl ModTool {
         self.run(ed, op_fn(move |m| m.split_wall_at(w, at).map(|_| ())), true)
     }
 
-    /// The cursor with "Constrain" applied (0/90 degrees from the last point).
+    /// The cursor with "Constrain" applied (0/90 degrees from the base or the centre).
     pub fn constrained(&self, p: V2) -> V2 {
-        match (self.opts.constrain, self.pts.last()) {
-            (true, Some(&o)) => {
-                let d = p - o;
-                if d.x.abs() >= d.y.abs() {
-                    v2(p.x, o.y)
-                } else {
-                    v2(o.x, p.y)
-                }
+        self.pts.first().map_or(p, |&o| self.ortho(o, p))
+    }
+
+    fn ortho(&self, o: V2, p: V2) -> V2 {
+        let d = p - o;
+        if !self.opts.constrain {
+            p
+        } else if d.x.abs() >= d.y.abs() {
+            v2(p.x, o.y)
+        } else {
+            v2(o.x, p.y)
+        }
+    }
+
+    /// The point a typed value is counted from: the one clicked, else the middle of the selection.
+    fn base(&self, ed: &Editor) -> Option<V2> {
+        self.pts.first().copied().or_else(|| self.center(ed))
+    }
+
+    /// The rotation still turns about the middle of the selection, not about a point put there.
+    pub fn auto_center(&self, ed: &Editor) -> bool {
+        self.op == Op::Rotate
+            && self.pts.len() == 1
+            && self.center(ed).is_some_and(|c| (c - self.pts[0]).len() < 1e-9)
+    }
+
+    /// Unit direction a typed distance goes from `base`: to the cursor, constrained like it.
+    fn toward(&self, base: V2) -> V2 {
+        let d = self.ortho(base, self.cursor) - base;
+        if d.len() > 1e-9 {
+            d * (1.0 / d.len())
+        } else {
+            v2(1.0, 0.0)
+        }
+    }
+
+    /// The typed number of an angle (degrees) or a factor.
+    fn typed_number(&self) -> Option<f64> {
+        let text = self.input.trim().trim_end_matches('\u{b0}');
+        crate::units::parse_locale_number(text, self.mark).ok().filter(|v| v.is_finite())
+    }
+
+    /// Displacement of a move or a copy now: the typed one when it reads, else to the cursor.
+    fn vector(&self, ed: &Editor) -> Option<V2> {
+        if !self.input.is_empty() {
+            let base = self.base(ed)?;
+            if let Ok(v) = self.typed_vector(&self.input, base, ed.tool.units) {
+                return Some(v);
             }
-            _ => p,
+        }
+        Some(self.cursor - *self.pts.first()?)
+    }
+
+    /// Centre and angle (radians) of a rotation now, typed or by the two rays.
+    fn turn(&self, ed: &Editor) -> Option<(V2, f64)> {
+        if let Some(deg) = self.typed_number() {
+            return Some((self.base(ed)?, deg.to_radians()));
+        }
+        match self.pts.as_slice() {
+            [o, r1] => Some((*o, ang(self.cursor - *o) - ang(*r1 - *o))),
+            _ => None,
+        }
+    }
+
+    /// Base and factor of a scale now, typed or by the two lengths.
+    fn factor(&self, ed: &Editor) -> Option<(V2, f64)> {
+        if let Some(k) = self.typed_number() {
+            return (k > 0.0).then_some((self.base(ed)?, k));
+        }
+        match self.pts.as_slice() {
+            [o, r] => Some((*o, scale_factor(*o, *r, self.cursor)?)),
+            _ => None,
+        }
+    }
+
+    /// The other end of a mirror axis from `a`: at the typed angle, else the cursor.
+    fn axis_end(&self, a: V2) -> V2 {
+        self.typed_number().map_or(self.cursor, |deg| {
+            let r = deg.to_radians();
+            a + v2(r.cos(), r.sin()) * (self.cursor - a).len().max(1.0)
+        })
+    }
+
+    /// `count;value` as the array bar in 3D takes it: the count and the step (m) or the angle
+    /// (degrees). A lone number stays the count.
+    fn typed_array(&self, units: crate::units::Units) -> Option<(usize, f64)> {
+        use crate::edit3d::mirror_array::read_typed;
+        match read_typed(&self.input, self.opts.radial, units, self.mark) {
+            Ok((Some(n), Some(v))) => Some((n, v)),
+            _ => None,
+        }
+    }
+
+    /// Count and displacement (or sweep) of an array now, typed or by the points.
+    fn array_now(&self, ed: &Editor) -> Option<(usize, Along)> {
+        let typed = self.typed_array(ed.tool.units);
+        let lone = typed_count(&self.input, self.mark);
+        let n = typed.map(|t| t.0).or(lone).unwrap_or(self.opts.count).max(2);
+        if self.opts.radial {
+            let o = *self.pts.first()?;
+            let total = match typed {
+                Some((_, deg)) => deg.to_radians(),
+                None => {
+                    self.pts.get(1)?;
+                    self.sweep(self.cursor)
+                }
+            };
+            return Some((n, Along::Turn(o, total)));
+        }
+        let v = match typed {
+            Some((_, l)) => self.toward(self.base(ed)?) * l,
+            None => self.cursor - *self.pts.first()?,
+        };
+        Some((n, Along::Line(v)))
+    }
+
+    /// Lines that show the points and the measure of the running tool, for any view: rays, the
+    /// axis, the offset copy, the cuts.
+    pub fn guides(&self, ed: &Editor) -> Vec<(V2, V2)> {
+        let c = self.cursor;
+        match (self.op, self.pts.as_slice()) {
+            _ if self.selecting => vec![],
+            (Op::Move | Op::Copy, _) => match (self.vector(ed), self.base(ed)) {
+                (Some(v), Some(p0)) => vec![(p0, p0 + v)],
+                _ => vec![],
+            },
+            (Op::Rotate, [o]) => vec![(*o, c)],
+            (Op::Rotate, [o, r1]) => vec![(*o, *r1), (*o, c)],
+            (Op::Scale, [o]) => vec![(*o, c)],
+            (Op::Scale, [o, r]) => vec![(*o, *r), (*o, c)],
+            (Op::Mirror | Op::MirrorDraw, [a]) => vec![(*a, self.axis_end(*a))],
+            (Op::Array, [o, ..]) => vec![(*o, c)],
+            (Op::Split, [a]) if self.slab.is_some() => vec![(*a, c)],
+            (Op::Offset, _) => {
+                let Some(l) = line_at(ed, c, self.r).and_then(|t| ed.model.line_axis(t)) else {
+                    return vec![];
+                };
+                let dist = self.parse(ed).unwrap_or(self.opts.dist);
+                let d = if l.left_of((c.x, c.y)) { dist } else { -dist };
+                l.offset(d).map_or(vec![], |o| line_pts(&o, None).windows(2).map(|w| (w[0], w[1])).collect())
+            }
+            (Op::Split, _) => {
+                let Some(l) = line_at(ed, c, self.r).and_then(|t| ed.model.line_axis(t)) else {
+                    return vec![];
+                };
+                let (k, full) = (self.opts.parts, l.plan_len());
+                let cuts: Vec<f64> = if k >= 2 {
+                    (1..k).map(|i| full * i as f64 / k as f64).collect()
+                } else {
+                    split_point(&l, c, self.parse(ed)).map(|q| l.station(q)).into_iter().collect()
+                };
+                cuts.into_iter()
+                    .map(|s| {
+                        // the axis direction at the cut, from a short piece around it
+                        let h = full * 1e-3;
+                        let q = l.part((s - h).max(0.0), (s + h).min(full)).pts;
+                        let (a, b) = (q[0], q[q.len() - 1]);
+                        let d = v2(b.0 - a.0, b.1 - a.1);
+                        let n = v2(-d.y, d.x) * (0.3 / d.len().max(1e-12));
+                        let at = l.point(s);
+                        let at = v2(at.0, at.1);
+                        (at - n, at + n)
+                    })
+                    .collect()
+            }
+            _ => vec![],
+        }
+    }
+
+    /// The measure at the cursor of a view without the plan's own chips.
+    pub fn measure(&self, ed: &Editor) -> Option<String> {
+        match self.op {
+            _ if self.selecting => None,
+            Op::Rotate => self.turn(ed).map(|(_, a)| format!("{:.1}\u{b0}", self.shown_turn(a).to_degrees())),
+            Op::Scale => self.factor(ed).map(|(_, k)| format!("\u{d7}{k:.3}")),
+            Op::Array => self.array_now(ed).map(|(n, by)| {
+                let step = match by {
+                    Along::Line(v) if self.opts.to_last => display_len(ed, v.len() / (n - 1) as f64),
+                    Along::Line(v) => display_len(ed, v.len()),
+                    Along::Turn(_, a) => format!("{:.1}\u{b0}", (a / turn_parts(a, n)).to_degrees()),
+                };
+                format!("{n} \u{d7} {step}")
+            }),
+            _ => None,
+        }
+    }
+
+    /// A turn by the rays is shown the short way round, a typed one as typed.
+    fn shown_turn(&self, a: f64) -> f64 {
+        use std::f64::consts::{PI, TAU};
+        if self.typed_number().is_some() {
+            return a;
+        }
+        let r = a.rem_euclid(TAU);
+        if r > PI {
+            r - TAU
+        } else {
+            r
         }
     }
 
@@ -742,7 +1007,7 @@ impl ModTool {
             return None;
         }
         match (self.op, self.pts.as_slice()) {
-            (Op::Move | Op::Copy, [p0]) => {
+            (Op::Move | Op::Copy, [_]) => {
                 if self
                     .targets
                     .iter()
@@ -752,7 +1017,7 @@ impl ModTool {
                     return None;
                 }
                 let ts: Vec<Target> = self.targets.iter().filter_map(|&s| target(s)).collect();
-                let v = self.cursor - *p0;
+                let v = self.vector(ed)?;
                 if ts.is_empty() || v.len() < 1e-9 {
                     return None;
                 }
@@ -827,24 +1092,24 @@ impl ModTool {
         }
         let c = self.cursor;
         match (self.op, self.pts.as_slice()) {
-            (Op::Move | Op::Copy, [p0]) => {
-                let v = c - *p0;
+            (Op::Move | Op::Copy, _) => {
+                let v = self.vector(ed)?;
                 Some(Box::new(move |p| p + v))
             }
-            (Op::Rotate, [o, r1]) => {
-                let (o, a) = (*o, ang(c - *o) - ang(*r1 - *o));
+            (Op::Rotate, _) => {
+                let (o, a) = self.turn(ed)?;
                 Some(Box::new(move |p| rot(p, o, a)))
             }
             (Op::MirrorDraw | Op::Mirror, [a]) => {
-                let a = *a;
-                Some(Box::new(move |p| reflect(p, a, c)))
+                let (a, b) = (*a, self.axis_end(*a));
+                Some(Box::new(move |p| reflect(p, a, b)))
             }
             (Op::Mirror, []) => {
                 let (a, b) = axis(ed, wall_at(ed, c, self.r)?)?;
                 Some(Box::new(move |p| reflect(p, a, b)))
             }
-            (Op::Scale, [o, r]) => {
-                let (o, k) = (*o, scale_factor(*o, *r, c)?);
+            (Op::Scale, _) => {
+                let (o, k) = self.factor(ed)?;
                 Some(Box::new(move |p| o + (p - o) * k))
             }
             _ => None,
@@ -852,13 +1117,13 @@ impl ModTool {
     }
 
     /// Offsets/angles of array instances in the preview (without the original).
-    pub fn array_xfs(&self) -> Vec<Box<dyn Fn(V2) -> V2>> {
-        let n = self.opts.count.max(2);
-        let c = self.cursor;
+    pub fn array_xfs(&self, ed: &Editor) -> Vec<Box<dyn Fn(V2) -> V2>> {
         let mut v: Vec<Box<dyn Fn(V2) -> V2>> = vec![];
-        match (self.opts.radial, self.pts.as_slice()) {
-            (false, [p0]) => {
-                let d = c - *p0;
+        if self.op != Op::Array || self.selecting {
+            return v;
+        }
+        match self.array_now(ed) {
+            Some((n, Along::Line(d))) => {
                 let step = if self.opts.to_last {
                     d * (1.0 / (n - 1) as f64)
                 } else {
@@ -869,16 +1134,14 @@ impl ModTool {
                     v.push(Box::new(move |p| p + s));
                 }
             }
-            (true, [o, r1]) => {
-                let (o, total) = (*o, self.sweep(c));
-                let step = total / (n - 1) as f64;
+            Some((n, Along::Turn(o, total))) => {
+                let step = total / turn_parts(total, n);
                 for k in 1..n {
                     let a = step * k as f64;
                     v.push(Box::new(move |p| rot(p, o, a)));
                 }
-                let _ = r1;
             }
-            _ => {}
+            None => {}
         }
         v
     }
@@ -941,6 +1204,11 @@ impl ModTool {
 
     /// Nothing in the selection is editable by the tool: a refusal naming the categories.
     fn refused(&self, ed: &Editor) -> Option<Out> {
+        if self.op == Op::Move && !self.opts.copy {
+            if let Some(why) = crate::clip_tools::lone_selected(ed, &self.targets) {
+                return Some(Out::Refused(why));
+            }
+        }
         let none = !self.targets.is_empty() && !self.targets.iter().any(|s| self.handled(*s));
         (self.op.needs_selection() && none).then(|| {
             if let Some(why) = crate::elem::hosted_refusal(&self.targets) {
@@ -1018,16 +1286,19 @@ impl ModTool {
         // a typed value counts with a click as with Enter; the click gives the direction
         if !self.input.is_empty() {
             let last = match self.op {
-                Op::Move | Op::Copy => self.pts.len() == 1,
+                Op::Move | Op::Copy | Op::Mirror | Op::MirrorDraw => self.pts.len() == 1,
                 Op::Rotate | Op::Scale => self.pts.len() == 2,
                 _ => false,
             };
             if last {
                 return self.enter(ed);
             }
-            if self.op == Op::Array {
-                if let o @ Out::Refused(_) = self.enter(ed) {
-                    return o;
+            // a typed step or angle waits for its base; a typed count is taken at once
+            let waits = self.pts.is_empty() && self.typed_array(ed.tool.units).is_some();
+            if self.op == Op::Array && !waits {
+                match self.enter(ed) {
+                    Out::Nothing => {}
+                    o => return o,
                 }
             }
         }
@@ -1040,6 +1311,16 @@ impl ModTool {
             if let Some(o) = self.blocked(ed) {
                 return o;
             }
+        }
+        let from = match (self.op, self.pts.as_slice()) {
+            (Op::Move | Op::Copy, [p0, ..]) => Some(*p0),
+            (Op::Array, [p0, ..]) => Some(*p0),
+            // a ray needs a point away from the centre
+            (Op::Rotate, [o, ..]) => Some(*o),
+            _ => None,
+        };
+        if from.is_some_and(|q| (p - q).len() < SAME_POINT) {
+            return same_point();
         }
         let ts: Vec<Target> = self.targets.iter().filter_map(|&s| target(s)).collect();
         match self.op {
@@ -1096,28 +1377,10 @@ impl ModTool {
                     self.pts.push(p);
                     return Out::Nothing;
                 }
-                let n = self.opts.count;
-                let elems = !ts.is_empty();
-                let (f, xfs) = if self.opts.radial {
-                    let (o, total) = (self.pts[0], self.sweep(p));
-                    (
-                        op_fn(move |m| m.array_radial(&ts, n, (o.x, o.y), total).map(|_| ())),
-                        crate::annot_text::radial_xfs(o, total, n),
-                    )
-                } else {
-                    let d = p - self.pts[0];
-                    let sp = if self.opts.to_last {
-                        Spacing::Fit((d.x, d.y))
-                    } else {
-                        Spacing::Step((d.x, d.y))
-                    };
-                    (
-                        op_fn(move |m| m.array_linear(&ts, n, sp).map(|_| ())),
-                        crate::annot_text::linear_xfs(d, n, self.opts.to_last),
-                    )
-                };
-                let annos = crate::annot_text::tool_step(&self.targets, xfs, true);
-                self.run_with(ed, f, elems, annos, false)
+                match self.array_now(ed) {
+                    Some((n, by)) => self.array(ed, ts, n, by),
+                    None => Out::Nothing,
+                }
             }
             Op::Offset => {
                 if let Some(o) = self.bad_input(ed) {
@@ -1146,8 +1409,37 @@ impl ModTool {
         }
     }
 
+    fn array(&mut self, ed: &mut Editor, ts: Vec<Target>, n: usize, by: Along) -> Out {
+        let elems = !ts.is_empty();
+        let (f, xfs) = match by {
+            Along::Line(d) if d.len() < 1e-9 => return same_point(),
+            Along::Turn(_, total) if laps(total, n) => return same_point(),
+            Along::Turn(o, total) => (
+                op_fn(move |m| m.array_radial(&ts, n, (o.x, o.y), total).map(|_| ())),
+                crate::annot_text::radial_xfs(o, total, n),
+            ),
+            Along::Line(d) => {
+                let sp = if self.opts.to_last {
+                    Spacing::Fit((d.x, d.y))
+                } else {
+                    Spacing::Step((d.x, d.y))
+                };
+                (
+                    op_fn(move |m| m.array_linear(&ts, n, sp).map(|_| ())),
+                    crate::annot_text::linear_xfs(d, n, self.opts.to_last),
+                )
+            }
+        };
+        let annos = crate::annot_text::tool_step(&self.targets, xfs, true);
+        self.run_with(ed, f, elems, annos, false)
+    }
+
     fn translate(&mut self, ed: &mut Editor, ts: Vec<Target>, v: V2) -> Out {
         let copy = self.op == Op::Copy || self.opts.copy;
+        let taken = copy && self.laid.has(ed, |u| (*u - v).len() < SAME_POINT);
+        if taken || v.len() < 1e-9 {
+            return same_point();
+        }
         let masses: Vec<i64> = self
             .targets
             .iter()
@@ -1173,11 +1465,19 @@ impl ModTool {
         let multi = copy && self.opts.multiple;
         let xf = ddc_model::AnnoXf::Move((v.x, v.y));
         let annos = crate::annot_text::tool_step(&self.targets, vec![xf], copy);
-        self.run_with(ed, f, elems, annos, multi)
+        let out = self.run_with(ed, f, elems, annos, multi);
+        if out == Out::Done {
+            self.laid.push(ed, v);
+        }
+        out
     }
 
     fn rotate(&mut self, ed: &mut Editor, ts: Vec<Target>, o: V2, a: f64) -> Out {
         let copy = self.opts.copy;
+        let turns = a / std::f64::consts::TAU;
+        if (turns - turns.round()).abs() < 1e-9 {
+            return same_point();
+        }
         let elems = !ts.is_empty();
         let xf = ddc_model::AnnoXf::Rotate { o: (o.x, o.y), a };
         let annos = crate::annot_text::tool_step(&self.targets, vec![xf], copy);
@@ -1195,6 +1495,9 @@ impl ModTool {
             return Out::Error(crate::tr("scl.bad_factor", &[]));
         }
         let copy = self.opts.copy;
+        if (k - 1.0).abs() < 1e-9 {
+            return same_point();
+        }
         let elems = !ts.is_empty();
         let xf = ddc_model::AnnoXf::Scale { o: (o.x, o.y), k };
         let annos = crate::annot_text::tool_step(&self.targets, vec![xf], copy);
@@ -1282,9 +1585,9 @@ impl ModTool {
         steps.push(annos);
         match ed.apply_ext(steps_rec("undo.anno.modify", steps)) {
             Ok(()) => {
-                ed.say(Severity::Info, crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))]));
-                ed.say_let_go();
+                self.say_done(ed);
                 if stay {
+                    self.made = true;
                     Out::Done
                 } else {
                     Out::Exit
@@ -1310,6 +1613,7 @@ impl ModTool {
             Ok(()) => {
                 self.say_done(ed);
                 if stay {
+                    self.made = true;
                     Out::Done
                 } else {
                     Out::Exit
@@ -1324,7 +1628,8 @@ impl ModTool {
         }
     }
 
-    /// Enter: end of picking (tool-first) or number entry (distance, angle, count).
+    /// Enter: end of picking (tool-first), number entry (distance, angle, count), or with nothing
+    /// typed the end of a tool that has made something and holds no half-picked line.
     pub fn enter(&mut self, ed: &mut Editor) -> Out {
         if self.selecting {
             if self.targets.is_empty() {
@@ -1335,7 +1640,8 @@ impl ModTool {
         }
         let text = std::mem::take(&mut self.input);
         if text.is_empty() {
-            return Out::Nothing;
+            let idle = self.op.needs_selection() || (self.pts.is_empty() && !self.picked());
+            return if self.made && idle { Out::Exit } else { Out::Nothing };
         }
         if let Some(o) = self.refused(ed) {
             return o;
@@ -1347,7 +1653,17 @@ impl ModTool {
                     self.opts.count = n;
                     Out::Nothing
                 }
-                None => Out::Refused(bad_count_text(&text, self.mark)),
+                None => {
+                    self.input = text;
+                    if self.typed_array(ed.tool.units).is_none() {
+                        return Out::Refused(self.bad_array());
+                    }
+                    let Some((n, by)) = self.array_now(ed) else {
+                        return Out::Refused(crate::tr("x3d.need_base", &[]));
+                    };
+                    self.input.clear();
+                    self.array(ed, ts, n, by)
+                }
             },
             (Op::Split, _) if self.opts.parts >= 2 => match typed_count(&text, self.mark) {
                 Some(n) if (2..=ddc_model::MAX_DIVIDE).contains(&n) => {
@@ -1370,12 +1686,30 @@ impl ModTool {
                 };
                 self.rotate(ed, ts, o, deg.to_radians())
             }
-            (Op::Scale, [o, ..]) => {
-                let o = *o;
+            (Op::Scale, pts) => {
+                let Some(o) = pts.first().copied().or_else(|| self.center(ed)) else {
+                    self.input = text;
+                    return Out::Nothing;
+                };
                 match crate::units::parse_locale_number(text.trim(), self.mark) {
                     Ok(k) if k.is_finite() && k > 0.0 => self.scale(ed, ts, o, k),
                     _ => Out::Error(crate::tr("scl.bad_factor", &[])),
                 }
+            }
+            // the axis runs from its first point at the typed angle
+            (Op::Mirror | Op::MirrorDraw, pts) => {
+                let first = pts.first().copied();
+                self.input = text;
+                let Some(a) = first else {
+                    return Out::Refused(crate::tr("x3d.need_base", &[]));
+                };
+                if self.typed_number().is_none() {
+                    let text = std::mem::take(&mut self.input);
+                    return Out::Refused(crate::tr("modify_ops.op.not_angle", &[("text", &text)]));
+                }
+                let b = self.axis_end(a);
+                self.input.clear();
+                self.mirror(ed, ts, a, b)
             }
             // a number needs a base: the one clicked, else the middle of the selection
             (Op::Move | Op::Copy, pts) if pts.len() <= 1 => {
@@ -1406,8 +1740,18 @@ impl ModTool {
         }
     }
 
-    /// `distance` along the line from `base` to the cursor, or `distance<angle` along that angle
-    /// (degrees, counter-clockwise from the x axis).
+    /// Typed array text that is no count and no `count;value`, taken out of the tool with its reason.
+    fn bad_array(&mut self) -> String {
+        let text = std::mem::take(&mut self.input);
+        let units = crate::units::Units::Metric;
+        match crate::edit3d::mirror_array::read_typed(&text, self.opts.radial, units, self.mark) {
+            Err(e) if text.contains(crate::units::PAIR_SEP) => crate::tr(e.key(), &[]),
+            _ => bad_count_text(&text, self.mark),
+        }
+    }
+
+    /// `distance` along the line from `base` to the cursor, or
+    /// `distance<angle` along that angle (degrees, counter-clockwise from the x axis).
     fn typed_vector(&self, text: &str, base: V2, units: crate::units::Units) -> Result<V2, Out> {
         let (dist, angle) = match text.split_once('<') {
             Some((d, a)) => (d, Some(a)),
@@ -1422,14 +1766,7 @@ impl ModTool {
                 let r = deg.to_radians();
                 v2(r.cos(), r.sin())
             }
-            None => {
-                let d = self.cursor - base;
-                if d.len() > 1e-9 {
-                    d * (1.0 / d.len())
-                } else {
-                    v2(1.0, 0.0)
-                }
-            }
+            None => self.toward(base),
         };
         Ok(u * l)
     }
@@ -1601,6 +1938,8 @@ pub struct Lane {
     pub drag: Option<(Pos2, V2, Pos2, V2)>,
     /// Another picker of the view owns the box drag.
     pub no_box: bool,
+    /// The level the last input was on.
+    level: Option<i64>,
     /// The plan rectangle in the last frame.
     pub rect: Option<egui::Rect>,
     pub filter_open: bool,
@@ -1623,7 +1962,7 @@ impl Lane {
         self.active() || modify::running(ed)
     }
 
-    fn clear_tools(&mut self, ed: &mut Editor) {
+    pub(crate) fn clear_tools(&mut self, ed: &mut Editor) {
         // the mode change also ends the modify session
         ed.set_mode(crate::wall_tool::Mode::Select);
         self.dim = None;
@@ -1632,6 +1971,25 @@ impl Lane {
         self.ann = None;
         self.ms = None;
         self.free = Default::default();
+    }
+
+    /// Another level came into view: what was picked on the last one is let go, the tool stays.
+    fn on_level(&mut self, level: i64) {
+        if self.level.replace(level).is_none_or(|l| l == level) {
+            return;
+        }
+        self.drag = None;
+        self.hot_tag = None;
+        if let Some(d) = &mut self.dim {
+            d.refs.clear();
+        }
+        if let Some(d) = &mut self.dist {
+            (d.src, d.rule) = (None, None);
+            d.input.clear();
+        }
+        if let Some(a) = &mut self.ann {
+            a.drag = None;
+        }
     }
 
     /// Modify tools run as the editor's session: one route for the plan, 3D and scripts.
@@ -1851,6 +2209,7 @@ impl Lane {
     ) -> bool {
         let hover = resp.hover_pos();
         self.rect = Some(resp.rect);
+        self.on_level(ed.level);
         if modify::tool(ed).is_some_and(|t| t.free) {
             // started in a drafting view: its targets are not on this plan
             modify::stop(ed);
@@ -1940,7 +2299,7 @@ impl Lane {
             if self.mt.as_ref().is_some_and(|m| m.src.is_some()) {
                 self.mt_window(resp, ed, to_w, r);
             }
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 self.keys(ui, ed);
             }
             return true;
@@ -2029,7 +2388,7 @@ impl Lane {
         if let Some(Some(o)) = o {
             modify::out(ed, o);
         }
-        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             modify_keys(ui, ed);
         }
         true
@@ -2259,7 +2618,8 @@ impl Lane {
                     });
                 });
             if act.0 {
-                self.vis.apply(ed);
+                let view = ddc_model::ViewKey::Plan(ed.level);
+                self.vis.keep_in_view(ed, view);
             }
             if act.1 {
                 crate::modify_opts::exit_banner(&mut self.vis);
@@ -2676,6 +3036,53 @@ fn draw_ghost(
     }
 }
 
+/// Where a move by `v` takes an element that stays on its wall: a door or window slides along
+/// the axis, a component on a curved wall turns with it. None for all that simply shifts.
+fn hosted_xf(ed: &Editor, sel: &[Sel], s: Sel, v: V2) -> Option<Box<dyn Fn(V2) -> V2>> {
+    let (host, at, side) = match s {
+        Sel::Opening(id) => {
+            let o = ed.openings.iter().find(|o| o.id == id)?;
+            (o.wall, o.along + o.width / 2.0, None)
+        }
+        Sel::Comp(id) => {
+            let c = ed.model.component(id).ok()?;
+            let ddc_model::CompHost::Wall(w) = c.host else { return None };
+            (w, c.at.0, Some(c.at.1))
+        }
+        _ => return None,
+    };
+    if sel.contains(&Sel::Wall(host)) {
+        return None;
+    }
+    let w = ed.walls.iter().find(|w| w.id == host)?;
+    let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else {
+        let d = w.b - w.a;
+        let along = d * (v.dot(d) / d.dot(d).max(1e-18));
+        return side.is_none().then(|| Box::new(move |p: V2| p + along) as Box<dyn Fn(V2) -> V2>);
+    };
+    let u = ax.tangent_at(at);
+    let from = ax.point_at(at) + v2(-u.y, u.x) * side.unwrap_or(0.0);
+    let to = from + v;
+    if (to - ax.center).len() < 1e-6 {
+        return None;
+    }
+    let turn = ax.angle_at(ax.param_of(to)) - ax.angle_at(at);
+    let c = ax.center;
+    let f: Box<dyn Fn(V2) -> V2> = match side {
+        None => Box::new(move |p: V2| rot(p, c, turn)),
+        Some(_) => Box::new(move |p: V2| rot(p, from, turn) + v),
+    };
+    Some(f)
+}
+
+/// The ghost of a selection moved by `v`, hosted elements on their walls.
+fn draw_moved(p: &egui::Painter, ed: &Editor, sel: &[Sel], v: V2, to_s: &dyn Fn(V2) -> Pos2, col: Color32) {
+    for &s in sel {
+        let f = hosted_xf(ed, sel, s, v).unwrap_or_else(|| Box::new(move |q: V2| q + v));
+        paint_ghost(p, &selection::outlines(ed, s), &*f, to_s, col);
+    }
+}
+
 fn paint_ghost(
     p: &egui::Painter,
     outlines: &[Vec<V2>],
@@ -2715,6 +3122,11 @@ pub(crate) fn followers(ed: &Editor, sel: &[Sel], v: V2) -> Vec<(V2, V2)> {
         .collect()
 }
 
+/// Whether the ghost has elements that stay on their walls; a large selection shifts as a whole.
+fn slides(sel: &[Sel]) -> bool {
+    sel.len() <= FOLLOW_MAX && sel.iter().any(|s| matches!(s, Sel::Opening(_) | Sel::Comp(_)))
+}
+
 fn draw_tool(
     p: &egui::Painter,
     ed: &Editor,
@@ -2742,44 +3154,45 @@ fn draw_tool(
         p.add(egui::Shape::line(pts, Stroke::new(3.0, temp)));
     }
     if let Some(f) = tool.xf(ed) {
-        paint_ghost(p, &tool.ghost.outlines(ed, &tool.targets), &*f, to_s, col);
+        if matches!(tool.op, Op::Move | Op::Copy) && slides(&tool.targets) {
+            draw_moved(p, ed, &tool.targets, f(v2(0.0, 0.0)), to_s, col);
+        } else {
+            paint_ghost(p, &tool.ghost.outlines(ed, &tool.targets), &*f, to_s, col);
+        }
     }
     match (tool.op, tool.pts.as_slice()) {
-        (Op::Move | Op::Copy, [p0]) => {
+        (Op::Move | Op::Copy, _) => {
+            let Some(v) = tool.vector(ed) else { return };
             if tool.op == Op::Move && !tool.opts.copy && !tool.opts.disjoin && tool.targets.len() <= FOLLOW_MAX {
-                for (a, b) in followers(ed, &tool.targets, c - *p0) {
+                for (a, b) in followers(ed, &tool.targets, v) {
                     p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, col));
                 }
             }
-            dash(*p0, c);
-            let l = display_len(ed, (c - *p0).len());
-            chip(p, to_s((*p0 + c) * 0.5) + egui::vec2(6.0, 6.0), &l, t, font);
+            for (a, b) in tool.guides(ed) {
+                dash(a, b);
+                let l = display_len(ed, v.len());
+                chip(p, to_s((a + b) * 0.5) + egui::vec2(6.0, 6.0), &l, t, font.clone());
+            }
         }
-        (Op::Rotate, [o]) => {
+        (Op::Rotate, [o]) if tool.typed_number().is_none() => {
             p.circle_stroke(to_s(*o), 6.0, st);
             dash(*o, c);
         }
-        (Op::Scale, [o]) => dash(*o, c),
-        (Op::Scale, [o, r]) => {
-            dash(*o, *r);
-            dash(*o, c);
-            if let Some(k) = scale_factor(*o, *r, c) {
-                let lab = format!("\u{d7}{k:.3}");
+        (Op::Scale, _) => {
+            tool.guides(ed).into_iter().for_each(|(a, b)| dash(a, b));
+            if let Some(lab) = tool.measure(ed) {
                 chip(p, to_s(c) + egui::vec2(8.0, 8.0), &lab, t, font);
             }
         }
-        (Op::Rotate, [o, r1]) => {
-            dash(*o, *r1);
-            dash(*o, c);
-            let (a0, a1) = (ang(*r1 - *o), ang(c - *o));
-            let mut da = a1 - a0;
-            while da > std::f64::consts::PI {
-                da -= std::f64::consts::TAU;
-            }
-            while da < -std::f64::consts::PI {
-                da += std::f64::consts::TAU;
-            }
-            let rr = ((*r1 - *o).len().min((c - *o).len()) * 0.4).max(0.2);
+        (Op::Rotate, pts) => {
+            let Some((o, turn)) = tool.turn(ed) else { return };
+            let o = &o;
+            let reach = (c - *o).len().max(0.5);
+            let r1 = pts.get(1).copied().unwrap_or(*o + v2(reach, 0.0));
+            let (a0, da) = (ang(r1 - *o), tool.shown_turn(turn));
+            dash(*o, r1);
+            dash(*o, *o + v2((a0 + da).cos(), (a0 + da).sin()) * reach);
+            let rr = ((r1 - *o).len().min(reach) * 0.4).max(0.2);
             let arc: Vec<Pos2> = (0..=32)
                 .map(|k| {
                     to_s(
@@ -2801,17 +3214,20 @@ fn draw_tool(
                 font,
             );
         }
-        (Op::MirrorDraw, [a]) => dash(*a, c),
+        (Op::Mirror | Op::MirrorDraw, _) => tool.guides(ed).into_iter().for_each(|(a, b)| dash(a, b)),
         (Op::Array, _) => {
-            let xs = tool.array_xfs();
+            let xs = tool.array_xfs(ed);
             for f in &xs {
-                draw_ghost(p, ed, &tool.targets, &**f, to_s, col);
+                if !tool.opts.radial && slides(&tool.targets) {
+                    draw_moved(p, ed, &tool.targets, f(v2(0.0, 0.0)), to_s, col);
+                } else {
+                    draw_ghost(p, ed, &tool.targets, &**f, to_s, col);
+                }
             }
             if let Some(&p0) = tool.pts.first() {
                 dash(p0, c);
             }
-            if !xs.is_empty() {
-                let lab = format!("{}", tool.opts.count);
+            if let Some(lab) = tool.measure(ed) {
                 let at = to_s(c) + egui::vec2(14.0, -20.0);
                 let ink = t.paper;
                 let g = p.layout_no_wrap(
@@ -2824,36 +3240,11 @@ fn draw_tool(
                 p.galley(at, g, ink);
             }
         }
-        (Op::Offset, _) => {
-            let hit = line_at(ed, c, tool.r);
-            if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
-                let left = l.left_of((c.x, c.y));
-                let d = if left { tool.opts.dist } else { -tool.opts.dist };
-                if let Some(o) = l.offset(d) {
-                    line_pts(&o, None).windows(2).for_each(|w| dash(w[0], w[1]));
-                }
-            }
-        }
+        (Op::Offset, _) => tool.guides(ed).into_iter().for_each(|(a, b)| dash(a, b)),
+        (Op::Split, _) if tool.slab.is_some() => tool.guides(ed).into_iter().for_each(|(a, b)| dash(a, b)),
         (Op::Split, _) => {
-            let hit = line_at(ed, c, tool.r);
-            if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
-                let (k, full) = (tool.opts.parts, l.plan_len());
-                let cuts: Vec<f64> = if k >= 2 {
-                    (1..k).map(|i| full * i as f64 / k as f64).collect()
-                } else {
-                    vec![l.station((c.x, c.y))]
-                };
-                for s in cuts {
-                    // the axis direction at the cut, from a short piece around it
-                    let h = full * 1e-3;
-                    let q = l.part((s - h).max(0.0), (s + h).min(full)).pts;
-                    let (a, b) = (q[0], q[q.len() - 1]);
-                    let d = v2(b.0 - a.0, b.1 - a.1);
-                    let n = v2(-d.y, d.x) * (0.3 / d.len().max(1e-12));
-                    let at = l.point(s);
-                    let at = v2(at.0, at.1);
-                    p.line_segment([to_s(at - n), to_s(at + n)], Stroke::new(2.0, temp));
-                }
+            for (a, b) in tool.guides(ed) {
+                p.line_segment([to_s(a), to_s(b)], Stroke::new(2.0, temp));
             }
         }
         _ => {}
@@ -3148,7 +3539,14 @@ pub fn select_first_tip(ed: &Editor, cmd: &str, ru: bool) -> Option<String> {
     // hide and isolate also take the plan grips in focus
     let by_focus = matches!(cmd, "mod.hide" | "mod.isolate" | "mod.delete") && !ed.grip.focus.is_empty();
     let by_link = matches!(cmd, "mod.hide" | "mod.isolate") && ed.link_pick.is_some();
-    (!by_focus && !by_link).then(|| crate::tr_lang(ru, "modify_ops.op.select_first", &[]))
+    if by_focus || by_link {
+        return None;
+    }
+    // something is picked, only not in this file: "select first" would be untrue
+    if picked_link(ed).is_some() {
+        return Some(crate::links_ui::pick::why_not_here(ru));
+    }
+    Some(crate::tr_lang(ru, "modify_ops.op.select_first", &[]))
 }
 
 /// Toasts the refusal and returns true when `cmd` has no selection to work on.
@@ -3205,10 +3603,24 @@ fn h_isolate(a: &mut EditorApp) {
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
 }
 fn h_reveal(a: &mut EditorApp) {
-    a.plan.b.vis.reset();
+    let view = crate::view_gfx_ui::active_view(a);
+    if view == ddc_model::ViewKey::ThreeD {
+        // temporary first, as in `show_all`: hidden categories, then what the open saved view hides
+        let cats = a.view.nav.temp.is_some();
+        crate::view3d::focus::leave(&mut a.view);
+        a.view.nav.temp = None;
+        if cats && !a.plan.b.vis.temp_on() {
+            return;
+        }
+        if !a.plan.b.vis.temp_on() {
+            a.view.nav.set_view_hidden(Default::default());
+        }
+    }
+    a.plan.b.vis.show_all(&mut a.ed, view);
 }
 fn h_apply_hide(a: &mut EditorApp) {
-    a.plan.b.vis.apply(&a.ed);
+    let view = crate::view_gfx_ui::active_view(a);
+    a.plan.b.vis.keep_in_view(&mut a.ed, view);
 }
 fn similar(a: &mut EditorApp, project: bool) {
     let Some(&s) = a.ed.selection.first() else {
@@ -3786,7 +4198,7 @@ pub(crate) mod tests {
         t.opts.to_last = true;
         t.click(&mut ed, v2(0.0, 0.0));
         t.hover(&ed, v2(8.0, 0.0));
-        assert_eq!(t.array_xfs().len(), 4);
+        assert_eq!(t.array_xfs(&ed).len(), 4);
         assert_eq!(t.click(&mut ed, v2(8.0, 0.0)), Out::Exit);
         assert_eq!(ed.walls.len(), 5);
         assert!(ed.walls.iter().any(|w| near(w.a, v2(2.0, 0.0))));
@@ -4256,6 +4668,44 @@ pub(crate) mod tests {
         (id, ax)
     }
 
+    /// The centre of an element's outlines after `f`.
+    fn mid(ed: &Editor, s: Sel, f: &dyn Fn(V2) -> V2) -> V2 {
+        let q: Vec<V2> = selection::outlines(ed, s).into_iter().flatten().map(f).collect();
+        q.iter().fold(v2(0.0, 0.0), |a, &p| a + p) * (1.0 / q.len() as f64)
+    }
+
+    #[test]
+    fn the_ghost_of_a_moved_door_stands_where_the_move_puts_it() {
+        for curved in [false, true] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let id = if curved {
+                arc_wall(&mut ed).0
+            } else {
+                walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0))]);
+                ed.walls[0].id
+            };
+            let door = ddc_model::OpeningSpec { along: 0.8, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+            let o = ed.model.add_opening(id, &door).unwrap();
+            ed.reload().unwrap();
+            let (s, v) = (Sel::Opening(o), v2(1.2, 0.35));
+            let f = hosted_xf(&ed, &[s], s, v).expect("it slides");
+            let ghost = mid(&ed, s, &*f);
+            assert!(hosted_xf(&ed, &[s, Sel::Wall(id)], s, v).is_none(), "with its wall it shifts");
+            let mut t = ModTool::new(Op::Move, &[s]);
+            t.click(&mut ed, v2(0.0, 0.0));
+            assert_eq!(t.click(&mut ed, v), Out::Exit);
+            let now = mid(&ed, s, &|p| p);
+            assert!(near(ghost, now), "curved {curved}: {ghost:?} vs {now:?}");
+        }
+    }
+
+    #[test]
+    fn a_corner_left_open_at_a_curved_wall_is_named() {
+        let text = crate::status::left_open_text(&[(7, ddc_model::Stayed::Curved)]).unwrap();
+        assert_eq!(text, crate::tr("edit_status.corner.curved", &[("id", "7")]));
+        assert!(text.contains('7') && !text.contains("edit_status"), "{text}");
+    }
+
     #[test]
     fn an_arc_wall_offsets_to_the_side_of_the_click() {
         for (y, want) in [(-0.95, 2.2), (-1.05, 2.8)] {
@@ -4350,5 +4800,218 @@ pub(crate) mod tests {
             assert_eq!(ed.walls.len(), 1, "{op:?} went on with another distance");
             assert!(t.input.is_empty());
         }
+    }
+
+    fn one_wall(op: Op) -> (Editor, i64, ModTool) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        (ed, id, ModTool::new(op, &[Sel::Wall(id)]))
+    }
+
+    fn put(t: &mut ModTool, text: &str) {
+        text.chars().for_each(|c| t.char(c));
+    }
+
+    #[test]
+    fn a_typed_copy_onto_its_original_is_refused_and_the_tool_stays() {
+        for (op, text) in [(Op::Rotate, "360"), (Op::Scale, "1")] {
+            let (mut ed, _, mut t) = one_wall(op);
+            t.opts.copy = true;
+            t.pts = vec![v2(0.0, 0.0)];
+            let steps = ed.undo_len();
+            put(&mut t, text);
+            assert!(matches!(t.enter(&mut ed), Out::Refused(_)), "{op:?}");
+            assert_eq!((ed.walls.len(), ed.undo_len(), t.pts.len()), (1, steps, 1), "{op:?}");
+        }
+    }
+
+    /// A turn by nothing and the factor 1 change nothing: no undo step, the tool waits on.
+    #[test]
+    fn a_turn_by_nothing_and_the_factor_one_are_refused_without_copy_too() {
+        for (op, text) in [(Op::Rotate, "360"), (Op::Scale, "1")] {
+            let (mut ed, id, mut t) = one_wall(op);
+            assert!(!t.opts.copy);
+            t.pts = vec![v2(0.0, 0.0), v2(2.0, 0.0)];
+            let steps = ed.undo_len();
+            assert!(matches!(t.click(&mut ed, v2(2.0, 0.0)), Out::Refused(_)), "{op:?}");
+            put(&mut t, text);
+            assert!(matches!(t.enter(&mut ed), Out::Refused(_)), "{op:?}");
+            assert_eq!((ed.undo_len(), t.pts.len()), (steps, 2), "{op:?}");
+            // the tool still takes its point: a quarter turn, twice the length
+            assert_eq!(t.click(&mut ed, if op == Op::Rotate { v2(0.0, 2.0) } else { v2(4.0, 0.0) }), Out::Exit);
+            let far = if op == Op::Rotate { v2(0.0, 4.0) } else { v2(8.0, 0.0) };
+            assert!(near(ends(&ed, id).1, far), "{op:?}: {:?}", ends(&ed, id));
+        }
+    }
+
+    /// A series of copies fills each place once; a copy taken back frees its place.
+    #[test]
+    fn a_copy_is_not_put_twice_on_one_place() {
+        let (mut ed, _, mut t) = one_wall(Op::Copy);
+        t.click(&mut ed, v2(0.0, 0.0));
+        assert_eq!(t.click(&mut ed, v2(3.0, 0.0)), Out::Done);
+        let steps = ed.undo_len();
+        assert!(matches!(t.click(&mut ed, v2(3.0, 0.0)), Out::Refused(_)));
+        assert_eq!((ed.walls.len(), ed.undo_len(), t.pts.len()), (2, steps, 1));
+        assert_eq!(t.click(&mut ed, v2(0.0, 2.0)), Out::Done);
+        assert!(matches!(t.click(&mut ed, v2(3.0, 0.0)), Out::Refused(_)), "the first of the series");
+        put(&mut t, "3000<0");
+        assert!(matches!(t.enter(&mut ed), Out::Refused(_)), "typed");
+        assert_eq!((ed.walls.len(), ed.undo_len()), (3, steps + 1));
+        ed.undo();
+        assert_eq!(t.click(&mut ed, v2(0.0, 2.0)), Out::Done);
+        assert_eq!(ed.walls.len(), 3);
+        // taken back and another edit made in its stead: the place is free as well
+        ed.undo();
+        ed.run_op(op_fn(|m| m.add_level("U", 9.0).map(|_| ()))).unwrap();
+        assert_eq!(t.click(&mut ed, v2(0.0, 2.0)), Out::Done);
+        assert_eq!(ed.walls.len(), 3);
+    }
+
+    #[test]
+    fn a_radial_array_does_not_lay_copies_on_one_another() {
+        // 720 over three steps is 240 each: the last one is on the original
+        for (text, walls) in [("4;720", 1), ("3;720", 1), ("4;360", 4), ("4;270", 4)] {
+            let (mut ed, _, mut t) = one_wall(Op::Array);
+            t.opts.radial = true;
+            t.pts = vec![v2(0.0, -2.0)];
+            let steps = ed.undo_len();
+            put(&mut t, text);
+            let out = t.enter(&mut ed);
+            assert_eq!(matches!(out, Out::Refused(_)), walls == 1, "{text}: {out:?}");
+            assert_eq!((ed.walls.len(), ed.undo_len() > steps), (walls, walls > 1), "{text}");
+        }
+    }
+
+    #[test]
+    fn constrain_is_counted_from_the_centre() {
+        for op in [Op::Rotate, Op::Array] {
+            let (_, _, mut t) = one_wall(op);
+            t.opts.constrain = true;
+            t.pts = vec![v2(0.0, 0.0), v2(1.0, 0.0)];
+            assert!(near(t.constrained(v2(0.2, 3.0)), v2(0.0, 3.0)), "{op:?}: {:?}", t.constrained(v2(0.2, 3.0)));
+        }
+    }
+
+    /// The ghost of a typed value is where Enter puts the element, with the pointer elsewhere.
+    #[test]
+    fn the_preview_follows_the_typed_value() {
+        for (op, text) in [(Op::Move, "1500"), (Op::Rotate, "30"), (Op::Scale, "1.5"), (Op::MirrorDraw, "45")] {
+            for based in [true, false] {
+                let (mut ed, id, mut t) = one_wall(op);
+                if based {
+                    t.pts = vec![v2(1.0, 1.0)];
+                } else if op == Op::MirrorDraw {
+                    continue;
+                }
+                t.hover(&ed, v2(7.0, 9.0));
+                put(&mut t, text);
+                let f = t.xf(&ed).unwrap_or_else(|| panic!("{op:?}, base {based}: no preview"));
+                let (a, b) = ends(&ed, id);
+                let want = (f(a), f(b));
+                assert_eq!(t.enter(&mut ed), Out::Exit, "{op:?}, base {based}");
+                let got = ends(&ed, id);
+                let same = near(got.0, want.0) && near(got.1, want.1) || near(got.0, want.1) && near(got.1, want.0);
+                assert!(same, "{op:?}, base {based}: shown {want:?}, made {got:?}");
+                assert!(!near(got.0, a) || !near(got.1, b), "{op:?} did nothing");
+            }
+        }
+    }
+
+    #[test]
+    fn offset_and_split_show_the_typed_distance() {
+        let (ed, _, mut t) = one_wall(Op::Offset);
+        t.cursor = v2(2.0, 0.05);
+        put(&mut t, "1200");
+        let g = t.guides(&ed);
+        assert!(!g.is_empty() && g.iter().all(|l| (l.0.y - 1.2).abs() < 1e-6 && (l.1.y - 1.2).abs() < 1e-6), "{g:?}");
+        let (ed, _, mut t) = one_wall(Op::Split);
+        t.cursor = v2(0.5, 0.0);
+        put(&mut t, "1500");
+        let g = t.guides(&ed);
+        assert!(g.len() == 1 && (g[0].0.x - 1.5).abs() < 1e-6, "{g:?}");
+    }
+
+    #[test]
+    fn a_typed_distance_keeps_to_the_constrained_direction() {
+        let (mut ed, id, mut t) = one_wall(Op::Move);
+        t.opts.constrain = true;
+        // nothing clicked: the direction is from the middle of the wall
+        t.cursor = v2(2.3, 5.0);
+        put(&mut t, "1000");
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert!(near(ends(&ed, id).0, v2(0.0, 1.0)), "{:?}", ends(&ed, id));
+    }
+
+    #[test]
+    fn a_mirror_angle_needs_the_first_point_and_keeps_the_text() {
+        let (mut ed, id, mut t) = one_wall(Op::MirrorDraw);
+        put(&mut t, "90");
+        assert!(matches!(t.enter(&mut ed), Out::Refused(_)));
+        assert_eq!(t.input, "90");
+        t.pts = vec![v2(5.0, 0.0)];
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        let (a, b) = ends(&ed, id);
+        assert!((a.x.max(b.x) - 10.0).abs() < 1e-6 && (a.x.min(b.x) - 6.0).abs() < 1e-6, "{a:?} {b:?}");
+    }
+
+    #[test]
+    fn an_array_takes_count_and_step_in_one_entry() {
+        let (mut ed, _, mut t) = one_wall(Op::Array);
+        t.cursor = v2(2.0, 9.0);
+        put(&mut t, "4;3000");
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        let mut y: Vec<f64> = ed.walls.iter().map(|w| w.a.y).collect();
+        y.sort_by(f64::total_cmp);
+        assert!(y.len() == 4 && y.iter().enumerate().all(|(k, y)| (y - 3.0 * k as f64).abs() < 1e-6), "{y:?}");
+
+        let (mut ed, _, mut t) = one_wall(Op::Array);
+        t.opts.radial = true;
+        put(&mut t, "4;270");
+        assert!(matches!(t.enter(&mut ed), Out::Refused(_)), "a radial array needs its centre");
+        assert_eq!((t.input.as_str(), ed.walls.len()), ("4;270", 1));
+        t.pts = vec![v2(0.0, -2.0)];
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert_eq!(ed.walls.len(), 4);
+        assert!(ed.walls.iter().any(|w| near(w.a, v2(-2.0, -2.0))), "a quarter turn each");
+    }
+
+    #[test]
+    fn enter_ends_a_repeated_copy() {
+        let (mut ed, _, mut t) = one_wall(Op::Copy);
+        t.opts.multiple = true;
+        t.click(&mut ed, v2(0.0, 0.0));
+        assert_eq!(t.enter(&mut ed), Out::Nothing, "nothing is made yet");
+        assert_eq!(t.click(&mut ed, v2(0.0, 2.0)), Out::Done);
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert_eq!(ed.walls.len(), 2);
+    }
+
+    /// The centre a rotation starts with is no step of the person: Ctrl+Z takes back the edit.
+    #[test]
+    fn undo_in_a_rotation_not_begun_takes_back_the_last_edit() {
+        let (mut ed, id, mut t) = one_wall(Op::Move);
+        put(&mut t, "1000<90");
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        ed.selection = vec![Sel::Wall(id)];
+        assert!(modify::start(&mut ed, Op::Rotate));
+        modify::with(&mut ed, |t, ed| t.hover(ed, v2(3.0, 3.0)));
+        assert_eq!(modify::tool(&ed).map(|t| t.pts.len()), Some(1), "the centre is set");
+        ed.undo();
+        assert!(near(ends(&ed, id).0, v2(0.0, 0.0)), "{:?}", ends(&ed, id));
+    }
+
+    #[test]
+    fn a_result_with_something_left_out_is_a_warning() {
+        let (mut ed, _, mut t) = one_wall(Op::Move);
+        let shape = ddc_model::AnnoShape::Line { pts: vec![(0.0, 2.0), (1.0, 2.0)], closed: false };
+        let a = ed.model.add_anno(ddc_model::AnnoView::Plan(ed.level), &shape, None, None).unwrap();
+        ed.reload().unwrap();
+        t.targets.push(Sel::Anno(a));
+        t.held_back = "rooms".into();
+        put(&mut t, "1000<90");
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert_eq!(ed.status_severity(), Some(Severity::Warning), "{:?}", ed.status);
     }
 }

@@ -78,6 +78,16 @@ pub fn note_rects(plan: egui::Rect, d3: egui::Rect) {
     });
 }
 
+/// What is picked in 3D while 3D is on screen, alone or beside the plan: a hidden view keeps the
+/// pick it was left with.
+pub(crate) fn sel_3d(a: &EditorApp) -> &[crate::edit3d::pick::Target] {
+    if a.sees_3d() || with(|s| s.d3.is_some()) {
+        &a.view.e3.sel
+    } else {
+        &[]
+    }
+}
+
 /// A plan is on screen.
 pub(crate) fn plan_shown() -> bool {
     with(|s| s.plan.is_some())
@@ -419,7 +429,7 @@ fn sync(a: &mut EditorApp, pointer: Option<egui::Pos2>) {
     if d3.is_some() && !inside(d3) {
         if let Some(b) = selection_box(a) {
             let aspect = a.view.nav.aspect;
-            a.view.nav.walk = None;
+            a.view.nav.end_walk(&mut a.view.camera);
             a.view.nav.fit_animated(&mut a.view.camera, Some(b), aspect);
         }
     }
@@ -582,7 +592,7 @@ fn goto_body(
         empty_note(ui, c.t("view_cmds.goto.none"), Some(c.t("view_cmds.goto.none_hint").as_str()));
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
-        let height = (ui.available_height() - space::XXXL).max(row_h * 3.0);
+        let height = (ui.available_height() - crate::ui_kit::footer_room(ui)).max(row_h * 3.0);
         egui::ScrollArea::vertical()
             .id_salt("cmd1.goto.list")
             .auto_shrink([false, false])
@@ -947,6 +957,30 @@ mod tests {
         assert!((a.plan.center - (lo + hi) * 0.5).len() < 0.5, "{:?}", a.plan.center);
         assert!(a.plan.scale > 10.0, "the room fills the view: {}", a.plan.scale);
         assert_ne!(a.ed.status.as_deref(), Some(crate::tr("v3d.msg.no_sel", &[]).as_str()));
+    }
+
+    /// 3 m in 17 risers: the run is 16 x (0.63 - 6 / 17) = 4.43294 m. A ramp up 0.5 m at 1:12 runs 6 m.
+    #[test]
+    fn zoom_sel_and_a_warning_frame_a_stair_and_a_ramp() {
+        let mut a = app();
+        let (lv, z) = (a.ed.level, a.ed.elevation);
+        let top = a.ed.model.add_level("Upper", z + 9.0).unwrap();
+        let s = ddc_model::StairSpec { top_offset: -6.0, ..ddc_model::StairSpec::straight(lv, top, (100.0, 50.0), 0.0) };
+        let stair = a.ed.model.add_stair(&s).unwrap();
+        let mut r = ddc_model::RampSpec::new(lv, None, vec![(200.0, 50.0), (206.0, 50.0)]);
+        r.top_offset = 0.5;
+        let ramp = a.ed.model.add_ramp(&r).unwrap();
+        a.ed.reload().unwrap();
+        let run = 16.0 * (0.63 - 6.0 / 17.0);
+        a.ed.selection = vec![crate::editor::structx::sel("stair", stair).unwrap()];
+        assert!(a.run("view.zoom_sel"));
+        let c = a.plan.center;
+        assert!((c.x - (100.0 + run / 2.0)).abs() < 1e-6 && (c.y - 50.0).abs() < 0.61, "{c:?}");
+        assert!((a.plan.scale - 600.0 / run).abs() < 1e-6, "{}", a.plan.scale);
+        a.show_warning("ramp", ramp);
+        assert!((a.plan.center - v2(203.0, 50.0)).len() < 1e-6, "{:?}", a.plan.center);
+        a.show_warning("stair", stair);
+        assert!((a.plan.center.x - c.x).abs() < 1e-6, "{:?}", a.plan.center);
     }
 
     #[test]

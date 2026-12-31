@@ -105,6 +105,11 @@ struct Session {
 
 type Waker = Arc<dyn Fn() + Send + Sync>;
 
+/// (session or client, request id) of a `tools/call` being answered.
+pub(crate) type RequestKey = (String, String);
+/// Its stop flag and the calls it handed to the editor.
+pub(crate) type RunningCall = (crate::convo::CancelToken, Vec<super::CallGate>);
+
 pub(crate) struct Shared {
     current: RwLock<Current>,
     tx: Mutex<mpsc::Sender<McpCall>>,
@@ -116,6 +121,8 @@ pub(crate) struct Shared {
     in_flight: AtomicUsize,
     bucket: Mutex<Bucket>,
     sessions: Mutex<HashMap<String, Session>>,
+    /// Stop flags of the `tools/call` requests being answered, by (session or client, request id).
+    pub(crate) running: Mutex<HashMap<RequestKey, RunningCall>>,
     clients: Mutex<HashMap<String, ClientSeen>>,
     connects: Mutex<Vec<String>>,
     /// `(client, uri)` of every guide read, oldest first, until the editor takes them for the audit.
@@ -474,6 +481,7 @@ fn start(
         conns: AtomicUsize::new(0),
         in_flight: AtomicUsize::new(0),
         sessions: Mutex::new(HashMap::new()),
+        running: Mutex::new(HashMap::new()),
         clients: Mutex::new(HashMap::new()),
         connects: Mutex::new(Vec::new()),
         resource_reads: Mutex::new(Vec::new()),

@@ -5,6 +5,7 @@
 //! operation (one undo step), summary in the status bar.
 use super::browser::Act;
 use super::type_dialog::{self, Fam};
+use super::type_diff;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit as kit;
 use ddc_model::Model;
@@ -24,10 +25,15 @@ pub struct Replace {
     pub project: bool,
     /// Snapshot for the window (no SQL every frame): key, type name, targets, instances, level.
     cache: Option<Snapshot>,
+    /// The two types side by side, of the snapshot and the type it was read for.
+    facts: Option<(Key, i64, Vec<type_diff::Fact>)>,
+    only_diff: bool,
+    /// Some of the elements are pinned: the question what to do with them stands in the window.
+    ask_pinned: Option<usize>,
 }
 
-/// (key, source type, targets, "N elem. on M lvl." or empty, level name).
-type Snapshot = (Key, String, Vec<(i64, String)>, String, String);
+/// (key, source type, targets, "N elem. on M lvl." or empty, level name, instances).
+type Snapshot = (Key, String, Vec<(i64, String)>, String, String, usize);
 
 /// Model connection, its changes, revision, level, "whole project".
 type Key = (usize, u64, u64, i64, bool);
@@ -45,13 +51,49 @@ thread_local! {
 }
 
 pub fn open(act: Act) {
+    open_with(act, None);
+}
+
+/// [`open`] with the new type `to` chosen: the two stand side by side at once.
+pub fn open_with(act: Act, to: Option<i64>) {
     OPEN.with(|o| {
         *o.borrow_mut() = Some(Replace {
             act,
-            to: None,
+            to,
             project: true,
             cache: None,
+            facts: None,
+            only_diff: false,
+            ask_pinned: None,
         })
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn open_pair() -> Option<(Act, Option<i64>)> {
+    OPEN.with(|o| o.borrow().as_ref().map(|r| (r.act, r.to)))
+}
+
+#[cfg(any(test, feature = "gui"))]
+pub(crate) fn close() {
+    OPEN.with(|o| *o.borrow_mut() = None);
+}
+
+/// Pins the first element of `act`, for the picture of the question.
+#[cfg(any(test, feature = "gui"))]
+pub(crate) fn pin_first(ed: &mut Editor, act: Act) -> Result<(), String> {
+    let first = instances(&ed.model, act, None).into_iter().next().ok_or("no element of the type")?;
+    ed.model.pin(&[(first.table, first.id)]).map_err(|e| e.to_string())?;
+    ed.reload().map_err(|e| e.to_string())
+}
+
+/// The open window at its question about one pinned element.
+#[cfg(feature = "gui")]
+pub(crate) fn ask_shown() {
+    OPEN.with(|o| {
+        if let Some(r) = o.borrow_mut().as_mut() {
+            r.ask_pinned = Some(1);
+        }
     });
 }
 
@@ -91,7 +133,7 @@ pub fn type_name(m: &Model, act: Act) -> String {
 pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
     match act {
         Act::Type(Fam::Mep, _) => vec![],
-        Act::Type(f, id) => type_dialog::types_of(m, f)
+        Act::Type(f, id) => type_dialog::types_by_name(m, f)
             .into_iter()
             .filter(|t| t.0 != id)
             .collect(),
@@ -119,7 +161,8 @@ pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
                     .map(|it| it.flatten().collect())
                     .unwrap_or_default()
             };
-            fams.into_iter()
+            let mut out: Vec<(i64, String)> = fams
+                .into_iter()
                 .flat_map(|(f, fname)| {
                     m.comp_types(f)
                         .unwrap_or_default()
@@ -127,7 +170,9 @@ pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
                         .map(move |(t, n)| (t, format!("{fname}: {n}")))
                 })
                 .filter(|t| t.0 != tid)
-                .collect()
+                .collect();
+            out.sort_by(|a, b| crate::schedule::natural(&a.1, &b.1));
+            out
         }
         _ => vec![],
     }
@@ -186,16 +231,19 @@ pub fn preview(insts: &[Inst], ru: bool) -> String {
     crate::tr_lang(ru, "type_dialog.rt.preview", &[("n", n.to_string().as_str()), ("m", m.to_string().as_str())])
 }
 
+/// The pinned ones of `insts`.
+fn pinned(m: &Model, insts: &[Inst]) -> usize {
+    insts.iter().filter(|i| m.is_pinned(i.table, i.id).unwrap_or(false)).count()
+}
+
 /// Replace the type on all instances in one operation (one undo step); returns the number changed.
-pub fn apply(
-    ed: &mut Editor,
-    act: Act,
-    to: i64,
-    project: bool,
-    ru: bool,
-) -> Result<usize, String> {
-    let level = (!project).then_some(ed.level);
-    let insts = instances(&ed.model, act, level);
+#[cfg(test)]
+pub fn apply(ed: &mut Editor, act: Act, to: i64, project: bool, ru: bool) -> Result<usize, String> {
+    let insts = instances(&ed.model, act, (!project).then_some(ed.level));
+    apply_to(ed, act, to, &insts, ru)
+}
+
+fn apply_to(ed: &mut Editor, act: Act, to: i64, insts: &[Inst], ru: bool) -> Result<usize, String> {
     if insts.is_empty() {
         ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.no_instances", &[]));
         return Ok(0);
@@ -203,7 +251,7 @@ pub fn apply(
     if !targets(&ed.model, act).iter().any(|t| t.0 == to) {
         return Err(crate::tr_lang(ru, "type_dialog.rt.incompatible", &[]));
     }
-    let summary = preview(&insts, ru);
+    let summary = preview(insts, ru);
     let n = if let Act::Comp(..) = act {
         // these are instances of the source type and `to` is a different type: every one is changed
         let ids: Vec<i64> = insts.iter().map(|i| i.id).collect();
@@ -212,9 +260,12 @@ pub fn apply(
         ed.run_op(comp_op(ids, to)).map_err(|e| e.to_string())?;
         cnt
     } else {
-        let edits = type_edits(&ed.model, &insts, to)?;
+        let edits = type_edits(&ed.model, insts, to)?;
         let n = edits.len();
-        if n > 0 {
+        if n > 0 && pinned(&ed.model, insts) > 0 {
+            // a workbook edit leaves pinned elements alone; here the person said to change them
+            ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut Model| m.apply_edits(&edits)))).map_err(|e| e.to_string())?;
+        } else if n > 0 {
             ed.apply_xlsx(edits, "")?;
         }
         n
@@ -246,14 +297,12 @@ fn say_replaced(ed: &mut Editor, ru: bool, n: usize, summary: &str, note: Option
     });
 }
 
-/// The dialog's "Replace": devices go to the worker, with progress and Cancel.
-fn start(ed: &mut Editor, act: Act, to: i64, project: bool, ru: bool) -> Result<(), String> {
-    let level = (!project).then_some(ed.level);
-    let insts = instances(&ed.model, act, level);
+/// The dialog's "Replace" on `insts`: devices go to the worker, with progress and Cancel.
+fn start(ed: &mut Editor, act: Act, to: i64, insts: &[Inst], ru: bool) -> Result<(), String> {
     if !matches!(act, Act::Comp(..)) || insts.is_empty() || !targets(&ed.model, act).iter().any(|t| t.0 == to) {
-        return apply(ed, act, to, project, ru).map(|_| ());
+        return apply_to(ed, act, to, insts, ru).map(|_| ());
     }
-    let summary = preview(&insts, ru);
+    let summary = preview(insts, ru);
     let n = insts.len();
     ed.status = None;
     let then: crate::ai::apply_job::Then = Box::new(move |ed, r| match r {
@@ -376,7 +425,7 @@ fn pick_type(ui: &mut egui::Ui, th: &Theme, ru: bool, tg: &[(i64, String)], to: 
         let mut sel = to
             .and_then(|t| tg.iter().position(|x| x.0 == t))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, th, "u2.rt.to", &mut sel, &names, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(tr("type_dialog.rt.replace_type"), || widgets::dropdown(ui, th, "u2.rt.to", &mut sel, &names, None)).changed() {
             *to = sel.checked_sub(1).map(|i| tg[i].0);
         }
     }
@@ -415,17 +464,32 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
             targets(m, r.act),
             pv,
             ed.level_name(),
+            insts.len(),
         ));
+        // the picture of the question asks before the first read
+        if r.facts.is_some() {
+            r.ask_pinned = None;
+        }
     }
-    let Some((_, from, tg, pv, level_name)) = r.cache.clone() else {
+    let Some((_, from, tg, pv, level_name, n)) = r.cache.clone() else {
         return;
     };
+    match r.to {
+        Some(to) if r.facts.as_ref().is_none_or(|f| f.0 != key || f.1 != to) => {
+            r.facts = Some((key, to, type_diff::compare(m, r.act, to, ru)));
+        }
+        None => r.facts = None,
+        _ => {}
+    }
     // the type was deleted: close
     if from.is_empty() {
         OPEN.with(|o| *o.borrow_mut() = None);
         return;
     }
     let (mut open, mut ok, mut cancel) = (true, false, false);
+    // the answer about pinned elements: change them too, or leave them
+    let mut answer = None;
+    let before = (r.to, r.project);
     kit::Dialog::new(
         "replace_type",
         tr("type_dialog.rt.replace_type"),
@@ -443,6 +507,10 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
                 pick_type(ui, th, ru, &tg, &mut r.to)
             });
         }
+        if let Some((_, _, facts)) = &r.facts {
+            type_diff::table(ui, th, ru, facts, &mut r.only_diff);
+            ui.add_space(space::SM);
+        }
         kit::labeled_row(ui, tr("type_dialog.rt.where"), |ui| {
             let here = format!("{} ({level_name})", tr("type_dialog.rt.in_view"));
             let items = [tr("type_dialog.rt.whole_project"), here.as_str()];
@@ -459,6 +527,22 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
             ui.label(RichText::new(txt).font(th.font(Role::Numeric)));
         });
         ui.add_space(space::SM);
+        if let Some(k) = r.ask_pinned {
+            kit::warn_note(ui, crate::tr_lang(ru, "type_dialog.rt.pinned", &[("n", k.to_string().as_str())]));
+            kit::dialog_footer(ui, |ui| {
+                let none = (k >= n).then(|| tr("type_dialog.rt.no_instances_to_replace"));
+                if kit::primary_action(ui, tr("type_dialog.rt.pinned_skip"), none) {
+                    answer = Some(false);
+                }
+                if kit::cancel_button(ui, tr("type_dialog.rt.cancel")).clicked() {
+                    r.ask_pinned = None;
+                }
+                if kit::danger_button(ui, tr("type_dialog.rt.pinned_all"), true).clicked() {
+                    answer = Some(true);
+                }
+            });
+            return;
+        }
         ui.label(
             RichText::new(tr("type_dialog.rt.one_operation_a_single"))
                 .font(th.font(Role::Label))
@@ -466,14 +550,29 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
         );
         kit::dialog_footer(ui, |ui| {
             let why = blocked(r.to, pv.is_empty(), ru);
-            ok = kit::primary_action(ui, tr("type_dialog.rt.replace"), why);
+            let go = match why {
+                None => format!("{} ({n})", tr("type_dialog.rt.replace")),
+                Some(_) => tr("type_dialog.rt.replace").to_string(),
+            };
+            ok = kit::primary_action(ui, &go, why);
             cancel = kit::cancel_button(ui, tr("type_dialog.rt.cancel")).clicked();
         });
     });
-    let keep = open && !cancel && !ok;
-    if ok {
-        if let Some(to) = r.to {
-            if let Err(e) = start(ed, r.act, to, r.project, ru) {
+    if before != (r.to, r.project) {
+        (r.ask_pinned, answer) = (None, None);
+    }
+    let mut keep = open && !cancel;
+    if let (true, Some(to)) = (ok || answer.is_some(), r.to) {
+        let mut insts = instances(&ed.model, r.act, (!r.project).then_some(ed.level));
+        let held = pinned(&ed.model, &insts);
+        if held > 0 && answer.is_none() {
+            r.ask_pinned = Some(held);
+        } else {
+            keep = false;
+            if answer == Some(false) {
+                insts.retain(|i| !ed.model.is_pinned(i.table, i.id).unwrap_or(false));
+            }
+            if let Err(e) = start(ed, r.act, to, &insts, ru) {
                 ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.not_replaced", &[("e", e.as_str())]));
             }
         }
@@ -653,6 +752,85 @@ mod tests {
         ];
         for b in banned {
             assert!(!code.contains(b), "replace_type still uses {b}");
+        }
+    }
+
+    #[test]
+    fn a_click_on_replace_changes_as_many_elements_as_the_button_says() {
+        let mut ed = two_levels();
+        let (from, to) = (ed.types[1].id, ed.types[2].id);
+        let count = |ed: &Editor, id| instances(&ed.model, Act::Type(Fam::Wall, id), None).len();
+        let before = count(&ed, to);
+        open_with(Act::Type(Fam::Wall, from), Some(to));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let look = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let id = egui::Id::new(("ddc.dialog", "replace_type"));
+        let mut pass = |ed: &mut Editor, events: Vec<egui::Event>| {
+            crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |c: &egui::Context| show(c, &look, false, ed))
+        };
+        let mut seen = pass(&mut ed, vec![]);
+        for _ in 0..3 {
+            seen = pass(&mut ed, vec![]);
+        }
+        let word = format!("{} (", crate::tr_str(false, "type_dialog.rt.replace"));
+        let b = seen.controls.iter().find(|c| c.role == Ak::Button && c.label.starts_with(&word)).expect("the button with its number");
+        let n: usize = b.label[word.len()..].trim_end_matches(')').parse().unwrap();
+        assert!(n > 0);
+        let pos = b.rect.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(pos)], vec![press(true)], vec![press(false)], vec![]] {
+            pass(&mut ed, events);
+        }
+        assert!(open_pair().is_none(), "the window closes");
+        assert_eq!(count(&ed, to), before + n);
+        ed.undo();
+        assert_eq!(count(&ed, to), before, "one step back");
+    }
+
+    #[test]
+    fn pinned_elements_are_asked_about_and_the_answer_is_kept() {
+        for (answer, left) in [("type_dialog.rt.pinned_skip", 1), ("type_dialog.rt.pinned_all", 0)] {
+            let mut ed = two_levels();
+            let (from, to) = (ed.types[1].id, ed.types[2].id);
+            let act = Act::Type(Fam::Wall, from);
+            pin_first(&mut ed, act).unwrap();
+            let all = instances(&ed.model, act, None).len();
+            open_with(act, Some(to));
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let look = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let id = egui::Id::new(("ddc.dialog", "replace_type"));
+            let mut click = |ed: &mut Editor, word: &str| {
+                let mut pass = |ed: &mut Editor, events: Vec<egui::Event>| {
+                    crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |c: &egui::Context| show(c, &look, false, ed))
+                };
+                let mut seen = pass(ed, vec![]);
+                for _ in 0..3 {
+                    seen = pass(ed, vec![]);
+                }
+                let b = seen.controls.iter().find(|c| c.role == Ak::Button && c.label.starts_with(word));
+                let pos = b.unwrap_or_else(|| panic!("{word}: {:?}", seen.controls)).rect.center();
+                let press = |pressed| egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                for events in [vec![egui::Event::PointerMoved(pos)], vec![press(true)], vec![press(false)], vec![]] {
+                    pass(ed, events);
+                }
+            };
+            click(&mut ed, &format!("{} (", crate::tr_str(false, "type_dialog.rt.replace")));
+            assert_eq!(instances(&ed.model, act, None).len(), all, "the question comes first");
+            click(&mut ed, crate::tr_str(false, answer));
+            assert!(open_pair().is_none(), "the window closes");
+            assert_eq!(instances(&ed.model, act, None).len(), left, "{answer}");
+            ed.undo();
+            assert_eq!(instances(&ed.model, act, None).len(), all, "one step back");
         }
     }
 

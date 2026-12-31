@@ -4,6 +4,7 @@
 //! fn pointers. Families that still use their own code are legacy rows; outside the tests
 //! only the XLSX sheets (`sheets`) read those.
 
+use crate::fault::Said as _;
 use crate::edit3d::pick::Cat;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{structx, Editor, OpFn, Sel};
@@ -26,6 +27,8 @@ mod import_bench;
 mod budget;
 #[cfg(test)]
 mod scale_budget;
+#[cfg(test)]
+mod highlight_scale;
 #[cfg(test)]
 mod datum_tests;
 #[cfg(test)]
@@ -922,7 +925,7 @@ fn delete_checked(ed: &mut Editor, confirmed: bool) -> bool {
         }
         Err(e) => (
             crate::status::Severity::Error,
-            crate::tr("elem.not_deleted_what", &[("what", e.to_string().as_str())]),
+            crate::tr("elem.not_deleted_what", &[("what", e.in_words().as_str())]),
         ),
     };
     ed.say(sev, text);

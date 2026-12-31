@@ -250,7 +250,8 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         let by_hand = hand_ids(&self.db)?;
         let mut rows: Vec<(i64, P, bool)> = vec![];
-        let types = Types::load(&self.db)?;
+        let mut types = Types::load(&self.db)?;
+        types.expect(moves.iter().filter_map(|m| Some((m.0, all.get(&m.0)?.host))), &[]);
         {
             let mut cx = Ctx {
                 db: &self.db,
@@ -387,7 +388,8 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         // (id, host point, head, box size)
         let mut items: Vec<(i64, ddc_geom::V2, ddc_geom::V2, (f64, f64))> = vec![];
-        let types = Types::load(&self.db)?;
+        let mut types = Types::load(&self.db)?;
+        types.expect(ids.iter().filter_map(|id| Some((*id, all.get(id)?.host))), &[]);
         // host points of section tags, by section
         let mut drawn: BTreeMap<i64, BTreeMap<i64, P>> = BTreeMap::new();
         {

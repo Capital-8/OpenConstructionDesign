@@ -3,16 +3,18 @@
 //! Editor of layered types: walls, and the shared types of floors, roofs and ceilings. The layer
 //! table (function, material, thickness, priority of wall layers) with add, remove, duplicate and
 //! reorder (drag or arrows), a live section with hatches and the total thickness, the face that
-//! placed walls keep, rename and "Duplicate type". OK writes one undo step.
-use crate::off_why::Why as _;
+//! placed walls keep, rename and "Duplicate type". The types of the kind stand in a list beside
+//! it, with a search, a picture of the layers and the number of uses. OK writes one undo step.
+use super::layer_draft::{self, Slot};
 use super::type_dialog::{material_label, MATERIALS};
 use super::type_physics::{self as physics, Physics};
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
+use crate::unsaved::Choice;
 use crate::units::{edit_length, parse_edit_length, unit_label_in, Units};
 use ddc_model::type_facts::Layered;
 use ddc_model::wall_types::{self as wt, Align, LayerFn, TypeLayer};
-use ddc_model::{Model, TypeKind, TypeRef, TypeTable};
+use ddc_model::{Model, TypeEntry, TypeKind, TypeRef, TypeTable};
 use ddc_ui::theme::{control, layout, space, stroke, Role};
 use ddc_ui::{widgets, Catalog, Theme};
 use egui::{self, RichText};
@@ -22,6 +24,12 @@ use std::sync::Arc;
 /// Most layers a type may hold (the model refuses more).
 pub const MAX_LAYERS: usize = 24;
 const PRIORITIES: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+/// The list of types: its width, height, row height, and the least width the fields need beside it.
+pub(super) const LIST_W: f32 = 220.0;
+const LIST_H: f32 = control::HIT_MIN * 18.0;
+const LIST_ROW_H: f32 = 44.0;
+const FIELDS_W: f32 = 712.0;
 
 /// One row of the table as typed.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +42,13 @@ pub struct Row {
     pub guessed: bool,
     /// The text shown for the stored thickness, and that thickness in metres: the text is rounded.
     exact: Option<(String, f64)>,
+}
+
+/// A step away from the edited type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leave {
+    Close,
+    Type(i64),
 }
 
 /// The type being edited; nothing reaches the model before OK.
@@ -50,8 +65,14 @@ pub struct WallTypeDraft {
     pub physics: Physics,
     /// Why the last OK failed.
     pub error: Option<String>,
-    /// The window was left with edits: the question is open.
-    ask: bool,
+    /// The step that waits for the answer about the edits: the question is open.
+    leave: Option<Leave>,
+    /// Types of the kind by name, read at this revision of the model.
+    list: Vec<TypeEntry>,
+    list_at: Option<u64>,
+    query: String,
+    /// The list scrolls to the edited type in its next frame.
+    reveal: bool,
     stored_name: String,
     stored: Vec<TypeLayer>,
     conn: usize,
@@ -112,11 +133,41 @@ impl WallTypeDraft {
             walls: placed,
             physics: Physics::load(m, kind, id).map_err(e)?,
             error: None,
-            ask: false,
+            leave: None,
+            list: vec![],
+            list_at: None,
+            query: String::new(),
+            reveal: true,
             stored_name: name,
             stored,
             conn: conn_of(m),
         })
+    }
+
+    /// Reads the types of the kind again after the model changed.
+    fn refresh_list(&mut self, ed: &Editor) {
+        if self.list_at == Some(ed.revision) {
+            return;
+        }
+        let kind = match self.kind {
+            Layered::Wall => TypeKind::Wall,
+            Layered::Slab => TypeKind::Slab,
+        };
+        self.list = ed.model.type_catalog(kind).unwrap_or_default();
+        self.list.sort_by(|a, b| crate::schedule::natural(&a.name, &b.name).then(a.id.cmp(&b.id)));
+        self.list_at = Some(ed.revision);
+    }
+
+    /// Shows type `id` in place of this one; the search and the place in the list stay.
+    fn turn_to(&mut self, m: &Model, id: i64) {
+        match Self::load_of(m, self.kind, id, self.units) {
+            Ok(mut d) => {
+                d.query = std::mem::take(&mut self.query);
+                d.reveal = false;
+                *self = d;
+            }
+            Err(e) => self.error = Some(e),
+        }
     }
 
     pub fn stored_name(&self) -> &str {
@@ -356,7 +407,7 @@ pub fn apply(ed: &mut Editor, d: &mut WallTypeDraft, ru: bool) -> bool {
     };
     let resized = d.resized_walls();
     if let Err(e) = ed.run_op(op) {
-        d.error = Some(e.to_string());
+        d.error = Some(crate::said(&e));
         return false;
     }
     let n = resized.to_string();
@@ -368,6 +419,11 @@ pub fn apply(ed: &mut Editor, d: &mut WallTypeDraft, ru: bool) -> bool {
         },
         &[("name", d.name.trim()), ("n", n.as_str())],
     ));
+    let fam = match d.kind {
+        Layered::Wall => super::type_dialog::Fam::Wall,
+        Layered::Slab => super::type_dialog::Fam::Slab,
+    };
+    crate::shell::highlight::flash(ed, vec![super::browser::Act::Type(fam, d.id)]);
     true
 }
 
@@ -472,7 +528,7 @@ fn columns(avail: f32, button: f32, kind: Layered) -> [f32; 7] {
     let gaps = space::SM * 6.0;
     let used: f32 = fixed.iter().sum::<f32>() + gaps;
     let mut w = fixed;
-    w[3] = (avail - used).max(control::DROPDOWN_W);
+    w[3] = (avail - used).max(control::HIT_MIN * 4.0);
     w
 }
 
@@ -643,7 +699,7 @@ fn row_ui(
     });
     cell(ui, w[2], |ui| {
         let mut sel = LayerFn::ALL.iter().position(|f| *f == r.function).unwrap_or(0);
-        if widgets::dropdown(ui, th, ("ag3.wt.fn", i), &mut sel, ls.fns, Some(w[2])).changed() {
+        if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_function"), || widgets::dropdown(ui, th, ("ag3.wt.fn", i), &mut sel, ls.fns, Some(w[2]))).changed() {
             let f = LayerFn::ALL[sel];
             // the priority follows the function until it is set by hand
             if r.priority == r.function.priority() {
@@ -671,7 +727,7 @@ fn row_ui(
                 .width(mw)
                 .labelled_by(lbl, crate::tr_str(ru, "wall_type.wt.h_material"))
                 .show(ui, th);
-        } else if widgets::dropdown(ui, th, salt, &mut sel, ls.mats, Some(mw)).changed() {
+        } else if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_material"), || widgets::dropdown(ui, th, salt, &mut sel, ls.mats, Some(mw))).changed() {
             ui.data_mut(|m| m.insert_temp(flag, sel == other_ix));
             if let Some(id) = ids.get(sel) {
                 r.material = id.clone();
@@ -695,7 +751,7 @@ fn row_ui(
         cell(ui, w[5], |ui| {
             let mut sel = usize::from(r.priority.clamp(1, 9) - 1);
             let salt = ("ag3.wt.pr", i);
-            if widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5])).changed() {
+            if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_priority"), || widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5]))).changed() {
                 r.priority = sel as u8 + 1;
             }
         });
@@ -703,10 +759,10 @@ fn row_ui(
     cell(ui, w[6], |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         let tr = |k: &'static str| crate::tr_str(ru, k);
-        if widgets::glyph_button(ui, "move-up", i > 0, tr("wall_type.wt.move_up")).clicked() {
+        if widgets::glyph_button(ui, "move-up", i > 0, tr("wall_type.wt.move_up")).why_off("end").clicked() {
             acts.shift = Some((i, true));
         }
-        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).clicked() {
+        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).why_off("end").clicked() {
             acts.shift = Some((i, false));
         }
         if widgets::glyph_button(ui, "copy", n < MAX_LAYERS, tr("wall_type.wt.dup_layer")).clicked() {
@@ -798,15 +854,38 @@ fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
 
 /// Draws the editor; called every frame. The model connection changing closes it.
 pub fn show(ctx: &egui::Context, th: &Theme, cat: &Catalog, ru: bool, ed: &mut Editor) {
-    let Some(mut d) = with(|o| o.take()) else {
-        return;
+    let open = with(|o| o.take()).filter(|d| d.conn == conn_of(&ed.model));
+    let changed = match open {
+        None => layer_draft::clear(Slot::Editor),
+        Some(mut d) => {
+            if window(ctx, th, cat, ru, ed, &mut d) {
+                let changed = outline(ed, &d);
+                with(|o| *o = Some(d));
+                changed
+            } else {
+                layer_draft::clear(Slot::Editor)
+            }
+        }
     };
-    if d.conn != conn_of(&ed.model) {
-        return;
+    // the views were drawn before this window
+    if changed {
+        ctx.request_repaint();
     }
-    let keep = window(ctx, th, cat, ru, ed, &mut d);
-    if keep {
-        with(|o| *o = Some(d));
+}
+
+/// Outlines the unsaved layers over the model; true when the picture changed.
+fn outline(ed: &Editor, d: &WallTypeDraft) -> bool {
+    let Some(new) = d.layers().filter(|l| *l != d.stored) else {
+        return layer_draft::clear(Slot::Editor);
+    };
+    let thick: Vec<f64> = new.iter().map(|l| l.thickness).collect();
+    match d.kind {
+        Layered::Wall => {
+            let tag = new.iter().fold(d.align as u64, |h, l| h.wrapping_mul(31).wrapping_add(l.function as u64));
+            let moved = |off| wt::realign(&d.stored, &new, off, d.align);
+            layer_draft::walls(ed, Slot::Editor, d.id, &thick, tag, moved)
+        }
+        Layered::Slab => layer_draft::slabs(ed, Slot::Editor, d.id, &thick),
     }
 }
 
@@ -820,97 +899,90 @@ pub fn window(
     d: &mut WallTypeDraft,
 ) -> bool {
     let tr = |k: &'static str| crate::tr_str(ru, k);
-    let (mut open, mut ok, mut cancel, mut dup) = (true, false, false, false);
-    let mut switch: Option<i64> = None;
+    let (mut open, mut ok, mut cancel) = (true, false, false);
+    let mut acts = Side::default();
     let extra = crate::view_gfx_ui::project_materials(ed);
-    let types = types_of(&ed.model, d.kind);
-    let (title, uses_key, resizes_key) = match d.kind {
-        Layered::Wall => ("wall_type.wt.title", "wall_type.wt.uses", "wall_type.wt.resizes"),
-        Layered::Slab => ("wall_type.wt.title_slab", "wall_type.wt.uses_slab", "wall_type.wt.resizes_slab"),
+    d.refresh_list(ed);
+    let title = match d.kind {
+        Layered::Wall => "wall_type.wt.title",
+        Layered::Slab => "wall_type.wt.title_slab",
     };
     let blocked = d.blocked(&ed.model, ru);
+    // the button says how many placed elements it changes
+    let n = d.walls.to_string();
+    let apply_text = match d.walls {
+        0 => tr("wall_type.wt.ok").to_string(),
+        _ => crate::tr_lang(ru, "type_dialog.typedial.ok_n", &[("n", n.as_str())]),
+    };
     kit::Dialog::new("wall_type_editor", tr(title), kit::DialogSize::Workspace)
         .open(&mut open)
         .show(ctx, |ui| {
             kit::footer_in_sight(ui, |ui, footer| {
                 if footer {
-                    ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
+                    ok = kit::primary_action_table(ui, apply_text.as_str(), blocked.as_deref());
                     cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
                     return;
                 }
-                kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
-                    let names: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
-                    let mut sel = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
-                    let clean = !d.dirty();
-                    let tw = Some(layout::PROP_VALUE * 3.0);
-                    let r = ui
-                        .add_enabled_ui(clean, |ui| {
-                            widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
-                        })
-                        .inner;
-                    let r = if clean { r } else { r.why_hover(tr("wall_type.wt.switch_dirty")) };
-                    if r.changed() {
-                        switch = types.get(sel).map(|t| t.0);
-                    }
-                    let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
-                        .tooltip(tr("wall_type.wt.duplicate_tip"), "")
-                        .show(ui, th);
-                    dup = b.clicked();
-                });
-                let no_name = d.name.trim().is_empty();
-                kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
-                    widgets::TextField::new(&mut d.name)
-                        .id_salt("wall_type.wt.name")
-                        .width(layout::PROP_VALUE * 3.0)
-                        .error(no_name)
-                        .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
-                        .show(ui, th);
-                });
-                ui.add_space(space::SM);
-                egui::ScrollArea::vertical()
-                    .id_salt("ag3.wt.rows")
-                    .max_height(control::HIT_MIN * 10.0)
-                    .show(ui, |ui| table(ui, th, cat, ru, d, &extra));
-                ui.add_space(space::SM);
-                section(ui, th, ru, d);
-                ui.add_space(space::SM);
-                let sizes = d.sizes();
-                physics::show(ui, th, cat, ru, &mut d.physics, &sizes);
-                ui.add_space(space::SM);
-                if d.kind == Layered::Wall {
-                    kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
-                        let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
-                        let at = usize::from(d.align == Align::Exterior);
-                        if let Some(i) = widgets::segmented(ui, th, &items, at) {
-                            d.align = if i == 0 { Align::Core } else { Align::Exterior };
-                        }
+                layer_draft::note(ui, th, ru, Slot::Editor);
+                if ui.available_width() < LIST_W + FIELDS_W {
+                    fields(ui, th, cat, ru, d, &extra, true, &mut acts);
+                    return;
+                }
+                let side = kit::text_side(ui);
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(LIST_W, LIST_H), egui::Layout::top_down(side), |ui| {
+                        ui.set_min_size(egui::vec2(LIST_W, LIST_H));
+                        let on = d.id;
+                        acts.switch = type_list(ui, th, ru, &ed.model, &d.list, &mut d.query, &mut d.reveal, on);
                     });
-                }
-                let n = d.walls.to_string();
-                let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
-                ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
-                let resized = d.resized_walls();
-                if resized > 0 {
-                    let k = resized.to_string();
-                    kit::warn_note(ui, crate::tr_lang(ru, resizes_key, &[("n", k.as_str())]));
-                }
-                if let Some(e) = &d.error {
-                    let t = RichText::new(e.as_str()).font(th.font(Role::Label));
-                    ui.label(t.color(th.c("danger")));
-                }
+                    ui.separator();
+                    let w = ui.available_width();
+                    ui.allocate_ui_with_layout(egui::vec2(w, LIST_H), egui::Layout::top_down(side), |ui| {
+                        ui.set_width(w);
+                        fields(ui, th, cat, ru, d, &extra, false, &mut acts);
+                    });
+                });
             });
         });
-    if d.ask {
+    if let Some(to) = d.leave {
         // the window under the question takes no input, Esc included
-        let answer = kit::ask_unsaved(ctx, "wall_type_editor.ask", tr(title).to_string(), blocked.as_deref());
-        d.ask = answer.is_none();
-        return match answer {
-            Some(kit::Unsaved::Discard) => false,
-            Some(kit::Unsaved::Save) => blocked.is_some() || !apply(ed, d, ru),
-            _ => true,
+        let answer = crate::unsaved::ask(
+            ctx,
+            ru,
+            "wall_type_editor.ask",
+            d.name.trim(),
+            crate::tr_str(ru, "type_layers.unsaved.body"),
+            crate::tr_str(ru, "type_dialog.typedial.apply"),
+            true,
+        );
+        match answer {
+            None => return true,
+            Some(Choice::Cancel) => {
+                d.leave = None;
+                return true;
+            }
+            Some(Choice::Apply) => {
+                d.leave = None;
+                if blocked.is_some() {
+                    d.error = blocked;
+                    return true;
+                }
+                if !apply(ed, d, ru) {
+                    return true;
+                }
+            }
+            Some(Choice::Discard) => {}
+        }
+        return match to {
+            Leave::Close => false,
+            Leave::Type(id) => {
+                d.turn_to(&ed.model, id);
+                d.leave = None;
+                true
+            }
         };
     }
-    if dup {
+    if acts.dup {
         match duplicate_type(ed, d, ru) {
             Ok(nid) => {
                 if let Ok(nd) = WallTypeDraft::load_of(&ed.model, d.kind, nid, d.units) {
@@ -921,17 +993,199 @@ pub fn window(
         }
         return true;
     }
-    if let Some(id) = switch.filter(|id| *id != d.id) {
-        if let Ok(nd) = WallTypeDraft::load_of(&ed.model, d.kind, id, d.units) {
-            *d = nd;
+    if let Some(id) = acts.switch.filter(|id| *id != d.id) {
+        if d.dirty() {
+            d.leave = Some(Leave::Type(id));
+        } else {
+            d.turn_to(&ed.model, id);
         }
         return true;
     }
     if ok && blocked.is_none() {
         return !apply(ed, d, ru);
     }
-    d.ask = (cancel || !open) && d.dirty();
-    d.ask || (open && !cancel)
+    if (cancel || !open) && d.dirty() {
+        d.leave = Some(Leave::Close);
+    }
+    d.leave.is_some() || (open && !cancel)
+}
+
+/// What the list and the fields ask the window to do after the frame.
+#[derive(Default)]
+struct Side {
+    switch: Option<i64>,
+    dup: bool,
+}
+
+/// Id of the row of type `id` in the list.
+pub(super) fn row_id(id: i64) -> egui::Id {
+    egui::Id::new("wall_type.wt.list_row").with(id)
+}
+
+/// The types `list`: search, then a row with the picture, the name and the uses of each; the one
+/// clicked. `on` is the edited type, scrolled to when `reveal` asks for it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn type_list(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    ru: bool,
+    m: &Model,
+    list: &[TypeEntry],
+    query: &mut String,
+    reveal: &mut bool,
+    on: i64,
+) -> Option<i64> {
+    widgets::TextField::new(query)
+        .id_salt("wall_type.wt.search")
+        .hint(crate::tr_str(ru, "type_cat.search"))
+        .width(LIST_W)
+        .show(ui, th);
+    ui.add_space(space::SM);
+    let shown: Vec<&TypeEntry> =
+        list.iter().filter(|t| crate::shell::tree_ux::matches(query, &t.name)).collect();
+    if shown.is_empty() {
+        let (title, hint) = (crate::tr_str(ru, "type_cat.empty"), crate::tr_str(ru, "type_cat.empty_hint"));
+        widgets::empty_state_compact(ui, th, title, hint);
+        return None;
+    }
+    let mut area = egui::ScrollArea::vertical()
+        .id_salt("wall_type.wt.list")
+        .auto_shrink([false, false])
+        .max_height(ui.available_height());
+    if std::mem::take(reveal) {
+        let at = shown.iter().position(|t| t.id == on).unwrap_or(0) as f32;
+        let step = LIST_ROW_H + ui.spacing().item_spacing.y;
+        area = area.vertical_scroll_offset((at * step - LIST_H / 3.0).max(0.0));
+    }
+    let mut picked = None;
+    area.show_rows(ui, LIST_ROW_H, shown.len(), |ui, range| {
+        for t in &shown[range] {
+            if type_row(ui, th, ru, m, t, t.id == on) {
+                picked = Some(t.id);
+            }
+        }
+    });
+    picked
+}
+
+/// One row of the list; true when it was clicked.
+fn type_row(ui: &mut egui::Ui, th: &Theme, ru: bool, m: &Model, t: &TypeEntry, on: bool) -> bool {
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), LIST_ROW_H));
+    // both type windows may be open: a wall and a section type can have one number
+    let id = if t.kind == TypeKind::Member { row_id(t.id).with("member") } else { row_id(t.id) };
+    let resp = ui.interact(rect, id, egui::Sense::click());
+    let n = t.uses.to_string();
+    let uses = crate::tr_lang(ru, "type_cat.uses_n", &[("n", n.as_str())]);
+    let label = format!("{}, {uses}", t.name);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, on, &label));
+    let s = th.sem();
+    if on {
+        ui.painter().rect_filled(rect, th.radius("sm"), s.selection_bg);
+    } else if resp.hovered() {
+        ui.painter().rect_filled(rect, th.radius("sm"), th.hover_fill());
+    }
+    let mirrored = ui.layout().prefer_right_to_left();
+    let pic = egui::vec2(44.0, 28.0);
+    let from_edge = space::SM + pic.x / 2.0;
+    let x = if mirrored { rect.right() - from_edge } else { rect.left() + from_edge };
+    let bands = m.type_swatch(t.kind, t.id).unwrap_or_default();
+    let pic = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), pic);
+    super::type_catalog_view::paint_bands(ui.painter(), th, pic, &bands);
+    let room = rect.width() - pic.width() - space::SM * 3.0;
+    let quiet = if t.uses == 0 { th.c("text.disabled") } else { th.c("text.secondary") };
+    let name = widgets::shell_kit::elided_middle(ui, &t.name, th.font(Role::Label), th.c("text.primary"), room);
+    let count = widgets::shell_kit::elided(ui, &uses, th.font(Role::Small), quiet, room);
+    let cut = name.text() != ddc_ui::rtl::display(&t.name);
+    let mut y = rect.center().y - (name.size().y + count.size().y) / 2.0;
+    for g in [name, count] {
+        let x = if mirrored { pic.left() - space::SM - g.size().x } else { pic.right() + space::SM };
+        let h = g.size().y;
+        ui.painter().galley(egui::pos2(x, y), g, th.c("text.primary"));
+        y += h;
+    }
+    let clicked = resp.clicked();
+    if cut {
+        resp.on_hover_text(&t.name);
+    }
+    clicked
+}
+
+/// Name, layers, section, physics and notes of the edited type; `pick` adds the type field that
+/// stands in for the list in a narrow window.
+#[allow(clippy::too_many_arguments)]
+fn fields(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &Catalog,
+    ru: bool,
+    d: &mut WallTypeDraft,
+    extra: &[String],
+    pick: bool,
+    acts: &mut Side,
+) {
+    let tr = |k: &'static str| crate::tr_str(ru, k);
+    let uses_key = match d.kind {
+        Layered::Wall => "wall_type.wt.uses",
+        Layered::Slab => "wall_type.wt.uses_slab",
+    };
+    if pick {
+        kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
+            let names: Vec<&str> = d.list.iter().map(|t| t.name.as_str()).collect();
+            let mut sel = d.list.iter().position(|t| t.id == d.id).unwrap_or(0);
+            let tw = Some(layout::PROP_VALUE * 3.0);
+            if widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw).changed() {
+                acts.switch = d.list.get(sel).map(|t| t.id);
+            }
+        });
+    }
+    let no_name = d.name.trim().is_empty();
+    kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
+        widgets::TextField::new(&mut d.name)
+            .id_salt("wall_type.wt.name")
+            .width(layout::PROP_VALUE * 3.0)
+            .error(no_name)
+            .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
+            .show(ui, th);
+        let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
+            .tooltip(tr("wall_type.wt.duplicate_tip"), "")
+            .show(ui, th);
+        acts.dup = b.clicked();
+    });
+    ui.add_space(space::SM);
+    egui::ScrollArea::vertical()
+        .id_salt("ag3.wt.rows")
+        .max_height(control::HIT_MIN * 10.0)
+        .show(ui, |ui| table(ui, th, cat, ru, d, extra));
+    ui.add_space(space::SM);
+    section(ui, th, ru, d);
+    ui.add_space(space::SM);
+    let sizes = d.sizes();
+    physics::show(ui, th, cat, ru, &mut d.physics, &sizes);
+    ui.add_space(space::SM);
+    if d.kind == Layered::Wall {
+        kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
+            let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
+            let at = usize::from(d.align == Align::Exterior);
+            if let Some(i) = widgets::segmented(ui, th, &items, at) {
+                d.align = if i == 0 { Align::Core } else { Align::Exterior };
+            }
+        });
+    }
+    let n = d.walls.to_string();
+    let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
+    ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
+    if d.dirty() {
+        ui.label(RichText::new(tr("family_editor.unsaved")).font(th.font(Role::Label)).color(th.c("warning")));
+    }
+    let resized = d.resized_walls();
+    if resized > 0 {
+        let k = resized.to_string();
+        kit::warn_note(ui, crate::tr_lang(ru, "wall_type.wt.resizes_n", &[("n", k.as_str())]));
+    }
+    if let Some(e) = &d.error {
+        let t = RichText::new(e.as_str()).font(th.font(Role::Label));
+        ui.label(t.color(th.c("danger")));
+    }
 }
 
 /// What the layout probe opens the editor on.
@@ -988,8 +1242,115 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> crate::layout_contract::Prob
 mod tests {
     use super::*;
 
+    #[test]
+    fn unsaved_layers_are_outlined_and_a_saved_copy_holds_the_old_ones() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut ed = test_editor();
+        let id = ed.walls[0].wall_type;
+        let was = ed.model.wall_type_layers_full(id).unwrap();
+        let revision = ed.revision;
+        let mut d = WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
+        d.rows[0].thickness = edit_length(0.5, ed.tool.units);
+        with(|o| *o = Some(d));
+        let cat = Catalog::new(crate::flag_lang(false));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |ed: &mut Editor, events: Vec<Event>| {
+            let theme = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let key = egui::Id::new("wall_type_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, key, (1400.0, 900.0), events, &mut |ctx: &egui::Context| {
+                show(ctx, &theme, &cat, false, ed);
+            })
+        };
+        let mut click = |ed: &mut Editor, label: &str| {
+            for _ in 0..4 {
+                frame(ed, vec![]);
+            }
+            let p = frame(ed, vec![]);
+            let found = p.controls.iter().find(|c| c.label == label && !c.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(ed, vec![Event::PointerMoved(pos)]);
+            frame(ed, vec![btn(true)]);
+            frame(ed, vec![btn(false)]);
+        };
+        click(&mut ed, "Cancel");
+        assert!(!crate::interact::Interaction::preview(&ed).0.is_empty(), "the draft is in the views");
+        let path = std::env::temp_dir().join(format!("ddc-layer-draft-{}.ddc", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        ed.model.save_shared_copy(&path, false, &mut |_, _| Ok(())).unwrap();
+        let copy = ddc_model::Model::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(copy.wall_type_layers_full(id).unwrap(), was, "a save holds the old state");
+        drop(copy);
+        let _ = std::fs::remove_file(&path);
+        click(&mut ed, "Discard");
+        assert!(with(|o| o.is_none()));
+        assert!(crate::interact::Interaction::preview(&ed).0.is_empty(), "the picture is as it was");
+        assert_eq!(ed.revision, revision);
+    }
+
     fn draft(ed: &Editor) -> WallTypeDraft {
         WallTypeDraft::load(&ed.model, ed.walls[0].wall_type, ed.tool.units).unwrap()
+    }
+
+    /// One frame of the window with a click at `at`; false: it closed.
+    fn click(ctx: &egui::Context, ed: &mut Editor, d: &mut WallTypeDraft, at: Option<egui::Pos2>) -> bool {
+        let th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let cat = Catalog::new(crate::flag_lang(false));
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let steps = match at {
+            Some(p) => vec![vec![egui::Event::PointerMoved(p)], vec![button(p, true)], vec![button(p, false)], vec![]],
+            None => vec![vec![]; 3],
+        };
+        let mut open = true;
+        for events in steps {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 900.0));
+            let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| open = window(ctx, &th, &cat, false, ed, d));
+        }
+        open
+    }
+
+    #[test]
+    fn a_click_in_the_list_opens_the_type_and_asks_about_edits_first() {
+        let mut ed = test_editor();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut d = draft(&ed);
+        let first = d.id;
+        assert!(click(&ctx, &mut ed, &mut d, None));
+        assert!(d.list.len() > 1, "a new project holds several wall types");
+        assert_eq!(d.list.iter().find(|t| t.id == first).unwrap().uses, 2);
+        let at = |id: i64| ctx.read_response(row_id(id)).expect("the row is drawn").rect.center();
+        let other = d.list.iter().map(|t| t.id).find(|id| *id != first && ctx.read_response(row_id(*id)).is_some());
+        let other = other.expect("a second row in sight");
+        let p = at(other);
+        assert!(click(&ctx, &mut ed, &mut d, Some(p)));
+        assert_eq!((d.id, d.leave), (other, None));
+        d.name.push('x');
+        let p = at(first);
+        assert!(click(&ctx, &mut ed, &mut d, Some(p)));
+        assert_eq!((d.id, d.leave), (other, Some(Leave::Type(first))), "the edits wait for an answer");
+        assert!(d.name.ends_with('x'));
+    }
+
+    #[test]
+    fn the_list_follows_the_model_and_keeps_the_search() {
+        let mut ed = test_editor();
+        let mut d = draft(&ed);
+        d.refresh_list(&ed);
+        let n = d.list.len();
+        duplicate_type(&mut ed, &d, false).unwrap();
+        d.refresh_list(&ed);
+        assert_eq!(d.list.len(), n + 1);
+        d.query = "abc".into();
+        let to = d.list.iter().find(|t| t.id != d.id).unwrap().id;
+        d.turn_to(&ed.model, to);
+        assert_eq!((d.id, d.query.as_str()), (to, "abc"), "the search stays");
     }
 
     #[test]

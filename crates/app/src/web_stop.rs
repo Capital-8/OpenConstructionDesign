@@ -115,6 +115,15 @@ pub fn when_hidden(f: impl Fn() + 'static) -> Result<(), JsValue> {
     Ok(())
 }
 
+/// A project went to a file: a page that wants its copies kept asks the browser now, not on load.
+pub fn file_saved() {
+    let Some(win) = web_sys::window() else { return };
+    let Ok(f) = js_sys::Reflect::get(&win, &"ddcSaved".into()) else { return };
+    if let Some(f) = f.dyn_ref::<js_sys::Function>() {
+        let _ = f.call0(&win);
+    }
+}
+
 pub fn hosted() -> bool {
     HOST_KEEPS.with(Cell::get)
 }

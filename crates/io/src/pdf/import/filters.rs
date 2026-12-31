@@ -52,7 +52,9 @@ pub fn flate(data: &[u8], limit: usize) -> Result<Vec<u8>, ImportError> {
         Ok(v) => Ok(v),
         Err(e) => {
             // Truncated stream: take what was decompressed; otherwise try raw deflate.
-            if !e.output.is_empty() {
+            // The failed output is padded with zeros, so only zeros means nothing was read.
+            let read = |o: &[u8]| o.iter().any(|&b| b != 0);
+            if e.output.len() >= limit || read(&e.output) {
                 if e.output.len() >= limit {
                     return Err(err("decoded stream exceeds size limit"));
                 }
@@ -60,7 +62,7 @@ pub fn flate(data: &[u8], limit: usize) -> Result<Vec<u8>, ImportError> {
             }
             match decompress_to_vec_with_limit(data, limit) {
                 Ok(v) => Ok(v),
-                Err(e) if !e.output.is_empty() && e.output.len() < limit => Ok(e.output),
+                Err(e) if read(&e.output) && e.output.len() < limit => Ok(e.output),
                 Err(_) => Err(err("corrupt Flate stream")),
             }
         }

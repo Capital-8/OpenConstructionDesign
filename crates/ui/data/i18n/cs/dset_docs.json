@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Očíslované místnosti: {n}",
  "dset.axes_added": "Přidané osy: {n}",
+ "dset.kept_by_hand": "Ponecháno, jak jste umístili: {n}",
  "dset.axes_will": "Model nemá osy: přidají se na jeho hlavních stěnách",
  "dset.dlg.stage": "Stupeň",
  "dset.dlg.axes": "Přidat osy, pokud chybí",

@@ -1229,6 +1229,28 @@ fn a_door_pasted_to_another_level_lands_in_the_wall_of_that_level() {
 }
 
 #[test]
+fn a_door_pasted_to_another_level_lands_in_the_curved_wall_of_that_level() {
+    let (mut m, b) = base();
+    let arc = |m: &mut Model, l: i64| {
+        let w = m.add_wall(&wall(&b, l, (0.0, 0.0), (8.0, 0.0))).unwrap();
+        m.set_wall_bulge(w, 0.5).unwrap();
+        w
+    };
+    let (w1, w2) = (arc(&mut m, b.l1), arc(&mut m, b.l2));
+    let o = m.add_opening(w1, &door(2.0)).unwrap();
+    let clip = m.clip_copy(&[("opening", o)]).unwrap();
+    let opts = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(b.l2) };
+    let rep = m.clip_paste(&clip, &opts).unwrap();
+    assert_eq!(rep.created.len(), 1, "{:?}", rep.skipped);
+    let along: f64 = m.sql().query_row("SELECT along FROM opening WHERE wall=?1", [w2], |r| r.get(0)).unwrap();
+    assert!((along - 2.0).abs() < 1e-6, "{along}");
+    clean(&m);
+    // the place is taken now: a second door is not laid over the first
+    assert!(m.clip_paste(&clip, &opts).is_err());
+    assert_eq!(count(&m, "opening"), 2);
+}
+
+#[test]
 fn a_door_pasted_into_another_project_finds_a_wall_there() {
     let (mut m, b) = base();
     let w = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (8.0, 0.0))).unwrap();

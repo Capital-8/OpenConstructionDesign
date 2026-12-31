@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} Elemente: Längen von Zoll in Meter umgerechnet",
  "io.w.ifcImpFeet": "{n} Elemente: Längen von Fuß in Meter umgerechnet",
  "io.w.ifcImpByHeight": "{n} {class}: in keinem Geschoss der Datei, nach Höhe einem Geschoss zugeordnet",
+ "io.w.ifcImpKeptStraight": "{n} Wände gerade gelassen: sie haben Nischen oder Löcher im Umriss und können nicht gebogen werden ({list})",
  "io.w.ifcImpClassesLeft": "In der Datei gewählte IFC-Klassen wurden nicht übernommen, dieses Projekt hat Bauteile oder eine eigene Wahl: {list}",
  "io.w.ifcImpPhaseLine": "{n} Elemente: {how}",
  "io.w.ifcImpOpenJoints": "{n} Stellen: Rohr- oder Kanalstränge treffen in der Datei ohne Formstück aufeinander, als getrennte Stränge mit offener Verbindung und ohne ergänzten Bogen beibehalten (um zwei zu verbinden, deren Eigenschaft {property} leeren)",
@@ -78,6 +79,7 @@
  "io.w.ifcImpAdded": "{n} neue Elemente aus der Datei hinzugefügt",
  "io.w.ifcImpRemoved": "{n} Elemente entfernt, die die Datei nicht mehr enthält",
  "io.w.ifcImpOwnAgain": "{n} Elemente dieser Datei wurden aus diesem Projekt exportiert und sind jetzt doppelt vorhanden: die Datei hat keine Verknüpfung zu ihnen. Import rückgängig machen oder einen der beiden Sätze löschen",
+ "io.w.ifcImpNorthNotTaken": "Die Datei gibt geografisch Nord mit {deg} Grad zur Aufwärtsrichtung des Plans an; das Projekt behält seine Nordrichtung",
  "io.w.ifcImpKeptHere": "{n} Werte bleiben, wie sie hier sind; die Datei nennt andere: {list}",
  "io.w.siteImpNoCrs": "kein Koordinatensystem: die Koordinaten werden unverändert verwendet",
  "io.w.siteImpConverted": "von {from} nach {to} umgerechnet",
@@ -88,5 +90,8 @@
  "io.w.compImpNotClosed": "die Netze sind zusammen nicht geschlossen: das Volumen ist 0",
  "io.w.compImpFewCorners": "{n} Flächen mit weniger als 3 Ecken",
  "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert",
- "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}"
+ "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}",
+ "io.w.ifcImpSurveyOff": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Nach der Georeferenz des Projekts liegt er {dist} m neben der Lage in der Datei",
+ "io.w.ifcImpSurveyOwn": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Das Projekt hat eigene Vermessungspunkte",
+ "io.w.ifcImpSurveyNoSystem": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Es ist kein Koordinatensystem genannt"
 }

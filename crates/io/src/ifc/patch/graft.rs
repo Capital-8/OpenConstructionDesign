@@ -1091,6 +1091,13 @@ fn items_at(a: &[&[u8]], k: usize) -> Vec<u32> {
         .unwrap_or_default()
 }
 
+/// The storey that aggregation `args` puts room `ex_id` in; no other element is a part of a storey.
+fn storey_of_room(ex: &Export, ex_id: u32, args: &[u8]) -> Option<u32> {
+    let is = |id: u32, ty: &str| ex.ent(id).is_some_and(|e| upper(e.ty) == ty);
+    let whole = split_top(args).get(4).and_then(|v| single_ref(v))?;
+    (is(ex_id, "IFCSPACE") && is(whole, STOREY)).then_some(whole)
+}
+
 /// Parts a new element brings: the products of its own aggregations. Nesting, or the element
 /// being itself a part, is refused.
 fn parts_of(ex: &Export, ex_id: u32, guid: &str) -> Result<Vec<u32>, PatchError> {
@@ -1104,6 +1111,9 @@ fn parts_of(ex: &Export, ex_id: u32, guid: &str) -> Result<Vec<u32>, PatchError>
             ));
         }
         if ty != AGGREGATES {
+            continue;
+        }
+        if storey_of_room(ex, ex_id, args).is_some() {
             continue;
         }
         if !first_end_is(args, ex_id) {
@@ -1212,6 +1222,13 @@ fn add_rels(
             AGGREGATES => {
                 // the whole writes the one aggregation of its parts
                 if whole.is_some() && one(4) == whole {
+                    continue;
+                }
+                // a room takes a relation of its own: that of the file stays as it is
+                let storey = storey_of_room(ex, ex_id, args);
+                if let Some(w) = storey {
+                    let n = tx.emit(w, o)?;
+                    tx.new_rel(ty, &format!("{guid}|storey"), [format!("#{n}").into_bytes(), ref_list(&[new_id])], o)?;
                     continue;
                 }
                 if one(4) != Some(ex_id) {

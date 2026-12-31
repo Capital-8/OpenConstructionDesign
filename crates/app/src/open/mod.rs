@@ -20,6 +20,7 @@ pub mod summary;
 pub mod viewcache;
 pub mod window;
 
+use crate::fault::Said as _;
 use crate::shell::EditorApp;
 use card::{Card, Choice};
 use ddc_ui::notify::Level;
@@ -328,7 +329,7 @@ fn exec(app: &mut EditorApp, step: Step) -> bool {
                 let name = name_of(&path);
                 let msg = app.sh.cat.tf(
                     "open_file.spawn_failed",
-                    &[("name", name.as_str()), ("err", e.to_string().as_str())],
+                    &[("name", name.as_str()), ("err", e.in_words().as_str())],
                 );
                 toast(app, Level::Warning, msg);
             }

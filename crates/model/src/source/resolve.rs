@@ -268,6 +268,10 @@ fn write_field(
             return super::write_uparam(db, snaps, &slot, &dec(v).unwrap_or(Sql::Null));
         }
     }
+    if super::is_note(field) {
+        // a circuit is read from the file again
+        return Ok(false);
+    }
     if let Some(key) = field.strip_prefix("p:") {
         snaps.save(db, "prop", "ref", id)?;
         match dec(v) {
@@ -365,11 +369,29 @@ fn rebase_field(
     let Some(mut base) = load_base(db, &mut Shapes::new(), source, guid)? else {
         return Ok(());
     };
-    let key = vec![field.to_string()];
-    let now = current_fields(db, kind, id, &key)?
-        .and_then(|m| m.get(field).cloned())
-        .unwrap_or(J::Null);
-    base.vals.insert(field.to_string(), now);
+    if super::is_note(field) {
+        let now = super::note_now(db, source, id, field)?.unwrap_or(J::Null);
+        match super::circuits::way_of(field) {
+            Some(way) => {
+                let ways = base.vals.entry(super::CIRCUITS_HERE.to_string()).or_insert_with(|| J::Object(Default::default()));
+                if let Some(ways) = ways.as_object_mut() {
+                    ways.remove(way);
+                    if !now.is_null() {
+                        ways.insert(way.to_string(), now);
+                    }
+                }
+            }
+            None => {
+                base.vals.insert(field.to_string(), now);
+            }
+        }
+    } else {
+        let key = vec![field.to_string()];
+        let now = current_fields(db, kind, id, &key)?
+            .and_then(|m| m.get(field).cloned())
+            .unwrap_or(J::Null);
+        base.vals.insert(field.to_string(), now);
+    }
     snaps.save(db, "src_base", "id", base.row)?;
     db.execute(
         "UPDATE src_base SET vals=?2 WHERE id=?1",
@@ -512,7 +534,9 @@ impl Model {
                         }
                     }
                     (ConflictCase::EditEdit, Pick::Theirs) => {
+                        let zone = c.field == super::ZONE_HERE;
                         if alive
+                            && !(zone && super::zones::take_zone(db, &mut snaps, &c.source, c.element, &c.theirs)?)
                             && !write_field(
                                 db, &mut snaps, &c.kind, c.element, &c.field, &c.theirs,
                             )?
@@ -534,6 +558,11 @@ impl Model {
                             }
                             unlink(db, &mut snaps, &c.source, &c.guid)?;
                             st.deleted += 1;
+                        } else if alive && super::is_note(&c.field) {
+                            rebase_field(
+                                db, &mut snaps, &c.source, &c.guid, &c.kind, c.element, &c.field,
+                            )?;
+                            st.deferred += 1;
                         } else if alive {
                             write_field(db, &mut snaps, &c.kind, c.element, &c.field, &J::Null)?;
                         }

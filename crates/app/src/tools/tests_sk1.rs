@@ -329,3 +329,29 @@ fn a_corner_beats_the_angle_step() {
     e.handle(Event::Move(v2(6.0, 4.0)));
     assert!((e.wall_snapped() - v2(6.0, 4.0)).len() < 1e-9, "{:?}", e.wall_snapped());
 }
+
+/// The size beside a sketched shape reads in the units of the project, as every other length.
+#[test]
+fn the_size_of_a_shape_is_in_project_units() {
+    use super::loop_shapes::dim_label;
+    use crate::units::{format_length, Units};
+    let mut e = start(Kind::Floor, SketchShape::Rect);
+    click(&mut e, 0.0, 0.0);
+    let a = e.model_tool().unwrap();
+    for u in [Units::Metric, Units::Imperial] {
+        let want = format!("{} x {}", format_length(3.0, u), format_length(2.0, u));
+        assert_eq!(dim_label(a, v2(3.0, -2.0), u), Some(want));
+    }
+    assert_eq!(dim_label(a, v2(3.0, -2.0), Units::Metric).as_deref(), Some("3000 x 2000"));
+}
+
+/// A typed width and height go to the side of the first corner the cursor is on.
+#[test]
+fn a_typed_rectangle_goes_to_the_side_of_the_cursor() {
+    let mut e = start(Kind::Floor, SketchShape::Rect);
+    click(&mut e, 0.0, 0.0);
+    e.handle(Event::Move(v2(-3.0, -2.0)));
+    "6000;4000".chars().for_each(|c| e.handle(Event::Char(c)));
+    let to = crate::tools::shown(&e, e.model_tool().unwrap());
+    assert!((to - v2(-6.0, -4.0)).len() < 1e-9, "{to:?}");
+}

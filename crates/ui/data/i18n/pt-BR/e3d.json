@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "requer um plano de trabalho horizontal",
  "e3d.err.no_layers": "o tipo não possui camadas",
  "e3d.err.noop": "nada foi alterado",
+ "e3d.err.off_slope": "o elemento sairia desta água do telhado: mova-o menos ou afaste-o antes da borda",
  "e3d.err.opening": "a abertura deve ter mais de 10 mm e ficar dentro da sua parede",
  "e3d.err.thickness": "a espessura deve ser maior que 5 mm",
  "e3d.err.tilt": "inclinar apenas vigas e pilares",

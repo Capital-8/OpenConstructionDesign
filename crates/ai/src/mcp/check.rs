@@ -36,7 +36,8 @@ pub fn local_token() -> Option<Secret> {
     }
 }
 
-const KEY_NAME: &str = "ddc mcp check";
+/// The client name of the check itself: never counted as a client that connected.
+pub const KEY_NAME: &str = "ddc mcp check";
 const PROTOCOL: &str = "2025-06-18";
 const MAX_BODY: u64 = crate::limits::MCP_REPLY.n();
 /// A list longer than this costs an agent real context: the report names the short list.

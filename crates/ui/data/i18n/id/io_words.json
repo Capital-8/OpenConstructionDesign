@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elemen: panjang dikonversi dari inci ke meter",
  "io.w.ifcImpFeet": "{n} elemen: panjang dikonversi dari kaki ke meter",
  "io.w.ifcImpByHeight": "{n} {class}: tidak berada di lantai mana pun dalam file, ditempatkan pada lantai berdasarkan ketinggian",
+ "io.w.ifcImpKeptStraight": "{n} dinding tetap lurus: garis luarnya memiliki ceruk atau lubang dan tidak dapat dilengkungkan ({list})",
  "io.w.ifcImpClassesLeft": "Kelas IFC yang dipilih dalam file tidak diambil, proyek ini memiliki komponen atau pilihannya sendiri: {list}",
  "io.w.ifcImpPhaseLine": "{n} elemen: {how}",
  "io.w.ifcImpOpenJoints": "{n} tempat: jalur pipa atau duct bertemu tanpa fitting dalam file, dipertahankan sebagai jalur terpisah dengan sambungan terbuka tanpa menambah elbow (untuk menyambung dua jalur, kosongkan properti {property} miliknya)",
@@ -78,6 +79,7 @@
  "io.w.ifcImpAdded": "{n} elemen baru dari berkas ditambahkan",
  "io.w.ifcImpRemoved": "{n} elemen yang tidak lagi ada di berkas dihapus",
  "io.w.ifcImpOwnAgain": "{n} elemen berkas ini diekspor dari proyek ini dan sekarang ada dua kali: berkas tidak memiliki tautan ke elemen itu. Urungkan impor, atau hapus salah satu dari dua set",
+ "io.w.ifcImpNorthNotTaken": "Berkas menyatakan utara sejati {deg} derajat dari arah atas denah; proyek mempertahankan utaranya sendiri",
  "io.w.ifcImpKeptHere": "{n} nilai tetap seperti di sini; file memuat nilai lain: {list}",
  "io.w.siteImpNoCrs": "tidak ada sistem koordinat: koordinat digunakan apa adanya",
  "io.w.siteImpConverted": "dikonversi dari {from} ke {to}",
@@ -88,5 +90,8 @@
  "io.w.compImpNotClosed": "mesh secara bersama tidak tertutup: volumenya 0",
  "io.w.compImpFewCorners": "{n} muka dengan kurang dari 3 sudut",
  "io.w.compImpNotTessellated": "{n} × {type} tidak ditesselasi",
- "io.w.u_typical": "Berisi nilai umum, harap periksa: {materials}"
+ "io.w.u_typical": "Berisi nilai umum, harap periksa: {materials}",
+ "io.w.ifcImpSurveyOff": "Titik survei {name} dari berkas tidak diambil: georeferensi proyek menempatkannya {dist} m dari tempatnya di berkas",
+ "io.w.ifcImpSurveyOwn": "Titik survei {name} dari berkas tidak diambil: proyek memiliki titik survei sendiri",
+ "io.w.ifcImpSurveyNoSystem": "Titik survei {name} dari berkas tidak diambil: sistem koordinat tidak disebutkan"
 }

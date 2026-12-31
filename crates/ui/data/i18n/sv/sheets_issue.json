@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Börja molnet över en vy placerad på arket",
  "sheets.redline.few": "Den här markeringen behöver fler punkter",
  "sheets.redline.hint": "Markering: klicka punkter på bladet, Enter eller dubbelklick placerar den, Esc avbryter",
- "sheets.redline.need_text": "Skriv markeringstexten i ärendefönstret först"
+ "sheets.redline.need_text": "Skriv markeringstexten i ärendefönstret först",
+ "sheets.paper.warn_overlap": "\"{title}\": vyerna ritas ovanpå varandra"
 }

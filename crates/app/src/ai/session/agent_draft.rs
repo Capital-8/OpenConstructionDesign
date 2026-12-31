@@ -129,6 +129,7 @@ impl AgentDraftView {
 }
 
 /// An open `changeset_begin` group inside one draft.
+#[derive(Clone)]
 pub(super) struct Group {
     id: String,
     first_item: u32,
@@ -136,6 +137,14 @@ pub(super) struct Group {
     variants: (Vec<VariantInfo>, u32),
     /// Asked with `atomic: true`: one failed write takes the whole group out.
     atomic: bool,
+}
+
+/// One connection's draft as a call found it, to go back to if its client cancels the call.
+pub(super) struct Saved {
+    number: u32,
+    plan: PlanState,
+    group: Option<Group>,
+    history: Option<crate::ai::history::Ask>,
 }
 
 #[derive(Default)]
@@ -963,6 +972,29 @@ impl Core {
             .get(actor)
             .and_then(|d| d.group.as_ref())
             .is_some_and(|g| g.id == handle)
+    }
+
+    pub(super) fn draft_save(&self, actor: &str) -> Option<Saved> {
+        let d = self.drafts.open.get(actor)?;
+        Some(Saved { number: d.number, plan: d.plan.clone(), group: d.group.clone(), history: d.history.clone() })
+    }
+
+    /// The draft goes back to `was`: items a call added, changed or removed are as they were.
+    pub(super) fn draft_restore(&mut self, actor: &str, was: Option<Saved>) {
+        let mut d = self.drafts.open.remove(actor).unwrap_or_default();
+        match was {
+            Some(s) => (d.number, d.plan, d.group, d.history) = (s.number, s.plan, s.group, s.history),
+            None => (d.plan, d.group, d.history) = Default::default(),
+        }
+        d.view = None;
+        self.drafts.ended.remove(actor);
+        self.drafts.view_late.retain(|a| a != actor);
+        // the copy still shows the cancelled call: the saved items are replayed on a fresh one
+        self.drafts.hot = None;
+        self.drafts.open.insert(actor.to_string(), d);
+        if let Err(e) = self.on_draft(actor, true, |_| ()) {
+            self.send(FromWorker::Failed(e));
+        }
     }
 
     /// Items a failed call may have left behind (ids above `before`) leave the draft.

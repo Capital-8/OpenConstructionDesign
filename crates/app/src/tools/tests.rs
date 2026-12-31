@@ -147,6 +147,24 @@ fn beam_typed_length_and_chain() {
     assert_eq!(count(&e, "beam"), 1, "each segment is its own step");
 }
 
+/// A click takes the typed value or says why not; it never drops the text for the cursor.
+#[test]
+fn a_click_keeps_a_mistyped_length_and_follows_a_typed_angle() {
+    let mut e = ed();
+    arm(&mut e, Kind::Beam, Lang::En);
+    click(&mut e, 0.0, 0.0);
+    "3..5".chars().for_each(|c| e.handle(Event::Char(c)));
+    e.status = None;
+    click(&mut e, 4.0, 0.0);
+    assert_eq!((count(&e, "beam"), e.wall_draft().input.as_str()), (0, "3..5"));
+    assert!(e.status.is_some(), "the reason is told");
+    e.handle(Event::Key(Key::Escape));
+    "<90".chars().for_each(|c| e.handle(Event::Char(c)));
+    click(&mut e, 0.4, 3.0);
+    let end: (f64, f64) = e.model.sql().query_row("SELECT bx, by FROM beam", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!(end.0.abs() < 1e-9 && end.1 > 2.5, "along the typed direction: {end:?}");
+}
+
 #[test]
 fn beam_space_flips_direction() {
     let mut e = ed();
@@ -276,6 +294,8 @@ fn stair_tool_opens_the_floor_over_the_stair_in_the_same_undo_step() {
     click(&mut e, 0.0, 5.0);
     assert_eq!(count(&e, "stair"), 1);
     assert_eq!(count(&e, "shaft"), 1, "the head would meet the floor: its well is cut");
+    let open = e.status.clone().unwrap_or_default();
+    assert!(!open.contains("slab:"), "nothing covers the stair: {open}");
     e.set_mode(Mode::Select);
     e.undo();
     assert_eq!(count(&e, "stair"), 0);
@@ -300,6 +320,8 @@ fn railing_path_and_pick_stair() {
     e.model_tool_mut().unwrap().opts.pick = true;
     click(&mut e, 10.0, 1.0);
     assert_eq!(count(&e, "railing"), 3, "both stair edges");
+    click(&mut e, 10.0, 1.0);
+    assert_eq!(count(&e, "railing"), 3, "no second railing on an edge that has one");
 }
 
 #[test]
@@ -323,6 +345,13 @@ fn railing_pick_a_ramp_and_a_floor_edge_and_they_follow() {
     assert_eq!(count(&e, "railing"), 0, "the middle of a floor is no edge");
     click(&mut e, 4.0, 10.1);
     assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "both edges of the ramp");
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "picked again: nothing doubled");
+    let first = e.model.railings_on("ramp", ramp).unwrap()[0];
+    e.model.delete_railing(first).unwrap();
+    e.reload().unwrap();
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "only the missing side comes back");
     click(&mut e, 3.0, 0.1);
     let on = e.model.railings_on("slab", slab).unwrap();
     assert_eq!(on.len(), 1, "the edge clicked");
@@ -387,6 +416,58 @@ fn grids_autonumber_and_refplane() {
         (c.at.0 - 5.0).abs() < 1e-9 && (c.at.1 - 3.0).abs() < 1e-9,
         "snapped to ✕"
     );
+}
+
+#[test]
+fn a_reference_plane_never_takes_the_name_of_another() {
+    let mut e = ed();
+    arm(&mut e, Kind::RefPlane, Lang::En);
+    for x in [0.0, 5.0, 10.0] {
+        if x == 10.0 {
+            let first = e.model.ref_planes().unwrap()[0].0;
+            e.model.delete_ref_plane(first).unwrap();
+        }
+        click(&mut e, x, 0.0);
+        click(&mut e, x, 8.0);
+    }
+    let names: Vec<String> =
+        e.model.ref_planes().unwrap().iter().map(|p| e.model.ref_plane(p.0).unwrap().0).collect();
+    assert_eq!(names.len(), 2);
+    assert_ne!(names[0], names[1]);
+}
+
+/// On a curved wall the component stands on the face the point is on, not beside the chord; on a
+/// wall drawn by its face it stands on the faces, not inside the wall.
+#[test]
+fn a_wall_component_stands_on_the_face_of_any_wall() {
+    use super::component::{spec_for_def, HostHint};
+    use ddc_geom::arc::ArcAxis;
+    let def = ddc_model::library_sources()
+        .into_iter()
+        .find(|s| ddc_geom::component::Family::parse(s).is_ok_and(|f| f.hosting == ddc_geom::component::Hosting::Wall));
+    let def = def.expect("a wall-hosted family");
+    let fam = ddc_geom::component::Family::parse(def).unwrap().name;
+    let mut e = ed();
+    let t = e.types[0].thickness();
+    let mut s = ddc_model::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: e.level, base_offset: 0.0, height: 3.0, wall_type: e.types[0].id, offset0: None };
+    let bulge = 0.5;
+    e.model.add_arc_wall(&s, bulge).unwrap();
+    (s.a, s.b, s.offset0) = ((0.0, 20.0), (6.0, 20.0), Some(0.0));
+    e.model.add_wall(&s).unwrap();
+    e.reload().unwrap();
+    let spec = |q| spec_for_def(&e, e.level, 0.0, q, &fam, HostHint::Auto, Some(def)).unwrap();
+    let ax = ArcAxis::new(v2(0.0, 0.0), v2(6.0, 0.0), bulge, ddc_geom::Tol::default()).unwrap();
+    let along = ax.length() * 0.3;
+    let (p, u) = (ax.point_at(along), ax.tangent_at(along));
+    let n = v2(-u.y, u.x);
+    for side in [1.0, -1.0] {
+        let c = spec(p + n * (side * t * 0.6));
+        assert!((c.at.0 - along).abs() < 1e-6, "along the arc: {} for {along}", c.at.0);
+        assert!((c.at.1 - side * t / 2.0).abs() < 1e-9, "on the face of side {side}: {}", c.at.1);
+    }
+    // the wall lies between its axis and `t` to the left of it
+    assert!((spec(v2(2.0, 20.0 + t * 1.1)).at.1 - t).abs() < 1e-9);
+    assert!(spec(v2(2.0, 20.0 + t * 0.1)).at.1.abs() < 1e-9);
 }
 
 #[test]

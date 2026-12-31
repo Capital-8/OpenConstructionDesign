@@ -42,6 +42,8 @@ pub struct ExpandReport {
     pub depth_exceeded: usize,
     /// Inserts with a zero scale or a non-horizontal extrusion.
     pub skipped_degenerate: usize,
+    /// Other objects on a plane that is not horizontal: not drawn.
+    pub tilted: usize,
     /// Budget exhausted: the output is incomplete.
     pub truncated: bool,
 }
@@ -589,6 +591,7 @@ const THINNED: &str = "some lines of a dense HATCH";
 /// Fill in world coordinates: loops mapped, pattern clipped in the entity plane, then mapped.
 fn fill(st: &mut St, f: &Fill, m: &Aff, ctx: Option<&Ctx>) {
     let Some(mm) = with_ocs(m, &f.common) else {
+        st.out.report.tilted += 1;
         return;
     };
     if !st.charge() {
@@ -975,10 +978,8 @@ fn bulge_points(v: &LwVertex, w: &LwVertex) -> Vec<(f64, f64)> {
 fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
     match e {
         Entity::Line(l) => {
-            let Some(mm) = with_ocs(m, &l.common) else {
-                return;
-            };
-            let (a, b) = (mm.p(l.start[0], l.start[1]), mm.p(l.end[0], l.end[1]));
+            // LINE points are world ones, its extrusion only turns the thickness
+            let (a, b) = (m.p(l.start[0], l.start[1]), m.p(l.end[0], l.end[1]));
             st.push(Entity::Line(Line {
                 common: resolve(&l.common, ctx),
                 start: [a.0, a.1, l.start[2]],
@@ -987,6 +988,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::LwPolyline(pl) => {
             let Some(mm) = with_ocs(m, &pl.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let uni = mm.uniform();
@@ -1035,6 +1037,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Circle(ci) => {
             let Some(mm) = with_ocs(m, &ci.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let c = resolve(&ci.common, ctx);
@@ -1052,6 +1055,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Arc(a) => {
             let Some(mm) = with_ocs(m, &a.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let c = resolve(&a.common, ctx);
@@ -1081,6 +1085,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Text(t) => {
             let Some(mm) = with_ocs(m, &t.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let p = mm.p(t.pos[0], t.pos[1]);

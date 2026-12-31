@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Own area schemes on the plan: the coloured areas and the card that chooses a scheme, lists its
 //! areas with what the user counts of them, and starts drawing one.
+use crate::fault::Said as _;
 use crate::area_plan_ui::{anchor, name, CARD_W, EDGE, MIN_H, SWATCH};
 use crate::editor::{Editor, OpFn};
 use crate::tr;
@@ -33,7 +34,7 @@ pub fn chooser(ui: &mut egui::Ui, ed: &Editor) -> Option<Choice> {
     items.extend([din.as_str(), floor.as_str()]);
     let was = now.unwrap_or(schemes.len());
     let mut sel = was;
-    ddc_ui::widgets::field::dropdown(ui, &th, "area_scheme.choose", &mut sel, &items, Some(CARD_W - 2.0 * EDGE));
+    ddc_ui::widgets::field::in_row_named(&tr("area_scheme.title", &[]), || ddc_ui::widgets::field::dropdown(ui, &th, "area_scheme.choose", &mut sel, &items, Some(CARD_W - 2.0 * EDGE)));
     if Button::quiet(&tr("area_scheme.new", &[])).small().show(ui, &th).clicked() {
         return Some(Choice::New);
     }
@@ -49,7 +50,7 @@ pub fn choose(ed: &mut Editor, c: Choice) {
         Choice::Floor => ed.show_floor_plan(),
     };
     if let Err(e) = r {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
     }
 }
 
@@ -246,7 +247,7 @@ fn run(ed: &mut Editor, scheme: &str, act: Act) {
         crate::interact::sessions::model_tool::stop(ed);
     }
     if let Err(e) = ed.run_op(OpFn(op)) {
-        ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
     }
 }
 

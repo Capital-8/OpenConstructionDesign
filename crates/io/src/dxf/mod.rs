@@ -281,6 +281,11 @@ pub fn units_meters(code: i32) -> Option<f64> {
         15 => 10.0,
         16 => 100.0,
         17 => 1e9,
+        // US survey foot, inch, yard, mile: the foot is exactly 1200/3937 m
+        21 => 1200.0 / 3937.0,
+        22 => 100.0 / 3937.0,
+        23 => 3600.0 / 3937.0,
+        24 => 5280.0 * 1200.0 / 3937.0,
         _ => return None,
     })
 }

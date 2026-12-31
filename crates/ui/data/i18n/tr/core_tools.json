@@ -24,6 +24,7 @@
  "selcat.room_sep": "Oda ayırıcıları",
  "selcat.zone": "Bölgeler",
  "tool.err.zone_taken": "Bu oda zaten bir bölgede",
+ "tool.err.has_railing": "Orada zaten bir korkuluk var",
  "tool.err.level_taken": "Bu kotta zaten bir kat var",
  "core_tools.mode.contour": "Tıklamalarla dış hat",
  "core_tools.mode.pick": "Bir duvar döngüsünün içinde",

@@ -631,13 +631,111 @@ fn ent_of<'a>(f: &'a StepFile, ty: &str) -> Option<&'a Entity> {
     f.iter().find(|x| x.1 == ty).and_then(|x| f.get(x.0))
 }
 
+/// Single values of a property set of the first site, with their units; a later set of the same
+/// name adds nothing.
+fn site_pset(f: &StepFile, name: &str) -> Option<Vec<(String, Value, Option<u32>)>> {
+    let site = f.iter().find(|x| x.1 == "IFCSITE")?.0;
+    for (rel, _) in f.iter().filter(|x| x.1 == "IFCRELDEFINESBYPROPERTIES") {
+        let Some(r) = f.get(rel) else { continue };
+        if !Rd::arg(r, 4).as_list().is_some_and(|l| l.iter().any(|v| v.as_ref() == Some(site))) {
+            continue;
+        }
+        let Some(set) = Rd::arg(r, 5).as_ref().filter(|s| f.type_of(*s) == Some("IFCPROPERTYSET")).and_then(|s| f.get(s)) else {
+            continue;
+        };
+        if Rd::arg(set, 2).as_str() != Some(name) {
+            continue;
+        }
+        let ids = Rd::arg(set, 4).as_list().unwrap_or_default().iter().filter_map(Value::as_ref);
+        let one = |p: u32| {
+            let e = f.get(p).filter(|_| f.type_of(p) == Some("IFCPROPERTYSINGLEVALUE"))?;
+            Some((Rd::arg(e, 0).as_str()?.to_string(), Rd::arg(e, 2).clone(), Rd::arg(e, 3).as_ref()))
+        };
+        return Some(ids.filter_map(one).collect());
+    }
+    None
+}
+
+/// The map conversion of a file, lengths in metres.
+#[derive(Default)]
+struct MapConversion {
+    /// Easting, northing, orthogonal height.
+    at: [Option<f64>; 3],
+    x_axis: [Option<f64>; 2],
+    /// As written: map units per project unit.
+    scale: Option<f64>,
+    /// Metres per map unit.
+    map_unit: f64,
+    /// Name, description, geodetic datum, vertical datum, projection, zone of the system.
+    crs: Option<[Option<String>; 6]>,
+}
+
+impl MapConversion {
+    /// IfcMapConversion, or in IFC2X3 the property sets of the georeferencing guide on the site.
+    fn read(f: &StepFile, u: &Units) -> Option<Self> {
+        let clean = |v: &Value| v.as_str().map(str::to_string);
+        if let Some(m) = ent_of(f, "IFCMAPCONVERSION") {
+            let crs = Rd::arg(m, 1).as_ref().and_then(|c| f.get(c));
+            let map_unit = crs
+                .and_then(|c| Rd::arg(c, 6).as_ref())
+                .and_then(|x| unit_k(f, x, "METRE", 1, 0))
+                .unwrap_or(u.length);
+            let at = |i: usize| Rd::arg(m, i).as_f64().filter(|v| v.is_finite());
+            return Some(Self {
+                at: [2, 3, 4].map(|i| at(i).map(|v| v * map_unit)),
+                x_axis: [at(5), at(6)],
+                scale: at(7),
+                map_unit,
+                crs: crs.map(|c| [0, 1, 2, 3, 4, 5].map(|i| clean(Rd::arg(c, i)))),
+            });
+        }
+        let map = site_pset(f, "ePSet_MapConversion")?;
+        let crs = site_pset(f, "ePSet_ProjectedCRS");
+        let num = |n: &str| map.iter().find(|p| p.0 == n).and_then(|p| p.1.as_f64()).filter(|v| v.is_finite());
+        let word = |n: &str| crs.as_ref()?.iter().find(|p| p.0 == n).and_then(|p| clean(&p.1));
+        let own = map.iter().filter(|p| p.0 == "Eastings").find_map(|p| unit_k(f, p.2?, "METRE", 1, 0));
+        let named = word("MapUnit").and_then(|w| {
+            let w = w.trim().to_uppercase();
+            si_prefix(Some(w.strip_suffix("METRE")?).filter(|p| !p.is_empty()))
+        });
+        let mut map_unit = own.or(named).unwrap_or(u.length);
+        // the guide gives the numbers in the map unit; a file that gives them in its own unit
+        // shows by coordinates no system has
+        let far = [num("Eastings"), num("Northings")].into_iter().flatten().fold(0.0f64, |a, v| a.max(v.abs()));
+        if own.is_none() && far * map_unit > 1e8 {
+            map_unit = u.length;
+        }
+        let names = ["Name", "Description", "GeodeticDatum", "VerticalDatum", "MapProjection", "MapZone"];
+        Some(Self {
+            at: ["Eastings", "Northings", "OrthogonalHeight"].map(|n| num(n).map(|v| v * map_unit)),
+            x_axis: ["XAxisAbscissa", "XAxisOrdinate"].map(num),
+            scale: num("Scale"),
+            map_unit,
+            crs: crs.is_some().then(|| names.map(word)),
+        })
+    }
+
+    /// Metres on the map per metre of the project. Files differ in whether the written scale
+    /// holds the change of unit too: of the two readings the one near 1 is meant.
+    fn plan_scale(&self, u: &Units) -> f64 {
+        let raw = self.scale.filter(|v| *v > 0.0 && *v <= 1e6).unwrap_or(1.0);
+        let with_unit = raw * self.map_unit / u.length;
+        if with_unit.ln().abs() < raw.ln().abs() {
+            // the division by the unit leaves a last digit
+            (with_unit * 1e12).round() / 1e12
+        } else {
+            raw
+        }
+    }
+}
+
 /// Coordinate system of the file: IfcProjectedCRS name (code) and description, vertical datum,
 /// and the map conversion base point (project length unit -> metres) with true north and scale.
 /// `None`: no map conversion or a CRS without a name.
 pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
-    let m = ent_of(f, "IFCMAPCONVERSION")?;
-    let crs = Rd::arg(m, 1).as_ref().and_then(|c| f.get(c))?;
-    let text = |i: usize| Rd::arg(crs, i).as_str().map(|t| t.trim().to_string());
+    let m = MapConversion::read(f, u)?;
+    let crs = m.crs.as_ref()?;
+    let text = |i: usize| crs[i].as_ref().map(|t| t.trim().to_string());
     let raw = text(0).filter(|c| !c.is_empty())?;
     let short = |t: String| t.chars().take(200).collect::<String>();
     // a name that is not AUTHORITY:CODE is kept as the readable name, with no code
@@ -646,28 +744,39 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
     } else {
         (String::new(), short(raw))
     };
-    let map_unit = Rd::arg(crs, 6)
-        .as_ref()
-        .and_then(|x| unit_k(f, x, "METRE", 1, 0))
-        .unwrap_or(u.length);
-    let at = |i: usize| Rd::arg(m, i).as_f64().filter(|v| v.is_finite());
-    let (e, n, h) = (at(2)?, at(3)?, at(4).unwrap_or(0.0));
-    let north = match (at(5), at(6)) {
-        (Some(a), Some(b)) => -b.atan2(a).to_degrees(),
+    let north = match m.x_axis {
+        [Some(a), Some(b)] => -b.atan2(a).to_degrees(),
         _ => 0.0,
     };
     let vertical = text(3).filter(|v| ddc_model::crs_code_valid(v)).unwrap_or_default();
-    // an absent or unusable scale is 1
-    let scale = at(7).filter(|v| *v > 0.0 && *v <= 1e6).unwrap_or(1.0);
     Some(ddc_model::SiteProps {
-        scale,
+        scale: m.plan_scale(u),
         north_deg: north,
-        base: (e * map_unit, n * map_unit, h * map_unit),
+        base: (m.at[0]?, m.at[1]?, m.at[2].unwrap_or(0.0)),
         crs_code: code,
         crs_name: name,
         crs_vertical: vertical,
         ..Default::default()
     })
+}
+
+/// Survey points of the file (`DDC_SurveyPoints` on the site), metres.
+pub fn survey_points(f: &StepFile, u: &Units) -> Vec<ddc_model::SurveyPoint> {
+    let Some(set) = site_pset(f, crate::ifc::SURVEY_SET) else { return vec![] };
+    let get = |i: usize, n: &str| set.iter().find(|p| p.0 == format!("Point{i}.{n}"));
+    let len = |i: usize, n: &str| {
+        let p = get(i, n)?;
+        let k = p.2.and_then(|x| unit_k(f, x, "METRE", 1, 0)).unwrap_or(u.length);
+        p.1.as_f64().map(|v| v * k).filter(|v| v.is_finite())
+    };
+    let point = |i: usize| {
+        Some(ddc_model::SurveyPoint {
+            name: get(i, "Name").and_then(|p| p.1.as_str()).unwrap_or_default().chars().take(200).collect(),
+            at: (len(i, "X")?, len(i, "Y")?, len(i, "Z")?),
+            real: (len(i, "Eastings")?, len(i, "Northings")?, len(i, "Height")?),
+        })
+    };
+    (1..=2).map_while(point).collect()
 }
 
 /// Project georeferencing: map conversion, CRS, true north, site reference point.
@@ -678,46 +787,20 @@ pub fn georef(f: &StepFile, u: &Units) -> Vec<PProp> {
             o.put(k.to_string(), PVal::Real(v), unit);
         }
     };
-    if let Some(m) = ent_of(f, "IFCMAPCONVERSION") {
-        let crs = Rd::arg(m, 1).as_ref().and_then(|c| f.get(c));
-        let map_unit = crs
-            .and_then(|c| Rd::arg(c, 6).as_ref())
-            .and_then(|x| unit_k(f, x, "METRE", 1, 0))
-            .unwrap_or(u.length);
-        real(
-            &mut o,
-            "Georef.Eastings",
-            Rd::arg(m, 2).as_f64().map(|v| v * map_unit),
-            "m",
-        );
-        real(
-            &mut o,
-            "Georef.Northings",
-            Rd::arg(m, 3).as_f64().map(|v| v * map_unit),
-            "m",
-        );
-        real(
-            &mut o,
-            "Georef.OrthogonalHeight",
-            Rd::arg(m, 4).as_f64().map(|v| v * map_unit),
-            "m",
-        );
-        let (a, b) = (Rd::arg(m, 5).as_f64(), Rd::arg(m, 6).as_f64());
-        if let (Some(a), Some(b)) = (a, b) {
-            real(
-                &mut o,
-                "Georef.XAxisRotation",
-                Some(b.atan2(a).to_degrees()),
-                "deg",
-            );
+    if let Some(m) = MapConversion::read(f, u) {
+        real(&mut o, "Georef.Eastings", m.at[0], "m");
+        real(&mut o, "Georef.Northings", m.at[1], "m");
+        real(&mut o, "Georef.OrthogonalHeight", m.at[2], "m");
+        if let [Some(a), Some(b)] = m.x_axis {
+            real(&mut o, "Georef.XAxisRotation", Some(b.atan2(a).to_degrees()), "deg");
         }
-        real(&mut o, "Georef.Scale", Rd::arg(m, 7).as_f64(), "");
-        if let Some(c) = crs {
-            o.text("Georef.CRS", Rd::arg(c, 0).as_str());
-            o.text("Georef.GeodeticDatum", Rd::arg(c, 2).as_str());
-            o.text("Georef.VerticalDatum", Rd::arg(c, 3).as_str());
-            o.text("Georef.MapProjection", Rd::arg(c, 4).as_str());
-            o.text("Georef.MapZone", Rd::arg(c, 5).as_str());
+        real(&mut o, "Georef.Scale", m.scale.map(|_| m.plan_scale(u)), "");
+        if let Some(c) = &m.crs {
+            o.text("Georef.CRS", c[0].as_deref());
+            o.text("Georef.GeodeticDatum", c[2].as_deref());
+            o.text("Georef.VerticalDatum", c[3].as_deref());
+            o.text("Georef.MapProjection", c[4].as_deref());
+            o.text("Georef.MapZone", c[5].as_deref());
         }
     }
     for (id, ty) in f.iter() {

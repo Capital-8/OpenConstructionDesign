@@ -82,7 +82,7 @@ fn a_wrong_layer_file_is_named_in_the_language_of_the_window() {
     let files = [
         (" ".repeat(ddc_io::sheets::LAYER_FILE_MAX + 1), E::Size),
         ("{}".into(), E::Format),
-        (row("").replace(":1", ":2"), E::Version("2".into())),
+        (row("").replace(":1", ":3"), E::Version("3".into())),
         (row(r#"{"part":"x","name":"y"}"#), E::Part(1, "x".into())),
         (row(r#"{"part":"Cut"}"#), E::Value(2)),
     ];
@@ -93,4 +93,23 @@ fn a_wrong_layer_file_is_named_in_the_language_of_the_window() {
         assert!(!en.starts_with("dwg_layers.") && en != ru, "{en} / {ru}");
         assert!(ru.chars().any(|c| ('а'..='я').contains(&c)), "{ru}");
     }
+}
+
+#[test]
+fn every_layer_row_has_a_name_in_the_language_of_the_window() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut w = LayersWin::new(&ed, false);
+    let rows = w.table.rows.len();
+    for i in 0..rows + w.table.cats.len() {
+        let (en, ru) = (layers_ui::row_label(false, i), layers_ui::row_label(true, i));
+        assert!(!en.contains("dwg_layers.") && !en.contains("view_gfx.") && en != ru, "{en} / {ru}");
+    }
+    w.table = io::LayerTable::by_category();
+    layers_ui::save(&mut ed, false, &w.table).unwrap();
+    assert_eq!(LayersWin::new(&ed, false).table, w.table);
+    w.table.cats[0].name = "a/b".into();
+    let why = layers_ui::issue_text(false, &w.table.issues()[0]);
+    assert!(why.starts_with(&layers_ui::row_label(false, rows)), "{why}");
+    ed.undo();
+    assert_eq!(io::dwg_layers(&ed.model).unwrap(), None);
 }

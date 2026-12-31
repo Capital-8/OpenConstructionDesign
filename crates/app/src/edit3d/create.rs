@@ -81,8 +81,10 @@ impl Ctx {
     /// The level below scene elevation `z` and the elevation above it: an element on the face of an
     /// upper slab sits on its own level, not on the active one with a large offset.
     pub fn on(&self, z: f64) -> (i64, f64) {
-        match self.levels.iter().rev().find(|l| l.1 <= z + 1e-6) {
-            Some(&(id, e)) if self.levels.iter().any(|l| l.0 == self.level) => (id, z - e),
+        match self.levels.iter().rev().find(|l| l.1 <= z + ON_LEVEL) {
+            Some(&(id, e)) if self.levels.iter().any(|l| l.0 == self.level) => {
+                (id, if (z - e).abs() < ON_LEVEL { 0.0 } else { z - e })
+            }
             _ => (self.level, z),
         }
     }
@@ -92,16 +94,33 @@ fn bad(s: &str) -> Error {
     Error::Invalid(s.into())
 }
 
+/// A height this close (m) to a level is the level: the scene is f32, its heights carry its noise.
+const ON_LEVEL: f64 = 1e-4;
+
+/// The model value of a scene coordinate: without the noise of f32 (1.3 is not 1.2999999523).
+fn exact(v: f32) -> f64 {
+    (f64::from(v) * 1e5).round() / 1e5
+}
+
 fn flat(wp: &WorkPlane) -> Result<f64, Error> {
     if wp.is_horizontal() {
-        Ok(wp.z() as f64)
+        Ok(exact(wp.z()))
     } else {
         Err(bad("e3d.err.horizontal"))
     }
 }
 
+/// Why the plane `wp` takes no element of this kind, said before the click. A beam goes on any.
+pub fn refused(kind: Kind, wp: &WorkPlane) -> Option<Error> {
+    match kind {
+        Kind::Beam => None,
+        Kind::Roof => Some(bad("e3d.err.roof_level")),
+        Kind::Wall | Kind::Floor | Kind::Column => flat(wp).err(),
+    }
+}
+
 fn xy(p: Vec3) -> (f64, f64) {
-    (p.x as f64, p.y as f64)
+    (exact(p.x), exact(p.y))
 }
 
 /// Outline closing: a click closer than `tol` to the first point.
@@ -216,14 +235,15 @@ impl Create {
                 }
                 self.pts.clear();
                 // beam ends are measured from the elevation of the level below the lower end
-                let (level, za) = c.on(a.z.min(p.z) as f64);
-                let e = a.z.min(p.z) as f64 - za;
+                let low = exact(a.z.min(p.z));
+                let (level, za) = c.on(low);
+                let e = low - za;
                 Ok(Step::Done(New::Beam(BeamSpec {
                     top_level: None,
                     level,
                     member_type: 0,
-                    a: (a.x as f64, a.y as f64, a.z as f64 - e),
-                    b: (p.x as f64, p.y as f64, p.z as f64 - e),
+                    a: (exact(a.x), exact(a.y), exact(a.z) - e),
+                    b: (exact(p.x), exact(p.y), exact(p.z) - e),
                     bulge: 0.0,
                     yjust: Just::Center,
                     zjust: Just::Center,
@@ -305,6 +325,13 @@ pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
     m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
 }
 
+/// The body of the wall a click at `cur` would make, in model coordinates.
+pub fn wall_body(ed: &Editor, c: &Create, cur: Vec3) -> Option<crate::interact::Prim> {
+    let a = c.pts.last().filter(|_| c.kind == Kind::Wall)?;
+    let at = |p: Vec3| ddc_geom::v2(exact(p.x), exact(p.y));
+    ed.wall_band(at(*a), at(cur), ed.elevation + exact(cur.z))
+}
+
 /// Section half sizes and height of the column a click at scene height `z` would make.
 pub fn column_post(ed: &Editor, z: f64) -> (f32, f32, f32) {
     use crate::tools::{Active, Kind as Plan};
@@ -356,7 +383,7 @@ pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
             };
             let mut s = s.clone();
             s.member_type = mt;
-            m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
+            m.add_room_columns(&[s]).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
             let (mt, k) = match ty {
@@ -453,6 +480,23 @@ mod tests {
             f.click(&c, &wp, Vec3::new(0.3, 0.2, 0.0)).unwrap(),
             Step::Done(New::Slab(_))
         ));
+    }
+
+    /// The scene is f32: the noise of its numbers makes no other level and no crooked value.
+    #[test]
+    fn an_element_on_a_high_level_is_exactly_on_it() {
+        let mut c = ctx();
+        c.levels = vec![(1, 0.0), (2, 32.35)];
+        let z = 32.35_f32;
+        let wp = WorkPlane::level(1, z);
+        let Step::Done(New::Column(s)) = Create::new(Kind::Column).click(&c, &wp, Vec3::new(1.3, 2.7, z)).unwrap() else {
+            panic!()
+        };
+        assert_eq!((s.level, s.base_offset, s.at), (2, 0.0, (1.3, 2.7)));
+        let mut b = Create::new(Kind::Beam);
+        b.click(&c, &wp, Vec3::new(0.1, 0.0, z)).unwrap();
+        let Step::Done(New::Beam(s)) = b.click(&c, &wp, Vec3::new(4.1, 0.0, z)).unwrap() else { panic!() };
+        assert_eq!((s.level, s.a, s.b), (2, (0.1, 0.0, 0.0), (4.1, 0.0, 0.0)));
     }
 
     #[test]

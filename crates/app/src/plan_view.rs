@@ -73,6 +73,8 @@ pub struct PlanView {
     bake: bool,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
+    /// The tool of a family or type dragged over the plan runs for its preview.
+    dragged_in: Option<Vec<crate::editor::Sel>>,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
 }
@@ -143,7 +145,7 @@ pub(crate) fn idle_tab_strip(ctx: &egui::Context, events: &mut Vec<egui::Event>)
     st.back = None;
     let over = st.over.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr());
     let tab = events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
-    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !ctx.wants_keyboard_input() {
+    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !crate::shell::pane_focus::keys_taken(ctx) {
         events.retain(|e| match e {
             egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
                 if *pressed {
@@ -175,11 +177,16 @@ pub fn idle_tab(ui: &egui::Ui) -> Option<bool> {
     })
 }
 
+/// An edit or annotation tool or a paste waits for clicks on the plan.
+fn takes_points(b: &crate::modify_tools::Lane, ed: &Editor) -> bool {
+    b.busy(ed) || crate::clip_tools::armed_command(ed).is_some()
+}
+
 pub fn tab_guard_on(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     !a.view3d
-        && (a.ed.tool_armed() || a.ed.opening_mode)
+        && (a.ed.tool_armed() || a.ed.opening_mode || takes_points(&a.plan.b, &a.ed))
         && crate::ui_kit::canvas_owns_keys(ctx)
-        && !ctx.wants_keyboard_input()
+        && !crate::shell::pane_focus::keys_taken(ctx)
 }
 
 pub fn tab_strip(ctx: &egui::Context, on: bool, events: &mut Vec<egui::Event>) {
@@ -232,6 +239,7 @@ impl Default for PlanView {
             wall_mesh: None,
             slab_mesh: None,
             wires: Default::default(),
+            dragged_in: None,
             crop: Default::default(),
             body_mesh: None,
             bake: true,
@@ -542,9 +550,9 @@ impl PlanView {
         ed.room_labels = (ed.level, std::mem::take(&mut self.room_boxes));
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
-        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
+        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { crate::shell::pane_focus::CANVAS };
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         // bottom-left HUD: view name, scale, fit chip; the scale bar shares its baseline
         let hud_p = ui.painter().clone();
         let bar_len = scale_bar_len(self.scale, self.units);
@@ -591,6 +599,7 @@ impl PlanView {
                 egui::WidgetInfo::labeled(egui::WidgetType::Button, true, fit_txt.clone())
             });
             fit_hot = r.hovered();
+            let was = (self.center, self.scale);
             if r.clicked() && !self.fit_visible(ed, rect) {
                 // with the assistant card over the pane, the model goes to the part it leaves free
                 let free = crate::ai::ui::card::free_part(rect);
@@ -600,6 +609,9 @@ impl PlanView {
                     self.fit_in(ed, free.size());
                     self.shift_into(rect, free);
                 }
+            }
+            if r.clicked() && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }
@@ -635,16 +647,10 @@ impl PlanView {
         let to_s = |p: V2| Pos2::new(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
         let to_w = |p: Pos2| v2(cx + (p.x - c.x) as f64 / s, cy - (p.y - c.y) as f64 / s);
 
-        // component library card dropped on the plan: place an instance at this point
-        use crate::tools::component::{place, HostHint, Pick};
-        if resp.dnd_hover_payload::<Pick>().is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
-        }
-        if let (Some(p), Some(at)) = (resp.dnd_release_payload::<Pick>(), resp.hover_pos()) {
-            if let Err(e) = place(ed, &p, to_w(at), HostHint::Auto) {
-                ed.status = Some(e);
-            }
-        }
+        crate::shell::panels::layer_draft::seen(to_w(rect.left_bottom()), to_w(rect.right_top()));
+
+        // a family or type dragged in from the project browser or the library
+        crate::shell::panels::type_drag::over_plan(ed, &resp, &mut self.dragged_in, to_w);
 
         // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
         // cursor, a double middle click fits the level
@@ -704,7 +710,7 @@ impl PlanView {
         if let Some(h) = hover {
             self.pcycle.moved(h.x, h.y);
             let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx())
-                && !ui.ctx().wants_keyboard_input()
+                && !crate::shell::pane_focus::keys_taken(ui.ctx())
                 && !ed.tool_armed()
                 && !ed.opening_mode
                 && !self.b.busy(ed);
@@ -732,6 +738,8 @@ impl PlanView {
             }
         }
         self.b.no_box = self.drawings.pick_mode;
+        // asked before the click acts: the last point of a tool ends it in this frame
+        let in_tool = takes_points(&self.b, ed);
         let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
@@ -815,6 +823,7 @@ impl PlanView {
         }) && ui.rect_contains_pointer(resp.rect);
         ed.mark_double = dbl;
         if dbl
+            && !in_tool
             && !self.drawings.pick_mode
             && !ed.tool_armed()
             && !ed.opening_mode
@@ -873,7 +882,7 @@ impl PlanView {
             || self.dims.drag.is_some()
             || !self.tag_sel.ids.is_empty()
             || self.tag_sel.drag.is_some();
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.busy(ed) && dim_keys {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.busy(ed) && dim_keys {
             let dragging = self.dims.drag.is_some() || self.tag_sel.drag.is_some();
             if !dragging && self.ann_menu.is_none() && crate::modify_tools::tag_hand::menu_key(ui) {
                 self.ann_menu = crate::modify_tools::tag_hand::key_anchor(ed, &self.tag_sel, &self.dims)
@@ -900,16 +909,18 @@ impl PlanView {
         // an Esc that takes the focus from a text field (the click bar) is the field's alone
         let typed_id = egui::Id::new("plan.typed_last_frame");
         let typed_before = ui.ctx().data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
-        let typing_now = ui.ctx().wants_keyboard_input();
+        let typing_now = crate::shell::pane_focus::keys_taken(ui.ctx());
         ui.ctx().data_mut(|d| d.insert_temp(typed_id, typing_now));
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.active() {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.active() {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
-            if !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
+            // the arrows of another focused drawing are its own; the tool and the selection are shared
+            let arrows = !crate::shell::pane_focus::focus_on_another(&resp);
+            if arrows && !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
                 crate::nav_keys::note_nudge(ui.ctx());
             }
-            self.keys(ui, ed, typed_before);
+            self.keys(ui, ed, typed_before, arrows);
         }
 
         let full = ui.painter_at(rect);
@@ -962,7 +973,7 @@ impl PlanView {
         let full_axes = plan_hud::full_axes(
             ed.axes_pref,
             ui.input(|i| i.key_down(plan_hud::FULL_AXES_KEY)),
-            ui.ctx().wants_keyboard_input(),
+            crate::shell::pane_focus::keys_taken(ui.ctx()),
         );
         plan_hud::paint_axes(&painter, rect, o, t, full_axes);
         crate::site_ctx::paint(&painter, rect, ed, t, &to_s);
@@ -1458,8 +1469,8 @@ impl PlanView {
             for (k, o) in outlines.iter().enumerate() {
                 let name = layers.and_then(|l| Some(l[outline_layer(w, l, k, outlines.len(), o)?].0.as_str()));
                 let (fill, pattern) = name.map_or((fill, pattern), |n| {
-                    let class = crate::section_view::mat_class(n);
-                    let base = gfx.mat_color(n).unwrap_or(if class == other { t.poche } else { t.mat[class] });
+                    // as a section fills the same layer
+                    let base = crate::section_view::cut_color(n, gfx, t);
                     let own = ov.state_fill(sel, gfx.fill(Sel::Wall(w.id), base));
                     (own, crate::view_gfx_ui::hatch_of_key(gfx.mat_hatch(n)))
                 });
@@ -1474,7 +1485,7 @@ impl PlanView {
                 painter.add(ring_fill(o, &to_s, fill, Stroke::new(0.75, fill)));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
                 // a hatch of the project's own library is not among the overlay's patterns
-                let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
+                let own = gfx.lib_hatch_of_wall(name, w.wall_type);
                 if let Some(k) = own.filter(|_| hatch_left > 0) {
                     crate::view_gfx_ui::paint_hatch(&painter, &[pts], k, 0.0, hatch_st);
                 }
@@ -1716,6 +1727,14 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
         };
+        // the cut passes above or below: dashed in the closed wall
+        for (id, l) in ed.off_cut_lines() {
+            let col = if selset.contains(&Sel::Opening(id)) { ov.selection } else { self.b.vis.gfx.line(Sel::Opening(id), t.projected) };
+            for [a, b] in l {
+                let st = Stroke::new(t.lw[2], col);
+                painter.extend(egui::Shape::dashed_line(&[to_s(a), to_s(b)], st, overlay::GHOST_DASH.0, overlay::GHOST_DASH.1));
+            }
+        }
         for (id, mut sym) in ed.opening_symbols() {
             if ed.shaped.contains(&id) {
                 // the wall is drawn with its real hole
@@ -1765,6 +1784,17 @@ impl PlanView {
                 (id, v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)))
             })
             .collect();
+        // over everything the plan shows, under the handles and the draft
+        let shown = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            cull_key.hash(&mut h);
+            let clip = notes.clip_rect();
+            let mut view = layer_key.clone();
+            [clip.min, clip.max].map(|p| [p.x.to_bits(), p.y.to_bits()]).hash(&mut view);
+            (h.finish(), view.finish())
+        };
+        crate::shell::highlight::paint_plan(&notes, ed, &self.b.vis, &to_s, rect, shown, ov.selection, t.paper);
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
@@ -1857,9 +1887,9 @@ impl PlanView {
             if ed.tool_armed() {
                 painter.circle_filled(to_s(ed.wall_snapped()), 2.5, t.text);
             }
-            if let Some((input, bad)) = ed.typed_text() {
+            if let Some((text, bad)) = ed.typed_label() {
                 let plate = if bad { Plate::Error } else { Plate::Editing };
-                cursor_labels.push(Prio::Input, Style::Dim(plate), format!("{input}▏"));
+                cursor_labels.push(Prio::Input, Style::Dim(plate), text);
             }
             let anchor = if ed.tool_armed() {
                 to_s(ed.wall_snapped())
@@ -1996,9 +2026,11 @@ impl PlanView {
         }
         let v = &self.b.vis;
         let hides = crate::plan_empty::Hides {
-            temporary: v.temp_on(),
+            temporary: v.temp_on()
+                || v.kept_hidden()
+                || ed.model.view_hidden(ddc_model::ViewKey::Plan(ed.level)).is_ok_and(|h| !h.is_empty()),
             phase: !v.phase.hide.is_empty(),
-            graphics: !v.gfx.hide.is_empty() || !v.hidden.is_empty(),
+            graphics: !v.gfx.hide.is_empty(),
         };
         // what is hidden is still said over dimensions; an empty level is not empty with them
         if total == 0 && crate::plan_empty::annotated(ed) {
@@ -2016,7 +2048,10 @@ impl PlanView {
     fn empty_act(&mut self, ed: &mut Editor, kind: crate::plan_empty::Kind) {
         use crate::plan_empty::Kind;
         match kind {
-            Kind::Hidden => self.b.vis.temp = crate::isolate::Temp::Off,
+            Kind::Hidden => {
+                let view = ddc_model::ViewKey::Plan(ed.level);
+                self.b.vis.show_all(ed, view);
+            }
             Kind::Graphics => crate::view_gfx_ui::open_vv(),
             Kind::Phase => crate::phase_ui::open_window(),
             Kind::Level => {
@@ -2159,7 +2194,7 @@ impl PlanView {
         false
     }
 
-    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool) {
+    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool, arrows: bool) {
         let evs = ui.input_mut(|i| {
             // Tab cycles snaps, not focus
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
@@ -2219,7 +2254,7 @@ impl PlanView {
                             }
                         }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
-                        | egui::Key::ArrowDown => {
+                        | egui::Key::ArrowDown if arrows => {
                             let (dx, dy) = match key {
                                 egui::Key::ArrowLeft => (-1, 0),
                                 egui::Key::ArrowRight => (1, 0),
@@ -2941,6 +2976,7 @@ mod tests {
             base: None,
             lean: Default::default(),
             offset0: None,
+            top_auto: false,
         };
         let l = [("a".to_string(), 0.1), ("b".to_string(), 0.3)];
         // up the page: the left normal is -x, total 0.4 centred, so layer 0 is x 0.1..0.2
@@ -3572,6 +3608,42 @@ mod tests {
         let got = plan_triangles(&mut baked, &mut ed, &ctx, &mut th);
         assert!(got == want, "after a selection change");
         assert_ne!(baked.slab_mesh.as_ref().unwrap().0, k);
+    }
+
+    /// Fine detail: every layer of a cut wall has the fill a section gives its material, that of a
+    /// network and of no known class too.
+    #[test]
+    fn layers_of_a_cut_wall_are_filled_as_in_a_section() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let names = ["mep#204060", "Qwx"];
+        let layers = names.map(|n| ddc_model::LayerSpec { material: n.into(), thickness: 0.2 });
+        let wall_type = ed.model.add_wall_type("W", &layers).unwrap();
+        ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        let key = ddc_model::ViewKey::Plan(ed.level);
+        ed.model.edit_view_gfx(key, |g| g.detail = ddc_model::DetailLevel::Fine).unwrap();
+        ed.reload().unwrap();
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let tok = crate::ui_kit::from_theme(&th);
+        let gfx = crate::view_gfx_ui::layer(&ed, key);
+        let mut view = super::PlanView::default();
+        view.center = ddc_geom::v2(2.0, 0.0);
+        let tris = plan_triangles(&mut view, &mut ed, &ctx, &mut th);
+        for n in names {
+            let want = crate::section_view::cut_color(n, &gfx, &tok);
+            assert_ne!(want, tok.poche, "{n}");
+            let want = u32::from_le_bytes(want.to_array());
+            assert!(tris.iter().any(|t| t[3] == want && t[7] == want && t[11] == want), "{n}");
+        }
     }
 
     #[test]

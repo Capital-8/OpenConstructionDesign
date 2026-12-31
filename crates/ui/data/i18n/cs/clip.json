@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definice skupiny smazána",
  "clip.group_cancelled": "Úprava skupiny zrušena",
  "clip.group_delete_prompt": "Kterou definici smazat? Skupina s instancemi se nemaže",
- "src.stat.pinned": "připnuté, přeskočeno"
+ "src.stat.pinned": "připnuté, přeskočeno",
+ "clip.lone_member": "Prvek patří do skupiny: upravte skupinu, nebo nejprve vyberte celou skupinu"
 }

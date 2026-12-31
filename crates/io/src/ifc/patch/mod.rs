@@ -20,7 +20,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ddc_model::source::file::hash_file;
-use ddc_model::source::{ChangeKind, PendingLink, SourceRebase};
+use ddc_model::source::{ChangeKind, CircuitChange, PendingLink, SourceRebase, CIRCUITS_HERE, ZONE_HERE};
 use ddc_model::Model;
 use rusqlite::OptionalExtension;
 use serde_json::Value as J;
@@ -59,13 +59,17 @@ pub const REASON_EXPORT: &str = "ifc_patch.reason.no_export";
 pub const REASON_KIND: &str = "ifc_patch.reason.new_kind";
 /// Openings or skylights of an element of the source were moved, resized or deleted.
 pub const REASON_HOLES: &str = "ifc_patch.reason.openings";
+/// Circuits of an imported panel were changed or deleted.
+pub const REASON_CIRCUITS: &str = "ifc_patch.reason.circuits";
+/// A room was put into a zone of the file or taken out of one.
+pub const REASON_ZONE: &str = "ifc_patch.reason.zone";
 pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
 /// whole and its aggregated parts (stairs and ramps).
-const GEOM_KINDS: [&str; 13] = [
+const GEOM_KINDS: [&str; 14] = [
     "wall", "opening", "slab", "col", "beam", "mesh", "roof", "ceiling", "room", "stair", "ramp",
-    "railing", "mass",
+    "railing", "mass", "iso_footing",
 ];
 /// Kinds whose exported shape is local to the product placement, with the columns that move only
 /// that placement. Stairs, railings and MEP runs are exported with world coordinates in the shape,
@@ -73,11 +77,11 @@ const GEOM_KINDS: [&str; 13] = [
 const PLACE_FIELDS: [(&str, &[&str]); 1] = [("comp", &["x", "y", "z", "rotation", "level"])];
 /// Model tables that can gain rows but are not in the journal of local additions. A new row of a
 /// kind the patch cannot write is named in the report.
-const OTHER_TABLES: [&str; 32] = [
+const OTHER_TABLES: [&str; 33] = [
     "comp", "roof", "mep_run", "room_sep", "level", "stair", "railing", "ramp", "iso_footing", "strip_footing",
     "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight", "soffit", "roof_taper",
     "shaft", "rebar_set", "freeform", "gridshell", "panel_system", "shell_elem", "steel_conn", "zone", "mep_system",
-    "host_opening", "wall_sweep", "roof_drain",
+    "host_opening", "wall_sweep", "roof_drain", "asm_joint",
 ];
 const SPATIAL: [&str; 4] = ["IFCPROJECT", "IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY"];
 
@@ -183,6 +187,10 @@ struct Work {
     pub added: Vec<(String, i64)>,
     /// Roofs and slabs of the file with changed openings that are not written with their shape.
     pub holes: Vec<(String, i64)>,
+    /// Circuits the file does not hold as they are here; a deleted one stands under its panel.
+    pub circuits: Vec<CircuitChange>,
+    /// Rooms in another zone than the file puts them in.
+    pub zoned: Vec<i64>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
     /// Openings for cuts by joined elements.
@@ -197,6 +205,8 @@ impl Work {
             && self.types.is_empty()
             && self.added.is_empty()
             && self.holes.is_empty()
+            && self.circuits.is_empty()
+            && self.zoned.is_empty()
             && self.relink.is_empty()
             && self.cuts.is_empty()
     }
@@ -380,6 +390,7 @@ fn table_exists(model: &Model, t: &str) -> Result<bool, PatchError> {
 /// The `kind` of a stair is its shape, which its parts follow.
 fn is_link_field(table: &str, f: &str) -> bool {
     matches!(f, "wall" | "system") || (f == "kind" && table != "stair") || f.ends_with("type")
+        || (table == "iso_footing" && matches!(f, "col" | "material"))
 }
 
 /// Every changed column of a `kind` row moves only its placement.
@@ -587,6 +598,13 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
             }
         }
     }
+    // a shape beside the row of its element: written with the element
+    let edited: HashSet<(String, i64)> = w.geom.iter().map(|g| (g.kind.clone(), g.id)).collect();
+    for s in model.shapes_behind(source).map_err(failed)? {
+        if !edited.contains(&(s.kind.clone(), s.id)) {
+            w.geom.push(GeomEdit { guid: s.ifc_guid.unwrap_or(s.guid), kind: s.kind, id: s.id, renamed: false, place_only: false });
+        }
+    }
     w.relink = model.pending_links(source).map_err(failed)?;
     let new = new_rows(model, source)?;
     // the shape of an edited roof or slab goes into the file with its openings
@@ -601,6 +619,8 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut holes = model.changed_openings(source).map_err(failed)?;
     holes.retain(|(kind, host, lantern)| *lantern || !with_host(kind, *host));
     w.holes = holes.into_iter().map(|(kind, host, _)| (kind, host)).collect();
+    w.circuits = model.circuits_not_in_source(source).map_err(failed)?;
+    w.zoned = model.rooms_zoned_anew(source).map_err(failed)?;
     w.added.extend(new.into_iter().filter(|(t, id)| t != "host_opening" || !taken.contains(id)));
     Ok(w)
 }
@@ -608,6 +628,13 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
 /// Rows of [`OTHER_TABLES`] that no import made.
 fn new_rows(model: &Model, source: &str) -> Result<Vec<(String, i64)>, PatchError> {
     let mut out = vec![];
+    let q = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='ifc_marks' AND ref=0 AND key=?1)";
+    let marked: bool = model.sql().query_row(q, [source], |r| r.get(0)).map_err(failed)?;
+    let unmade = |t: &str, what: &str| {
+        format!(
+            "AND NOT EXISTS (SELECT 1 FROM prop p WHERE p.kind='{t}' AND p.ref={t}.id AND p.key='{MADE_KEY}' AND p.unit={t}.{what})"
+        )
+    };
     for t in OTHER_TABLES {
         // added rows of deletable kinds already came from `local_changes`: listing them twice
         // would append the element twice
@@ -622,6 +649,7 @@ fn new_rows(model: &Model, source: &str) -> Result<Vec<(String, i64)>, PatchErro
         // the importer makes these without a link of their own
         let made = match t {
             "skylight" => format!("AND id NOT IN (SELECT ref FROM prop WHERE kind='skylight' AND key='{MADE_KEY}')"),
+            "mep_system" if marked => unmade(t, "name"),
             "mep_system" => "AND id NOT IN (SELECT r.system FROM mep_run r JOIN ext_ref e ON e.kind='mep_run' AND e.ref=r.id)".into(),
             _ => String::new(),
         };
@@ -999,8 +1027,8 @@ mod new_kind_tests {
         ("type, material or library, written with its elements", "comp_family comp_type elem_type fam_doc material \
           member_type mesh_material mesh_proto rebar_cover rebar_mark rebar_type slab_type stack_type \
           sweep_profile wall_type wall_type_archive"),
-        ("part of an element that has its own row", "asm_joint mep_port topo_region wall_spline"),
-        ("circuit: the importer leaves no mark on those it made", "elec_cable elec_circuit elec_circuit_dev"),
+        ("part of an element that has its own row", "mep_port topo_region wall_spline"),
+        ("circuit: compared with the note on its panel", "elec_cable elec_circuit elec_circuit_dev"),
         ("analysis input", "analytical_adj calc_run load load_case load_combo"),
         ("group or option: its members have rows of their own", "ai_option design_option design_option_set el_group group_inst"),
         ("project data", "an_override attachment constraint_rule element gap_rule issue issue_comment measure \
@@ -1031,6 +1059,13 @@ mod new_kind_tests {
     }
 
     #[test]
+    fn a_new_joint_is_a_new_row() {
+        let m = model();
+        let row = ("asm_joint".to_string(), put_row(&m, "asm_joint"));
+        assert!(new_rows(&m, "s").unwrap().contains(&row));
+    }
+
+    #[test]
     fn every_table_of_the_model_is_looked_at_for_new_rows_or_left_out_with_a_reason() {
         let m = model();
         let q = "SELECT t.name FROM sqlite_master t WHERE t.type='table' AND EXISTS \
@@ -1048,6 +1083,8 @@ mod new_kind_tests {
     fn a_new_row_counts_as_a_change_and_an_imported_one_does_not() {
         for t in OTHER_TABLES.iter().filter(|t| !DELETABLE.contains(t)) {
             let m = model();
+            let q = "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('ifc_marks',0,'s',1,'')";
+            m.sql().execute(q, []).unwrap();
             let id = put_row(&m, t);
             let q = "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','host','x',1)";
             m.sql().execute(q, []).unwrap();
@@ -1059,6 +1096,24 @@ mod new_kind_tests {
             m.sql().execute(q, [MADE_KEY]).unwrap();
             assert!(!new_rows(&m, "s").unwrap().contains(&new[0]), "{t}");
         }
+    }
+
+    #[test]
+    fn a_new_system_is_named_although_an_imported_run_uses_it() {
+        let m = model();
+        let (run, system) = (put_row(&m, "mep_run"), put_row(&m, "mep_system"));
+        m.sql().execute("UPDATE mep_run SET system=?1 WHERE id=?2", (system, run)).unwrap();
+        m.sql().execute("INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','g','mep_run',?1)", [run]).unwrap();
+        let listed = || new_rows(&m, "s").unwrap().into_iter().map(|r| r.0).collect::<Vec<_>>();
+        assert!(listed().is_empty(), "imported before the marks: as before");
+        let q = "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('ifc_marks',0,'s',1,'')";
+        m.sql().execute(q, []).unwrap();
+        assert_eq!(listed(), ["mep_system"]);
+        let q = "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,1,'x')";
+        m.sql().execute(q, ("mep_system", system, MADE_KEY)).unwrap();
+        assert!(listed().is_empty(), "made by the import");
+        m.sql().execute("UPDATE mep_system SET name='y' WHERE id=?1", [system]).unwrap();
+        assert_eq!(listed(), ["mep_system"]);
     }
 
     #[test]
@@ -1150,6 +1205,17 @@ fn patch_into(
     o.unwritten.extend(stuck);
     for (kind, id) in &work.holes {
         o.deny(kind, *id, "~openings", REASON_HOLES);
+    }
+    for c in &work.circuits {
+        let (kind, id, why) = match *c {
+            CircuitChange::New { circuit } => ("elec_circuit", circuit, REASON_KIND),
+            CircuitChange::Edited { circuit } => ("elec_circuit", circuit, REASON_CIRCUITS),
+            CircuitChange::Deleted { panel } => ("comp", panel, REASON_CIRCUITS),
+        };
+        o.deny(kind, id, CIRCUITS_HERE, why);
+    }
+    for id in &work.zoned {
+        o.deny("room", *id, ZONE_HERE, REASON_ZONE);
     }
 
     let mut seeds = vec![];

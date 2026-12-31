@@ -15,6 +15,28 @@ fn editor(floors: usize) -> Editor {
     ed
 }
 
+/// The preview comes from another thread: the window keeps its height when it arrives.
+#[test]
+fn the_preview_takes_the_same_room_before_and_after_it_is_there() {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let rows = |n: usize| Some(Ok(("line".to_string(), (0..n).map(|k| (k.to_string(), "Plan".to_string())).collect())));
+    let heights: Vec<f32> = [None, rows(1), rows(60), Some(Err("no levels".to_string()))]
+        .iter()
+        .map(|p| {
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        h = ui.scope(|ui| super::dset::preview_ui(ui, false, p.as_ref())).response.rect.height();
+                    });
+                });
+            }
+            h
+        })
+        .collect();
+    assert!(heights[0] > 50.0 && heights.iter().all(|h| (h - heights[0]).abs() < 0.5), "{heights:?}");
+}
+
 #[test]
 fn default_dialog_asks_for_everything_on_gost() {
     let o = DsetDialog::default().options();

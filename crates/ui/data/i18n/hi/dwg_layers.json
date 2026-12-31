@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "पंक्ति {row}: ड्राइंग का कोई भाग {part} नहीं है",
  "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती",
  "cmd.view.dwg_layers": "DWG लेयर…",
- "cmd.view.dwg_layers.desc": "DWG ड्रॉइंग के हर भाग के लिए लेयर का नाम और रेखा की मोटाई तय करता है।"
+ "cmd.view.dwg_layers.desc": "DWG ड्रॉइंग के हर भाग के लिए लेयर का नाम और रेखा की मोटाई तय करता है।",
+ "dwg_layers.by_category": "श्रेणी के अनुसार",
+ "dwg_layers.by_category_note": "नाम खाली रहने पर ड्रॉइंग के भाग की लेयर बनी रहती है। धूसर भराव यहाँ अपनी आभा बनाए रखते हैं।",
+ "dwg_layers.col.category": "श्रेणी",
+ "dwg_layers.band.cut": "{category}, कटा हुआ",
+ "dwg_layers.band.view": "{category}, दृश्य में",
+ "dwg_layers.presets": "तैयार तालिकाएँ:",
+ "dwg_layers.preset.category": "श्रेणी के अनुसार",
+ "dwg_layers.preset.weight": "रेखा की मोटाई के अनुसार",
+ "dwg_layers.links_left": "लिंक किए गए मॉडल DWG में नहीं लिखे जाते, न ज्यामिति के रूप में, न संदर्भ के रूप में: {names}"
 }

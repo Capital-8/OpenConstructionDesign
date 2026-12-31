@@ -13,7 +13,7 @@ use ddc_ui::widgets::TextField;
 const FAR_M: f64 = 1000.0;
 
 /// Dialog state; `err` is a model refusal shown inline while the typed text stays.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct LevelEdit {
     pub id: Option<i64>,
     pub name: String,
@@ -33,6 +33,10 @@ pub struct LevelEdit {
     /// The neighbour `h` is measured to.
     pub base: Option<(String, f64)>,
     pub err: Option<String>,
+    /// Something was typed or ticked: closing asks first.
+    pub typed: bool,
+    /// That question is on screen.
+    pub asking: bool,
 }
 
 #[derive(Debug)]
@@ -240,6 +244,17 @@ impl LevelEdit {
         self.h_typed && parse_storey(&self.h, u, mark).is_none()
     }
 
+    /// Why the level cannot be stored as typed.
+    fn blocked(&self, levels: &[(i64, String, f64)], u: Units, loc: Loc) -> Option<String> {
+        if self.name.trim().is_empty() {
+            Some(crate::tr_lang(loc.ru, "dlg.level.name_empty", &[]))
+        } else if self.elevation(levels, u, loc.mark).is_none() {
+            Some(elevation_bad(u, loc.ru))
+        } else {
+            self.storey_wrong(u, loc.mark).then(|| storey_bad(u, loc.ru))
+        }
+    }
+
     /// Apply in one undo step. On refusal the typed text is kept and `err` is set.
     pub fn commit(&mut self, ed: &mut Editor, u: Units, loc: Loc) -> bool {
         let levels = ed.levels();
@@ -301,6 +316,7 @@ pub fn level_form(
     let zv = st.elevation(levels, u, loc.mark);
     let warn = zv.and_then(|z| level_warning(levels, st.id, z).map(|w| warning_text(&w, z, u, ru)));
     let before = (st.name.clone(), st.z.clone(), st.h.clone());
+    let sheet = st.sheet;
     let err = st.err.clone();
     let name_l = crate::tr_lang(ru, "dlg.level.name", &[]);
     let elev_l = crate::tr_lang(ru, "level_props.level.elevation", &[]);
@@ -380,19 +396,12 @@ pub fn level_form(
     }
     let mut out = FormOut::default();
     kit::dialog_footer(ui, |ui| {
-        let why = if st.name.trim().is_empty() {
-            Some(crate::tr_lang(ru, "dlg.level.name_empty", &[]))
-        } else if zv.is_none() {
-            Some(bad.clone())
-        } else if h_wrong {
-            Some(h_bad.clone())
-        } else {
-            None
-        };
+        let why = st.blocked(levels, u, loc);
         let label = crate::tr_lang(ru, if st.id.is_some() { "dlg.save" } else { "dlg.create" }, &[]);
         out.done = kit::primary_action(ui, label, why.as_deref());
         out.cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
     });
+    st.typed |= (&st.name, &st.z, &st.h) != (&before.0, &before.1, &before.2) || st.sheet != sheet;
     if st.name != before.0 {
         st.name_auto = false;
     }
@@ -454,23 +463,53 @@ impl EditorApp {
         let title = crate::tr_lang(loc.ru, if st.id.is_some() { "dlg.level.title" } else { "dlg.level.new" }, &[]);
         let levels = self.ed.levels();
         let mut out = FormOut::default();
-        kit::Dialog::new("level", title, kit::DialogSize::Confirm)
+        let was = st.clone();
+        kit::Dialog::new("level", title.clone(), kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ctx, |ui| out = level_form(ui, &mut st, u, loc, &levels));
         // Esc closes the dialog also from inside a field: it is the form's only way out by key
-        let esc = open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-        let (done, cancel) = (out.done, out.cancel || esc);
-        if done {
-            if st.commit(&mut self.ed, u, loc) {
-                if st.id.is_none() {
-                    self.show_plan();
-                }
+        let esc = open && !st.asking && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let mut done = out.done;
+        if out.cancel {
+            return;
+        }
+        if !done && (!open || esc) {
+            if !was.typed {
                 return;
             }
-        } else if !open || cancel {
+            // Esc gave the field its old text back: the question is about what was typed
+            st = LevelEdit { asking: true, ..was };
+        }
+        if st.asking {
+            let bad = st.blocked(&levels, u, loc);
+            match kit::ask_unsaved(ctx, "level.ask", title, bad.as_deref()) {
+                Some(kit::Unsaved::Keep) => st.asking = false,
+                Some(kit::Unsaved::Save) => (done, st.asking) = (true, false),
+                Some(kit::Unsaved::Discard) => return,
+                None => {}
+            }
+        }
+        if done && st.commit(&mut self.ed, u, loc) {
+            if st.id.is_none() {
+                self.show_plan();
+            }
             return;
         }
         self.level_edit = Some(st);
+    }
+
+    /// Stores the open level window before the project is saved or left; a refusal keeps it open.
+    pub(crate) fn save_level_edit(&mut self) -> bool {
+        let Some(mut st) = self.level_edit.take_if(|l| l.typed) else {
+            return true;
+        };
+        let u = self.ed.tool.units;
+        let done = st.commit(&mut self.ed, u, Loc::ui());
+        if !done {
+            st.asking = false;
+            self.level_edit = Some(st);
+        }
+        done
     }
 }
 
@@ -944,6 +983,38 @@ mod tests {
         };
         pass_on(&ctx, &mut th, id, (1440.0, 900.0), vec![esc], &mut draw);
         assert!(a.level_edit.is_none(), "Esc left the New level dialog open");
+    }
+
+    #[test]
+    fn a_typed_level_is_not_left_without_an_answer() {
+        use crate::layout_contract::{app_in, driven_ctx, pass_on};
+        let mut a = app_in(ddc_ui::Lang::En);
+        a.start_level_edit(None);
+        let (ctx, mut th) = driven_ctx();
+        let id = egui::Id::new("uxfix4.level");
+        let mut go = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            pass_on(&ctx, &mut th, id, (1440.0, 900.0), ev, &mut |c| a.layout_level(c, false));
+        };
+        for _ in 0..3 {
+            go(&mut a, vec![]);
+        }
+        let st = a.level_edit.as_mut().unwrap();
+        assert!(!st.typed, "an untouched dialog has nothing to ask about");
+        (st.name, st.typed) = ("Attic".into(), true);
+        go(&mut a, vec![]);
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        go(&mut a, vec![esc.clone()]);
+        assert!(a.level_edit.as_ref().is_some_and(|l| l.asking && l.name == "Attic"));
+        // Esc on the question goes back to the dialog with the text
+        for _ in 0..2 {
+            go(&mut a, vec![]);
+        }
+        go(&mut a, vec![esc]);
+        assert!(a.level_edit.as_ref().is_some_and(|l| !l.asking && l.name == "Attic"));
+        let levels = a.ed.levels().len();
+        assert!(a.save_level_edit());
+        assert!(a.level_edit.is_none());
+        assert_eq!(a.ed.levels().len(), levels + 1);
     }
 
     #[test]

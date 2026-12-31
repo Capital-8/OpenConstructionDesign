@@ -1367,6 +1367,115 @@ mod tests {
         assert!(diff(&plain, &start) > 40, "at frame 0 the quads are not there");
     }
 
+    /// A marked set names elements by numbers far above the animation table: the marked quad is
+    /// tinted and whole, the others are half open, and without the set the picture is as before.
+    #[test]
+    fn a_marked_set_makes_the_rest_pale() {
+        use crate::reveal::{ElemTint, Marked};
+        const FAR: u32 = 0x4800_0000;
+        let quad = |element: u32, x: f32| SceneMesh {
+            element,
+            tag: 0,
+            positions: vec![[x - 1., -1., 0.], [x + 1., -1., 0.], [x + 1., 1., 0.], [x - 1., 1., 0.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let s = Scene::new(vec![quad(FAR + 1, -3.), quad(FAR + 3, 0.), quad(FAR + 5, 3.)]);
+        let (w, h) = (128usize, 64usize);
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (w as u32, h as u32))) else { return };
+        let cam = cam_over(-4., 4.);
+        let rested = |v: &mut Views| {
+            let mut out = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                out = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            out
+        };
+        let plain = rested(&mut v);
+        let set = Marked {
+            on: ElemTint { rgb: [0.0, 0.0, 1.0], k: 0.75 },
+            rest: ElemTint { rgb: [1.0; 3], k: 0.6 },
+            rest_alpha: 0.5,
+            ranges: vec![(FAR + 3, FAR + 4)],
+        };
+        v.r.set_marked_rev(6, &Marked { rest_alpha: 0.0, ranges: vec![], ..set.clone() });
+        let hidden = rested(&mut v);
+        v.r.set_marked_rev(7, &set);
+        assert!(v.r.reveal_active());
+        let shown = rested(&mut v);
+        // the middle of each quad: share of pixels that show what is behind it, and blue
+        let look = |p: &[u8], third: usize| {
+            let on = lit(p, &hidden);
+            let (mut open, mut blue, mut n) = (0, 0i32, 0);
+            for y in h / 2 - 6..h / 2 + 6 {
+                for x in w * (1 + 6 * third) / 16..w * (3 + 6 * third) / 16 {
+                    let q = &p[(y * w + x) * 4..][..4];
+                    open += i32::from(!on[y * w + x]);
+                    blue += i32::from(q[2]) - i32::from(q[0]);
+                    n += 1;
+                }
+            }
+            (open as f32 / n as f32, blue / n)
+        };
+        assert!(look(&shown, 1).0 < 0.02 && look(&shown, 1).1 > look(&plain, 1).1 + 40, "marked: {:?}", look(&shown, 1));
+        for side in [0, 2] {
+            assert!((look(&shown, side).0 - 0.5).abs() < 0.2, "quad {side} is half open: {:?}", look(&shown, side));
+        }
+        v.r.set_reveal_rev(0, None);
+        assert!(!v.r.reveal_active());
+        assert!(diff(&plain, &rested(&mut v)) <= 1);
+    }
+
+    /// An element behind a wall is left out while the wall hides it. Marked, with the camera still,
+    /// it is drawn at once: the wall in front of it has turned pale.
+    #[test]
+    fn a_marked_element_behind_a_wall_shows_with_a_still_camera() {
+        use crate::reveal::{ElemTint, Marked};
+        // upright quads facing the camera, the second in another chunk far behind the first
+        let quad = |element: u32, y: f32, x: f32, z: [f32; 2]| SceneMesh {
+            element,
+            tag: 0,
+            positions: vec![[-x, y, z[0]], [x, y, z[0]], [x, y, z[1]], [-x, y, z[1]]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let s = Scene::new(vec![quad(1, 0.0, 12.0, [0.0, 9.0]), quad(2, 40.0, 3.0, [2.0, 6.0])]);
+        let (w, h) = (160usize, 120usize);
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (w as u32, h as u32))) else { return };
+        v.r.set_occlusion(&v.device, true);
+        v.r.chunks.cfg.occlusion_min_tris = 0;
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 0.0, 4.0),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.05,
+            distance: 24.0,
+            scene_radius: 60.0,
+            ..Default::default()
+        };
+        let rest = |v: &mut Views| {
+            let mut out = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                out = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            out
+        };
+        rest(&mut v);
+        assert_eq!(v.r.chunks.frame_stats().occluded, 1, "the wall hides the element");
+        let set = Marked {
+            on: ElemTint { rgb: [0.0, 0.0, 1.0], k: 0.75 },
+            rest: ElemTint { rgb: [1.0; 3], k: 0.6 },
+            rest_alpha: 0.5,
+            ranges: vec![(2, 3)],
+        };
+        v.r.set_marked_rev(7, &set);
+        v.frame(std::slice::from_ref(&cam));
+        assert_eq!(v.r.chunks.frame_stats().occluded, 0, "drawn in the first frame of the highlight");
+        let blue = |p: &[u8]| p.chunks(4).filter(|q| i32::from(q[2]) > i32::from(q[0]) + 40).count();
+        let shown = blue(&rest(&mut v));
+        assert_eq!(v.r.chunks.frame_stats().occluded, 0, "and at rest");
+        v.r.set_marked_rev(8, &Marked { ranges: vec![], ..set });
+        let without = blue(&rest(&mut v));
+        assert!(shown > without + 20, "{shown} blue pixels, {without} without the mark");
+    }
+
     /// Pixels that differ clearly from `hidden` (the quads are bright against the black clear).
     fn lit(p: &[u8], hidden: &[u8]) -> Vec<bool> {
         p.chunks(4)
@@ -1935,6 +2044,27 @@ mod tests {
         let lum = |p: [u8; 3]| p.iter().map(|&v| i32::from(v)).sum::<i32>();
         let edge = (0..192).map(|x| lum(px(&bare, x, 70))).min().unwrap_or(0);
         assert!(edge + 30 < lum(back).min(lum(at(&bare, face))), "outline {edge}, ghost {:?}, background {back:?}", at(&bare, face));
+    }
+
+    #[test]
+    fn a_more_opaque_material_hides_more_of_what_is_behind() {
+        use crate::scene::{tag_rgb, tag_see};
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2.0, 0.0, 0.0), max: Vec3::new(2.0, 1.2, 3.0) }, 1.5);
+        let shot = |opacity: f32| {
+            let look = Look { quality: Quality::Off, ..Look::default() };
+            let pane = slab_of(1, tag_see([220, 30, 30], opacity), [-2.0, 0.0, 0.0, 2.0, 0.1, 3.0]);
+            let wall = slab_of(2, tag_rgb([30, 30, 220], false), [-2.0, 1.0, 0.0, 2.0, 1.1, 3.0]);
+            render_rgba(&Scene::new(vec![pane, wall]), &cam, (192, 128), &look)
+        };
+        let (Ok(low), Ok(mid), Ok(high)) = (shot(0.1), shot(0.5), shot(0.9)) else {
+            return gpu_skipped(NO_PICTURE);
+        };
+        let blue = |i: &Image| {
+            let p = px(i, 96, 64);
+            i32::from(p[2]) - i32::from(p[0])
+        };
+        assert!(blue(&low) > blue(&mid) + 15 && blue(&mid) > blue(&high) + 15, "{} {} {}", blue(&low), blue(&mid), blue(&high));
     }
 
     #[test]

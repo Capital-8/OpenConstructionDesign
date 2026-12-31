@@ -179,6 +179,8 @@ impl Editor {
     pub fn reset_draft(&mut self) {
         if let Some(a) = self.model_tool_mut() {
             a.pts.pop();
+            a.slopes.truncate(a.pts.len());
+            a.mep.taken_back(a.pts.is_empty());
             self.wall_draft_mut().input.clear();
             return;
         }

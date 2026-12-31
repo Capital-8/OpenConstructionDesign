@@ -4,6 +4,7 @@
 //! release/focus loss (choices commit immediately) as a single model operation (`Editor::run_op`).
 //! Also hosts plan highlighting of the selection and beam-system layout rules for the options.
 
+use crate::fault::Said as _;
 use crate::editor::structx::of_sel;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit;
@@ -452,7 +453,7 @@ fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, i
             crate::tools::CoreEdit::Name(n) => rename_datum(m, kind, id, n),
         })));
         if let Err(e) = r {
-            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()));
         }
     }
     if commit && cur != init {
@@ -461,7 +462,7 @@ fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, i
             apply(m, kind, id, &vals)
         })));
         if let Err(e) = r {
-            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()));
         }
     }
     ui_kit::hint(ui, cat.t("sp.hint"));

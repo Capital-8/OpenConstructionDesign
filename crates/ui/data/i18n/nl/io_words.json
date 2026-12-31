@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementen: lengtes omgerekend van inches naar meters",
  "io.w.ifcImpFeet": "{n} elementen: lengtes omgerekend van voet naar meters",
  "io.w.ifcImpByHeight": "{n} {class}: in geen verdieping van het bestand, op hoogte aan een verdieping toegewezen",
+ "io.w.ifcImpKeptStraight": "{n} wanden recht gehouden: ze hebben nissen of gaten in hun omtrek en kunnen niet gebogen worden ({list})",
  "io.w.ifcImpClassesLeft": "IFC-klassen uit het bestand zijn niet overgenomen, dit project heeft componenten of een eigen keuze: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementen: {how}",
  "io.w.ifcImpOpenJoints": "{n} plaatsen: leiding- of kanaaltracés komen in het bestand samen zonder hulpstuk, behouden als aparte tracés met een open verbinding en zonder toegevoegde bocht (om er twee te verbinden, wist u hun eigenschap {property})",
@@ -78,6 +79,7 @@
  "io.w.ifcImpAdded": "{n} nieuwe elementen uit het bestand toegevoegd",
  "io.w.ifcImpRemoved": "{n} elementen verwijderd die niet meer in het bestand staan",
  "io.w.ifcImpOwnAgain": "{n} elementen van dit bestand zijn uit dit project geëxporteerd en staan er nu dubbel in: het bestand heeft er geen koppeling mee. Maak de import ongedaan of verwijder een van de twee sets",
+ "io.w.ifcImpNorthNotTaken": "Volgens het bestand ligt het ware noorden op {deg} graden van de opwaartse richting van de plattegrond; het project behoudt zijn eigen noorden",
  "io.w.ifcImpKeptHere": "{n} waarden blijven zoals ze hier zijn; het bestand noemt andere: {list}",
  "io.w.siteImpNoCrs": "geen coördinatensysteem: de coördinaten worden ongewijzigd gebruikt",
  "io.w.siteImpConverted": "omgerekend van {from} naar {to}",
@@ -88,5 +90,8 @@
  "io.w.compImpNotClosed": "de meshes zijn samen niet gesloten: het volume is 0",
  "io.w.compImpFewCorners": "{n} vlakken met minder dan 3 hoekpunten",
  "io.w.compImpNotTessellated": "{n} × {type} niet getesselleerd",
- "io.w.u_typical": "Bevat typische waarden, controleer deze: {materials}"
+ "io.w.u_typical": "Bevat typische waarden, controleer deze: {materials}",
+ "io.w.ifcImpSurveyOff": "Meetpunt {name} uit het bestand is niet overgenomen: volgens de georeferentie van het project ligt het {dist} m van de plek in het bestand",
+ "io.w.ifcImpSurveyOwn": "Meetpunt {name} uit het bestand is niet overgenomen: het project heeft eigen meetpunten",
+ "io.w.ifcImpSurveyNoSystem": "Meetpunt {name} uit het bestand is niet overgenomen: er is geen coördinatenstelsel genoemd"
 }

@@ -48,6 +48,8 @@
  "iso.isolate": "Ajutine isoleerimine",
  "iso.hide": "Ajutiselt peidetud",
  "iso.apply": "Rakenda vaatele",
+ "iso.hidden_count": "Selles vaates peidetud: {n}",
+ "iso.show_all": "Näita kõiki",
  "flt.title": "Filter",
  "flt.only": "Ainult see",
  "flt.all": "Kõik",

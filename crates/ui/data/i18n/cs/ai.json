@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Počkejte na konec odpovědi, nebo ji zastavte.",
  "ai.err.needs_confirm": "Tato změna vyžaduje vaše potvrzení",
  "ai.err.needs_confirm.hint": "Otevřete kartu plánu a použijte ji sami.",
+ "ai.err.cut": "Odpověď se přerušila v polovině",
+ "ai.err.cut.hint": "Nic z ní nebylo na model použito. Dokončené kroky čekají na kartě plánu: zkontrolujte je tam, nebo se zeptejte znovu.",
  "ai.err.context": "Požadavek je pro AI model příliš dlouhý",
  "ai.err.context.hint": "Zmenšete výběr nebo začněte novou konverzaci.",
  "ai.err.disk": "Nedostatek místa na disku",

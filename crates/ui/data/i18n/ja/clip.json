@@ -57,5 +57,6 @@
  "clip.group_deleted": "グループ定義を削除しました",
  "clip.group_cancelled": "グループ編集を取り消しました",
  "clip.group_delete_prompt": "どの定義を削除しますか? インスタンスを持つグループは削除されません",
- "src.stat.pinned": "固定されてスキップされたもの"
+ "src.stat.pinned": "固定されてスキップされたもの",
+ "clip.lone_member": "この要素はグループに属しています。グループを編集するか、先にグループ全体を選択してください"
 }

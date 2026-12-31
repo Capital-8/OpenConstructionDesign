@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI 代理访问",
+ "cmd.ai.mcp_settings": "连接 AI 代理",
  "mcp.bar.agent": "AI 代理 {name} · {n} 个批次",
  "mcp.bar.auto": "在草稿中直接应用，无需确认",
  "mcp.bar.confirm": "在草稿中也需确认",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "关闭",
  "mcp.set.state_on": "正在监听 {addr}",
  "mcp.set.state_starting": "正在启动",
- "mcp.set.title": "AI 代理访问",
+ "mcp.set.title": "连接 AI 代理",
  "mcp.set.token": "令牌",
  "mcp.set.token_off": "开启后可获取令牌",
  "mcp.set.status": "状态",
  "mcp.set.access": "访问",
  "mcp.set.config": "配置",
- "mcp.set.policy": "应用方式"
+ "mcp.set.policy": "应用方式",
+ "start.connect_sub": "让您的 AI 客户端在此模型中起草修改"
 }

@@ -110,7 +110,23 @@ impl Core {
             self.batch_left = 0;
             self.drafts.in_mcp = true;
             let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
+            // what was handed to the person cannot be taken back: those calls finish
+            let undoable = !matches!(call.name.as_str(), mcp_tools::REQUEST_APPLY | mcp_tools::CHANGESET_COMMIT);
+            let was = undoable.then(|| self.draft_save(&actor));
+            self.client_cancel = Some(call.gate.cancel.clone());
             let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            self.client_cancel = None;
+            if let Some(was) = was.filter(|_| call.gate.cancel.is_cancelled()) {
+                // whatever the call did to the draft is taken back, finished or not
+                self.draft_restore(&actor, was);
+                out = not_run("cancelled", "client_cancelled", ErrorCode::Cancelled, "the call was cancelled: your draft is as it was before it");
+                self.cancelled_calls.insert(actor.clone(), call.name.clone());
+            } else if call.name == mcp_tools::DRAFT_STATUS {
+                if let Some(name) = self.cancelled_calls.remove(&actor) {
+                    let said = format!("{name} was cancelled: nothing of it is in your draft");
+                    out.text = super::super::modify_cmds::with_field(&out.text, "cancelled_call", &said);
+                }
+            }
             self.allow_snapshots = chat;
             self.drafts.in_mcp = false;
             self.agent = None;

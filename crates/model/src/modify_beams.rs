@@ -16,7 +16,7 @@ enum On {
 
 /// A beam outside the move with an end, or both, on something that moves.
 pub(super) struct Carried {
-    beam: i64,
+    pub(super) beam: i64,
     ends: [Option<On>; 2],
     a: P,
     b: P,
@@ -122,24 +122,28 @@ fn end_at(on: On, p: P, q: P, arc: bool, v: P) -> P {
 /// Sine of 15 degrees.
 const SHALLOW: f64 = 0.2588;
 
-/// Puts the carried ends in their new place after a move by `v`; heights stay. A beam left
-/// without length refuses the move.
-pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v: P) -> Result<(), Error> {
-    for c in carried {
-        let e = match c.ends {
-            [Some(_), Some(_)] => [add(c.a, v), add(c.b, v)],
-            [Some(on), None] => [end_at(on, c.a, c.b, c.arc, v), c.b],
-            [None, Some(on)] => [c.a, end_at(on, c.b, c.a, c.arc, v)],
-            [None, None] => continue,
+impl Carried {
+    /// The ends after a move by `v`; `None`: they stay. A beam left without length refuses the move.
+    fn ends_after(&self, v: P) -> Result<Option<[P; 2]>, Error> {
+        let e = match self.ends {
+            [Some(_), Some(_)] => [add(self.a, v), add(self.b, v)],
+            [Some(on), None] => [end_at(on, self.a, self.b, self.arc, v), self.b],
+            [None, Some(on)] => [self.a, end_at(on, self.b, self.a, self.arc, v)],
+            [None, None] => return Ok(None),
         };
-        let was = sub(c.b, c.a);
+        let was = sub(self.b, self.a);
         let now = sub(e[1], e[0]);
         if len(now) < 1e-3 || dot(now, was) <= 0.0 {
-            return Err(Error::Invalid(format!("beam {}: the move would leave it without length", c.beam)));
+            return Err(Error::Invalid(format!("beam {}: the move would leave it without length", self.beam)));
         }
-        if len(sub(e[0], c.a)) + len(sub(e[1], c.b)) < 1e-12 {
-            continue;
-        }
+        Ok((len(sub(e[0], self.a)) + len(sub(e[1], self.b)) >= 1e-12).then_some(e))
+    }
+}
+
+/// Puts the carried ends in their new place after a move by `v`; heights stay.
+pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v: P) -> Result<(), Error> {
+    for c in carried {
+        let Some(e) = c.ends_after(v)? else { continue };
         save(db, s, Target::Beam(c.beam))?;
         db.execute(
             "UPDATE beam SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
@@ -147,4 +151,13 @@ pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v:
         )?;
     }
     Ok(())
+}
+
+/// What [`follow`] would write, for the preview: (beam, ends now, ends after).
+pub(super) fn follow_ends_of(carried: &[Carried], v: P) -> Result<Vec<(i64, [P; 2], [P; 2])>, Error> {
+    let mut out = vec![];
+    for c in carried {
+        out.extend(c.ends_after(v)?.map(|e| (c.beam, [c.a, c.b], e)));
+    }
+    Ok(out)
 }

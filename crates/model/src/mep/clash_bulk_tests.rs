@@ -438,3 +438,28 @@ fn a_jog_that_only_trades_one_clash_for_another_is_refused() {
     assert!(e.contains("jog refused"), "{e}");
     assert_eq!(m.mep_run(run).unwrap().points.len(), 2);
 }
+
+#[test]
+fn a_pipe_in_a_niche_of_the_wall_outline_is_no_clash() {
+    let (mut m, _, _) = partition_scene();
+    let w: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    // the wall runs from y = -5: the niche at its far end is around the pipe at y = 4
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 0.5), (8.0, 0.5), (8.0, 1.5), (10.0, 1.5), (10.0, 3.0), (0.0, 3.0)];
+    m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+    assert_eq!(m.clash_find(&pipe_wall()).unwrap().len(), 3);
+}
+
+#[test]
+fn a_door_over_a_niche_is_taken_out_of_the_wall_once() {
+    let (mut m, cw, _) = partition_scene();
+    let w: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let door = crate::OpeningSpec { along: 7.5, width: 1.0, sill: 0.0, height: 2.0, kind: "door".into() };
+    m.add_opening(w, &door).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 0.5), (8.0, 0.5), (8.0, 1.5), (10.0, 1.5), (10.0, 3.0), (0.0, 3.0)];
+    m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+    assert_eq!(m.clash_find(&pipe_wall()).unwrap().len(), 3);
+    // along the wall from u = 7: half a metre in solid wall, then the door over the niche
+    let level: i64 = m.sql().query_row("SELECT level FROM wall", [], |r| r.get(0)).unwrap();
+    pipe(&mut m, cw, level, vec![(3.0, 2.0, 1.0), (3.0, 3.5, 1.0)]);
+    assert_eq!(m.clash_find(&pipe_wall()).unwrap().len(), 4);
+}

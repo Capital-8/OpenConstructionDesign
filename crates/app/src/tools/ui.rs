@@ -242,6 +242,18 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
         let stroke = if s.pinned { edge } else { st };
         super::grid_bubble::paint(p, s.centre, name, stroke, t.text, c.ov);
     }
+    // walls of lower levels: pale beside the walls of this one, with the name of their level
+    let (pale, line) = (t.poche.gamma_multiply(0.4), Stroke::new(t.lw[1], t.beyond));
+    let clip = p.clip_rect();
+    for r in &l.through.rings {
+        let s: Vec<Pos2> = r.iter().map(|q| to_s(*q)).collect();
+        if s.len() > 2 && Rect::from_points(&s).intersects(clip) {
+            poly_any(p, &s, pale, line);
+        }
+    }
+    for r in &l.through.lines {
+        p.add(egui::Shape::line(r.iter().map(|q| to_s(*q)).collect(), line));
+    }
     if !l.cuts.is_empty() {
         let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::Plan(ed.level));
         let hatch = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
@@ -385,7 +397,7 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
             p.add(egui::Shape::line(s, st));
         }
     }
-    for (q, txt) in &l.labels {
+    for (q, txt) in l.labels.iter().chain(&l.through.names) {
         p.text(
             to_s(*q),
             egui::Align2::CENTER_CENTER,
@@ -587,7 +599,7 @@ fn preview(p: &egui::Painter, ed: &Editor, a: &Active, c: &Pal, to_s: &dyn Fn(V2
                 if v.len() > 2 {
                     v.push(v[0]);
                 }
-                if let Some(lab) = super::loop_shapes::dim_label(a, cur) {
+                if let Some(lab) = super::loop_shapes::dim_label(a, cur, ed.tool.units) {
                     p.text(
                         to_s(cur) + Vec2::new(12.0, 12.0),
                         egui::Align2::LEFT_TOP,
@@ -803,7 +815,7 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
     let cur = a.opts.shape;
     let items: Vec<String> = SketchShape::ALL.iter().map(|s| a.cat.t(s.key())).collect();
     let mut sel = SketchShape::ALL.iter().position(|s| *s == cur).unwrap_or(0);
-    let r = opt_field::pick(ui, "sketch_shape", &mut sel, &items, true)
+    let r = ddc_ui::widgets::field::in_row_named(&a.cat.t("geom.stair_shape"), || opt_field::pick(ui, "sketch_shape", &mut sel, &items, true))
         .on_hover_text(a.cat.t("sketch.shape.tip"));
     if r.changed() {
         super::loop_shapes::set_shape(a, SketchShape::ALL[sel]);
@@ -817,17 +829,19 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
 /// The option bar of a plan tool routed from the 3D view (`edit3d::plan_route`): build mode,
 /// slope, overhang and type stay at hand while the outline is drawn in 3D. Returns its height.
 pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) -> f32 {
+    let bar = |ed: &mut Editor, a: &mut Active| options_3d_of(ui, rect, ed, a, dark);
+    crate::interact::sessions::model_tool::with(ed, bar).unwrap_or(BAR_H)
+}
+
+/// The same bar for a tool the 3D view holds itself.
+pub(crate) fn options_3d_of(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, dark: bool) -> f32 {
     static TOKENS: std::sync::OnceLock<[Tokens; 2]> = std::sync::OnceLock::new();
     let tok = TOKENS.get_or_init(|| {
         let of = |m| crate::ui_kit::from_theme(&ddc_ui::Theme::new(m, ddc_ui::Density::Compact));
         [of(ddc_ui::Mode::Light), of(ddc_ui::Mode::Dark)]
     });
-    let t = &tok[dark as usize];
     // beside the plan the same bar is drawn twice: its controls need ids of their own
-    crate::interact::sessions::model_tool::with(ed, |ed, a| {
-        ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, t)).inner
-    })
-    .unwrap_or(BAR_H)
+    ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, &tok[dark as usize])).inner
 }
 
 /// Returns the height the bar took.
@@ -878,7 +892,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         // built-in «Family : Type» names read in the interface language; the ids stay English
         let lang = a.cat.lang;
         let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
-        opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names);
+        ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.type"), || opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names));
     }
     let mut grids = false;
     let mut sketch = false;
@@ -943,7 +957,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 opt_field::len(ui, &a.cat.t("props.length"), &mut o.module.0, side, u);
                 opt_field::len(ui, &a.cat.t("props.width"), &mut o.module.1, side, u);
                 let starts: Vec<String> = super::ceiling::STARTS.iter().map(|k| a.cat.t(k)).collect();
-                opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false);
+                ddc_ui::widgets::field::in_row_named(&a.cat.t("ceiling_grid.title"), || opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false));
                 opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
             }
         }
@@ -966,7 +980,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 .iter()
                 .map(|k| a.cat.t(k))
                 .collect();
-            opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true);
+            ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.wall_line"), || opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true));
             opt_field::toggle(ui, &a.cat.t("opt.auto_rail"), &mut o.auto_rail);
         }
         Kind::Railing => {
@@ -990,15 +1004,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         }
         Kind::Duct | Kind::Tray => {
             mep::run_system(ui, ed, a.kind, &a.cat, &mut a.mep, paper);
-            if a.kind == Kind::Duct {
-                ui.checkbox(&mut o.duct_round, a.cat.t("mep.round"));
-            }
-            if a.kind == Kind::Duct && o.duct_round {
-                num(ui, &a.cat.t("mep3d.diameter"), &mut o.width, &m, (0.05, 3.0), u);
-            } else {
-                num(ui, &a.cat.t("opt.width"), &mut o.width, &m, (0.05, 3.0), u);
-                num(ui, &a.cat.t("opt.depth"), &mut o.depth, &m, (0.03, 2.0), u);
-            }
+            mep::section_options(ui, &a.cat, o, a.kind == Kind::Duct, &m, u);
             num(ui, &a.cat.t("opt.z"), &mut o.z, &m, (-5.0, 30.0), u);
             if a.kind == Kind::Duct {
                 num(

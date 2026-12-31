@@ -490,6 +490,29 @@ pub fn cancel(a: &mut EditorApp) {
     }
 }
 
+/// The first of what a finished export left out, short enough for the status line.
+pub(crate) fn named(items: &[String]) -> String {
+    const SHOWN: usize = 2;
+    let first = items.iter().take(SHOWN).map(String::as_str).collect::<Vec<_>>().join("; ");
+    match items.len().saturating_sub(SHOWN) {
+        0 => first,
+        more => format!("{first} (+{more})"),
+    }
+}
+
+/// The writer's warnings that say part of the model is not in the file.
+pub(crate) fn left_out(warnings: &[String]) -> Vec<String> {
+    warnings.iter().filter(|w| w.contains("left out")).cloned().collect()
+}
+
+/// Puts the names after the outcome already on the status line.
+pub(crate) fn say_named(status: &mut Option<String>, items: &[String]) {
+    if let (false, Some(said)) = (items.is_empty(), status.as_mut()) {
+        said.push_str(" \u{b7} ");
+        said.push_str(&named(items));
+    }
+}
+
 #[cfg(test)]
 #[path = "export_job_tests.rs"]
 mod tests;

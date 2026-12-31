@@ -584,7 +584,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, t: &mut Tour, cat: &Catalog, reg: &Regist
     let mut pick = t.lesson;
     let tip = cat.t("tutorial.tut.done_tip");
     let mark = |ui: &mut egui::Ui, i: usize| done_mark(ui, th, done & (1 << i) != 0, &tip);
-    widgets::dropdown_marked(
+    ddc_ui::widgets::field::in_row_named(&cat.t("cmd.help.tutorial"), || widgets::dropdown_marked(
         ui,
         th,
         "ddc.help.tour.lesson",
@@ -593,7 +593,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, t: &mut Tour, cat: &Catalog, reg: &Regist
         Some(w),
         None,
         Some(&mark),
-    );
+    ));
     if pick != t.lesson {
         t.go(pick, 0);
         return out;

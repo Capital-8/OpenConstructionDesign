@@ -51,6 +51,20 @@ fn a_riser_count_splits_the_height_evenly_and_is_one_undo_step() {
     assert_eq!(get(&m, id, "risers"), "18");
 }
 
+/// A tread of 0.25 m in 3.1 m: 18 risers of 0.1722 make 2R + T = 0.594 m, 17 of 0.1824 make 0.615 m.
+#[test]
+fn a_riser_count_repairs_a_stair_that_cannot_be_built() {
+    let (mut m, id) = fx();
+    set(&mut m, id, "tread", "0.25").unwrap();
+    let top = m.stair(id).unwrap().top_level;
+    m.update_level(top, "L1", 3.1).unwrap();
+    assert!(m.stair_layout(id).is_err());
+    assert_eq!(get(&m, id, "risers"), "18");
+    set(&mut m, id, "risers", "17").unwrap();
+    let q = m.stair_quantities(id).unwrap();
+    assert!(q.risers == 17 && (q.riser - 3.1 / 17.0).abs() < 1e-9, "{q:?}");
+}
+
 #[test]
 fn railings_follow_the_chosen_edges_and_a_new_one_copies_the_kept_one() {
     let (mut m, id) = fx();

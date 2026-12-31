@@ -7,6 +7,7 @@
 //! distribution (EQ) is the default: lengthening the wall or editing N redistributes; a member
 //! of a linked distribution opens its editing, "Break" removes the link. One operation.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use ddc_geom::{v2, V2};
 use ddc_model::{DistMember, DistMode, DistSlot, SlotConflict, Target};
@@ -205,7 +206,7 @@ impl DistTool {
                     crate::tr("sketch_edit.dist_done", &[("placed", &p)])
                 })
             }
-            Err(e) => DistOut::Error(crate::tr("sketch_edit.dist_fail", &[("e", &e.to_string())])),
+            Err(e) => DistOut::Error(crate::tr("sketch_edit.dist_fail", &[("e", &e.in_words())])),
         }
     }
 

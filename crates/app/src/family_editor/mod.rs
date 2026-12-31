@@ -18,6 +18,7 @@ pub(crate) mod size_tables;
 pub(crate) mod tabs;
 mod view3d;
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 pub use overwrite::Resume;
 
@@ -400,6 +401,8 @@ pub struct Forms {
     pub csv: String,
     /// Type catalog import waiting for Apply.
     pub csv_preview: Option<catalog_import::Preview>,
+    /// Why the box text was refused, kept with that text.
+    pub csv_error: Option<(String, String)>,
     /// Tables tab.
     pub tb: size_tables::Panel,
     pub raw: String,
@@ -485,6 +488,9 @@ impl Session {
     pub fn refresh(&mut self) {
         if self.eval.text != self.doc.text() || self.eval.ty != self.ty {
             self.eval = Eval::compute(self.doc.text(), self.ty.as_deref());
+            // a probe tells about the text and type it ran on
+            self.flex.last = None;
+            self.flex.series.clear();
         }
     }
 
@@ -509,9 +515,34 @@ impl Session {
                 let hint = if k.starts_with("fam.val.") { format!(". {}", cat.t(&format!("{k}.hint"))) } else { String::new() };
                 (true, cat.t(k) + &hint)
             }),
-            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.to_string())]))),
+            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.in_words())]))),
         };
         self.refresh();
+    }
+
+    /// Text typed in the Text tab and not applied yet.
+    fn typed(&self) -> bool {
+        !self.f.raw_for.is_empty() && self.f.raw_for == self.doc.text() && self.f.raw != self.f.raw_for
+    }
+
+    /// Unloaded edits, applied or only typed.
+    fn edited(&self) -> bool {
+        self.doc.dirty || self.typed()
+    }
+
+    /// Applies the typed text before anything reads the document; Err leaves it where it is.
+    fn settle(&mut self) -> Result<(), String> {
+        if !self.typed() {
+            return Ok(());
+        }
+        if let Err(e) = ddc_geom::component::ddcf::check(&self.f.raw) {
+            return Err(e.to_string());
+        }
+        self.doc.set_text(self.f.raw.clone()).map_err(|e| e.to_string())?;
+        self.f.raw = self.doc.text().to_string();
+        self.f.raw_for = self.f.raw.clone();
+        self.refresh();
+        Ok(())
     }
 
     /// Ctrl+Z (`redo` false) or Ctrl+Y. One rule: inside the sketch panel the key belongs to
@@ -520,6 +551,10 @@ impl Session {
     pub fn undo_key(&mut self, redo: bool, in_sketch: bool) -> bool {
         if in_sketch {
             return if redo { self.psk.redo() } else { self.psk.undo() };
+        }
+        // the typed text becomes a step of its own, so undo never drops it
+        if self.settle().is_err() {
+            return false;
         }
         let r = if redo { self.doc.redo() } else { self.doc.undo() };
         self.refresh();
@@ -644,7 +679,7 @@ pub fn grab_keys(ctx: &egui::Context) {
         let Some((rect, layer)) = st.win.filter(|_| st.open) else {
             return;
         };
-        if ctx.wants_keyboard_input() {
+        if crate::shell::pane_focus::keys_taken(ctx) {
             return;
         }
         if st.ask.is_some() || st.ow.is_some() {
@@ -663,7 +698,7 @@ pub fn grab_keys(ctx: &egui::Context) {
 
 /// A document that would lose work when dropped: unloaded edits or a sketch.
 fn needs_ask(d: &Session) -> bool {
-    d.doc.dirty || !d.psk.is_empty()
+    d.edited() || !d.psk.is_empty()
 }
 
 fn pos(st: &State, serial: u64) -> Option<usize> {
@@ -702,7 +737,7 @@ type Load<'a> = dyn FnMut(&mut [Session], &[usize]) -> Result<(), usize> + 'a;
 
 /// Indices of the documents with unloaded edits, in tab order.
 fn dirty_ix(st: &State) -> Vec<usize> {
-    (0..st.docs.len()).filter(|&i| st.docs[i].doc.dirty).collect()
+    (0..st.docs.len()).filter(|&i| st.docs[i].edited()).collect()
 }
 
 /// Answer to the close question. `load` commits documents to the project; a document is
@@ -730,7 +765,7 @@ fn answer(st: &mut State, choice: Choice, load: &mut Load<'_>) {
             }
         }
         (Choice::Discard, Ask::Window) => {
-            st.docs.retain(|d| !d.doc.dirty);
+            st.docs.retain(|d| !d.edited());
             for d in &mut st.docs {
                 d.psk = profile_sketch::Panel::default();
             }
@@ -821,11 +856,18 @@ fn ask_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) -> 
     pick
 }
 
+/// Text that does not parse stays typed; the load that follows refuses it with the reason.
+fn settle_all(st: &mut State) {
+    for d in &mut st.docs {
+        let _ = d.settle();
+    }
+}
+
 /// Names of the families with unloaded edits, in tab order.
 fn dirty_names(st: &State) -> Vec<String> {
     st.docs
         .iter()
-        .filter(|d| d.doc.dirty)
+        .filter(|d| d.edited())
         .map(|d| d.name())
         .collect()
 }
@@ -850,7 +892,7 @@ fn drop_drafts(st: &mut State) {
     st.ow = None;
     st.held.clear();
     st.resume = None;
-    st.docs.retain(|d| !d.doc.dirty);
+    st.docs.retain(|d| !d.edited());
     for d in &mut st.docs {
         d.psk = profile_sketch::Panel::default();
     }
@@ -878,6 +920,7 @@ pub fn save_drafts(ed: &mut Editor, cat: &Catalog) -> bool {
     // taken out like `windows` does: the model op never runs under the state borrow
     let mut st = with(std::mem::take);
     st.resume = None;
+    settle_all(&mut st);
     // replacing project type values is asked in the window first, never done silently
     if let Some(mut q) = close_overwrites(&ed.model, &st, Ask::Window) {
         q.then = overwrite::Then::Project;
@@ -1045,12 +1088,11 @@ fn load_all(st: &mut State, load: &mut Load<'_>) -> bool {
     }
 }
 
-/// A number or constant expression (`600mm`, `30deg`, `2 * 150mm`) in SI.
-pub fn parse_num(s: &str) -> Result<f64, String> {
+/// A constant expression with its dimension: a bare number is still to be read in project units.
+pub(crate) fn parse_quantity(s: &str) -> Result<expr::Q, String> {
     expr::parse(s.trim())
         .map_err(|e| e.to_string())?
         .eval(&|_| None)
-        .map(|q| q.v)
 }
 
 /// Opens the window; with no document open it offers recent families, open and new.
@@ -1114,9 +1156,12 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
         kit::modal_title(ui, cat.t("fe.name.title"));
         ui.label(RichText::new(cat.t("fe.name.label")).color(th.c("text.secondary")));
         let r = ui.add(egui::TextEdit::singleline(&mut name).id(egui::Id::new("fe.name.edit")).desired_width(f32::INFINITY));
-        if !r.has_focus() && !r.lost_focus() {
+        // only while nothing holds the keys: Tab must be able to leave the field
+        if !r.lost_focus() && ui.memory(|m| m.focused().is_none()) {
             r.request_focus();
         }
+        let label = cat.t("fe.name.label");
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
         let enter = crate::ui_kit::enter_left(ui, &r);
         let empty = blank_named(&name).is_none();
         let why = cat.t("fe.name.empty");
@@ -1363,10 +1408,16 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         st.project_rev = None;
     }
     for a in acts {
+        if let Some(s) = st.docs.get_mut(st.active) {
+            let _ = s.settle();
+        }
         act(&mut app.ed, &app.sh.cat, &mut st, a);
     }
     if let Some(c) = ask_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st) {
         let close = st.ask.filter(|_| c == Choice::Load);
+        if close.is_some() {
+            settle_all(&mut st);
+        }
         let q = close.and_then(|a| close_overwrites(&app.ed.model, &st, a));
         if let Some(q) = q {
             st.ask = None;
@@ -1526,8 +1577,10 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.undo();
-            s.refresh();
+            if s.settle().is_ok() {
+                s.doc.undo();
+                s.refresh();
+            }
         }
         let tip = cat.t("profile_sketch.doc_redo_tip");
         let r = ui
@@ -1536,8 +1589,10 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.redo();
-            s.refresh();
+            if s.settle().is_ok() {
+                s.doc.redo();
+                s.refresh();
+            }
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();
@@ -1716,6 +1771,10 @@ fn save_draft(ed: &mut Editor, cat: &Catalog, st: &mut State, replace: bool) {
     let Some(s) = st.docs.get_mut(st.active) else {
         return;
     };
+    if let Err(e) = s.settle() {
+        s.msg = Some((true, cat.tf("fe.err.edit", &[("msg", &e)])));
+        return;
+    }
     // a draft is not a project edit: it bypasses the journal, and project undo does not touch it
     let (name, def, fam) = (s.name(), s.doc.text().to_string(), s.family);
     match ed.model.save_fam_doc_as(s.draft, &name, &def, fam, replace) {
@@ -1724,7 +1783,7 @@ fn save_draft(ed: &mut Editor, cat: &Catalog, st: &mut State, replace: bool) {
             s.msg = Some((false, cat.tf("fe.saved", &[("name", &name)])));
         }
         Ok(ddc_model::DocSave::NameTaken(_)) => st.clash = Some(s.serial),
-        Err(e) => s.msg = Some((true, e.to_string())),
+        Err(e) => s.msg = Some((true, crate::said(&e))),
     }
 }
 
@@ -1771,7 +1830,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     st.docs.push(Session::new(FamDoc::new(def), Some(id)));
                     st.active = st.docs.len() - 1;
                 }
-                Err(e) => ed.status = Some(e.to_string()),
+                Err(e) => ed.status = Some(crate::said(&e)),
             }
         }
         Action::OpenDraft(id) => match ed.model.fam_doc(id) {
@@ -1786,7 +1845,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                 st.docs.push(s);
                 st.active = st.docs.len() - 1;
             }
-            Err(e) => ed.status = Some(e.to_string()),
+            Err(e) => ed.status = Some(crate::said(&e)),
         },
         Action::Embed(id) => {
             let Some(s) = st.docs.get_mut(st.active) else {
@@ -1797,7 +1856,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     let r = s.doc.add_nested(&def);
                     s.apply(cat, r);
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => s.msg = Some((true, crate::said(&e))),
             }
         }
         Action::SaveDraft => save_draft(ed, cat, st, false),
@@ -1827,6 +1886,10 @@ fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse_num(s: &str) -> Result<f64, String> {
+        parse_quantity(s).map(|q| q.v)
+    }
 
     /// A size of zero or of kilometres is taken back by hand, so the editor says so at once, also
     /// when the only type hides the default the edit changed.
@@ -1895,6 +1958,28 @@ mod tests {
         let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
         let f = Family::parse(plain).unwrap();
         assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
+    }
+
+    #[test]
+    fn a_probe_goes_when_the_family_or_the_type_changes() {
+        let text = "family A\nparam W length type 1m\nextrude B rect(0, 0, W, 1m) z(0, 1m)\ntype T W=2m\n";
+        let mut s = Session::new(FamDoc::new(text), None);
+        s.refresh();
+        let f = Family::parse(text).unwrap();
+        let probe = |s: &mut Session| {
+            s.flex.last = Some(ddc_geom::component::flex::try_values(&f, &[], &[]));
+            s.flex.series = ddc_geom::component::flex::sweep(&f, &[], "W", 1.0, 2.0, 2);
+        };
+        probe(&mut s);
+        s.refresh();
+        assert!(s.flex.last.is_some() && !s.flex.series.is_empty(), "nothing changed");
+        s.ty = Some("T".into());
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
+        probe(&mut s);
+        s.doc.add_stmt("param D length type 1m").unwrap();
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
     }
 
     #[test]
@@ -2000,6 +2085,22 @@ mod tests {
         for &i in w {
             d[i].doc.dirty = false;
         }
+    }
+
+    #[test]
+    fn typed_text_is_asked_about_and_survives_undo() {
+        let mut s = clean();
+        let was = s.doc.text().to_string();
+        s.f.raw_for = was.clone();
+        s.f.raw = format!("{was}param Gap length type 5mm\n");
+        let mut st = state(vec![s]);
+        close_tab(&mut st, 0);
+        assert!(st.ask.is_some(), "typed text is not dropped silently");
+        let s = &mut st.docs[0];
+        assert!(s.undo_key(false, false), "undo takes the typed text back as a step");
+        assert_eq!(s.doc.text(), was);
+        assert!(s.undo_key(true, false));
+        assert!(s.doc.text().contains("param Gap"), "and redo returns it");
     }
 
     #[test]

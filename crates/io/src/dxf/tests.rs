@@ -743,6 +743,25 @@ fn import_reports_dropped_by_kind() {
 }
 
 #[test]
+fn a_line_in_a_block_keeps_its_place_whatever_its_extrusion() {
+    for (nx, nz) in [("0", "-1"), ("1", "0")] {
+        let text = format!(
+            "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nB\n70\n0\n10\n0\n20\n0\n30\n0\n\
+             0\nLINE\n8\n0\n10\n1\n20\n2\n30\n0\n11\n5\n21\n2\n31\n0\n210\n{nx}\n220\n0\n230\n{nz}\n\
+             0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n8\n0\n2\nB\n10\n10\n20\n0\n30\n0\n\
+             0\nENDSEC\n0\nEOF\n"
+        );
+        let ex = expand_inserts(&read_str(&text).unwrap(), &Default::default());
+        let [Entity::Line(l)] = ex.entities.as_slice() else {
+            panic!("extrusion {nx} 0 {nz}: {:?}", ex.entities)
+        };
+        // 1..5 along x, moved by 10
+        assert!((l.start[0] - 11.0).abs() < 1e-9 && (l.end[0] - 15.0).abs() < 1e-9, "{l:?}");
+        assert!((l.start[1] - 2.0).abs() < 1e-9 && (l.end[1] - 2.0).abs() < 1e-9, "{l:?}");
+    }
+}
+
+#[test]
 fn dbcs_gbk_936() {
     let p = codepage::page("ANSI_936");
     assert_eq!(codepage::decode(&[0xD6, 0xD0, 0xCE, 0xC4], p), "\u{4E2D}\u{6587}");
@@ -765,6 +784,68 @@ fn dbcs_big5_950() {
 fn dbcs_euc_kr_949() {
     let p = codepage::page("ANSI_949");
     assert_eq!(codepage::decode(&[0xC7, 0xD1, 0xB1, 0xDB], p), "\u{D55C}\u{AE00}");
+}
+
+/// A drawing with one LAYER per name, the names as raw bytes.
+fn layer_file(version: &str, page: &str, names: &[&[u8]]) -> Vec<u8> {
+    let mut b = format!(
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n{version}\n9\n$DWGCODEPAGE\n3\n{page}\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n"
+    )
+    .into_bytes();
+    for n in names {
+        b.extend_from_slice(b"0\nLAYER\n2\n");
+        b.extend_from_slice(n);
+        b.extend_from_slice(b"\n70\n0\n62\n7\n6\nCONTINUOUS\n");
+    }
+    b.extend_from_slice(b"0\nENDTAB\n0\nENDSEC\n0\nEOF\n");
+    b
+}
+
+#[test]
+fn thai_and_vietnamese_code_pages() {
+    let name = |page: &str, b: &[u8]| read_bytes(&layer_file("AC1015", page, &[b])).unwrap().layers[0].name.clone();
+    assert_eq!(name("ANSI_874", &[0xA1, 0xD2]), "\u{E01}\u{E32}");
+    assert_eq!(name("ANSI_1258", &[0xD0, 0xF5, 0xFD]), "\u{110}\u{1A1}\u{1B0}");
+}
+
+#[test]
+fn one_name_that_is_not_utf8_leaves_the_others_readable() {
+    let d = read_bytes(&layer_file("AC1027", "ANSI_1252", &["W\u{E4}nde".as_bytes(), b"T\xFCren"])).unwrap();
+    assert_eq!((d.layers[0].name.as_str(), d.layers[1].name.as_str()), ("W\u{E4}nde", "T\u{FC}ren"));
+}
+
+fn layer_names(page: &str, names: &[&[u8]]) -> Vec<String> {
+    let d = read_bytes(&layer_file("AC1027", page, names)).unwrap();
+    d.layers.iter().map(|l| l.name.clone()).collect()
+}
+
+#[test]
+fn a_new_file_written_in_its_code_page_reads_by_that_page() {
+    // the first name of each file is valid UTF-8 as well
+    let gbk: [&[u8]; 3] = [&[0xC7, 0xBD], &[0xC3, 0xC5], &[0xB4, 0xB0]];
+    assert_eq!(layer_names("ANSI_936", &gbk), ["\u{5899}", "\u{95E8}", "\u{7A97}"]);
+    let sjis: [&[u8]; 3] = [&[0xC2, 0xB1], &[0x93, 0xFA], &[0x96, 0x7B]];
+    assert_eq!(layer_names("ANSI_932", &sjis), ["\u{FF82}\u{FF71}", "\u{65E5}", "\u{672C}"]);
+    let big5: [&[u8]; 3] = [&[0xC4, 0xAB], &[0xA4, 0xA4], &[0xA4, 0xE5]];
+    assert_eq!(layer_names("ANSI_950", &big5), ["\u{860B}", "\u{4E2D}", "\u{6587}"]);
+    let korean: [&[u8]; 3] = [&[0xC3, 0xA2], &[0xB9, 0xAE], &[0xBA, 0xAE]];
+    assert_eq!(layer_names("ANSI_949", &korean), ["\u{CC3D}", "\u{BB38}", "\u{BCBD}"]);
+    let cyrillic: [&[u8]; 3] = [&[0xC2, 0xB3], &[0xD1, 0xF2, 0xB3, 0xED, 0xE0], &[0xC2, 0xB3, 0xEA, 0xED, 0xEE]];
+    assert_eq!(
+        layer_names("ANSI_1251", &cyrillic),
+        ["\u{412}\u{456}", "\u{421}\u{442}\u{456}\u{43D}\u{430}", "\u{412}\u{456}\u{43A}\u{43D}\u{43E}"]
+    );
+}
+
+#[test]
+fn a_new_file_with_one_or_two_names_that_are_not_ascii() {
+    // one name that is not UTF-8 beside one that could be either: the page
+    assert_eq!(layer_names("ANSI_936", &[&[0xC7, 0xBD], &[0xC3, 0xC5]]), ["\u{5899}", "\u{95E8}"]);
+    assert_eq!(layer_names("ANSI_936", &[&[0xC3, 0xC5]]), ["\u{95E8}"]);
+    // beside one that only UTF-8 explains: each by its own
+    assert_eq!(layer_names("ANSI_936", &["\u{5899}".as_bytes(), &[0xC3, 0xC5]]), ["\u{5899}", "\u{95E8}"]);
+    // nothing speaks against UTF-8, which the format prescribes
+    assert_eq!(layer_names("ANSI_936", &["\u{D8}200".as_bytes()]), ["\u{D8}200"]);
 }
 
 #[test]

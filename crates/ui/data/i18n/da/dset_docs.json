@@ -68,6 +68,7 @@
  "dset.openings.sill": "Brystning {v}",
  "dset.rooms_numbered": "Nummererede rum: {n}",
  "dset.axes_added": "Akser tilføjet: {n}",
+ "dset.kept_by_hand": "Beholdt, som du placerede dem: {n}",
  "dset.axes_will": "Modellen har ingen akser: de tilføjes på dens hovedvægge",
  "dset.dlg.stage": "Fase",
  "dset.dlg.axes": "Tilføj akser, hvis der ingen er",

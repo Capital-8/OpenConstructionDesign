@@ -5,6 +5,7 @@
 //! (vertices, move, depth/height/angle; Tab picks the next solid under the cursor), properties,
 //! 3D meshes (voids as ghosts) and wall cuts. Each action is one `run_op`.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -27,8 +28,6 @@ pub const SOLID_BASE: u32 = 0x2000_0000;
 pub const SOLID_SPAN: u32 = 0x0800_0000;
 /// tan(π/8): bulge of a 90° arc.
 const QUARTER: f64 = 0.414_213_562_373_095_1;
-/// Plan cut plane above the level, m.
-const PLAN_CUT: f64 = 1.2;
 const BAR_H: f32 = 32.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -792,7 +791,7 @@ fn finish(ed: &mut Editor, d: &mut Draft) {
         ),
         Err(e) => ed.say(
             Severity::Error,
-            format!("{}: {e}", d.cat.t("tool.err.model")),
+            format!("{}: {e}", d.cat.t("tool.err.model"), e = e.in_words()),
         ),
     }
 }
@@ -823,7 +822,7 @@ fn inside(p: V2, r: &[V2]) -> bool {
 }
 
 fn build_items(ed: &Editor) -> Vec<Item> {
-    let z = ed.elevation + PLAN_CUT;
+    let z = ed.elevation + ed.model.plan_view_range(ed.level).cut;
     let Ok(all) = ed.model.solids(Some(ed.level)) else {
         return vec![];
     };
@@ -884,6 +883,24 @@ pub fn plan_points(ed: &Editor) -> Vec<V2> {
             v.extend(it.edges.iter().flat_map(|e| [e.0, e.1]));
             if v.len() == n {
                 v.extend(it.outline.iter().flat_map(|(o, _)| o.iter().copied()));
+            }
+        }
+        v
+    })
+}
+
+/// What the level's plan shows of the solids `ids`: rings (`true`) and lines.
+pub(crate) fn plan_lines(ed: &Editor, ids: &std::collections::HashSet<i64>) -> Vec<(Vec<V2>, bool)> {
+    with_items(ed, |items| {
+        let mut v = vec![];
+        for it in items.iter().filter(|it| ids.contains(&it.id)) {
+            let n = v.len();
+            v.extend(it.cuts.iter().map(|(o, _)| (o.clone(), true)));
+            if v.len() == n {
+                v.extend(it.outline.iter().map(|(o, _)| (o.clone(), true)));
+            }
+            if v.len() == n {
+                v.extend(it.edges.iter().map(|e| (vec![e.0, e.1], false)));
             }
         }
         v

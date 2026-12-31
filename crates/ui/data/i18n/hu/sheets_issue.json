@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje",
  "sheets.redline.few": "Ehhez a jelöléshez több pont kell",
  "sheets.redline.hint": "Jelölés: kattintson pontokat a lapon, Enter vagy dupla kattintás helyezi el, Esc megszakítja",
- "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában"
+ "sheets.redline.need_text": "Előbb írja be a jelölés szövegét a problémák ablakában",
+ "sheets.paper.warn_overlap": "„{title}”: a nézetek egymásra rajzolódnak"
 }

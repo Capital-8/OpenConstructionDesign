@@ -56,7 +56,7 @@ fn n_topo(e: &Editor) -> usize {
 fn click_points_create_one_toposolid_in_one_undo_step() {
     let mut e = ed();
     arm(&mut e, Tool::Points, Lang::Ru);
-    typed(&mut e, "12.5");
+    typed(&mut e, "12500");
     assert_eq!(e.topo.opts.elevation, 12.5);
     click(&mut e, 0.0, 0.0);
     click(&mut e, 10.0, 0.0);
@@ -98,7 +98,7 @@ fn pad_tool_commit_reports_and_undoes() {
     let mut e = ed();
     let id = plane(&mut e);
     arm(&mut e, Tool::Pad, Lang::Ru);
-    typed(&mut e, "0.5");
+    typed(&mut e, "500");
     assert_eq!(e.topo.opts.pad_elevation, 0.5);
     for (x, y) in [(6.0, 6.0), (14.0, 6.0), (14.0, 14.0), (6.0, 14.0)] {
         click(&mut e, x, y);
@@ -139,7 +139,7 @@ fn edit_point_z_by_typed_value_and_drag() {
     click(&mut e, 5.0, 5.0);
     assert_eq!(e.topo.picked.len(), 1);
     let idx = e.topo.picked[0];
-    typed(&mut e, "3");
+    typed(&mut e, "3 m");
     let z = |e: &Editor| {
         e.model
             .topo_points(id)
@@ -274,6 +274,39 @@ fn undo_while_drawing_removes_last_point() {
 }
 
 #[test]
+fn a_typed_elevation_is_in_project_units() {
+    use crate::units::Units;
+    let mut e = ed();
+    plane(&mut e);
+    for (u, text, z) in [
+        (Units::Metric, "3000", 3.0),
+        (Units::Metric, "3 m", 3.0),
+        (Units::Metric, "-1500", -1.5),
+        (Units::Imperial, "120", 3.048),
+        (Units::Imperial, "10' 6\"", 3.2004),
+    ] {
+        e.set_units(u);
+        arm(&mut e, Tool::Pad, Lang::En);
+        typed(&mut e, text);
+        assert!((e.topo.opts.pad_elevation - z).abs() < 1e-9, "{text}: {}", e.topo.opts.pad_elevation);
+        let label = {
+            for c in text.chars() {
+                e.handle(Event::Char(c));
+            }
+            typed_label(&e).unwrap()
+        };
+        assert!(label.starts_with(text) && label.contains('='), "{label}");
+        super::disarm(&mut e);
+    }
+    // no number: the elevation stays and the reason is said
+    arm(&mut e, Tool::Pad, Lang::En);
+    let was = e.topo.opts.pad_elevation;
+    typed(&mut e, "3..5");
+    assert_eq!(e.topo.opts.pad_elevation, was);
+    assert!(e.status.is_some());
+}
+
+#[test]
 fn flatten_without_change_adds_no_undo_step() {
     let mut e = ed();
     let id = plane(&mut e);
@@ -371,4 +404,33 @@ fn contours_toggle_says_what_happened() {
     assert_eq!(e.status.as_deref(), Some(crate::tr("sketch_hints.contours_none", &[]).as_str()));
     toggle_contours(&mut e);
     assert!(!e.topo.hide_contours);
+}
+
+#[test]
+fn the_site_window_follows_undo_and_keeps_what_is_being_typed() {
+    let mut e = ed();
+    let north = |e: &Editor| e.topo.site_buf.as_ref().unwrap().north;
+    window::sync_fields(&mut e, false);
+    let turn = ddc_model::GeoEdit { north_deg: Some(30.0), ..Default::default() };
+    e.run_op(op(move |m| m.edit_georef(&turn).map(|_| ()))).unwrap();
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 30.0);
+    e.undo();
+    window::sync_fields(&mut e, true);
+    assert_eq!(north(&e), 30.0, "a field being typed in is left alone");
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 0.0, "Apply must not bring the undone value back");
+    // typed and not applied: nothing in the project changed, so it stays
+    e.topo.site_buf.as_mut().unwrap().north = 12.0;
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 12.0);
+}
+
+#[test]
+fn a_site_elevation_above_a_kilometre_is_taken() {
+    use crate::units::{DecimalMark, Units};
+    let got = super::typed_value(super::Tool::Points, "1500000", Units::Metric);
+    assert_eq!(got, Ok(1500.0));
+    let label = crate::units::typed_site_reading("1500000", Units::Metric, DecimalMark::Point);
+    assert!(label.contains("= "), "{label}");
 }

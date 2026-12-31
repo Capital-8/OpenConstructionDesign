@@ -543,6 +543,9 @@ fn set_line(db: &Connection, t: Target, l: &Line) -> Result<(), Error> {
         if l.pts.len() != 2 || (l.bulge != 0.0 && !arc) {
             return me(ModifyError::Degenerate(t));
         }
+        if table == "wall" {
+            crate::cuts::refuse_bend(db, id, l.bulge)?;
+        }
         db.execute(
             &format!("UPDATE {table} SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1"),
             params![id, a.0, a.1, b.0, b.1],
@@ -845,7 +848,7 @@ impl OnBeam {
 }
 
 /// Copies the rows of `table` that name (kind, id) so that they name the second part too.
-fn dup_side(
+pub(super) fn dup_side(
     db: &Connection,
     s: &mut Snapshots,
     table: &str,
@@ -1673,7 +1676,7 @@ impl Model {
             if table == "railing" {
                 s.watermark(db, "railing_vertex")?;
             }
-            let nt = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?
+            let nt = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0
                 .first()
                 .copied()
                 .ok_or(Error::Modify(ModifyError::NotFound(t)))?;

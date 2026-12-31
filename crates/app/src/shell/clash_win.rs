@@ -3,6 +3,7 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -580,7 +581,7 @@ impl EditorApp {
         let mark = match self.ed.model.swing_mark() {
             Ok(m) => m,
             Err(e) => {
-                w.msg = e.to_string();
+                w.msg = e.in_words();
                 return;
             }
         };
@@ -637,7 +638,7 @@ impl EditorApp {
                     return;
                 }
                 if let Err(e) = self.ed.model.swing_record(&found) {
-                    w.msg = e.to_string();
+                    w.msg = e.in_words();
                     return;
                 }
                 self.ed.model.swing_checked(j.mark, &found);
@@ -682,7 +683,7 @@ impl EditorApp {
                         }
                         w.rev = None;
                     }
-                    Err(e) => w.msg = e.to_string(),
+                    Err(e) => w.msg = e.in_words(),
                 }
             }
             Poll::Running => ctx.request_repaint(),
@@ -814,6 +815,7 @@ impl EditorApp {
                 _ => None,
             })
             .collect();
+        self.plan.b.vis.reset();
         self.plan.b.vis.temp = Temp::Isolate(sels);
         w.iso = true;
     }
@@ -859,7 +861,7 @@ impl EditorApp {
                 self.sh.toasts.push(Level::Info, w.msg.clone(), None);
             }
             Err(e) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -898,7 +900,7 @@ impl EditorApp {
             }
             Err(e) => {
                 w.bulk = None;
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
             }
         }
     }
@@ -926,7 +928,7 @@ impl EditorApp {
             }
             (Ok(()), None) => {}
             (Err(e), _) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -1058,7 +1060,7 @@ impl EditorApp {
                         m.clash_set_status(&test, &p.0, &p.1, s, &c)
                     }));
                     if let Err(e) = self.ed.run_op(save) {
-                        w.msg = e.to_string();
+                        w.msg = e.in_words();
                     }
                     w.rev = None;
                 }
@@ -1174,7 +1176,7 @@ impl EditorApp {
                                 .iter()
                                 .position(|l| Some(l.0) == s.level)
                                 .map_or(0, |p| p + 1);
-                            if widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None)
+                            if ddc_ui::widgets::field::in_row_named(&t("clash.level"), || widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None))
                                 .changed()
                             {
                                 s.level = idx.checked_sub(1).and_then(|p| levels.get(p)).map(|l| l.0);
@@ -1259,7 +1261,7 @@ impl EditorApp {
                     let need = t("clash.need_items");
                     let pick = ui
                         .add_enabled_ui(has_items, |ui| {
-                            widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None)
+                            ddc_ui::widgets::field::in_row_named(&t("clash.status"), || widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None))
                         })
                         .inner;
                     if pick.changed() {
@@ -1500,7 +1502,7 @@ impl EditorApp {
                 .iter()
                 .position(|s| *s == w.status)
                 .unwrap_or(0);
-            if widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&self.t("clash.status"), || widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None)).changed() {
                 w.status = ClashStatus::ALL[idx];
             }
         });
@@ -1922,6 +1924,31 @@ mod tests {
         assert!(shot.acts.iter().any(|x| matches!(x, Act::SelectUnchecked)));
         let report = a.clash_report(&w, units::active_units(), Loc::of(false));
         assert_eq!((report.rows.len(), report.total), (1, 0));
+    }
+
+    #[test]
+    fn a_shown_pair_is_alone_after_an_earlier_hiding() {
+        let mut a = app();
+        let roof = (crate::grips::Kind::Roof, 8);
+        a.plan.b.vis.hide_parts(&[], &[roof]);
+        let item = ClashItem {
+            test: "t".into(),
+            a: ("wall".into(), 1),
+            b: ("slab".into(), 2),
+            status: ClashStatus::Reviewed,
+            comment: String::new(),
+            volume: 0.1,
+            lo: [0.0; 3],
+            hi: [1.0; 3],
+            level: None,
+            present: true,
+            first_run: 1,
+            last_run: 1,
+        };
+        let pair = pair_of(&item);
+        let mut w = ClashWin { items: vec![item], ..ClashWin::default() };
+        a.clash_show(&mut w, &pair);
+        assert!(!a.plan.b.vis.part_visible(roof), "the roof hidden before is not part of the pair");
     }
 
     /// A moving part placed, its path check started and held on the worker.

@@ -364,6 +364,21 @@ fn remove_scratch(p: &Path) {
 /// numbers are read in, and the session's frozen sets. `None`: the envelope runs as sent.
 pub(super) type Freeze<'a> = Option<(Units, &'a Sets)>;
 
+/// The dry run, refused when it changes a kind the project keeps from agents.
+fn judged(runner: &dyn EnvelopeRunner, scratch: &mut Model, env: &Envelope) -> Result<DryRun, String> {
+    let access = crate::ai::access::before(scratch).map_err(|e| e.to_string())?;
+    let dry = runner.dry_run(scratch, env);
+    let kinds = access.refusal(scratch);
+    access.end(scratch);
+    let mut d = dry?;
+    if let Some(why) = kinds.map_err(|e| e.to_string())? {
+        let code = ddc_ai::registry::ErrorCode::NotAllowed.as_str();
+        let text = why.strip_prefix(code).map_or(why.as_str(), |t| t.trim_start_matches(": "));
+        d.rejections.push(Rejection::new("", code, text));
+    }
+    Ok(d)
+}
+
 /// `base` is read only (a read-only backup connection); the scratch file lives in `dir` and is
 /// gone when this returns, whatever the runner did to it. Returns the envelope that ran: with
 /// `fz`, filter and set targets are frozen into refs on the copy (ai/freeze.rs), and that
@@ -382,7 +397,7 @@ pub(super) fn dry_run_on_copy(
         Model::backup_file(base, &scratch, &mut |_: u64, _: u64| true).map_err(|e| e.to_string())?;
         let mut model = Model::open_copy(&scratch.to_string_lossy()).map_err(|e| e.to_string())?;
         let Some((units, sets)) = fz.filter(|_| crate::ai::freeze::needs_freeze(env)) else {
-            return Ok((env.clone(), runner.dry_run(&mut model, env)?));
+            return Ok((env.clone(), judged(runner, &mut model, env)?));
         };
         let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
         ed.replace_model(model).map_err(|e| e.to_string())?;
@@ -399,7 +414,7 @@ pub(super) fn dry_run_on_copy(
                 return Ok((env.clone(), d));
             }
         };
-        let d = runner.dry_run(&mut ed.model, &frozen)?;
+        let d = judged(runner, &mut ed.model, &frozen)?;
         Ok((frozen, d))
     })();
     remove_scratch(&scratch);
@@ -674,6 +689,34 @@ mod tests {
             "the scratch copy is gone: {:?}",
             files_in(&f.dir)
         );
+    }
+
+    /// A kind the project keeps from agents makes no card, whatever command wrote it.
+    #[test]
+    fn an_envelope_that_changes_a_forbidden_kind_is_rejected() {
+        use crate::ai::access::{Access, Kind};
+        struct Levels;
+        impl EnvelopeRunner for Levels {
+            fn dry_run(&self, scratch: &mut Model, _: &Envelope) -> Result<DryRun, String> {
+                scratch.add_level("Agent", 42.0).map_err(|e| e.to_string())?;
+                Ok(DryRun::default())
+            }
+        }
+        let f = fixture("access");
+        let live = Model::open(":memory:").unwrap();
+        let mut cards = Proposals::default();
+        for (kind, free) in [(Kind::Levels, false), (Kind::Walls, true)] {
+            let m = Model::open(&f.live.to_string_lossy()).unwrap();
+            Access::default().with(kind, false).save(&m).unwrap();
+            drop(m);
+            let out = dry_run_reply(&Levels, &f.live, &f.dir, &good(), "mcp:agent");
+            assert_eq!(out.is_error, !free, "{}", out.text);
+            let at = (f.live.as_path(), live.change_head());
+            let out = propose_reply(&mut cards, &Levels, at, &f.dir, &good(), "mcp:agent");
+            assert_eq!(out.is_error, !free, "{}", out.text);
+            assert_eq!(out.text.contains("not_allowed"), !free, "{}", out.text);
+            assert_eq!(cards.waiting().count(), usize::from(free));
+        }
     }
 
     #[test]

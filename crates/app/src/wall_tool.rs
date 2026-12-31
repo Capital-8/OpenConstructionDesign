@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! State machine of the Wall tool (no UI): mouse/key events -> draft -> commit.
 
+use crate::fault::Said as _;
 use crate::snap::{candidates, Snap, SnapCtx, SnapKind, SnapWall};
 use crate::units::{parse_typed, DecimalMark, Typed, Units};
 use ddc_geom::arc::{ArcAxis, BulgeRing, CHORD_SAG};
@@ -237,7 +238,7 @@ pub fn ortho_point(from: V2, p: V2) -> V2 {
 }
 
 /// Typed width and height of a rectangle, on the side of the corner the cursor `c` is on.
-fn sized(c: V2, w: f64, h: f64) -> V2 {
+pub(crate) fn sized(c: V2, w: f64, h: f64) -> V2 {
     v2(if c.x < 0.0 { -w } else { w }, if c.y < 0.0 { -h } else { h })
 }
 
@@ -784,6 +785,18 @@ impl WallTool {
     }
 
     fn click_in(&mut self, dr: &mut WallDraft) -> Outcome {
+        if matches!(self.mode, Mode::Polyline | Mode::Rect) {
+            if let Some(why) = half_typed(&dr.input, self.units, self.mark) {
+                return Outcome::Error(why);
+            }
+        }
+        // a click with `<30` typed goes along that direction, as after Enter
+        let turns = self.mode == Mode::Polyline && !self.arc && !self.spline && !dr.points.is_empty();
+        if let (true, Ok(Typed::Polar(None, Some(deg)))) = (turns, parse_typed(&dr.input, self.units, self.mark)) {
+            dr.lock_angle = Some(deg);
+            dr.input.clear();
+            self.track_in(dr, self.cursor);
+        }
         // a typed length, pair or radius is what the preview shows, so the click places it
         let typed = parse_typed(&dr.input, self.units, self.mark).ok();
         let radius = self.arc && dr.points.len() == 2 && matches!(typed, Some(Typed::Polar(Some(_), None)));
@@ -823,7 +836,7 @@ impl WallTool {
             }
             None => ArcAxis::through(a, pts[1], end, tol),
         };
-        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.to_string().as_str())]))
+        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.in_words().as_str())]))
     }
 
     fn arc_click_in(&mut self, dr: &mut WallDraft, p: V2) -> Outcome {
@@ -1178,6 +1191,16 @@ impl WallTool {
 }
 
 /// The engine with a draft of its own, for tests that drive it without a session.
+/// Why a click cannot place the typed `text`: a number was begun and does not read. The text is
+/// kept to be corrected; without a digit nothing was typed yet.
+pub fn half_typed(text: &str, units: Units, mark: DecimalMark) -> Option<String> {
+    if !text.contains(char::is_numeric) {
+        return None;
+    }
+    let e = parse_typed(text, units, mark).err()?;
+    Some(crate::units::typed_error_text(&e, text, mark == DecimalMark::Comma))
+}
+
 #[cfg(test)]
 pub struct Rig {
     pub t: WallTool,
@@ -1251,6 +1274,27 @@ mod tests {
             t.handle(Event::Char(c));
         }
         t.handle(Event::Key(Key::Enter))
+    }
+
+    /// A click takes the typed value or says why not; it never drops the text for the cursor.
+    #[test]
+    fn a_click_keeps_a_mistyped_length_and_follows_a_typed_angle() {
+        let mut t = Rig::new();
+        t.handle(Event::Click(v2(0.0, 0.0)));
+        "3..5".chars().for_each(|c| {
+            t.handle(Event::Char(c));
+        });
+        assert!(matches!(t.handle(Event::Click(v2(4.0, 0.0))), Outcome::Error(_)));
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (1, "3..5"));
+        t.handle(Event::Key(Key::Escape));
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (1, ""));
+        "<90".chars().for_each(|c| {
+            t.handle(Event::Char(c));
+        });
+        t.handle(Event::Click(v2(0.4, 3.0)));
+        let p = t.draft.points[1];
+        assert!(p.x.abs() < 1e-9 && p.y > 2.5, "along the typed direction: {p:?}");
+        assert!(t.draft.input.is_empty() && t.draft.lock_angle.is_none());
     }
 
     #[test]

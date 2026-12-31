@@ -802,6 +802,20 @@ fn not_written(text: &str) -> String {
     v.to_string()
 }
 
+/// An answer that names files the editor writes after Apply, said as it is without a window.
+fn no_files(text: String) -> String {
+    if !text.contains("\"after_apply\"") {
+        return text;
+    }
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(mut v) if v.get("after_apply").is_some() => {
+            v["after_apply"] = "no file is written without the editor window: write the outputs from the saved project with export_pdf and export_ifc".into();
+            v.to_string()
+        }
+        _ => text,
+    }
+}
+
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
 /// Writes queue in one session, so later reads see them; `finish` applies the whole queue as
 /// one undo step and saves it, the same path as `run_calls`.
@@ -834,6 +848,7 @@ impl LiveProject {
         if run.take_offer() && !o.is_error {
             o.text = not_written(&o.text);
         }
+        o.text = no_files(o.text);
         o
     }
 
@@ -921,6 +936,7 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
         if run.take_offer() && !r.is_error {
             r.text = not_written(&r.text);
         }
+        r.text = no_files(r.text);
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
             r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
@@ -1290,6 +1306,20 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, None, "no_such_tool", &json!({}));
         assert!(r.is_error && r.text.contains("unknown tool"), "{}", r.text);
+    }
+
+    #[test]
+    fn a_drawing_set_without_a_window_promises_no_files() {
+        let mut live = LiveProject::open(None).unwrap();
+        let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+        let o = live.invoke("create_elements", &wall);
+        assert!(!o.is_error, "{}", o.text);
+        let o = live.invoke("create_drawing_set", &json!({"title": "Set", "outputs": ["pdf", "ifc"]}));
+        assert!(!o.is_error, "{}", o.text);
+        let v: serde_json::Value = serde_json::from_str(&o.text).unwrap();
+        let said = v["after_apply"].as_str().unwrap();
+        assert!(said.contains("no file is written") && said.contains("export_pdf"), "{said}");
+        assert_eq!(no_files("{\"title\":\"after_apply\"}".into()), "{\"title\":\"after_apply\"}");
     }
 
     #[test]

@@ -57,5 +57,6 @@
  "clip.group_deleted": "Group definition deleted",
  "clip.group_cancelled": "Group edit cancelled",
  "clip.group_delete_prompt": "Which definition to delete? A group with instances is not deleted",
- "src.stat.pinned": "pinned and skipped"
+ "src.stat.pinned": "pinned and skipped",
+ "clip.lone_member": "This element belongs to a group: edit the group, or select the whole group first"
 }

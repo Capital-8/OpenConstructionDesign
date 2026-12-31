@@ -178,6 +178,14 @@ fn set_pack(a: &mut crate::shell::EditorApp, map: Option<BTreeMap<u32, u32>>) {
     a.scene_rev = a.ed.revision.wrapping_add(1);
 }
 
+/// Ends a show at once: a highlight from the browser takes the picture over.
+pub(crate) fn end(a: &mut crate::shell::EditorApp) {
+    a.reveal_job = None;
+    if a.reveal.take().is_some() || a.reveal_pack.is_some() {
+        set_pack(a, None);
+    }
+}
+
 /// A show plays in the full 3D view: no plan, section or sheet beside it.
 fn enter_3d(a: &mut crate::shell::EditorApp) {
     a.show_3d();
@@ -1082,6 +1090,7 @@ pub fn export_frames(
     mode: CamMode,
     samples: u32,
     look: Option<&ddc_model::ViewRender>,
+    north_deg: f64,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let aspect = size.0 as f32 / size.1.max(1) as f32;
@@ -1090,8 +1099,9 @@ pub fn export_frames(
     let lit = |u: ddc_render::renderer::FrameUniforms, cam: &ddc_render::OrbitCamera| match look {
         Some(r) => {
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
-            crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None)
-                .with_lens(cam, aspect, r.vertical_correction, dof)
+            let u = crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None);
+            let u = if r.sun != ddc_model::SunSetting::Sky { crate::render_look::turn_sun(u, north_deg) } else { u };
+            u.with_lens(cam, aspect, r.vertical_correction, dof)
         }
         None => u,
     };
@@ -1330,13 +1340,14 @@ pub fn export_cli(
         crate::render_look::set_lens(&mut cam, r);
     }
     let look = look.as_ref();
+    let north = a.ed.model.true_north_deg();
     if !video {
-        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples, look);
+        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples, look, north);
     }
     let stem = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let frames = out.with_file_name(format!("{stem}.frames"));
     let _ = std::fs::remove_dir_all(&frames);
-    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples, look)?;
+    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples, look, north)?;
     encode(&frames, fps, out)?;
     Ok(n)
 }
@@ -1372,6 +1383,24 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
             a.reveal_job = None;
         }
     }
+    // Esc closes the player as its Close does, once nothing nearer to the hand takes it. egui has
+    // dropped the focus by the time Esc is read, so typing is what the last pass saw.
+    let typing_id = egui::Id::new("ddc.reveal.typing");
+    let typing = ctx.wants_keyboard_input();
+    let was_typing = ctx.data_mut(|d| {
+        let was = d.get_temp::<bool>(typing_id).unwrap_or(false);
+        d.insert_temp(typing_id, typing);
+        was
+    });
+    let free = a.active_command().is_none()
+        && !was_typing
+        && crate::ui_kit::canvas_owns_keys(ctx)
+        && ctx.memory(|m| m.top_modal_layer().is_none())
+        && !egui::Popup::is_any_open(ctx);
+    if a.reveal.is_some() && free && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        a.reveal = None;
+        set_pack(a, None);
+    }
     let Some(p) = a.reveal.as_mut() else { return };
     if p.tick(web_time::Instant::now()) || p.playing() {
         ctx.request_repaint();
@@ -1404,6 +1433,7 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                 }
                 let mut f = p.frame();
                 let slider = ui.add(egui::Slider::new(&mut f, 0..=p.len()).show_value(false));
+                slider.widget_info(|| egui::WidgetInfo::slider(true, f64::from(f), cat.t("collab_diff.reveal.title")));
                 if slider.changed() {
                     p.seek(f);
                 }
@@ -1429,7 +1459,7 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                     let was = p.chapter().unwrap_or(0);
                     let mut at = was;
                     ui.label(cat.t("ai.step.jump"));
-                    ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None)
+                    ddc_ui::widgets::field::in_row_named(&cat.t("ai.step.jump"), || ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None))
                         .on_hover_text(cat.t("ai.step.jump.tip"));
                     if at != was {
                         p.jump(at);

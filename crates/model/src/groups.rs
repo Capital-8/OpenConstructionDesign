@@ -21,7 +21,7 @@ pub(crate) const PINNED_MSG: &str = "element is pinned";
 /// Element position: when these columns change, a pinned element rejects the edit.
 /// Heights that regeneration or a host may adjust are left out; heights only a hand edits are held.
 /// `frot` is the real turn of a footing.
-const PIN_TABLES: &[(&str, &[&str])] = &[
+pub(crate) const PIN_TABLES: &[(&str, &[&str])] = &[
     ("wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("curtain_wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("room_sep", &["ax", "ay", "bx", "by", "level"]),
@@ -74,7 +74,7 @@ const PIN_FOLLOWS: &[(&str, &str, &str)] = &[
 /// trigger holds the place too. Not for runs: the merge of an import decides about their place.
 const PIN_FREE_REWRITE: &str = "mep_run";
 /// Contours: (vertices, parent column, parent table).
-const PIN_VERTICES: &[(&str, &str, &str)] = &[
+pub(crate) const PIN_VERTICES: &[(&str, &str, &str)] = &[
     ("slab_vertex", "slab", "slab"),
     ("ceiling_vertex", "ceiling", "ceiling"),
     ("roof_vertex", "roof", "roof"),
@@ -137,7 +137,7 @@ pub(crate) fn migrate_locks(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     let n: i64 = db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [t],
@@ -146,7 +146,7 @@ fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     Ok(n > 0)
 }
 
-fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
     let mut st = db.prepare(&format!("PRAGMA table_info({t})"))?;
     let v = st
         .query_map([], |r| r.get::<_, String>(1))?
@@ -546,6 +546,60 @@ pub(crate) fn note_turn(
             "UPDATE group_inst SET x=?2,y=?3,rot=?4,mirror=?5 WHERE id=?1",
             params![i, c.0, c.1, rot, mirror as i64],
         )?;
+    }
+    Ok(())
+}
+
+/// A copy of a whole instance is an instance of the same group. `pairs` are (table, original,
+/// copy) of everything just copied by `xf`.
+pub(crate) fn copied(db: &Connection, s: &mut Snapshots, pairs: &[(&str, i64, i64)], xf: &Xf) -> Result<(), Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(());
+    }
+    let twin: HashMap<(&str, i64), i64> = pairs.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    let mut find = db.prepare_cached("SELECT inst FROM group_member WHERE kind=?1 AND ref=?2")?;
+    let mut insts = std::collections::BTreeSet::new();
+    for (k, old, _) in pairs {
+        let found = find.query_row(params![k, old], |r| r.get::<_, i64>(0));
+        if let Ok(i) = found {
+            insts.insert(i);
+        }
+    }
+    for inst in insts {
+        let ms = members_of(db, inst)?;
+        let all: Option<Vec<(&str, i64, i64)>> = ms
+            .iter()
+            .map(|m| twin.get(&(m.0.as_str(), m.1)).map(|n| (m.0.as_str(), *n, m.2)))
+            .collect();
+        let Some(all) = all else { continue };
+        for t in ["group_inst", "group_member", "group_load_base", "pparam_val"] {
+            if has_table(db, t)? {
+                s.watermark(db, t)?;
+            }
+        }
+        db.execute(
+            "INSERT INTO group_inst(grp,level,x,y,rot,mirror) SELECT grp,level,x,y,rot,mirror FROM group_inst WHERE id=?1",
+            [inst],
+        )?;
+        let new = db.last_insert_rowid();
+        for (k, r, key) in all {
+            db.execute(
+                "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
+                params![new, k, r, key],
+            )?;
+        }
+        db.execute(
+            "INSERT OR IGNORE INTO group_load_base(inst,loads) SELECT ?2,loads FROM group_load_base WHERE inst=?1",
+            [inst, new],
+        )?;
+        if has_table(db, "pparam_val")? {
+            db.execute(
+                "INSERT OR IGNORE INTO pparam_val(param,kind,ref,value) \
+                 SELECT param,kind,?2,value FROM pparam_val WHERE kind='group_inst' AND ref=?1",
+                [inst, new],
+            )?;
+        }
+        note_turn(db, s, &[new], xf)?;
     }
     Ok(())
 }
@@ -1094,7 +1148,13 @@ impl Model {
                     })
                     .collect(),
             };
-            plans.push((other, level, d, keep, omit, base));
+            let mut own_vals = vec![];
+            for (k, nk, r) in &keep {
+                if let Some(was) = own.iter().find(|m| &m.0 == k && m.1 == *nk).map(|m| m.2) {
+                    own_vals.push(crate::group_diff::own_values(&self.db, &old_def, &def, e, (k.as_str(), was, *nk, *r))?);
+                }
+            }
+            plans.push((other, level, d, keep, omit, base, own_vals));
         }
         let tables = clip::write_tables(&self.db)?;
         let mut sync = crate::floor_loads::LoadSync::default();
@@ -1123,7 +1183,7 @@ impl Model {
                     let own: Vec<(String, i64)> = own_items.clone();
                     crate::modify::turn_members(db, s, &own, &t.xf())?;
                 }
-                for (other, level, d, keep, omit, base) in &plans {
+                for (other, level, d, keep, omit, base, own_vals) in &plans {
                     let o = PasteOpts {
                         dx: d.0,
                         dy: d.1,
@@ -1137,6 +1197,9 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
+                    for v in own_vals {
+                        crate::group_diff::restore(db, s, v)?;
+                    }
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?

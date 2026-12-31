@@ -410,6 +410,20 @@ pub(crate) fn whole_groups(db: &Connection, walls: &[i64]) -> Result<Vec<(i64, V
     Ok(out)
 }
 
+/// Spline walls whose pieces among `walls` were raised take their level and base.
+pub(crate) fn follow_pieces(db: &Connection, walls: &[i64]) -> Result<(), Error> {
+    for (id, pieces) in whole_groups(db, walls)? {
+        if let Some(w) = pieces.first() {
+            db.execute(
+                "UPDATE wall_spline SET level=(SELECT level FROM wall WHERE id=?2), \
+                 base_offset=(SELECT base_offset FROM wall WHERE id=?2) WHERE id=?1",
+                params![id, w],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Clipboard: a piece or a spline wall stands for the spline wall and all its pieces.
 pub(crate) fn group_items(db: &Connection, kind: &str, id: i64) -> Result<Vec<(&'static str, i64)>, Error> {
     let s = match kind {

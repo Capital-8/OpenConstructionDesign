@@ -124,6 +124,7 @@ pub mod sql_count {
     }
 }
 
+pub mod access;
 mod ai_audit;
 mod gid_gen;
 pub use gid_gen::link_kind_watched;
@@ -222,6 +223,8 @@ mod footings;
 mod framing;
 mod geo_req;
 mod geo_convert;
+mod group_diff;
+mod group_guard;
 mod groups;
 mod history;
 mod journal;
@@ -305,7 +308,7 @@ mod level_services;
 pub use level_follow::Elevations;
 mod lining;
 mod roof_auto;
-pub use roof_auto::sync_roof_walls;
+pub use roof_auto::{link_matching_tops, sync_roof_walls};
 mod roof_rules;
 pub use roof_rules::{rule_info as roof_rule_info, RoofRule, RULES as ROOF_RULES};
 #[cfg(test)]
@@ -365,6 +368,7 @@ mod struct_views;
 mod structure;
 mod topo;
 mod site_ctx;
+mod survey_point;
 pub mod true_north;
 mod type_catalog;
 pub mod type_pick;
@@ -384,6 +388,7 @@ pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
 mod view_hand;
+mod view_hidden;
 mod view_render;
 mod views;
 pub mod views_axes;
@@ -491,7 +496,10 @@ pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
 mod walls;
 mod opening_gaps;
-pub use opening_gaps::{GapRef, OpeningGap};
+pub use opening_gaps::{GapRef, OpeningGap, TOP_EPS};
+mod wall_frame;
+#[cfg(test)]
+mod wall_frame_tests;
 mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
@@ -625,7 +633,7 @@ pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
     CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec, PanelWithoutRoom,
 };
-pub use cuts::{HostOpening, OpeningHost};
+pub use cuts::{wall_has_voids, HostOpening, OpeningHost};
 pub use datum::{Grid, GridSpec, Snap};
 pub use datum_view::{DatumExtent, DatumKind, LEVEL_DEFAULT, MODEL_VIEW};
 pub use ddc_geom::analytical::{Release as AnRelease, Tolerances as AnTolerances};
@@ -669,6 +677,7 @@ pub use geo_req::{
 };
 pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
 pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
+pub use group_guard::{guard_all_groups, GROUP_MEMBER_MSG};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
@@ -741,7 +750,7 @@ pub use meshcache::{
     build_mesh_cache, build_mesh_cache_file, CacheStats, Placed, Proto, ProtoInfo,
 };
 pub use modify::{
-    AlignEdge, Line, LineAt, ModifyError, Reference, Spacing, Stayed, Target, LINE_KINDS, MAX_DIVIDE,
+    Along, AlignEdge, GoesWith, Line, LineAt, ModifyError, Reference, Spacing, Stayed, Target, LINE_KINDS, MAX_DIVIDE,
 };
 pub use modify::take_left_open;
 pub use modify::{
@@ -749,7 +758,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, IMPORT_MADE_PROP, KEY_PROP, MINTED_PROP};
-pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured};
+pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured, Weighing, Weights};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};
@@ -797,7 +806,7 @@ pub use stage_err::StageErr;
 pub use assembly::PartQty;
 pub use sheets::{
     increment_number, number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
+    dset_line, DSET_CONTENT, DSET_COPY, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
     ViewPlacement, ViewRef,
@@ -806,6 +815,7 @@ pub use sheets::{
 pub use sketch::{
     parse_shape, parse_sketch, shape_text, sketch_text, SketchHost, WallSide, SKETCH_SAG,
 };
+pub use sheets::next_revision_mark;
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
 pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
@@ -829,10 +839,12 @@ pub use gridshell::{
     GridShellSpec, GridSupports, NODE_GAP,
 };
 pub use member_cross::{segment_nearest, Crossing};
+pub use structure::LIMITS_ROOMS as COLUMN_LIMITS_ROOMS;
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
+pub use survey_point::{fill_survey_in_batch, site_of, SurveyError, SurveyLeft, SurveyPoint, MIN_BASELINE};
 pub use topo::{
-    crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
+    crs_code_valid, fill_site_in_batch, suggest_utm, take_north_in_batch, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,
 };
 pub use type_catalog::TypeEntry;
@@ -853,7 +865,7 @@ pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
 pub use area_scheme::{SchemeArea, SchemeLevel, SKIPPED_AREA, SKIP_OVERLAP};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
-pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};
+pub use views3d::{view3d_hidden_row, CategoryRule, View3dBefore, View3dCamera, View3dCut, View3dFocus, View3dSpec};
 pub use walls::{
     check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, AboveTop, ElementWarning,
     LayerSpec, Lean, OpeningSpec, Swing, WallSpec,
@@ -1006,11 +1018,13 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    pub(crate) group_guard: group_guard::Guard,
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
     /// its reader closes first, so `db` is the last connection and takes the log with it.
     finite_bg: finite::Bg,
     /// [`Model::curtains_refigured`] of the model as opened: laying out every wall is asked once.
     curtains_old: std::sync::OnceLock<bool>,
+    weighed: Option<old_figures::Weighed>,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -1021,6 +1035,8 @@ pub struct Model {
     pub(crate) judged: checks::realism::Judged,
     /// Reads of a window frame until the next write (`read_cached`).
     reads: read_cache::Reads,
+    /// Formulas of the project parameters until the next write.
+    formulas: params::Formulas,
     /// Index for partial recompute of derived tables (`regen`).
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
@@ -1165,6 +1181,17 @@ impl Model {
         self.finite_bg.wait(limit)
     }
 
+    /// [`Model::from_bytes`] for a project to be edited: like [`probe_project`], it refuses a newer
+    /// format whatever the file claims.
+    pub fn project_from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        let m = Self::from_bytes(bytes)?;
+        let found = m.schema_version()?;
+        if found > schema::VERSION {
+            return Err(Error::NewerVersion { found, supported: schema::VERSION });
+        }
+        Ok(m)
+    }
+
     /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
     /// Same checks as `open`; the model is not tied to a path.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
@@ -1258,6 +1285,7 @@ impl Model {
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
         clock::install(&db, clock::Clock::default_for(path))?;
+        access::install(&db)?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));
@@ -1290,6 +1318,7 @@ impl Model {
             memo: Default::default(),
             judged: Default::default(),
             reads: Default::default(),
+            formulas: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),
@@ -1297,6 +1326,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            group_guard: Default::default(),
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
@@ -1304,6 +1334,7 @@ impl Model {
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             curtains_old: Default::default(),
+            weighed: None,
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         };
@@ -1356,6 +1387,8 @@ impl Model {
 }
 #[cfg(test)]
 mod slab_follow_tests;
+#[cfg(test)]
+mod slab_dress_tests;
 
 #[cfg(test)]
 mod distrust_tests {

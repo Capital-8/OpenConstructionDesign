@@ -54,6 +54,18 @@ fn grid_line(ed: &mut Editor, a: (f64, f64), b: (f64, f64)) {
     ed.set_mode(Mode::Select);
 }
 
+#[test]
+fn the_first_point_of_a_grid_takes_a_typed_spacing_from_the_nearest_grid() {
+    let mut ed = editor(&[((5.0, 3.0), (5.0, 12.0))]);
+    grid_line(&mut ed, (0.0, 0.0), (0.0, 10.0));
+    arm(&mut ed, Kind::Grid, Lang::En);
+    hover(&mut ed, 5.7, 1.3);
+    text(&mut ed, "6000");
+    enter(&mut ed);
+    let pts = ed.model_tool().unwrap().pts.clone();
+    assert!(pts.len() == 1 && close(pts[0], v2(6.0, 1.3)), "{pts:?}");
+}
+
 /// No typed character is dropped on the way: what is left out would make another number.
 #[test]
 fn model_tools_take_pairs_units_and_feet() {
@@ -327,11 +339,11 @@ fn wall_corners_are_clean_at_every_angle_and_thickness() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Forms and terrain heights read a unit; a bare number stays in metres there.
+/// Forms and terrain heights read a unit; a bare number is in the unit of the project.
 #[test]
 fn forms_and_terrain_read_units() {
     use crate::mass_tools::{arm as form, Cmd};
-    for (s, want) in [("300mm", 0.3), ("3", 3.0), ("2*(1+0.5)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
+    for (s, want) in [("300mm", 0.3), ("3000", 3.0), ("2*(1000+500)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
         let mut ed = editor(&[]);
         form(&mut ed, Cmd::Extrude, Lang::En);
         for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {

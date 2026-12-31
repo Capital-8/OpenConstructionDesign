@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS site_info(id INTEGER PRIMARY KEY CHECK(id = 1), name 
 /// system `crs_*` (files from steps 25-46 get empty values).
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
+    db.execute_batch(crate::survey_point::DDL)?;
     for col in ["crs_code", "crs_name", "crs_vertical"] {
         let have: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('site_info') WHERE name=?1",
@@ -1399,6 +1400,24 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
             .optional()?;
         Ok(row.unwrap_or_default())
     }
+}
+
+/// Sets the project's true north from a file that states no more of its place, only where the
+/// project has no north or base point of its own; the north the project has afterwards.
+pub fn take_north_in_batch(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    north_deg: f64,
+    may_set: bool,
+) -> Result<f64, Error> {
+    let cur = read_site(db)?;
+    if !may_set || cur.north_deg != 0.0 || cur.base != (0.0, 0.0, 0.0) {
+        return Ok(cur.north_deg);
+    }
+    let new = SiteProps { north_deg, ..cur };
+    check_site(&new)?;
+    snaps.push(write_site(db, &new)?);
+    Ok(north_deg)
 }
 
 /// Fills the empty coordinate system of the site (and, for a site still at the origin, its

@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "আগের কোনো নির্বাচন নেই",
  "quick.sets.name": "সেট",
  "quick.sets.empty": "সংরক্ষণের কিছু নেই: নির্বাচন খালি",
+ "quick.sets.left": "সেটের {n}টি উপাদান পাওয়া যায়নি, সেগুলো বাদ রাখা হয়েছে",
  "quick.sets.saved": "“{name}” সংরক্ষিত ({n})",
  "quick.sets.none": "কোনো সংরক্ষিত সেট নেই",
  "quick.clip.copied": "প্যারামিটার কপি হয়েছে",

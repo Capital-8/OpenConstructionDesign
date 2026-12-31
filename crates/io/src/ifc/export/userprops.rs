@@ -320,7 +320,8 @@ fn element(
         // (`topo`), a stair's flight set on its flights (`stairs`)
         let derived = (k == "project" && (key.starts_with("Site.") || key.starts_with("Georef.")))
             || (k == "stair" && key.starts_with(crate::ifc::import::FLIGHT_SET));
-        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
+        // the import's own mark is not a property of the element
+        if derived || key == crate::ifc::import::MADE_KEY || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
             continue;
         }
         let plain = if named.contains(&key) { crate::ifc::import::OWN_SET } else { crate::ifc::import::PLAIN_SET };
@@ -1033,6 +1034,14 @@ mod tests {
                 .unwrap();
         }
         assert!(!export_ifc(&m).unwrap().contains("Pset_Gone"));
+    }
+
+    #[test]
+    fn the_mark_of_the_import_is_not_written_as_a_property() {
+        let m = wall_model(&[]);
+        let q = "INSERT INTO prop(kind, ref, key, value, unit) SELECT 'wall', id, ?1, 1, '' FROM wall";
+        m.sql().execute(q, [crate::ifc::import::MADE_KEY]).unwrap();
+        assert!(!export_ifc(&m).unwrap().contains("roof_void"));
     }
 
     #[test]

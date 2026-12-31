@@ -430,26 +430,51 @@ pub fn read_file_part(path: &Path, c: &crate::job::Progress, share: f32) -> Resu
     read_str_at(&text, &stop, &progress)
 }
 
-/// Decodes raw DXF bytes: UTF-8 first, else the `$DWGCODEPAGE` single-byte page, else Latin-1.
+/// Decodes raw DXF bytes: UTF-8 first, else the `$DWGCODEPAGE` page, else Latin-1. From AC1021 on
+/// the format is UTF-8: unless the file is [`in_page`], only the lines that are not use the page.
 fn decode_bytes(bytes: &[u8]) -> String {
     if let Ok(s) = std::str::from_utf8(bytes) {
         return s.to_string();
     }
-    super::codepage::decode(
-        bytes,
-        header_codepage(bytes).and_then(super::codepage::page),
-    )
+    let page = header_value(bytes, b"$DWGCODEPAGE", "3").and_then(super::codepage::page);
+    if header_value(bytes, b"$ACADVER", "1").is_none_or(|v| v < "AC1021") || in_page(bytes, page) {
+        return super::codepage::decode(bytes, page);
+    }
+    let mut out = String::with_capacity(bytes.len());
+    for line in bytes.split_inclusive(|&b| b == b'\n') {
+        match std::str::from_utf8(line) {
+            Ok(s) => out.push_str(s),
+            Err(_) => out.push_str(&super::codepage::decode(line, page)),
+        }
+    }
+    out
 }
 
-/// Value of `$DWGCODEPAGE` read straight from the bytes (the header is ASCII).
-fn header_codepage(bytes: &[u8]) -> Option<&str> {
-    const KEY: &[u8] = b"$DWGCODEPAGE";
-    let at = bytes.windows(KEY.len()).position(|w| w == KEY)? + KEY.len();
+/// Whether a file that should be UTF-8 was written in its stated page: most of its non-ASCII
+/// lines are not UTF-8. A line that is both (two bytes of a double-byte page) is weak evidence.
+fn in_page(bytes: &[u8], page: Option<usize>) -> bool {
+    let Some(page) = page.filter(|_| !bytes.starts_with(b"\xEF\xBB\xBF")) else {
+        return false;
+    };
+    let (mut bad, mut good, mut both) = (0usize, 0usize, 0usize);
+    for line in bytes.split(|&b| b == b'\n').filter(|l| !l.is_ascii()) {
+        match std::str::from_utf8(line) {
+            Err(_) => bad += 1,
+            Ok(s) if s.chars().all(|c| c < '\u{800}') && super::codepage::is_double_byte(line, page) => both += 1,
+            Ok(_) => good += 1,
+        }
+    }
+    bad > good && bad >= both
+}
+
+/// Value of a header variable read straight from the bytes (the header is ASCII).
+fn header_value<'a>(bytes: &'a [u8], key: &[u8], group: &str) -> Option<&'a str> {
+    let at = bytes.windows(key.len()).position(|w| w == key)? + key.len();
     let head = &bytes[at..bytes.len().min(at + 64)];
     let mut lines = head.split(|&b| b == b'\n').skip(1);
     let code = std::str::from_utf8(lines.next()?).ok()?.trim();
     let val = std::str::from_utf8(lines.next()?).ok()?.trim();
-    (code == "3").then_some(val)
+    (code == group).then_some(val)
 }
 
 /// Also accepts .dwg bytes (detected by signature), read natively into the same structure.

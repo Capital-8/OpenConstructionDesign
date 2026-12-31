@@ -85,14 +85,27 @@ pub fn on_corner(mut p: Pointer, at: V3) -> Pointer {
 
 /// Work plane a live plan tool points on: the active level, whatever plane 3D tools use. A
 /// modify session past its first point points on the horizontal plane through that point
-/// (`base_z`, model elevation), so a click above the level lands where the cursor is.
+/// (`base_z`, model elevation), so a click above the level lands where the cursor is. A run is
+/// pointed at its own elevation.
 pub fn plane_for(ed: &Editor, own: WorkPlane, base_z: Option<f64>) -> WorkPlane {
-    if live(ed) {
+    if let Some(z) = run_height(ed).filter(|_| live(ed)) {
+        WorkPlane::level(ed.level, z as f32)
+    } else if live(ed) {
         let z = base_z.filter(|_| points(ed) > 0).map_or(0.0, |z| z - ed.elevation);
         WorkPlane::level(ed.level, z as f32)
     } else {
         own
     }
+}
+
+/// Height above the active level at which the armed duct, pipe, tray, conduit or route tool draws.
+pub fn run_height(ed: &Editor) -> Option<f64> {
+    crate::interact::sessions::model_tool::get(ed).and_then(crate::tools::mep::height)
+}
+
+/// The running tool joins networks: a run or a connection under the ray is read at its height.
+pub fn joins_network(ed: &Editor) -> bool {
+    crate::interact::sessions::model_tool::get(ed).is_some_and(|a| a.kind.snaps_network())
 }
 
 /// What the running move, copy, rotate or draw-mirror session would do with its selection at
@@ -108,19 +121,48 @@ pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pi
     let at = |p: ddc_geom::V2| Vec3::new(p.x as f32, p.y as f32, zs);
     let o = ddc_geom::v2(0.0, 0.0);
     let x = match (t.op, t.pts.as_slice()) {
-        (Op::Move | Op::Copy, [p0]) => {
+        (Op::Move | Op::Copy, _) => {
             let d = apply(o) - o;
-            let (a, b) = (at(*p0), at(*p0 + d));
-            return Some((ts, Xform::Move(Vec3::new(d.x as f32, d.y as f32, 0.0)), Some((a, b, d.len() as f32))));
+            let line = t.guides(ed).first().map(|g| (at(g.0), at(g.1), d.len() as f32));
+            return Some((ts, Xform::Move(Vec3::new(d.x as f32, d.y as f32, 0.0)), line));
         }
-        (Op::Rotate, [c, _]) => {
+        (Op::Rotate, [c, ..]) => {
             let u = apply(*c + ddc_geom::v2(1.0, 0.0)) - apply(*c);
             Xform::Rotate { pivot: at(*c), axis: Vec3::Z, angle: u.y.atan2(u.x) as f32 }
         }
-        (Op::MirrorDraw | Op::Mirror, [a]) => Xform::Mirror { a: at(*a), b: at(t.cursor) },
+        (Op::MirrorDraw | Op::Mirror, [_]) => {
+            let (a, b) = *t.guides(ed).first()?;
+            Xform::Mirror { a: at(a), b: at(b) }
+        }
         _ => return None,
     };
     Some((ts, x, None))
+}
+
+/// The picked targets with every placement the running array, scale or wall-axis mirror would
+/// make, as the plan draws them (plan points; heights stay).
+#[allow(clippy::type_complexity)]
+pub fn placements(ed: &Editor) -> Option<(Vec<super::pick::Target>, Vec<Box<dyn Fn(ddc_geom::V2) -> ddc_geom::V2>>)> {
+    use crate::modify_tools::Op;
+    let t = crate::interact::sessions::modify::tool(ed).filter(|t| !t.selecting)?;
+    let fs = match (t.op, t.pts.as_slice()) {
+        (Op::Array, _) => t.array_xfs(ed),
+        (Op::Scale, _) | (Op::Mirror, []) => vec![t.xf(ed)?],
+        _ => return None,
+    };
+    let ts = t.targets.iter().filter_map(|s| super::pick::Target::from_sel(*s)).collect();
+    Some((ts, fs))
+}
+
+/// Guide lines of the running modify session beside the move vector, and its measure at the
+/// cursor (angle, factor, count and step).
+pub fn guides(ed: &Editor) -> (Vec<(ddc_geom::V2, ddc_geom::V2)>, Option<String>) {
+    use crate::modify_tools::Op;
+    let Some(t) = crate::interact::sessions::modify::tool(ed) else {
+        return (vec![], None);
+    };
+    let lines = if matches!(t.op, Op::Move | Op::Copy) { vec![] } else { t.guides(ed) };
+    (lines, t.measure(ed))
 }
 
 /// Points the person has clicked in the running modify session: the center a rotation starts
@@ -151,6 +193,20 @@ pub fn on_face(mut p: Pointer, hit: Option<(V3, V3, Option<Target>)>) -> Pointer
     p.plane.origin = at;
     p.host = host.map(|target| HostHit { target, feat: Feat::Face, p: at, n, axis: at });
     p
+}
+
+/// The aids of the plan at the pointer `p`: the snap radius and the grid step follow the scale of
+/// this view, not the last zoom of a plan; Alt turns the snaps off, Shift turns the orthogonal
+/// lock over. `true` when a key changed, so the point is taken again without a mouse move.
+pub fn aids(ed: &mut Editor, p: &Pointer, alt: bool, shift: bool) -> bool {
+    if p.px_per_m.is_finite() && p.px_per_m > 0.0 {
+        let r = crate::snap_refine::radius_m(crate::snap_refine::snap_px(), p.px_per_m);
+        (ed.tool.radius, ed.otool.radius) = (r, r);
+        ed.tool.grid = crate::plan_view::grid_step(p.px_per_m);
+    }
+    let was = (ed.tool.no_snap, ed.tool.ortho_flip);
+    (ed.tool.no_snap, ed.tool.ortho_flip) = (alt, shift);
+    was != (alt, shift)
 }
 
 /// Pointer of this frame: a move when it changed, then the click.

@@ -4,6 +4,7 @@
 //! DXF export of the edited drawing.
 //! Model edits go through `Editor::run_op`: one window action = one undo step.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -388,7 +389,8 @@ fn gltf_done(
                     ],
                 )
             } else {
-                status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())])
+                status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())]);
+                crate::export_job::say_named(&mut a.ed.status, &e.issues);
             }
             // the render export promises the view: say what of it stays behind
             if let (true, Some(said)) = (render, a.ed.status.as_mut()) {
@@ -421,7 +423,7 @@ fn open_purge(a: &mut EditorApp) {
     match a.ed.model.purge_candidates() {
         // nothing is ticked: the red button never offers a purge nobody asked for
         Ok(v) => a.data.purge = Some(v.into_iter().map(|i| (i, false)).collect()),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -641,7 +643,7 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
             true
         }
         Err(e) => {
-            status(a, "data_export.info.failed", &[("error", &e.to_string())]);
+            status(a, "data_export.info.failed", &[("error", &e.in_words())]);
             false
         }
     }
@@ -872,7 +874,7 @@ pub fn purge(a: &mut EditorApp, items: Vec<PurgeItem>) {
     let items = match a.ed.model.purge_plan(&items) {
         Ok(p) if p.is_empty() => return status(a, "data_export.purge.none", &[]),
         Ok(p) => p,
-        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     };
     let n = items.len();
     let f = OpFn(Arc::new(move |m: &mut Model| {
@@ -880,7 +882,7 @@ pub fn purge(a: &mut EditorApp, items: Vec<PurgeItem>) {
     }));
     match a.ed.run_op(f) {
         Ok(()) => status(a, "data_export.purge.done", &[("n", &n.to_string())]),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -901,6 +903,16 @@ mod tests {
             material: "m".into(),
             thickness: 0.1,
         }]
+    }
+
+    #[test]
+    fn a_partial_gltf_export_names_what_is_left_out() {
+        let mut a = app();
+        let issues = ["solid 3: no body", "solid 4: no body", "solid 5: no body"].map(String::from).to_vec();
+        let e = crate::gltf_export::Export { gltf: ddc_io::gltf::Scene::new(""), issues };
+        gltf_done(&mut a, std::path::Path::new("m.glb"), false, Ok(e));
+        let said = a.ed.status.unwrap();
+        assert!(said.contains("solid 3") && said.contains("solid 4") && said.contains("(+1)"), "{said}");
     }
 
     #[test]

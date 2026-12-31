@@ -353,6 +353,32 @@ fn a_lifted_run_drags_the_run_joined_to_its_end() {
 }
 
 #[test]
+fn two_runs_moved_together_drag_the_run_joined_to_them() {
+    let (mut m, a, b) = two_ducts();
+    let spec = m.mep_run(a).unwrap();
+    let c = m.add_mep_run(&duct(spec.system, spec.level, vec![(5.0, 5.0, 3.0), (9.0, 5.0, 3.0)])).unwrap();
+    m.move_elements(&[crate::Target::MepRun(a), crate::Target::MepRun(b)], (0.0, 2.0)).unwrap();
+    assert_eq!(m.mep_run(b).unwrap().points[1], (5.0, 7.0, 3.0));
+    let p = m.mep_run(c).unwrap().points;
+    assert_eq!(p[0], (5.0, 7.0, 3.0), "{p:?}");
+    assert_eq!(p[p.len() - 1], (9.0, 5.0, 3.0));
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(c).unwrap().points[0], (5.0, 5.0, 3.0));
+}
+
+#[test]
+fn several_runs_are_not_moved_off_a_device() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let all: Vec<crate::Target> = m.mep_runs(None).unwrap().into_iter().map(crate::Target::MepRun).collect();
+    assert!(all.len() > 1);
+    let before = m.mep_run(stub).unwrap();
+    let e = m.move_elements(&all, (0.0, 1.0)).unwrap_err();
+    assert_eq!(reason(&e), refusal("mep.err.follow_device"));
+    assert_eq!(m.mep_run(stub).unwrap(), before);
+    assert!(joined(&m, comp, stub));
+}
+
+#[test]
 fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
     let (mut m, a, b) = two_ducts();
     m.mep_set_length(a, 1, 7.0).unwrap();
@@ -381,6 +407,18 @@ fn a_riser_moved_in_plan_keeps_the_column_vertical() {
     }
     let p = m.mep_run(branch).unwrap().points;
     assert!(close(p[0].1, 0.3, 1e-6) && close(p[1].1, 0.0, 1e-6), "{p:?}");
+}
+
+#[test]
+fn a_branch_on_the_body_of_the_riser_above_goes_with_the_column() {
+    let (mut m, l) = model();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let low = m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 0.0), (0.0, 0.0, 3.0)])).unwrap();
+    m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 3.0), (0.0, 0.0, 6.0)])).unwrap();
+    let branch = m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 4.5), (3.0, 0.0, 4.5)])).unwrap();
+    m.move_elements(&[crate::Target::MepRun(low)], (0.0, 0.3)).unwrap();
+    let p = m.mep_run(branch).unwrap().points;
+    assert!(close(p[0].1, 0.3, 1e-6), "{p:?}");
 }
 
 /// Every row of every table but the history, without stamps and unique ids.
@@ -571,4 +609,56 @@ fn a_roof_edit_takes_the_runs_of_its_devices_along() {
     assert!(joined(&m, comp, run), "undo");
     m.apply_edits(&[crate::Edit::Roof { id: roof, offset: 0.3, overhang: 0.0, fascia: 0.0 }]).unwrap();
     assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+}
+
+/// A device on a sloped floor stands on the slab top under it, and its duct goes along.
+#[test]
+fn a_device_on_a_sloped_slab_stands_on_its_top() {
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = crate::CompHost::Floor(slab);
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let port = |m: &Model| m.component_ports(Some(comp)).unwrap().into_iter().find(|p| p.domain == Domain::Duct).unwrap();
+    let was = port(&m);
+    let at = v3(was.at.0, was.at.1, was.at.2);
+    let end = at + v3(was.dir.0, was.dir.1, was.dir.2) * 1.0;
+    let run = m.add_mep_run(&duct(sa, l, vec![was.at, (end.x, end.y, end.z)])).unwrap();
+    let slope = ddc_geom::slope::Plane { p0: ddc_geom::v2(0.0, 0.0), gx: 0.05, gy: 0.0 };
+    m.set_slab_slope(slab, Some(slope)).unwrap();
+    // 3 m along a 5 % slope
+    assert!((port(&m).at.2 - was.at.2 - 0.15).abs() < 1e-6, "{} {}", was.at.2, port(&m).at.2);
+    let start = m.mep_run(run).unwrap().pts()[0];
+    let now = port(&m).at;
+    assert!((start - v3(now.0, now.1, now.2)).len() < PORT_TOL, "{start:?}");
+    m.undo().unwrap();
+    assert!((port(&m).at.2 - was.at.2).abs() < 1e-9);
+}
+
+/// A device on a floor with raised points stands on the shaped top under it.
+#[test]
+fn a_device_on_a_shaped_slab_stands_on_its_top() {
+    use ddc_geom::shape_edit::{SlabShape, Thickness};
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.3 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = crate::CompHost::Floor(slab);
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let z = |m: &Model| m.component_ports(Some(comp)).unwrap()[0].at.2;
+    let was = z(&m);
+    // the edge at x = 10 raised 20 cm: 6 cm at x = 3
+    let shape = SlabShape { ring_dz: vec![vec![0.0, 0.2, 0.2, 0.0]], points: vec![], lines: vec![], mode: Thickness::Constant };
+    m.set_slab_shape(slab, Some(&shape)).unwrap();
+    assert!((z(&m) - was - 0.06).abs() < 1e-6, "{was} {}", z(&m));
+    m.undo().unwrap();
+    assert!((z(&m) - was).abs() < 1e-9);
 }

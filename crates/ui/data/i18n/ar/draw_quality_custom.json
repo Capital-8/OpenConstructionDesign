@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "هل تطبّقها أم تتجاهلها؟",
  "draw_quality.halftone": "نصف تدرج {category}",
  "draw_quality.styles.name": "أنماط الخطوط",
- "draw_quality.styles.other_level": "تعديلات أنماط غير محفوظة للمستوى {level}: طبّقها أو تراجع عنها لتحرير هذا المستوى."
+ "draw_quality.styles.other_level": "تعديلات أنماط غير محفوظة للمستوى {level}: طبّقها أو تراجع عنها لتحرير هذا المستوى.",
+ "draw_quality.range.other_level": "نطاق العرض للمستوى {level} غير محفوظ: طبّقه أو تراجع عنه لتعديل هذا المستوى."
 }

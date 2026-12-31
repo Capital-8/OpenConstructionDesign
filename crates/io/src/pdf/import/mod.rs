@@ -351,6 +351,7 @@ impl PdfFile {
             )));
         };
         let mut data = vec![];
+        let mut damaged = 0;
         let c = doc.get_in(d, b"Contents");
         let parts: Vec<Rc<Obj>> = match &*c {
             Obj::Array(a) => a.iter().map(|x| doc.resolve(x)).collect(),
@@ -369,6 +370,8 @@ impl PdfFile {
                     return Err(ImportError::Filter(
                         "total decoded size budget exceeded".into(),
                     ));
+                } else {
+                    damaged += 1;
                 }
             }
         }
@@ -396,6 +399,9 @@ impl PdfFile {
         }
         it.run_page(&data, p.res.clone(), base);
         self.annotations(d, &mut it.out.skipped);
+        if damaged > 0 {
+            it.out.skipped.insert("PAGE CONTENT (damaged)".into(), damaged);
+        }
         if doc.budget_exhausted() {
             return Err(ImportError::Filter(
                 "total decoded size budget exceeded".into(),

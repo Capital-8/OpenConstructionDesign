@@ -5,6 +5,7 @@
 //! elevation derives itself (room tags, level marks, grid bubbles). One press, move and release is
 //! one undo step; the picture comes from the model again, so what is on screen is what is saved.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::dims::{self, DimSel};
 use super::tag_hand::{self, TagSel};
@@ -231,7 +232,7 @@ impl AnnEdit {
 
 /// No text field and no window has the keyboard.
 fn keys_free(ui: &egui::Ui) -> bool {
-    crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input()
+    crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx())
 }
 
 /// `key` was pressed; nobody after this sees it.
@@ -304,7 +305,7 @@ impl MarkSel {
             seen.store(m.set_view_hands(view, &items)?, std::sync::atomic::Ordering::Relaxed);
             Ok(())
         }));
-        ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+        ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.in_words())]))?;
         Ok(n.load(std::sync::atomic::Ordering::Relaxed) > 0)
     }
 

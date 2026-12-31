@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} este în dosarul de descărcări. Păstrați-l: acest fișier este proiectul dvs.",
+ "web_files.saved": "{name} a fost predat browserului pentru descărcare. Păstrați fișierul: este proiectul dvs.",
  "web_files.opened": "Deschis: {name}",
  "web_files.read_failed": "{name} nu a putut fi citit: {why}",
  "web_files.too_big": "{name} are {size} MB, browserul acceptă cel mult {max} MB. Deschideți-l în programul desktop.",

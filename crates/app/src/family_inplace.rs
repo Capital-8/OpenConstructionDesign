@@ -14,7 +14,7 @@ use ddc_ui::widgets::Button;
 use crate::editor::{OpFn, Sel};
 use crate::family_part_ask::{button, name_off, this_one};
 use crate::family_make::{refs, t};
-use crate::isolate::Temp;
+use crate::isolate::TempMode;
 use crate::shell::EditorApp;
 
 struct Editing {
@@ -24,7 +24,7 @@ struct Editing {
     /// Editor undo depth before the session: Cancel undoes down to it.
     depth: usize,
     /// Temporary hide/isolate before the session; it comes back when the session ends.
-    temp: Temp,
+    temp: TempMode,
     /// The family has other instances: Finish waits for "all or only this one as a new type",
     /// with the new type name field.
     ask: Option<(usize, String)>,
@@ -77,7 +77,7 @@ fn edit(a: &mut EditorApp) {
     let Some(ses) = out.lock().ok().and_then(|mut g| g.take()) else {
         return;
     };
-    let temp = a.plan.b.vis.temp.clone();
+    let temp = a.plan.b.vis.temp_mode();
     a.plan.b.vis.hide(&[Sel::Comp(inst)]);
     a.ed.selection = ses
         .members
@@ -126,7 +126,7 @@ pub(crate) fn discard(a: &mut EditorApp) {
 /// Another model is in: the session held ids of the old one, so nothing of it is applied.
 pub(crate) fn swapped(a: &mut EditorApp) {
     if let Some(e) = STATE.with(|s| s.borrow_mut().take()) {
-        a.plan.b.vis.temp = e.temp;
+        a.plan.b.vis.set_temp_mode(e.temp);
     }
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn finish_for_test(a: &mut EditorApp) {
 /// Ends the session: the instance shows again.
 fn end(a: &mut EditorApp) -> Option<Editing> {
     let e = STATE.with(|s| s.borrow_mut().take())?;
-    a.plan.b.vis.temp = e.temp.clone();
+    a.plan.b.vis.set_temp_mode(e.temp.clone());
     a.ed.selection.clear();
     a.view.e3.sel.clear();
     a.ed.revision += 1;

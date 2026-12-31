@@ -4,6 +4,7 @@
 //! elbows and tees are placed by the model; fixtures — library components connected to a system;
 //! connect/disconnect; auto-route. Each action is a single `run_op`.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use super::ui::num;
@@ -41,6 +42,18 @@ impl MepTool {
     }
     pub fn drop_last(&mut self) {
         self.last = None;
+    }
+    /// The last point was taken back; `none` are left.
+    pub fn taken_back(&mut self, none: bool) {
+        if none {
+            self.clear_path();
+        } else {
+            self.drop_last();
+        }
+    }
+    /// Elevation of the network the chain starts on.
+    pub fn start_z(&self) -> Option<f64> {
+        self.first.as_ref().map(|h| h.at().2)
     }
 }
 
@@ -146,6 +159,13 @@ pub fn device_labels(ed: &Editor, kind: Kind) -> Vec<String> {
         }
     }
     out
+}
+
+/// Height above its level at which a run or route tool draws: of the network the chain starts
+/// on, else the elevation of the options.
+pub fn height(a: &Active) -> Option<f64> {
+    let draws = a.kind.is_run() || a.kind == Kind::Route;
+    draws.then(|| a.mep.start_z().map_or(a.opts.z, |z| z - a.elevation))
 }
 
 /// Outer section size in plan (preview band width), m.
@@ -277,7 +297,7 @@ pub fn draw(ed: &mut Editor, a: &mut Active, pts: &[V2]) -> bool {
     let mut spec = match run(a, 0, pts) {
         Ok(s) => s,
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", a.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", a.t("tool.err.model"), e = e.in_words()));
             return false;
         }
     };
@@ -317,18 +337,18 @@ pub(crate) fn draw_system(ed: &Editor, a: &Active, ends: [Option<&MepHit>; 2]) -
     }
 }
 
-/// Run drawn in 3D: the section of the run it starts on, else the tool options; axis points as
-/// given (absolute z). An end on a network at another elevation gets a vertical joint (as in plan).
+/// Run drawn in 3D: with `first.1` the section of the run it starts on, else the tool options;
+/// axis points as given (absolute z) with the slope of the options. An end on a network at another elevation gets a vertical joint (as in plan).
 pub(crate) fn spec_3d(
     ed: &Editor,
     a: &Active,
-    first: Option<&MepHit>,
+    (first, own): (Option<&MepHit>, bool),
     last: Option<&MepHit>,
     pts: &[(f64, f64, f64)],
 ) -> Result<(String, SystemKind, RunSpec), ddc_model::Error> {
     let (name, kind) = draw_system(ed, a, [first, last]);
     let from_run = match first {
-        Some(MepHit::RunEnd { run, .. } | MepHit::RunMid { run, .. }) => ed.model.mep_run(*run).ok(),
+        Some(MepHit::RunEnd { run, .. } | MepHit::RunMid { run, .. }) if own => ed.model.mep_run(*run).ok(),
         _ => None,
     };
     let mut spec = match from_run {
@@ -340,7 +360,9 @@ pub(crate) fn spec_3d(
         },
         None => run(a, 0, &[])?,
     };
-    let mut p = pts.to_vec();
+    // a run that ends on a network takes the fall first, so that its end meets the network
+    let ends = last.is_some();
+    let mut p = if ends { sloped(pts, a.opts.slope) } else { pts.to_vec() };
     let n = p.len();
     if let (Some(h), true) = (last, n >= 2) {
         let (prev, end, e) = (p[n - 2], p[n - 1], h.at().2);
@@ -352,8 +374,30 @@ pub(crate) fn spec_3d(
         }
     }
     spec.points = p;
-    spec.slope = 0.0;
+    spec.slope = if ends { 0.0 } else { a.opts.slope };
     Ok((name, kind, spec))
+}
+
+/// Axis points with the fall of `pct` percent along the way, as the model writes them.
+pub(crate) fn sloped(pts: &[(f64, f64, f64)], pct: f64) -> Vec<(f64, f64, f64)> {
+    if pct == 0.0 {
+        return pts.to_vec();
+    }
+    let p: Vec<_> = pts.iter().map(|p| ddc_geom::v3(p.0, p.1, p.2)).collect();
+    ddc_geom::mep::apply_slope(&p, pct).into_iter().map(|p| (p.x, p.y, p.z)).collect()
+}
+
+/// The size, material and insulation of `r` in the options.
+pub(crate) fn size_from(o: &mut Opts, r: &RunSpec) {
+    (o.width, o.depth) = r.section.shape.wh();
+    o.duct_round = matches!(r.section.shape, MepShape::Round { .. });
+    o.insulation = r.section.insulation;
+    if let Some(dn) = r.dn {
+        o.dn = dn;
+    }
+    if let Some(i) = r.material.and_then(|m| PipeMaterial::ALL.iter().position(|x| *x == m)) {
+        o.pipe_mat = i as u8;
+    }
 }
 
 /// Point-tool click: fixture, connect, disconnect.
@@ -563,7 +607,34 @@ pub fn options(
     let rows = system_items(&systems, &cat.t("mep_units.system.none"), Mark::Dash);
     system_label(ui, cat.t("mep.system"));
     let th = active_theme(ui);
-    system_dropdown(ui, &th, "tool_mep_system", &mut t.system, &rows, paper);
+    ddc_ui::widgets::field::in_row_named(&cat.t("mep.system"), || system_dropdown(ui, &th, "tool_mep_system", &mut t.system, &rows, paper));
+    if kind != Kind::Route {
+        return;
+    }
+    // the size of a free route, by what its system carries
+    let picked = t.system.and_then(|id| systems.iter().find(|s| s.id == id));
+    match picked.map(|s| s.kind.domains()[0]) {
+        Some(MepDomain::Duct) => section_options(ui, cat, o, true, m, ed.tool.units),
+        Some(MepDomain::Pipe) => pipe_options(ui, cat, o, ed.tool.units),
+        Some(_) => {
+            ui.label(cat.t("mep_units.diameter"));
+            size_dropdown(ui, cat, ed.tool.units, "tool_conduit", &mut o.dn, &CONDUIT_DN);
+        }
+        None => {}
+    }
+}
+
+/// Duct or tray size: width and depth, or the diameter of a round duct.
+pub(super) fn section_options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, duct: bool, m: &str, u: Units) {
+    if duct {
+        ui.checkbox(&mut o.duct_round, cat.t("mep.round"));
+    }
+    if duct && o.duct_round {
+        num(ui, &cat.t("mep3d.diameter"), &mut o.width, m, (0.05, 3.0), u);
+    } else {
+        num(ui, &cat.t("opt.width"), &mut o.width, m, (0.05, 3.0), u);
+        num(ui, &cat.t("opt.depth"), &mut o.depth, m, (0.03, 2.0), u);
+    }
 }
 
 /// System picker of the duct, pipe and tray tools: the model's own systems of the right kind;
@@ -583,7 +654,7 @@ pub fn run_system(
     let rows = system_items(&systems, &cat.t("mep_units.system.new"), Mark::Plus);
     system_label(ui, cat.t("mep.system"));
     let th = active_theme(ui);
-    system_dropdown(ui, &th, "tool_run_system", &mut t.system, &rows, paper);
+    ddc_ui::widgets::field::in_row_named(&cat.t("mep.system"), || system_dropdown(ui, &th, "tool_run_system", &mut t.system, &rows, paper));
 }
 
 /// The system label; in a wrapping row it starts a new line together with its fixed-width
@@ -652,7 +723,7 @@ fn size_dropdown(
     let items = size_items(&list, units, cat);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut sel = list.iter().position(|d| d == dn).unwrap_or(0);
-    let changed = bar_dropdown(ui, id, &mut sel, &refs, Some(control::DROPDOWN_W * 0.6));
+    let changed = ddc_ui::widgets::field::in_row_named(&cat.t("mep_units.dn"), || bar_dropdown(ui, id, &mut sel, &refs, Some(control::DROPDOWN_W * 0.6)));
     if changed {
         *dn = list[sel];
     }
@@ -669,7 +740,7 @@ pub fn pipe_options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, units: Units
         .collect();
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     let mut sel = PipeMaterial::ALL.iter().position(|m| *m == cur).unwrap_or(0);
-    let changed = bar_dropdown(ui, "tool_pipe_mat", &mut sel, &refs, None);
+    let changed = ddc_ui::widgets::field::in_row_named(&cat.t("mep.material"), || bar_dropdown(ui, "tool_pipe_mat", &mut sel, &refs, None));
     if changed {
         o.pipe_mat = sel as u8;
         o.dn = ddc_model::nearest_dn(PipeMaterial::ALL[sel], o.dn).unwrap_or(o.dn);
@@ -734,6 +805,64 @@ mod tests {
         }
         assert!(code.contains("widgets::field::dropdown"));
         assert!(code.contains("control::DROPDOWN_W"));
+    }
+
+    /// A start on a network taken back frees the tool of that network's system and height.
+    #[test]
+    fn a_start_taken_back_leaves_no_network_behind() {
+        use crate::wall_tool::{Event, Key};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sys = ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        let pts = vec![(0.0, 0.0, 1.0), (4.0, 0.0, 1.0)];
+        let run = RunSpec::pipe(sys, ed.level, PipeMaterial::Steel, 50, pts).unwrap();
+        ed.model.add_mep_run(&run).unwrap();
+        ed.reload().unwrap();
+        for undo in [false, true] {
+            super::super::arm(&mut ed, Kind::Pipe, Lang::En);
+            ed.handle(Event::Move(v2(4.0, 0.0)));
+            ed.handle(Event::Click(v2(4.0, 0.0)));
+            assert_eq!(ed.model_tool().unwrap().mep.start_z(), Some(1.0));
+            if undo {
+                ed.reset_draft();
+            } else {
+                ed.handle(Event::Key(Key::Backspace));
+            }
+            let a = ed.model_tool().unwrap();
+            assert!(a.pts.is_empty());
+            assert_eq!(a.mep.start_z(), None, "undo {undo}");
+        }
+    }
+
+    #[test]
+    fn a_route_offers_the_size_of_what_its_system_carries() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let air = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let water = ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        let cat = Catalog::new(Lang::En);
+        let shown = |system: Option<i64>| {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let (mut o, mut t) = (Opts::for_kind(Kind::Route, 3.0), MepTool { system, ..Default::default() });
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    options(ui, &ed, Kind::Route, &cat, &mut o, &mut t, " m", Color32::WHITE);
+                });
+            });
+            fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+                match s {
+                    egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                    egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                    _ => {}
+                }
+            }
+            let mut texts = vec![];
+            out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+            let has = |k: &str| texts.contains(&cat.t(k));
+            (has("opt.width"), has("mep_units.dn"))
+        };
+        assert_eq!(shown(None), (false, false));
+        assert_eq!(shown(Some(air)), (true, false));
+        assert_eq!(shown(Some(water)), (false, true));
     }
 
     #[test]

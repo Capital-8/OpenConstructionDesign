@@ -916,6 +916,18 @@ fn nested_rings_follow_the_fill_rule() {
 }
 
 #[test]
+fn an_arc_across_the_zero_direction_keeps_its_sweep() {
+    // centre (200,200), radius 100, from -45 to +45 degrees; handles 55.2285 along the tangents
+    let c = b"270.7107 129.2893 m 309.7632 168.3418 309.7632 231.6582 270.7107 270.7107 c S";
+    let u = underlay(&PdfFile::parse(&one_page(c, "<< >>", "", &[])).unwrap().page(0).unwrap());
+    let [a] = u.arcs.as_slice() else {
+        panic!("{:?}", u.arcs)
+    };
+    near(a.a1 - a.a0, PI / 2.0, 1e-3);
+    near(((a.a0 + a.a1) / 2.0).cos(), 1.0, 1e-3);
+}
+
+#[test]
 fn skipped_page_content_is_named() {
     let img = stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"0");
     let content = b"/Im0 Do /S0 sh BI /W 1 /H 1 ID x EI BT (abc) Tj ET /Pattern cs /P0 scn 0 0 5 5 re f";
@@ -926,6 +938,21 @@ fn skipped_page_content_is_named() {
     assert_eq!(got, want);
     assert_eq!(underlay(&page).unknown, page.skipped);
     assert!(underlay(&page).fills.is_empty(), "the colour of a pattern is not known");
+}
+
+#[test]
+fn a_damaged_part_of_a_page_is_named() {
+    let objs = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents [4 0 R 5 0 R 6 0 R] /Resources << >> >>".to_vec(),
+        stream("", b"0 0 m 100 0 l S"),
+        stream("/Filter /FlateDecode", &[0xFF; 8]),
+        stream("/Filter /NoSuchDecode", b"0 9 m 100 9 l S"),
+    ];
+    let u = underlay(&PdfFile::parse(&pdf(&objs, "")).unwrap().page(0).unwrap());
+    assert_eq!(u.lines.len(), 1, "the good part stays");
+    assert_eq!(u.unknown.get("PAGE CONTENT (damaged)"), Some(&2), "{:?}", u.unknown);
 }
 
 #[test]

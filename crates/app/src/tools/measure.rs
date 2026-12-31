@@ -3,6 +3,7 @@
 //! Saved measurements on a plan or section: the same records the 3D tool writes, drawn as the
 //! dimension primitives are (line between the measured points, value at its middle).
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use ddc_geom::V2;
 use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
@@ -40,6 +41,8 @@ pub struct DriveEdit {
     /// Where the field sits, metres on the view.
     pub at: V2,
     fresh: bool,
+    /// The text the field opened with.
+    pub shown: String,
 }
 
 #[derive(Debug)]
@@ -236,7 +239,8 @@ impl MeasureTool {
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
         let Some((_, id, v, at)) = best else { return false };
-        self.edit = Some(DriveEdit { id, text: crate::units::format_length(v, ed.tool.units), at, fresh: true });
+        let text = crate::units::format_length(v, ed.tool.units);
+        self.edit = Some(DriveEdit { id, shown: text.clone(), text, at, fresh: true });
         true
     }
 
@@ -270,6 +274,10 @@ impl MeasureTool {
             return MeasureOut::Nothing;
         }
         let Some(e) = self.edit.take() else { return MeasureOut::Nothing };
+        // Enter over the shown (rounded) value moves nothing
+        if e.text.trim() == e.shown {
+            return MeasureOut::Nothing;
+        }
         let side = if first_side { ddc_model::MeasureSide::A } else { ddc_model::MeasureSide::B };
         drive_text(ed, e.id, &e.text, side)
     }
@@ -417,7 +425,7 @@ pub fn delete(ed: &mut Editor, ids: Vec<i64>) {
         m.delete_measures(&ids).map(|_| 1)
     }));
     if let Err(e) = r {
-        ed.say(crate::status::Severity::Error, e.to_string());
+        ed.say(crate::status::Severity::Error, e.in_words());
     }
 }
 
@@ -481,7 +489,7 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     // the frame and chevron take a few points more than `dropdown_want` counts
                     let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
-                    if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("cmd.e3d.measure", &[]), || dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current))).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
                     }
                     if keep && Button::secondary(&crate::tr("measure.keep", &[])).show(ui, &th).clicked() {

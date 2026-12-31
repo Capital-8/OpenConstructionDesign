@@ -199,10 +199,34 @@ fn comp_width(db: &Connection, id: i64, wall: i64) -> Result<f64, Error> {
     })
 }
 
-/// Foreign openings of the wall (not in `skip`): (id, start, end).
-fn others(db: &Connection, wall: i64, skip: &[Member]) -> Result<Vec<(i64, f64, f64)>, Error> {
-    let mut st = db.prepare_cached("SELECT id, along, width FROM opening WHERE wall=?1")?;
-    let rows = st.query_map([wall], |r| {
+/// Lowest sill and highest head of the opening members; everything once a component is among them.
+fn band(db: &Connection, ms: &[Member]) -> Result<(f64, f64), Error> {
+    let all = (f64::NEG_INFINITY, f64::INFINITY);
+    let mut b: Option<(f64, f64)> = None;
+    for m in ms {
+        let id = match m {
+            Member::Opening(id) => id,
+            Member::Comp(_) => return Ok(all),
+            Member::Empty => continue,
+        };
+        let z: Option<(f64, f64)> = db
+            .prepare_cached("SELECT sill, sill + height FROM opening WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        if let Some((lo, hi)) = z {
+            b = Some(b.map_or((lo, hi), |p| (p.0.min(lo), p.1.max(hi))));
+        }
+    }
+    Ok(b.unwrap_or(all))
+}
+
+/// Foreign openings of the wall (not in `skip`) that `of` would meet at their height: (id, start, end).
+fn others(db: &Connection, wall: i64, skip: &[Member], of: &[Member]) -> Result<Vec<(i64, f64, f64)>, Error> {
+    let (lo, hi) = band(db, of)?;
+    let mut st = db.prepare_cached(
+        "SELECT id, along, width FROM opening WHERE wall=?1 AND sill < ?3 AND sill + height > ?2",
+    )?;
+    let rows = st.query_map(params![wall, lo + EPS, hi - EPS], |r| {
         Ok((
             r.get::<_, i64>(0)?,
             r.get::<_, f64>(1)?,
@@ -307,7 +331,7 @@ fn place(
     width: f64,
 ) -> Result<Inv, Error> {
     let len = wall_len(db, wall)?.ok_or_else(|| Error::Invalid(format!("no such wall {wall}")))?;
-    let oth = others(db, wall, members)?;
+    let oth = others(db, wall, members, members)?;
     let slots = layout(len, width, members.len(), mode, &oth);
     let mut prev: Option<f64> = None;
     for (i, (m, s)) in members.iter().zip(&slots).enumerate() {
@@ -582,7 +606,7 @@ impl Model {
         Ok((
             wall,
             width,
-            layout(len, width, n, mode, &others(&self.db, wall, &skip)?),
+            layout(len, width, n, mode, &others(&self.db, wall, &skip, &[m])?),
         ))
     }
 
@@ -708,7 +732,7 @@ impl Model {
                     Member::Empty => {}
                 }
             }
-            let mut slots = layout(len, width, n, mode, &others(db, r.wall, &keep)?);
+            let mut slots = layout(len, width, n, mode, &others(db, r.wall, &keep, &keep)?);
             for (i, s) in slots.iter_mut().enumerate() {
                 // own members do not block their own slots: `place` checks conflicts
                 if keep.get(i).is_some_and(|m| *m != Member::Empty) {

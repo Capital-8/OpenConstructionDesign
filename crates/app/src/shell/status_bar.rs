@@ -488,6 +488,11 @@ impl Fps {
 // ---------------------------------------------------------------- commands
 
 fn h_messages(a: &mut EditorApp) {
+    // without a message the bar has no item the list could open on
+    if a.sh.toasts.history.is_empty() {
+        let none = a.sh.cat.t("messages.desc");
+        return a.ed.say(crate::status::Severity::Info, none);
+    }
     a.sbar.open_msgs = true;
 }
 
@@ -710,8 +715,8 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         .filter(|(txt, k)| txt != k)
         .map(|(txt, _)| txt)
         .or_else(|| (a.view3d && a.view.nav.hint_waits).then(|| c.t(crate::nav_scheme::hint_key())));
-    let echo = if let Some((v, _)) = ed.typed_text() {
-        c.tf("status.input", &[("v", v)])
+    let echo = if let Some((v, _)) = ed.typed_label() {
+        c.tf("status.input", &[("v", &v)])
     } else {
         a.sh.echo.clone()
     };

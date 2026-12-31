@@ -372,4 +372,78 @@ mod tests {
             Some(id("col"))
         );
     }
+
+    /// A shaft from 2.7 to 6 m pasted on the last level goes from 5.7 to 9 m: only there it cuts the
+    /// 0.2 m floor at 7 m, by 1 x 2 = 2 m2 and 0.4 m3.
+    #[test]
+    fn a_shaft_keeps_its_height_on_the_last_level_and_cuts_there() {
+        let (mut m, lv, _) = base();
+        let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let slab_type = m.add_slab_type("S", &[layer]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)];
+        let slab = m.add_slab(&crate::SlabSpec { level: lv[2], slab_type, offset: 1.0, outer, holes: vec![] }).unwrap();
+        let ring = vec![(1.0, 1.0), (2.0, 1.0), (2.0, 3.0), (1.0, 3.0)];
+        let s = crate::ShaftSpec { level: lv[1], top_level: lv[2], base_offset: -0.3, top_offset: 0.0, ring };
+        let shaft = m.add_shaft(&s).unwrap();
+        assert!(m.shaft_cuts(shaft).unwrap().is_empty());
+        let hash = m.content_hash().unwrap();
+        let clip = m.clip_copy(&[("shaft", shaft)]).unwrap();
+        let rep = m.clip_paste_levels(&clip, &[lv[2]]).unwrap();
+        let new = rep.created.iter().find(|c| c.0 == "shaft").expect("the shaft is copied").1;
+        let c = m.shaft(new).unwrap();
+        assert_eq!((c.level, c.top_level, c.base_offset, c.top_offset), (lv[2], lv[2], -0.3, 3.0));
+        assert_eq!(c.ring, m.shaft_ring(shaft).unwrap());
+        let cuts = m.shaft_cuts(new).unwrap();
+        assert!(cuts.len() == 1 && cuts[0].kind == "slab" && cuts[0].id == slab, "{}", cuts.len());
+        assert!((cuts[0].area - 2.0).abs() < 1e-6 && (cuts[0].volume - 0.4).abs() < 1e-6, "{} {}", cuts[0].area, cuts[0].volume);
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), hash);
+        assert!(m.shaft_cuts(shaft).unwrap().is_empty());
+    }
+
+    /// Levels at 0, 3 and 6 m: a storey copied onto the last one has no level for its tops.
+    #[test]
+    fn a_stair_a_column_and_a_ramp_keep_their_height_on_the_last_level() {
+        let (mut m, lv, _) = base();
+        let stair = m.add_stair(&crate::StairSpec::straight(lv[1], lv[2], (10.0, 0.0), 0.0)).unwrap();
+        let member_type = m.add_catalog_member_type("R 400x400").unwrap();
+        let col = m
+            .add_column(&ColumnSpec {
+                level: lv[1],
+                top_level: Some(lv[2]),
+                member_type,
+                structural: true,
+                at: (20.0, 0.0),
+                base_offset: 0.0,
+                top_offset: -0.2,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap();
+        // from 5.5 to 6 m: a rise of 0.5 at 1:12 is a run of 6 m
+        let mut r = crate::RampSpec::new(lv[1], Some(lv[2]), vec![(30.0, 0.0), (36.0, 0.0)]);
+        r.base_offset = 2.5;
+        let ramp = m.add_ramp(&r).unwrap();
+        let hash = m.content_hash().unwrap();
+        let clip = m.clip_copy(&[("stair", stair), ("col", col), ("ramp", ramp)]).unwrap();
+        let rep = m.clip_paste_levels(&clip, &[lv[2]]).unwrap();
+        let id = |t: &str| rep.created.iter().find(|c| c.0 == t).map(|c| c.1);
+        let new = id("stair").expect("the stair is copied");
+        let s = m.stair(new).unwrap();
+        assert_eq!((s.level, s.top_level, s.top_offset), (lv[2], lv[2], 3.0));
+        assert_eq!(m.stair_layout(new).unwrap().z, (6.0, 9.0));
+        let c = m.column(id("col").unwrap()).unwrap();
+        assert_eq!((c.level, c.top_level), (lv[2], None));
+        assert!((c.top_offset - 2.8).abs() < 1e-9, "{c:?}");
+        let r = m.ramp(id("ramp").unwrap()).unwrap();
+        assert_eq!((r.level, r.top_level, r.base_offset, r.top_offset), (lv[2], None, 2.5, 0.5));
+        assert!((m.ramp_qty(id("ramp").unwrap()).unwrap().run - 6.0).abs() < 1e-9);
+        // that copy on another level again: as high as before, not a storey higher
+        let clip = m.clip_copy(&[("stair", new)]).unwrap();
+        let rep = m.clip_paste_levels(&clip, &[lv[0]]).unwrap();
+        assert_eq!(m.stair_layout(rep.created[0].1).unwrap().z, (0.0, 3.0));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), hash);
+    }
 }

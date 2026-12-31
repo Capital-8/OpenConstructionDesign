@@ -330,7 +330,7 @@ impl Model {
             // openings that may have kept a wall top up
             let mut left = vec![];
             let mut marks: Vec<(String, u32, i64)> = vec![];
-            let mut defs: Option<Vec<crate::ParamDef>> = None;
+            let mut defs: Option<(Vec<crate::ParamDef>, crate::params::Pass)> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
             let mut edited_walls = vec![];
             // walls that follow a floor whose height this batch changes
@@ -372,10 +372,10 @@ impl Model {
                         id,
                         value,
                     } => {
-                        if defs.is_none() {
-                            defs = Some(crate::params::load_defs(db)?);
-                        }
-                        let ds = defs.as_deref().unwrap_or_default();
+                        let (ds, pass) = match &mut defs {
+                            Some(d) => &*d,
+                            none => &*none.insert((crate::params::load_defs(db)?, Default::default())),
+                        };
                         let d = ds
                             .iter()
                             .find(|d| d.spec.name == param.trim())
@@ -386,7 +386,7 @@ impl Model {
                             id: *id,
                             value: value.clone(),
                         };
-                        inv = crate::params::write_value(db, ds, &set, Inv::default())?.then(inv);
+                        inv = crate::params::write_value(db, ds, pass, &set, Inv::default())?.then(inv);
                     }
                     Edit::Mark { kind, row } => {
                         let id = news
@@ -410,10 +410,10 @@ impl Model {
                             .ok_or_else(|| {
                                 Error::Invalid(format!("no new {kind} for row {row} of '{param}'"))
                             })?;
-                        if defs.is_none() {
-                            defs = Some(crate::params::load_defs(db)?);
-                        }
-                        let ds = defs.as_deref().unwrap_or_default();
+                        let (ds, pass) = match &mut defs {
+                            Some(d) => &*d,
+                            none => &*none.insert((crate::params::load_defs(db)?, Default::default())),
+                        };
                         let d = ds
                             .iter()
                             .find(|d| d.spec.name == param.trim())
@@ -424,7 +424,7 @@ impl Model {
                             id,
                             value: value.clone(),
                         };
-                        inv = crate::params::write_value(db, ds, &set, Inv::default())?.then(inv);
+                        inv = crate::params::write_value(db, ds, pass, &set, Inv::default())?.then(inv);
                     }
                     Edit::Phase {
                         kind,
@@ -502,6 +502,7 @@ impl Model {
                     } => {
                         check_bulge(w.a, w.b, *bulge)?;
                         crate::wall_spline::refuse_piece_change(db, *id, w, *bulge)?;
+                        crate::cuts::refuse_bend(db, *id, *bulge)?;
                         inv = snap(db, inv, &mut seen, "wall", "id", *id)?;
                         let level: Option<i64> = db
                             .query_row("SELECT level FROM wall WHERE id=?1", [*id], |r| r.get(0))
@@ -798,6 +799,7 @@ impl Model {
                     Edit::DeleteColumn(id) => {
                         inv = snap(db, inv, &mut seen, "col", "id", *id)?;
                         changed(db.execute("DELETE FROM col WHERE id=?1", [id])?, "column", *id)?;
+                        inv = inv.then(crate::structure::drop_limits_rooms(db, *id)?);
                     }
                     Edit::Beam { id, spec } => {
                         check_beam(db, spec)?;

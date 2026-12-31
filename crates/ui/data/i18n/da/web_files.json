@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ligger i mappen Overførsler. Gem den: filen er dit projekt.",
+ "web_files.saved": "{name} er givet til browseren til download. Gem filen: den er dit projekt.",
  "web_files.opened": "Åbnet: {name}",
  "web_files.read_failed": "{name} kunne ikke læses: {why}",
  "web_files.too_big": "{name} er {size} MB, browseren tager højst {max} MB. Åbn den i skrivebordsprogrammet.",

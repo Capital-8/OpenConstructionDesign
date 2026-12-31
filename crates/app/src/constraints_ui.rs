@@ -5,6 +5,7 @@
 //! badges on walls (clicking a badge removes the constraint), conflict report in the status line.
 //! Each action is one model operation, undone with Ctrl+Z.
 
+use crate::fault::Said as _;
 use ddc_geom::{v2, V2};
 use ddc_model::{ConstraintKind, ConstraintRef, ConstraintSpec, Error, Model};
 
@@ -16,7 +17,7 @@ use crate::units::Units;
 pub fn conflict_why(e: &Error) -> String {
     match e {
         Error::Conflict(m) => m.replace("edit breaks constraints", &crate::tr("modify_ops.con.breaks", &[])),
-        e => e.to_string(),
+        e => e.in_words(),
     }
 }
 
@@ -50,7 +51,7 @@ pub fn report(e: &Error) -> String {
         Error::Degenerate(m) if crate::grips::is_ring_refusal(m) => m.clone(),
         // the model names the opening by its row number, which nobody sees anywhere
         e if e.to_string().ends_with("would overlap another opening") => crate::tr("opening_grips.overlap", &[]),
-        e => e.to_string(),
+        e => crate::said(e),
     }
 }
 

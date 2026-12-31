@@ -26,7 +26,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "author_scene": ("edit", False, False, 5),
     "brace_frame": ("edit", False, False, 2),
     "build_state": ("query", True, False, 1),
-    "changeset_abort": ("session", True, False, 1),
+    "changeset_abort": ("session", False, True, 1),
     "changeset_begin": ("session", False, False, 2),
     "changeset_commit": ("session", False, True, 1),
     "check_connections": ("query", True, False, 1),
@@ -68,7 +68,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "describe_generator": ("query", True, False, 1),
     "design_plant": ("edit", False, False, 2),
     "dimension_view": ("edit", False, True, 1),
-    "discard_draft": ("session", True, False, 1),
+    "discard_draft": ("session", False, True, 1),
     "discard_option": ("edit", False, True, 1),
     "distribute_openings": ("edit", False, True, 1),
     "draft_status": ("session", True, False, 1),
@@ -135,6 +135,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "list_params": ("query", True, False, 1),
     "list_rules": ("query", True, False, 1),
     "list_types": ("query", True, False, 2),
+    "list_unused": ("query", True, False, 1),
     "list_versions": ("query", True, False, 1),
     "load_family": ("edit", False, False, 3),
     "load_requirements": ("edit", False, False, 1),
@@ -180,6 +181,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "pointcloud_toggle": ("view", True, False, 1),
     "power_devices": ("edit", False, False, 2),
     "project_info": ("query", True, False, 1),
+    "purge_unused": ("edit", False, True, 1),
     "quantities": ("query", True, False, 4),
     "query_elements": ("query", True, False, 3),
     "query_relations": ("query", True, False, 2),
@@ -196,7 +198,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "replace_text": ("edit", False, True, 1),
     "replace_type": ("edit", False, True, 2),
     "replan_items": ("session", False, False, 1),
-    "request_apply": ("session", True, False, 1),
+    "request_apply": ("session", False, False, 1),
     "requirements_report": ("query", True, False, 1),
     "rerun_recipe": ("edit", False, True, 3),
     "reset_view": ("view", True, False, 1),
@@ -380,6 +382,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "list_params": (frozenset([]), frozenset(["cat"])),
     "list_rules": (frozenset([]), frozenset(["changed", "group", "project", "q"])),
     "list_types": (frozenset([]), frozenset(["cat", "offset"])),
+    "list_unused": (frozenset([]), frozenset([])),
     "list_versions": (frozenset([]), frozenset([])),
     "load_family": (frozenset(["title"]), frozenset(["def", "draft", "place", "title", "why"])),
     "load_requirements": (frozenset(["text"]), frozenset(["path", "rows", "sheet", "text"])),
@@ -425,6 +428,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "pointcloud_toggle": (frozenset(["visible"]), frozenset(["cloud", "visible"])),
     "power_devices": (frozenset(["panel", "title"]), frozenset(["level", "panel", "room", "title", "to", "variant", "why"])),
     "project_info": (frozenset([]), frozenset([])),
+    "purge_unused": (frozenset(["items", "title"]), frozenset(["items", "title", "why"])),
     "quantities": (frozenset([]), frozenset(["group_by", "target"])),
     "query_elements": (frozenset(["filter"]), frozenset(["color", "fields", "filter", "limit", "offset", "show"])),
     "query_relations": (frozenset(["ref", "rel"]), frozenset(["limit", "offset", "ref", "rel"])),
@@ -787,7 +791,7 @@ class Tools:
     def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -1422,7 +1426,7 @@ class Tools:
     def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("discard_draft", {})
 
@@ -2331,6 +2335,13 @@ class Tools:
         """
         return self._run("list_types", {"cat": cat, "offset": offset})
 
+    def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return self._run("list_unused", {})
+
     def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
 
@@ -2978,6 +2989,19 @@ class Tools:
         """
         return self._run("project_info", {})
 
+    def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -3204,7 +3228,7 @@ class Tools:
     def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("request_apply", {})
 
@@ -3705,8 +3729,8 @@ class Tools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side
@@ -4369,7 +4393,7 @@ class AsyncTools:
     async def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -5004,7 +5028,7 @@ class AsyncTools:
     async def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("discard_draft", {})
 
@@ -5913,6 +5937,13 @@ class AsyncTools:
         """
         return await self._run("list_types", {"cat": cat, "offset": offset})
 
+    async def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return await self._run("list_unused", {})
+
     async def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
 
@@ -6560,6 +6591,19 @@ class AsyncTools:
         """
         return await self._run("project_info", {})
 
+    async def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return await self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     async def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -6786,7 +6830,7 @@ class AsyncTools:
     async def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("request_apply", {})
 
@@ -7287,8 +7331,8 @@ class AsyncTools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side

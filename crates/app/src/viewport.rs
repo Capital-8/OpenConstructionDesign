@@ -38,6 +38,10 @@ pub struct Viewport {
     lone: bool,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
     pub reveal: Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
+    /// Highlight from the browser; picking stays on.
+    pub dim: Option<crate::shell::highlight::Look>,
+    /// Boxes of the highlighted elements of other levels as last drawn, and what they were drawn for.
+    pub(crate) far_mesh: Option<(u64, std::sync::Arc<egui::Mesh>)>,
     /// Playback scale and frame: the camera smoothly keeps the batch being worked on in view.
     pub follow: Option<(std::sync::Arc<ddc_render::reveal::Timeline>, u32)>,
     pub sel_cache: crate::sel3d::SelCache,
@@ -79,6 +83,8 @@ pub struct Viewport {
     pub released: bool,
     /// Cursor over the view in the last frame (ray for tools).
     pub pointer: Option<Pos2>,
+    /// Where the button now held went down (start of a tool's drag).
+    pub press: Option<Pos2>,
     /// Rectangle and aspect of the last frame (point projection for tools).
     frame: Option<(egui::Rect, f32)>,
     /// Window rect of the last frame: a canvas change in the same window is the chrome's.
@@ -178,6 +184,8 @@ impl Viewport {
             unlit: std::sync::Arc::from(Vec::new()),
             lone: false,
             reveal: None,
+            dim: None,
+            far_mesh: None,
             follow: None,
             sel_cache: Default::default(),
             simplified: None,
@@ -207,6 +215,7 @@ impl Viewport {
             grab: None,
             released: false,
             pointer: None,
+            press: None,
             frame: None,
             screen: None,
             follow_chrome: false,
@@ -260,6 +269,7 @@ impl Viewport {
         self.sel_set = main.sel_set.clone();
         self.lone = main.lone;
         self.reveal = main.reveal.clone();
+        self.dim = main.dim.clone();
         self.hovered = main.hovered;
         self.hover_range = main.hover_range;
         self.accent = main.accent;
@@ -308,7 +318,7 @@ impl Viewport {
 
     /// "Zoom to fit" asked for by a person or a command: the whole model is not seen from a walk.
     pub fn fit_asked(&mut self) {
-        self.nav.walk = None;
+        self.nav.end_walk(&mut self.camera);
         self.refit();
     }
 
@@ -514,9 +524,14 @@ impl Viewport {
         if self.boxed.begin_frame() {
             ui.ctx().request_repaint();
         }
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        // walking, the view takes the letters itself and holds the focus for it
+        let sense = if self.nav.walk.is_some() { Sense::click_and_drag() } else { crate::shell::pane_focus::CANVAS };
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         let resp = crate::nav_scheme::over_handles(ui, resp);
+        if self.nav.late.waits(ui, &resp) {
+            ui.ctx().request_repaint();
+        }
         let screen = ui.ctx().screen_rect();
         let same_window = self.screen.replace(screen) == Some(screen);
         let follow = same_window && self.fitted && self.follow_chrome;
@@ -577,6 +592,7 @@ impl Viewport {
         }
         self.frame = Some((rect, aspect));
         self.pointer = ui.input(|i| i.pointer.latest_pos());
+        self.press = ui.input(|i| i.pointer.press_origin());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
         let walks = self.nav.walk.is_some();
@@ -644,7 +660,8 @@ impl Viewport {
         if scheme == crate::nav_scheme::Scheme::Game
             && self.nav.walk.is_none()
             && (resp.hovered() || resp.dragged())
-            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
+            && crate::shell::pane_focus::focused(ui.ctx()).is_none_or(|f| f == resp.id)
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
@@ -795,6 +812,9 @@ impl Viewport {
         } else {
             u
         };
+        let realistic = self.nav.drawn_style() == ddc_render::VisualStyle::Realistic;
+        let compass = self.sun.is_some() || realistic && (self.sky.is_some() || self.settings.sun != ddc_model::SunSetting::Sky);
+        let u = if compass { crate::render_look::turn_sun(u, self.nav.north_deg) } else { u };
         let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
                 self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
@@ -829,7 +849,7 @@ impl Viewport {
                 let moving = jumped || resp.dragged();
                 let f = f.with_still_sun(moving, self.nav.drawn_style().effects());
                 let f = self.render.apply(if full { f.with_full_still(moving) } else { f });
-                crate::render_look::preset_fx(&self.settings, f)
+                crate::render_look::preset_fx(&self.settings, f).keep_lines(self.nav.drawn_style())
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
@@ -887,7 +907,7 @@ impl Viewport {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (u.stamp(), px, &self.sel_set[..], scene.serial()).hash(&mut h);
-            (self.reveal.as_ref().map(|r| r.0), points.as_ref().map(|p| p.rev)).hash(&mut h);
+            (self.reveal.as_ref().map(|r| r.0).or(self.dim.as_ref().map(|d| d.rev)), points.as_ref().map(|p| p.rev)).hash(&mut h);
             format!("{fx:?}").hash(&mut h);
             h.finish()
         });
@@ -895,10 +915,23 @@ impl Viewport {
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points, boxes),
+                Draw(
+                    u,
+                    px,
+                    fx,
+                    self.sel_set.clone(),
+                    self.slot,
+                    self.reveal.clone(),
+                    points,
+                    boxes,
+                    self.dim.as_ref().map(|d| (d.rev, d.marked.clone())),
+                ),
             ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
+        if self.reveal.is_none() {
+            crate::shell::highlight::paint_far(self, ui, rect);
+        }
         if let Some(b) = self.section_box {
             crate::view3d::boxdrag::paint(self, ui, rect, aspect, scene, &b);
         }
@@ -981,6 +1014,8 @@ impl Viewport {
     pub fn toggle_section_box(&mut self, b: Option<Aabb>) {
         let pad = Vec3::splat(0.3);
         self.turn = 0.0;
+        // the cut height of a level view belongs to the box that goes
+        self.nav.level_view = None;
         self.section_box = match self.section_box {
             Some(_) => None,
             None => b.map(|b| Aabb {
@@ -1057,6 +1092,7 @@ struct Draw(
     Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
     Option<ddc_render::points::PointFrame>,
     Option<(u64, std::sync::Arc<[ddc_render::Aabb]>)>,
+    Option<(u64, std::sync::Arc<ddc_render::reveal::Marked>)>,
 );
 
 #[cfg(feature = "gui")]
@@ -1077,9 +1113,10 @@ impl egui_wgpu::CallbackTrait for Draw {
             if let Some((serial, b)) = &self.7 {
                 r.set_element_boxes(*serial, b.clone());
             }
-            match &self.5 {
-                Some((rev, f)) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
-                None => r.set_reveal_rev(0, None),
+            match (&self.5, &self.8) {
+                (Some((rev, f)), _) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
+                (None, Some((rev, m))) => r.set_marked_rev(*rev, m),
+                (None, None) => r.set_reveal_rev(0, None),
             }
             if r.view_count() > 1 {
                 // buffer writes made for this camera (sorting, impostors) land before the next
@@ -1251,7 +1288,8 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
 
 /// F over the view fits it, unless a field, button or window has the keyboard.
 fn fit_key(ui: &egui::Ui, resp: &egui::Response) -> bool {
-    resp.hovered()
+    (resp.hovered() || crate::shell::pane_focus::canvas_focused(resp))
+        && !crate::shell::pane_focus::focus_on_another(resp)
         && ui.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::F))
         && crate::nav_keys::keyboard_free(ui.ctx(), Some(resp.id))
 }

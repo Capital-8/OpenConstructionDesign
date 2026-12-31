@@ -17,6 +17,12 @@ pub fn rec(a: &Active, p: V2, q: V2) -> Result<Rec, String> {
 
 /// The plane the tool places, named "`base` N"; the AI places an unnamed plane here too.
 pub(crate) fn place(m: &mut Model, base: &str, p: (f64, f64), q: (f64, f64)) -> Result<i64, Error> {
-    let n = m.ref_planes()?.len() + 1;
+    let names: Vec<String> =
+        m.sql().prepare("SELECT name FROM ref_plane")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    // after a deletion the count itself may already be the number of another plane
+    let mut n = names.len() + 1;
+    while names.contains(&format!("{base} {n}")) {
+        n += 1;
+    }
     m.add_ref_plane(&format!("{base} {n}"), p, q)
 }

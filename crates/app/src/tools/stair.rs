@@ -55,8 +55,7 @@ fn record(a: &Active, s: StairSpec) -> Rec {
     let level = a.level;
     Rec::new("stair", move |m| {
         let id = m.add_stair(&s)?;
-        // a stair under a floor with no opening is still a stair: a failed cut leaves it as drawn
-        let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
+        cut_well(m, id);
         if rail {
             let tpl = m.country_railing(level, RailingHost::Stair { stair: id, side: 0 });
             m.add_stair_railings(id, &tpl)?;
@@ -64,6 +63,32 @@ fn record(a: &Active, s: StairSpec) -> Rec {
         }
         Ok(1)
     })
+}
+
+thread_local! {
+    static NO_WELL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A stair under a floor with no opening is still a stair: a failed cut leaves it as drawn and
+/// is said after the step (see [`take_no_well`]).
+fn cut_well(m: &mut ddc_model::Model, stair: i64) {
+    use crate::fault::Said as _;
+    if let Err(e) = m.cut_stair_well(stair, ddc_model::WELL_MARGIN) {
+        NO_WELL.with(|w| *w.borrow_mut() = Some(e.in_words()));
+    }
+}
+
+/// Why the last stair got no opening, once.
+pub(crate) fn take_no_well() -> Option<String> {
+    NO_WELL.with(|w| w.borrow_mut().take())
+}
+
+/// What to say about the stair just placed when a floor or a ceiling still covers it.
+pub fn covered_note(m: &ddc_model::Model, a: &Active) -> Option<String> {
+    let id = m.last_stair().ok()??;
+    let (_, by) = m.stairs_blocked(&[id]).ok()?.pop()?;
+    let by: Vec<String> = by.iter().map(|(t, i)| format!("{t}:{i}")).collect();
+    Some(a.cat.tf("ai.check.stair_headroom_blocked", &[("0", &by.join(", "))]))
 }
 
 /// L and U shapes take three clicks.
@@ -178,5 +203,17 @@ pub fn click_multi(ed: &mut Editor, a: &mut Active, q: V2) {
     let r = multi_spec(a, p0, c, q).map(|s| record(a, s));
     if commit(ed, a, r) {
         a.pts.clear();
+    }
+}
+
+#[cfg(test)]
+mod well_tests {
+    #[test]
+    fn a_failed_opening_is_kept_to_be_said() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        super::take_no_well();
+        super::cut_well(&mut ed.model, 987_654);
+        assert!(super::take_no_well().is_some());
+        assert!(super::take_no_well().is_none());
     }
 }

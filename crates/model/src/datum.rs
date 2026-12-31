@@ -107,9 +107,27 @@ fn check(db: &Connection, s: &GridSpec) -> Result<(), Error> {
 }
 
 fn auto_name(db: &Connection) -> Result<String, Error> {
+    series_name(db, None)
+}
+
+/// Digits, letters, or the text before the number: grids 1 2 3 and A B count separately.
+fn series(name: &str) -> &str {
+    let head = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    if head.len() < name.len() {
+        return if head.is_empty() { "0" } else { head };
+    }
+    if name.chars().all(char::is_alphabetic) {
+        ""
+    } else {
+        name
+    }
+}
+
+/// The free name after the newest grid, of the series of `like` when given.
+fn series_name(db: &Connection, like: Option<&str>) -> Result<String, Error> {
     let mut st = db.prepare("SELECT name FROM grid ORDER BY id DESC")?;
     let names: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    let Some(last) = names.first() else {
+    let Some(last) = names.iter().find(|n| like.is_none_or(|l| series(n) == series(l))) else {
         return Ok("1".into());
     };
     let mut n = next_name(last).unwrap_or_else(|| format!("{last}-1"));
@@ -246,7 +264,7 @@ pub(crate) fn axes_at(db: &Connection, z: Option<f64>) -> Result<Vec<GridAxis>, 
 /// A copy of a grid row under the next free name; the caller moves it.
 pub(crate) fn copy_grid_row(db: &Connection, id: i64) -> Result<i64, Error> {
     let g = load_grid(db, id)?.ok_or_else(|| Error::Invalid(format!("no such grid {id}")))?;
-    let name = auto_name(db)?;
+    let name = series_name(db, Some(&g.name))?;
     write(db, None, &name, &g.spec)
 }
 
@@ -577,6 +595,22 @@ mod tests {
         }
         assert!(matches!(m.delete_level(l2), Err(Error::Referenced { .. })));
         m.assert_integrity();
+    }
+
+    #[test]
+    fn a_copied_grid_continues_its_own_series() {
+        use crate::Target;
+        let mut m = Model::open(":memory:").unwrap();
+        let mut ids = vec![];
+        for (i, n) in ["1", "2", "3", "A", "B"].iter().enumerate() {
+            let x = i as f64;
+            ids.push(m.add_grid(&GridSpec::line(n, (x, 0.0), (x, 10.0))).unwrap());
+        }
+        m.copy_elements(&[Target::Grid(ids[0])], &[(20.0, 0.0)]).unwrap();
+        m.copy_elements(&[Target::Grid(ids[3])], &[(30.0, 0.0)]).unwrap();
+        let mut names: Vec<String> = m.grids().unwrap().into_iter().map(|g| g.name).collect();
+        names.sort();
+        assert_eq!(names, ["1", "2", "3", "4", "A", "B", "C"]);
     }
 
     #[test]

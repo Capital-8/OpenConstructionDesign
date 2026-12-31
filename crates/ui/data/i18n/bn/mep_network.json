@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "সরবরাহ বায়ু",
  "mep.kind.return_air": "ফেরত বায়ু",
  "mep.kind.exhaust_air": "নিষ্কাশন বায়ু",
+ "mep.kind.medical_gas": "চিকিৎসা গ্যাস",
  "mep.kind.cold_water": "ঠান্ডা পানি",
  "mep.kind.hot_water": "গরম পানি",
  "mep.kind.sanitary": "স্যানিটারি",

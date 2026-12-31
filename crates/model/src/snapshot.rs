@@ -37,6 +37,7 @@ impl Model {
             memo: Default::default(),
             judged: Default::default(),
             reads: Default::default(),
+            formulas: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),
@@ -44,6 +45,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            group_guard: Default::default(),
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
@@ -51,6 +53,7 @@ impl Model {
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
             curtains_old: Default::default(),
+            weighed: None,
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         })

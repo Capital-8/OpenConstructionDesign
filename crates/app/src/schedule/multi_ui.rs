@@ -26,6 +26,8 @@ struct WinState {
     sel: usize,
     /// Form buffers of the selected definition.
     form: Option<Form>,
+    /// Unsaved forms of the other definitions, by sheet key.
+    held: Vec<(String, Form)>,
     /// Selected row by element (category, id, panel), never by position.
     row: Option<(Cat, i64, u32)>,
     edit_col: usize,
@@ -147,10 +149,16 @@ fn form_of(d: &MultiDef) -> Form {
     }
 }
 
+/// The next free view number; that of a held form stays its own, also when its view is gone.
+fn free_id(ed: &Editor, defs: &[MultiDef], held: &[(String, Form)]) -> u32 {
+    let ids = held.iter().filter_map(|h| h.0.strip_prefix(super::views::PREFIX)?.parse::<u32>().ok());
+    super::views::new_id(ed, defs).max(ids.max().unwrap_or(0).saturating_add(1))
+}
+
 /// The form as a definition; `id` stays the view's own (a view without one gets the next).
-fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
+fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize, held: &[(String, Form)]) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
-        0 => super::views::new_id(ed, defs),
+        0 => free_id(ed, defs, held),
         n => n,
     };
     MultiDef {
@@ -188,14 +196,22 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
     WIN.with(|w| *w.borrow_mut() = st);
 }
 
-/// Reads the stored definitions again; a form with unsaved edits keeps them.
+/// Reads the stored definitions again; a form with unsaved edits keeps them, also when its
+/// definition is gone.
 fn refresh(st: &mut WinState, ed: &Editor) {
-    let dirty = st.form.is_some() && st.form != st.defs.get(st.sel).map(form_of);
+    let (dirty, k) = (st.dirty(), st.defs.get(st.sel).map(super::views::key));
     st.defs = multi::load(ed);
     st.lost = multi::unread(ed);
-    st.sel = st.sel.min(st.defs.len().saturating_sub(1));
-    if !dirty || st.defs.is_empty() {
-        st.form = st.defs.get(st.sel).map(form_of);
+    let is = |i: &usize| st.defs.get(*i).map(super::views::key) == k;
+    let same = k.as_ref().and_then(|_| std::iter::once(st.sel).chain(0..st.defs.len()).find(is));
+    let last = st.defs.len().saturating_sub(1);
+    match (dirty, same) {
+        (true, Some(i)) => st.sel = i,
+        (true, None) => {
+            st.held.extend(k.zip(st.form.take()));
+            st.enter(st.sel.min(last));
+        }
+        (false, i) => st.enter(i.unwrap_or(st.sel.min(last))),
     }
     st.cache = None;
     st.pv = None;
@@ -213,10 +229,8 @@ fn sync(st: &mut WinState, ed: &Editor) {
     if let Some(k) = st.want.take() {
         let at = super::views::find_key(&st.defs, &k).and_then(|d| st.defs.iter().position(|x| x == d));
         if let Some(i) = at {
-            st.sel = i;
-            st.form = Some(form_of(&st.defs[i]));
-            st.draft = Draft::default();
-            st.touch();
+            st.leave();
+            st.enter(i);
             st.row = None;
         }
     }
@@ -226,6 +240,31 @@ impl WinState {
     /// The draft changed: the preview is asked for again.
     fn touch(&mut self) {
         self.draft_rev += 1;
+    }
+
+    /// The form differs from the stored definition.
+    fn dirty(&self) -> bool {
+        self.form.is_some() && self.form != self.defs.get(self.sel).map(form_of)
+    }
+
+    /// Before another definition is shown: an unsaved form is kept for the way back.
+    fn leave(&mut self) {
+        if self.dirty() {
+            let k = self.defs.get(self.sel).map(super::views::key);
+            self.held.extend(k.zip(self.form.take()));
+        }
+    }
+
+    /// Shows the definition `i`, with its unsaved form if it has one.
+    fn enter(&mut self, i: usize) {
+        self.sel = i;
+        self.form = self.defs.get(i).map(|d| {
+            let k = super::views::key(d);
+            match self.held.iter().position(|h| h.0 == k) {
+                Some(n) => self.held.remove(n).1,
+                None => form_of(d),
+            }
+        });
     }
 }
 
@@ -252,30 +291,34 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     });
     if new {
         let n = (st.defs.len() + 1).to_string();
+        let was = st.sel;
+        st.leave();
         st.defs.push(MultiDef {
-            id: super::views::new_id(ed, &st.defs),
+            id: free_id(ed, &st.defs, &st.held),
             name: crate::tr_lang(ru, "schm.ui.default_name", &[("n", &n)]),
             cats: vec![Cat::Walls],
             columns: vec![ColSpec::Param("id".into()), ColSpec::Param("len".into())],
             ..Default::default()
         });
-        st.sel = st.defs.len() - 1;
-        st.form = Some(form_of(&st.defs[st.sel]));
-        st.draft = Draft::default();
-        st.touch();
+        st.enter(st.defs.len() - 1);
         st.msg = save_defs(ed, st);
+        if st.msg.is_some() {
+            st.defs.pop();
+            st.enter(was);
+        }
     } else if del && st.sel < st.defs.len() {
-        st.defs.remove(st.sel);
-        st.sel = st.sel.saturating_sub(1);
-        st.form = st.defs.get(st.sel).map(form_of);
-        st.draft = Draft::default();
-        st.touch();
+        let (was, form) = (st.sel, st.form.take());
+        let gone = st.defs.remove(was);
+        st.enter(was.saturating_sub(1));
         st.msg = save_defs(ed, st);
+        if st.msg.is_some() {
+            st.leave();
+            st.defs.insert(was, gone);
+            (st.sel, st.form) = (was, form);
+        }
     } else if let Some(i) = pick {
-        st.sel = i;
-        st.form = st.defs.get(i).map(form_of);
-        st.draft = Draft::default();
-        st.touch();
+        st.leave();
+        st.enter(i);
         st.row = None;
     }
     for u in &st.lost {
@@ -283,6 +326,13 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     }
     let Some(mut form) = st.form.clone() else {
         kit::empty_note(ui, tr("schm.ui.none"), Some(tr("schm.ui.none_hint")));
+        if !st.draft.is_empty() {
+            let cache = layout_of(st, ed, &MultiDef::default(), ru);
+            draft_panel(ui, &th, st, ed, &cache, ru);
+        }
+        if let Some(msg) = &st.msg {
+            kit::hint(ui, msg.clone());
+        }
         return;
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
@@ -409,7 +459,8 @@ fn preview_of(st: &mut WinState, ed: &Editor, c: &Rc<Cache>) -> Rc<multi::Previe
             return p.clone();
         }
     }
-    let p = Rc::new(multi::preview(ed, &c.m, &st.draft, c.key.3));
+    let own = multi::draft_tables(ed, Some(&c.m), &st.draft, c.key.2);
+    let p = Rc::new(multi::preview(ed, own.as_ref().unwrap_or(&c.m), &st.draft, c.key.3));
     st.pv = Some((key, p.clone()));
     p
 }
@@ -422,7 +473,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
 /// Stores the form as the selected definition. When that fails the old one stays, so the form still
 /// counts as unsaved.
 fn store_form(st: &mut WinState, ed: &mut Editor, f: &Form) -> bool {
-    let d = def_of(ed, f, &st.defs, st.sel);
+    let d = def_of(ed, f, &st.defs, st.sel, &st.held);
     let old = std::mem::replace(&mut st.defs[st.sel], d);
     st.msg = save_defs(ed, st);
     if st.msg.is_some() {
@@ -687,6 +738,10 @@ fn draft_panel(
         let blocked = pv.changes.is_empty().then_some(tr("schm.ui.nothing"));
         apply = kit::primary_action(ui, tr("schm.ui.apply"), blocked);
         discard = Button::quiet(tr("schm.ui.discard")).show(ui, th).clicked();
+        // a book belongs to a schedule
+        if st.defs.is_empty() {
+            return;
+        }
         export = Button::secondary(tr("schm.ui.export"))
             .show(ui, th)
             .clicked();
@@ -695,7 +750,8 @@ fn draft_panel(
             .clicked();
     });
     if apply {
-        apply_draft(st, ed, m, ru);
+        let own = multi::draft_tables(ed, Some(m), &st.draft, c.key.2);
+        apply_draft(st, ed, own.as_ref().unwrap_or(m), ru);
     }
     if discard {
         st.draft = Draft::default();
@@ -727,7 +783,9 @@ fn draft_panel(
             st.msg = match multi::import_file(ed, m, u, &path) {
                 Ok(imp) => {
                     let n = imp.preview.changes.len();
-                    st.draft = imp.draft;
+                    // typed cells stay; where the book has the same cell, its text is the newer one
+                    st.draft.skipped.clear();
+                    st.draft.merge(imp.draft);
                     st.touch();
                     Some(crate::tr_lang(
                         ru,
@@ -741,28 +799,28 @@ fn draft_panel(
     }
 }
 
-/// Unsaved items of the open window for the project question: staged cells plus the definition
-/// form when it differs from the stored one. Memory only; asked every frame.
+/// Unsaved items of the open window for the project question: staged cells plus every definition
+/// form that differs from the stored one. Memory only; asked every frame.
 pub(crate) fn draft_count() -> usize {
     WIN.with(|w| {
         let Ok(st) = w.try_borrow() else { return 0 };
-        let form = st.form.is_some() && st.form != st.defs.get(st.sel).map(form_of);
-        st.draft.len() + usize::from(form)
+        st.draft.len() + st.held.len() + usize::from(st.dirty())
     })
 }
 
-/// Discard on the project question: staged cells go and the form returns to the stored values.
+/// Discard on the project question: staged cells go and the forms return to the stored values.
 pub(crate) fn discard_drafts() {
     WIN.with(|w| {
         let Ok(mut st) = w.try_borrow_mut() else { return };
         st.draft = Draft::default();
+        st.held.clear();
         st.form = st.defs.get(st.sel).map(form_of);
         st.touch();
     });
 }
 
-/// Save on the project question: staged cells go in as one undo step, then the definition form
-/// is stored. False when something was refused: that stays, and the window shows why.
+/// Save on the project question: staged cells go in as one undo step, then the definition forms
+/// are stored as another. False when something was refused: that stays, and the window shows why.
 pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     let ok = commit_drafts(&mut st, ed);
@@ -774,21 +832,35 @@ pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
 /// Cells first: they were staged against the stored definition, not the edited form.
 fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
     if !st.draft.is_empty() {
-        let Some(def) = st.defs.get(st.sel).cloned() else {
-            return true;
-        };
-        // staged cells are own elements: the linked models need not be read
-        let m = multi::build(ed, &MultiDef { links: false, ..def }, false);
-        let all = apply_draft(st, ed, &m, false);
+        let own = multi::draft_tables(ed, None, &st.draft, false);
+        let all = own.is_none_or(|m| apply_draft(st, ed, &m, false));
         st.cache = None;
         if !all {
             return false;
         }
     }
-    let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
-    if let Some(f) = edited.cloned() {
-        return store_form(st, ed, &f);
+    if !st.dirty() && st.held.is_empty() {
+        return true;
     }
+    let old = st.defs.clone();
+    if let Some(f) = st.form.clone().filter(|_| st.dirty()) {
+        st.defs[st.sel] = def_of(ed, &f, &st.defs, st.sel, &st.held);
+    }
+    for (k, f) in &st.held {
+        let at = st.defs.iter().position(|d| super::views::key(d) == *k);
+        let d = def_of(ed, f, &st.defs, at.unwrap_or(usize::MAX), &st.held);
+        // a definition an undo took away comes back as a new one
+        match at {
+            Some(i) => st.defs[i] = d,
+            None => st.defs.push(d),
+        }
+    }
+    st.msg = save_defs(ed, st);
+    if st.msg.is_some() {
+        st.defs = old;
+        return false;
+    }
+    st.held.clear();
     true
 }
 
@@ -852,20 +924,36 @@ mod tests {
         crate::layout_contract::pass_on(&d.0, &mut d.1, id, (1600.0, 1400.0), ev, &mut |c| window(c, e, false))
     }
 
+    fn click(d: &mut Desk, e: &mut Editor, pos: egui::Pos2) {
+        pass(d, e, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+            pass(d, e, vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
+        }
+    }
+
+    /// Opens the list of schedules, the topmost of the window, and picks `name`.
+    fn choose(d: &mut Desk, e: &mut Editor, name: &str) {
+        pass(d, e, vec![]);
+        let p = pass(d, e, vec![]);
+        let lists = p.controls.iter().filter(|c| c.role == egui::accesskit::Role::ComboBox);
+        let top = lists.min_by(|a, b| a.rect.top().total_cmp(&b.rect.top())).expect("a list of schedules");
+        click(d, e, top.rect.center());
+        press(d, e, name);
+    }
+
     /// Scrolls to the button `label` of the window and clicks it; the frame after that.
     fn press(d: &mut Desk, e: &mut Editor, label: &str) -> crate::layout_contract::Probe {
         use egui::Event;
+        // a button that does not move any more is at the end of the scroll: it shows as it is
+        let mut last = None;
         for _ in 0..40 {
             pass(d, e, vec![]);
             let p = pass(d, e, vec![]);
             let hit = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»"));
             let pos = hit.rect.center();
-            if p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(pos)) {
-                pass(d, e, vec![Event::PointerMoved(pos)]);
-                for pressed in [true, false] {
-                    let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
-                    pass(d, e, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
-                }
+            if last.replace(pos) == Some(pos) || p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(pos)) {
+                click(d, e, pos);
                 return pass(d, e, vec![]);
             }
             let mid = p.inner.unwrap().center();
@@ -967,6 +1055,172 @@ mod tests {
             assert!((wall_h(&e, ids[0]) - 3.6).abs() < 1e-9);
             assert_eq!(staged_texts(), ["tall"]);
             assert!(WIN.with(|w| w.borrow().open));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// A staged cell and an unsaved form live through New, Delete and another schedule, and Apply
+    /// writes a cell of a category the shown schedule does not list.
+    #[test]
+    fn another_schedule_keeps_cells_and_forms() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let rooms = MultiDef { id: 2, cats: vec![Cat::Rooms], ..def("R") };
+            multi::save(&mut e, &[MultiDef { id: 1, ..def("A") }, rooms]).unwrap();
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+            open_window();
+            let mut d = crate::layout_contract::driven_ctx();
+            pass(&mut d, &mut e, vec![]);
+            stage_heights(&e, &["3500"]);
+            rename("typed");
+            let names = |e: &Editor| multi::load(e).iter().map(|d| d.name.clone()).collect::<Vec<_>>();
+            let shown = || WIN.with(|w| w.borrow().form.as_ref().map(|f| f.name.clone()));
+
+            press(&mut d, &mut e, "New");
+            assert_eq!((names(&e).len(), draft_count()), (3, 2), "a new schedule");
+            press(&mut d, &mut e, "Delete");
+            assert_eq!((names(&e), draft_count()), (vec!["A".to_string(), "R".into()], 2), "deleted again");
+            assert_eq!(shown().as_deref(), Some("R"));
+
+            let id = multi::build(&e, &def("A"), false).parts[0].rows[0].id;
+            press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, id) - 3.5).abs() < 1e-9, "a wall from the schedule of rooms");
+            assert_eq!(draft_count(), 1);
+
+            let key = super::super::views::key(&multi::load(&e)[0]);
+            open_at(&key);
+            pass(&mut d, &mut e, vec![]);
+            assert_eq!(shown().as_deref(), Some("typed"), "the way back");
+            open_at(&super::super::views::key(&multi::load(&e)[1]));
+            pass(&mut d, &mut e, vec![]);
+            assert!(save_drafts(&mut e));
+            assert_eq!((names(&e), draft_count()), (vec!["typed".to_string(), "R".into()], 0));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// Another schedule picked in the list and the first one picked again: the staged cell and the
+    /// unsaved form are there.
+    #[test]
+    fn the_list_of_schedules_keeps_cells_and_forms() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500"]);
+            let rooms = MultiDef { id: 2, cats: vec![Cat::Rooms], ..def("R") };
+            multi::save(&mut e, &[MultiDef { id: 1, ..def("A") }, rooms]).unwrap();
+            pass(&mut d, &mut e, vec![]);
+            rename("typed");
+            let shown = || WIN.with(|w| w.borrow().form.as_ref().map(|f| f.name.clone()));
+            for (pick, name) in [("R", "R"), ("A", "typed")] {
+                choose(&mut d, &mut e, pick);
+                assert_eq!(shown().as_deref(), Some(name));
+                assert_eq!((staged_texts(), draft_count()), (vec!["3500".to_string()], 2), "{pick}");
+            }
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// "Import from XLSX" over staged cells: the book wins in the cell both have, the other staged
+    /// cell stays, and the preview lists each with the value that will be written.
+    #[test]
+    fn an_import_joins_the_staged_cells() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let m = multi::build(&e, &def("A"), false);
+            let h = m.table.cols.iter().position(|c| c.key == "h").unwrap();
+            let ids: Vec<i64> = m.parts[0].rows.iter().map(|r| r.id).collect();
+            // a book that differs from the model in the first height only
+            multi::apply(&mut e, &m, &multi::draft_cells(&m, &[(0, h, "3600".to_string())]));
+            let book = std::env::temp_dir().join(format!("ddc_schm_join_{}.xlsx", std::process::id()));
+            let u = e.tool.units;
+            let m = multi::build(&e, &def("A"), false);
+            multi::export_xlsx(&e.model, &m, &multi::lay(&m, u), u, &book).unwrap();
+            e.undo();
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() > 1e-9);
+
+            let mut d = staged_window(&mut e, &["3500", "3700"]);
+            crate::file_pick::script_picks(vec![book.clone()]);
+            let p = press(&mut d, &mut e, "Import from XLSX…");
+            crate::file_pick::clear_script();
+            let _ = std::fs::remove_file(&book);
+            assert_eq!(staged_texts(), ["3600", "3700"]);
+            for (id, to) in [(ids[0], "3600"), (ids[1], "3700")] {
+                let line = |t: &String| t.contains(&format!("#{id},")) && t.ends_with(&format!("-> {to}"));
+                assert!(p.text.iter().any(line), "#{id} -> {to}: {:?}", p.text);
+            }
+            press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() < 1e-9 && (wall_h(&e, ids[1]) - 3.7).abs() < 1e-9);
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// With the last schedule deleted the staged cells still show and apply; a New and a Delete that
+    /// fail leave everything as it was.
+    #[test]
+    fn cells_outlive_the_last_schedule_and_failed_writes_change_nothing() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500"]);
+            rename("typed");
+            e.model.set_query_only(true).unwrap();
+            for label in ["New", "Delete"] {
+                press(&mut d, &mut e, label);
+                assert_eq!(draft_count(), 2, "{label}");
+                assert_eq!(WIN.with(|w| w.borrow().defs.len()), 1, "{label}");
+            }
+            e.model.set_query_only(false).unwrap();
+            let id = multi::build(&e, &def("A"), false).parts[0].rows[0].id;
+            press(&mut d, &mut e, "Delete");
+            assert!(multi::load(&e).is_empty());
+            press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, id) - 3.5).abs() < 1e-9);
+            assert_eq!(draft_count(), 0);
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// An undo that takes the edited definition away keeps what was typed; Save stores it anew.
+    #[test]
+    fn a_form_outlives_its_definition() {
+        let mut e = editor();
+        let mut st = WinState::default();
+        multi::save(&mut e, &[def("A")]).unwrap();
+        sync(&mut st, &e);
+        st.form.as_mut().unwrap().name = "typed".into();
+        e.undo();
+        sync(&mut st, &e);
+        assert!(st.defs.is_empty() && st.held.len() == 1);
+        assert!(commit_drafts(&mut st, &mut e));
+        assert_eq!(multi::load(&e)[0].name, "typed");
+    }
+
+    /// The number of a definition an undo took away is not given to another while its form is held:
+    /// neither New nor Save puts one form in place of another.
+    #[test]
+    fn a_held_form_never_lands_on_another_definition() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let list = |n: u32| (1..=n).map(|i| MultiDef { id: i, ..def(&format!("S{i}")) }).collect::<Vec<_>>();
+            multi::save(&mut e, &list(1)).unwrap();
+            multi::save(&mut e, &list(3)).unwrap();
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+            open_window();
+            let mut d = crate::layout_contract::driven_ctx();
+            for i in [2, 1] {
+                open_at(&super::super::views::key(&list(3)[i]));
+                pass(&mut d, &mut e, vec![]);
+                rename(&format!("typed {}", i + 1));
+            }
+            e.undo();
+            pass(&mut d, &mut e, vec![]);
+            assert_eq!((multi::load(&e).len(), draft_count()), (1, 2));
+            press(&mut d, &mut e, "New");
+            let name = WIN.with(|w| w.borrow().form.as_ref().unwrap().name.clone());
+            assert_eq!((name.as_str(), draft_count()), ("Schedule 2", 2));
+            assert!(save_drafts(&mut e));
+            let mut names: Vec<String> = multi::load(&e).into_iter().map(|d| d.name).collect();
+            names.sort();
+            assert_eq!(names, ["S1", "Schedule 2", "typed 2", "typed 3"]);
             WIN.with(|w| *w.borrow_mut() = WinState::default());
         });
     }

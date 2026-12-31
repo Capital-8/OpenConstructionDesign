@@ -107,6 +107,13 @@ impl State {
         self.bar = None;
     }
 
+    /// The scene frame moved by `dz`: the points stay where they are in the world.
+    pub(super) fn shift(&mut self, dz: f32) {
+        for p in self.pts.iter_mut().chain(&mut self.last) {
+            p.z += dz;
+        }
+    }
+
     /// The first point is placed.
     pub fn has_point(&self) -> bool {
         !self.pts.is_empty()
@@ -622,7 +629,22 @@ pub(super) fn draw_ghost(
     xfs: &[Xform],
     col: Color32,
 ) {
-    if xfs.is_empty() {
+    draw_ghost_by(painter, cam, bodies, scene, idx, xfs.len(), |k, p| xfs[k].point(p), col);
+}
+
+/// [`draw_ghost`] of `n` placements given by a function.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_ghost_by(
+    painter: &egui::Painter,
+    cam: &Cam,
+    bodies: &mut Bodies,
+    scene: &Scene,
+    idx: &[usize],
+    n: usize,
+    at: impl Fn(usize, Vec3) -> Vec3,
+    col: Color32,
+) {
+    if n == 0 {
         return;
     }
     let total: usize = idx
@@ -630,7 +652,6 @@ pub(super) fn draw_ghost(
         .map(|&i| bodies.feature(i, scene).edges.len())
         .sum();
     let allowed = (GHOST_EDGES / total.max(1)).clamp(1, GHOST_MAX);
-    let n = xfs.len();
     let pick: Vec<usize> = if n <= allowed {
         (0..n).collect()
     } else {
@@ -639,8 +660,7 @@ pub(super) fn draw_ghost(
     for &i in idx {
         let f = &bodies.feature(i, scene).edges;
         for &k in &pick {
-            let x = xfs[k];
-            paint::edges(painter, cam, f, Stroke::new(1.0, col), |p| x.point(p));
+            paint::edges(painter, cam, f, Stroke::new(1.0, col), |p| at(k, p));
         }
     }
 }

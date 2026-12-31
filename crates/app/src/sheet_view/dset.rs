@@ -401,7 +401,7 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
     let base = app.ed.model.change_head();
-    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some() };
+    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some(), kept: 0 };
     let axes = o.axes;
     crate::export_job::start_copy_steps(
         app,
@@ -438,6 +438,8 @@ struct Added {
     axes: usize,
     /// The paper or the scale was asked for, so it may not hold the views.
     forced: bool,
+    /// What was placed by hand and left as it was.
+    kept: usize,
 }
 
 fn write_planned(
@@ -455,13 +457,16 @@ fn write_planned(
         }
         let lang = crate::doc_lang::doc_lang_in(&app.ed.model, ui);
         let plan = Arc::new(plan);
+        let kept = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = kept.clone();
         op_in(&mut app.ed, ru, move |m| {
             m.atomic("drawing_set", |m| {
                 tag(m, lang, axes)?;
-                m.apply_drawing_set(&plan)?;
+                count.store(m.apply_drawing_set(&plan)?.kept, std::sync::atomic::Ordering::Relaxed);
                 Ok(())
             })
         })?;
+        added.kept = kept.load(std::sync::atomic::Ordering::Relaxed);
         set_ids(&app.ed)
     });
     match written {
@@ -483,6 +488,7 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
         (added.marks, "dset.marks_assigned"),
         (added.rooms, "dset.rooms_numbered"),
         (added.axes, "dset.axes_added"),
+        (added.kept, "dset.kept_by_hand"),
     ] {
         if k > 0 {
             m = format!("{m}; {}", msg(ru, key, &[("n", &k.to_string())]));
@@ -503,7 +509,7 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
 }
 
 /// The preview: the summary line and the sheets' numbers and names.
-type Preview = Result<(String, Vec<(String, String)>), String>;
+pub(super) type Preview = Result<(String, Vec<(String, String)>), String>;
 
 fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
     let ru = ui == Lang::Ru;
@@ -586,7 +592,7 @@ impl DsetDialog {
     /// Content, scale, paper and title block, then the preview; the preview resets on a change.
     pub fn controls(&mut self, ui: &mut egui::Ui, ru: bool) {
         options_ui(ui, ru, self);
-        preview_ui(ui, ru, self);
+        preview_ui(ui, ru, self.preview.as_ref());
     }
 }
 
@@ -702,27 +708,32 @@ fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDi
     });
 }
 
-fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
+/// The preview takes the same room before and after it is there: it comes from another thread, and
+/// the window must not grow under the pointer.
+pub(super) fn preview_ui(ui: &mut egui::Ui, ru: bool, preview: Option<&Preview>) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     ui.label(RichText::new(msg(ru, "dset.dlg.preview", &[])).strong());
-    match &d.preview {
-        Some(Ok((line, rows))) => {
-            ui.label(RichText::new(line).color(th.sem().text_secondary));
-            egui::ScrollArea::vertical()
-                .id_salt("dset.preview")
-                .max_height(space::XXXL * 5.0)
-                .show(ui, |ui| {
-                    for (n, name) in rows {
-                        ui.label(format!("{n}  {name}"));
-                    }
-                });
-        }
-        Some(Err(e)) => {
-            ui.label(RichText::new(e).color(th.sem().error));
-        }
-        None => {}
-    }
+    let room = space::XXXL * 5.0;
+    egui::ScrollArea::vertical()
+        .id_salt("dset.preview")
+        .auto_shrink(false)
+        .min_scrolled_height(room)
+        .max_height(room)
+        .show(ui, |ui| match preview {
+            Some(Ok((line, rows))) => {
+                ui.label(RichText::new(line).color(th.sem().text_secondary));
+                for (n, name) in rows {
+                    ui.label(format!("{n}  {name}"));
+                }
+            }
+            Some(Err(e)) => {
+                ui.label(RichText::new(e).color(th.sem().error));
+            }
+            None => {
+                ui.label(RichText::new(msg(ru, "job.stage.plan", &[])).color(th.sem().text_secondary));
+            }
+        });
 }
 
 /// Stages of the preview in the task card: the copy, then the layout.

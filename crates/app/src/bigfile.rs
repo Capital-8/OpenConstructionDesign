@@ -7,6 +7,7 @@
 //! from the database lazily, that level first, through an LRU with a byte budget
 //! ([`MeshCache`], [`MeshFeed`]); the shapes map onto the renderer's instanced chunks.
 
+use crate::fault::Said as _;
 use crate::ui_kit as kit;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -495,7 +496,7 @@ fn ext(p: &Path) -> String {
 fn status(a: &mut EditorApp, key: &str, detail: Option<String>) {
     let mut s = a.sh.cat.t(key);
     if let Some(d) = detail {
-        s = format!("{s}: {d}");
+        s = format!("{s}: {}", d.in_words());
     }
     a.ed.status = Some(s);
 }
@@ -693,7 +694,7 @@ pub fn start_mesh_cache(a: &mut EditorApp) {
         let mut go = |_: u64, _: u64| true;
         match a.ed.model.mesh_cache_build(&mut go) {
             Ok(st) => done_meshes(a, st),
-            Err(e) => status(a, "job.failed", Some(e.to_string())),
+            Err(e) => status(a, "job.failed", Some(e.in_words())),
         }
         return;
     }
@@ -905,7 +906,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                         crate::open::summary::show_ifc(a, &file, &r);
                     }
                 }
-                Err(e) => status(a, "job.failed", Some(e.to_string())),
+                Err(e) => status(a, "job.failed", Some(e.in_words())),
             }
         }
         Running::Dxf(j) => {
@@ -942,7 +943,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                     let r = report.lock().ok().and_then(|mut g| g.take());
                     say_dxf(a, r);
                 }
-                Err(e) => status(a, "job.failed", Some(e.to_string())),
+                Err(e) => status(a, "job.failed", Some(e.in_words())),
             }
         }
         Running::Rvt(p, j) => {
@@ -1011,7 +1012,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                         None => status(a, "job.done", None),
                     }
                 }
-                Err(e) => crate::open::summary::show_failed(a, &file, e.to_string()),
+                Err(e) => crate::open::summary::show_failed(a, &file, e.in_words()),
             }
         }
         Running::Open(_) => {}

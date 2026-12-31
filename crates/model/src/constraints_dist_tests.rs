@@ -319,3 +319,23 @@ fn shrinking_keeps_live_template_from_tail() {
     near(a[0], (10.0 - 0.9) / 2.0);
     m.assert_integrity();
 }
+
+/// Four doors 2.1 high under a window that starts at 2.2: pitch (10 - 1.2 - 0.9) / 3 = 2.6333,
+/// so the second one, 3.2333..4.1333, passes under 3.0..4.0. A window from 2.0 is in its way.
+#[test]
+fn doors_are_distributed_under_a_high_window() {
+    for (sill, free) in [(2.2, true), (2.0, false)] {
+        let (mut m, w, d) = wall_with_door();
+        let high = OpeningSpec { along: 3.0, width: 1.0, sill, height: 0.5, kind: "window".into() };
+        let h = m.add_opening(w, &high).unwrap();
+        let r = m.distribute(Target::Opening(d), 4, DistMode::Equal { margin: 0.6 }, true).unwrap();
+        if free {
+            assert_eq!(r.skipped, vec![]);
+            let a = alongs(&m, w, "door");
+            assert_eq!(a.len(), 4);
+            near(a[1], 0.6 + 7.9 / 3.0);
+        } else {
+            assert_eq!(r.skipped, vec![(1, SlotConflict::Opening(h))]);
+        }
+    }
+}

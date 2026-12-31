@@ -31,6 +31,8 @@ pub struct SectionView {
     pub scale: f64,
     /// View the scale was fitted for.
     fitted: Option<i64>,
+    /// A person asked for the fit: a view that already fits says so.
+    fit_asked: bool,
     /// (level of a plan or none, view, editor revision, drawing).
     cache: Option<(Option<i64>, i64, u64, Drawing)>,
     /// Shows the plan of this level read-only (a view pane on a level that is not active).
@@ -96,15 +98,24 @@ pub fn sel_of(table: &str, element: i64) -> Option<Sel> {
     }
 }
 
-fn selected(ed: &Editor, table: &str, element: i64) -> bool {
-    if ed.selection.is_empty() {
-        return false;
+/// The selection as sets: every primitive asks on every frame.
+struct Picked {
+    sels: std::collections::HashSet<Sel>,
+    /// Curtain walls with a selected panel.
+    panels: std::collections::HashSet<i64>,
+}
+
+impl Picked {
+    fn new(selection: &[Sel]) -> Self {
+        let panels = selection.iter().filter_map(|s| if let Sel::Panel(i, _) = *s { Some(i) } else { None });
+        Picked { sels: selection.iter().copied().collect(), panels: panels.collect() }
     }
-    let own = sel_of(table, element);
-    ed.selection.iter().any(|s| match *s {
-        Sel::Panel(i, _) => table == "curtain_wall" && i == element,
-        s => own == Some(s),
-    })
+
+    fn has(&self, table: &str, element: i64) -> bool {
+        !self.sels.is_empty()
+            && (table == "curtain_wall" && self.panels.contains(&element)
+                || sel_of(table, element).is_some_and(|s| !matches!(s, Sel::Panel(..)) && self.sels.contains(&s)))
+    }
 }
 
 /// Bounding box of all drawing primitives.
@@ -335,6 +346,12 @@ impl SectionView {
         self.fitted = None;
     }
 
+    /// [`Self::refit`] on a person's press, for the view on screen.
+    pub(crate) fn ask_fit(&mut self) {
+        self.refit();
+        self.fit_asked = true;
+    }
+
     /// Every element section `id` draws, as a selection frame around all of it takes them.
     pub(crate) fn all(&mut self, ed: &Editor, id: i64) -> Vec<Sel> {
         let (lo, hi) = (v2(f64::MIN, f64::MIN), v2(f64::MAX, f64::MAX));
@@ -488,10 +505,14 @@ impl SectionView {
         vis: &crate::isolate::Vis,
         ms: &mut Option<crate::tools::measure::MeasureTool>,
     ) {
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
+            let was = (self.center, self.scale);
             self.fit(ed, id, rect.size());
+            if std::mem::take(&mut self.fit_asked) && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
+            }
         }
         // navigation: middle/left drag on empty space pans, wheel zooms to the cursor
         let s = self.scale;
@@ -516,8 +537,11 @@ impl SectionView {
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
             && !crate::shell::pane_focus::keys_taken(ui.ctx())
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
-            if self.edit.dragging() {
+            if self.crop.dragging() {
+                // the region gives its own drag up
+            } else if self.edit.dragging() {
                 self.edit.cancel();
             } else if self.frame.take().is_some() {
             } else if self.level_tool && !self.level_text.is_empty() {
@@ -533,7 +557,8 @@ impl SectionView {
             }
         }
         if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
+            let mine = !crate::shell::pane_focus::focus_on_another(&resp);
+            if mine && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 for e in ui.input(|i| i.events.clone()) {
                     match e {
                         egui::Event::Copy => {
@@ -550,7 +575,7 @@ impl SectionView {
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
-        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             for e in ui.input(|i| i.events.clone()) {
                 match e {
                     egui::Event::Text(s) => {
@@ -629,7 +654,7 @@ impl SectionView {
             });
             fit_hot = r.hovered();
             if r.clicked() {
-                self.refit();
+                self.ask_fit();
                 ui.ctx().request_repaint();
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
@@ -762,7 +787,7 @@ impl SectionView {
         if let Some(h) = hover.filter(|_| pro) {
             self.tab.moved(h.x, h.y);
             let idle = plan_level.is_none() && !level_tool && !ed.opening_mode && ms.is_none();
-            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 if let Some(back) = crate::plan_view::idle_tab(ui) {
                     self.tab.step(h.x, h.y, back, || under(h));
                 }
@@ -1014,8 +1039,9 @@ impl SectionView {
                 );
             }
         }
+        let picked = Picked::new(&ed.selection);
         let col_of = |tb: &str, el: i64, base: Color32| {
-            if selected(ed, tb, el) {
+            if picked.has(tb, el) {
                 t.accent
             } else if hot.is_some_and(|h| h.0 == tb && h.1 == el) {
                 t.ov().hover
@@ -1055,7 +1081,7 @@ impl SectionView {
                 let mut all: Vec<Vec<Pos2>> = vec![rings.iter().map(|&q| to_s(q)).collect()];
                 all.extend(holes.iter().map(|h| h.iter().map(|&q| to_s(q)).collect()));
                 let k = mat_class(material);
-                let sel = selected(ed, table, *element);
+                let sel = picked.has(table, *element);
                 let is_hot = hot == Some((*table, *element));
                 let base = gfx.fill_at(table, *element, cut_color(material, &gfx, t));
                 let fill = t.ov().state_fill(sel, base);
@@ -1224,10 +1250,10 @@ impl SectionView {
                 let at = |q: (f64, f64)| to_s((q.0 + v.x, q.1 + v.y));
                 for p in &d.prims {
                     match p {
-                        ViewPrim::Edge { table, element, a, b, .. } if selected(ed, table, *element) => {
+                        ViewPrim::Edge { table, element, a, b, .. } if picked.has(table, *element) => {
                             painter.line_segment([at(*a), at(*b)], ghost);
                         }
-                        ViewPrim::SectionCut { table, element, rings, .. } if selected(ed, table, *element) => {
+                        ViewPrim::SectionCut { table, element, rings, .. } if picked.has(table, *element) => {
                             painter.add(egui::Shape::closed_line(rings.iter().map(|q| at(*q)).collect(), ghost));
                         }
                         _ => {}
@@ -1642,14 +1668,14 @@ mod tests {
         for (t, id) in drawn {
             let s = sel_of(t, id).unwrap_or_else(|| panic!("{t} cannot be selected in a section"));
             ed.selection = vec![s];
-            assert!(selected(&ed, t, id), "{t}: the selected element is not marked");
+            assert!(Picked::new(&ed.selection).has(t, id), "{t}: the selected element is not marked");
             let f = crate::elem::of_sel(s).map(|f| f.table);
             assert_eq!(f, Some(if t == "footing" { "iso_footing" } else { t }), "{t}");
             ed.selection.clear();
-            assert!(!selected(&ed, t, id), "{t}");
+            assert!(!Picked::new(&ed.selection).has(t, id), "{t}");
         }
         ed.selection = vec![Sel::Panel(5, 0)];
-        assert!(selected(&ed, "curtain_wall", 5) && !selected(&ed, "curtain_wall", 6));
+        assert!(Picked::new(&ed.selection).has("curtain_wall", 5) && !Picked::new(&ed.selection).has("curtain_wall", 6));
     }
 
     /// One frame of the view with these events.

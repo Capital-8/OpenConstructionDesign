@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Wacht tot het antwoord klaar is of stop het.",
  "ai.err.needs_confirm": "Deze wijziging vraagt om uw bevestiging",
  "ai.err.needs_confirm.hint": "Open de plankaart en pas hem zelf toe.",
+ "ai.err.cut": "Het antwoord stopte halverwege",
+ "ai.err.cut.hint": "Er is niets van toegepast op het model. Al voltooide stappen wachten op de plankaart: controleer ze daar of vraag opnieuw.",
  "ai.err.context": "Het verzoek is te lang voor het AI-model",
  "ai.err.context.hint": "Verklein de selectie of start een nieuw gesprek.",
  "ai.err.disk": "Geen schijfruimte meer",

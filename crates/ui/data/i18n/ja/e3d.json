@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "水平な作業面が必要です",
  "e3d.err.no_layers": "このタイプにはレイヤーがありません",
  "e3d.err.noop": "変更はありません",
+ "e3d.err.off_slope": "この屋根面から外れます。移動量を小さくするか、先に端から離してください",
  "e3d.err.opening": "開口は 10 mm を超え、壁の内側に収まる必要があります",
  "e3d.err.thickness": "厚さは 5 mm を超える必要があります",
  "e3d.err.tilt": "傾けられるのは梁と柱だけです",

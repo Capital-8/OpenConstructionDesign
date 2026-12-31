@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Start skyen over en visning plassert på arket",
  "sheets.redline.few": "Denne markeringen trenger flere punkter",
  "sheets.redline.hint": "Markering: klikk punkter på arket, Enter eller dobbeltklikk plasserer den, Esc avbryter",
- "sheets.redline.need_text": "Skriv markeringsteksten i saksvinduet først"
+ "sheets.redline.need_text": "Skriv markeringsteksten i saksvinduet først",
+ "sheets.paper.warn_overlap": "«{title}»: visningene tegnes oppå hverandre"
 }

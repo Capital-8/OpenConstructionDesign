@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Intet tidligere valg",
  "quick.sets.name": "Sæt",
  "quick.sets.empty": "Intet at gemme: valget er tomt",
+ "quick.sets.left": "{n} elementer i sættet blev ikke fundet og er udeladt",
  "quick.sets.saved": "Gemt “{name}” ({n})",
  "quick.sets.none": "Ingen gemte sæt",
  "quick.clip.copied": "Parametre kopieret",

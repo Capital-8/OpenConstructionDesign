@@ -582,6 +582,11 @@ const TAIL: &[Spec] = &[
         ..B
     },
     Spec {
+        t: "option_member",
+        poly: Some(("kind", "ref")),
+        ..B
+    },
+    Spec {
         t: "datum_extent",
         id: ID,
         poly: Some(("kind", "ref")),
@@ -2713,7 +2718,7 @@ impl<'a> Paster<'a> {
         check_overlap: bool,
     ) -> Result<Option<(i64, f64)>, Error> {
         let mut st = self.db.prepare_cached(
-            "SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND COALESCE(bulge,0)=0 ORDER BY id",
+            "SELECT id,ax,ay,bx,by,COALESCE(bulge,0) FROM wall WHERE level=?1 ORDER BY id",
         )?;
         let walls = st
             .query_map([level], |r| {
@@ -2723,20 +2728,32 @@ impl<'a> Paster<'a> {
                     r.get::<_, f64>(2)?,
                     r.get::<_, f64>(3)?,
                     r.get::<_, f64>(4)?,
+                    r.get::<_, f64>(5)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         let mut best: Option<(f64, i64, f64)> = None;
-        for (id, ax, ay, bx, by) in walls {
+        for (id, ax, ay, bx, by, bulge) in walls {
             let (ux, uy) = (bx - ax, by - ay);
             let len = ux.hypot(uy);
             if len < 1e-9 {
                 continue;
             }
-            let t = ((p.0 - ax) * ux + (p.1 - ay) * uy) / len;
-            let d = ((p.0 - ax) * uy - (p.1 - ay) * ux).abs() / len;
+            // place along the axis, distance from it, axis length, and what the hole of an opening
+            // needs beyond its width on a curve
+            let (t, d, len, m) = if bulge != 0.0 {
+                let Some((arc, o0, o1)) = crate::walls::arc_and_faces(self.db, id)? else {
+                    continue;
+                };
+                let q = ddc_geom::v2(p.0, p.1);
+                let m = if w > 0.0 { arc.opening_margin(w, o0, o1) } else { 0.0 };
+                (arc.param_of(q), ((q - arc.center).len() - arc.radius).abs(), arc.length(), m)
+            } else {
+                let t = ((p.0 - ax) * ux + (p.1 - ay) * uy) / len;
+                (t, ((p.0 - ax) * uy - (p.1 - ay) * ux).abs() / len, len, 0.0)
+            };
             let start = t - w * 0.5;
-            if d > REHOST_DIST || start < -1e-9 || start + w > len + 1e-9 {
+            if d > REHOST_DIST || start < m - 1e-9 || start + w > len - m + 1e-9 {
                 continue;
             }
             if check_overlap {
@@ -2799,6 +2816,30 @@ impl<'a> Paster<'a> {
     }
 
     /// Snapshot row in target coordinates and ids; `None` if it cannot be placed.
+    /// An opening's number is its own: a copy gets none while the number is in use, and an
+    /// instance updated from a group definition keeps the one it has.
+    fn mark_is_held(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let at = |c: &str| cols.iter().position(|x| x == c).map(|i| &row[i]);
+        if at("kind").and_then(text) != Some("opening") || at("key").and_then(text) != Some("mark") {
+            return Ok(false);
+        }
+        let Some(value) = at("value") else { return Ok(false) };
+        let sql = "SELECT 1 FROM prop p JOIN opening o ON o.id=p.ref \
+                   WHERE p.kind='opening' AND p.key='mark' AND p.value=?1";
+        Ok(self.db.prepare_cached(sql)?.exists([value])?)
+    }
+
+    /// Whether a variant membership goes along: a paste from this project into an option that
+    /// is still there. A group definition leaves each instance in the variant it is in.
+    fn variant_holds(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let option = cols.iter().position(|c| c == "option_id").and_then(|i| int(&row[i]));
+        let Some(option) = option else { return Ok(false) };
+        if self.clip.project == THIS_MODEL || !self.same_project {
+            return Ok(false);
+        }
+        Ok(self.db.prepare_cached("SELECT 1 FROM design_option WHERE id=?1")?.exists([option])?)
+    }
+
     fn place(
         &mut self,
         s: &Spec,
@@ -2817,7 +2858,13 @@ impl<'a> Paster<'a> {
             return Ok(None);
         }
         let imported = |k: usize| text(&row[k]) == Some(crate::keys::IMPORT_MADE_PROP);
-        if s.t == "prop" && (at("key").is_some_and(imported) || self.key_is_held(cols, row)?) {
+        if s.t == "prop"
+            && (at("key").is_some_and(imported) || self.key_is_held(cols, row)? || self.mark_is_held(cols, row)?)
+        {
+            return Ok(None);
+        }
+        // pasted elements are built in the current phase, and an instance keeps its own
+        if s.t == "elem_phase" || (s.t == "option_member" && !self.variant_holds(cols, row)?) {
             return Ok(None);
         }
         let mut v = row.to_vec();
@@ -2845,6 +2892,11 @@ impl<'a> Paster<'a> {
         for c in s.tops {
             let Some(i) = at(c) else { continue };
             let Some(old) = int(&v[i]) else { continue };
+            // a top measured from the element's own level stays so
+            if let (true, Some(d)) = (Some(old) == src, dst) {
+                v[i] = Value::Integer(d);
+                continue;
+            }
             let mapped = self.levels.get(&old).copied();
             let above = match (mapped, base_elev) {
                 (Some(m), Some(b)) => self.elev_of(m)?.is_some_and(|e| e > b + 1e-6),
@@ -2859,11 +2911,23 @@ impl<'a> Paster<'a> {
                 let up = all.iter().find(|l| l.1 > b + 1e-6).map(|l| l.0);
                 up
             };
-            match next {
-                Some(n) => v[i] = Value::Integer(n),
-                None if required(c) => return Ok(None),
-                None => v[i] = Value::Null,
+            if let Some(n) = next {
+                v[i] = Value::Integer(n);
+                continue;
             }
+            // no level above: the element keeps its height, measured from its own level
+            // (a ramp without a top level: from its base)
+            let off = at("top_offset").filter(|_| s.t != "beam");
+            let rise = src.and_then(|l| Some(self.src_elev.get(&old)? - self.src_elev.get(&l)?));
+            if let (Some(o), Some(rise)) = (off, rise) {
+                let base = at("base_offset").filter(|_| s.t == "ramp").and_then(|b| num(&v[b])).unwrap_or(0.0);
+                v[o] = Value::Real(num(&v[o]).unwrap_or(0.0) + rise - base);
+            }
+            v[i] = match dst {
+                _ if !required(c) => Value::Null,
+                Some(d) if off.is_some() => Value::Integer(d),
+                _ => return Ok(None),
+            };
         }
         let dz = match (src.and_then(|l| self.src_elev.get(&l).copied()), base_elev) {
             (Some(a), Some(b)) => b - a,
@@ -2900,7 +2964,9 @@ impl<'a> Paster<'a> {
                 if s.t == "mass_bool" && old == GONE {
                     continue;
                 }
-                match self.resolve_owner(parent, old)? {
+                // a skylight moved along its own level stays on the roof it was copied from
+                let owner = if s.t == "skylight" { self.resolve(parent, old)? } else { self.resolve_owner(parent, old)? };
+                match owner {
                     Some(n) => v[i] = Value::Integer(n),
                     None if required(c) || matches!(s.t, "railing" | "mass_bool") => {
                         if s.id.is_some() {
@@ -3244,6 +3310,10 @@ impl<'a> Paster<'a> {
                 if !self.existing.contains(&(t.clone(), *old)) {
                     continue;
                 }
+                // an instance's own phase and variant are no part of the definition
+                if s.t == "elem_phase" || s.t == "option_member" {
+                    continue;
+                }
                 if s.t == "mass_host" {
                     // a shape attachment outside the instance is not its own: the snapshot neither carries nor restores it
                     let own: Vec<i64> = self
@@ -3276,8 +3346,10 @@ impl<'a> Paster<'a> {
                             &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
                             vec![Value::Text(t.clone()), Value::Integer(*new)],
                         );
+                        // an instance's own door number is no part of the definition
+                        let keep = if s.t == "prop" { " AND NOT (kind='opening' AND key='mark')" } else { "" };
                         self.db.execute(
-                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
+                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2{keep}", s.t),
                             rusqlite::params![t, new],
                         )?;
                     }
@@ -3366,7 +3438,16 @@ impl<'a> Paster<'a> {
                         snaps.save(db, s.t, c, n)?;
                         let mut a = args;
                         a.push(Value::Integer(n));
+                        // a room's number is its own, not the definition's
+                        let number: Option<String> = if s.t == "room" {
+                            db.query_row("SELECT number FROM room WHERE id=?1", [n], |r| r.get(0)).ok()
+                        } else {
+                            None
+                        };
                         u.execute(params_from_iter(a.iter()))?;
+                        if let Some(number) = number {
+                            db.execute("UPDATE room SET number=?2 WHERE id=?1", rusqlite::params![n, number])?;
+                        }
                         (n, false)
                     }
                     _ => {
@@ -3377,8 +3458,20 @@ impl<'a> Paster<'a> {
                     }
                 };
                 let Some(o) = old else { continue };
+                // moved along a kept roof it has to fit there; in place it lies on its original
+                if is_new && s.t == "skylight" && !self.in_place {
+                    let roof: i64 = db.query_row("SELECT roof FROM skylight WHERE id=?1", [new], |r| r.get(0))?;
+                    let kept = !self.map.get("roof").is_some_and(|m| m.values().any(|&r| r == roof));
+                    if kept && !crate::roof_edge::skylight_fits(db, new)? {
+                        db.execute("DELETE FROM skylight WHERE id=?1", [new])?;
+                        continue;
+                    }
+                }
                 if is_new {
                     self.map.entry(s.t.to_string()).or_default().insert(o, new);
+                    if s.t == "room" && number_taken(db, new)? {
+                        crate::rooms::renumber_copy(db, new)?;
+                    }
                 }
                 self.after_row(s, row, &r.cols, new)?;
             }
@@ -3432,6 +3525,13 @@ impl<'a> Paster<'a> {
         }
         Ok(())
     }
+}
+
+/// Whether another room of its level has the number of room `id`.
+fn number_taken(db: &Connection, id: i64) -> Result<bool, Error> {
+    let sql = "SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number AND b.id<>a.id \
+               WHERE a.id=?1 AND a.number<>''";
+    Ok(db.prepare_cached(sql)?.exists([id])?)
 }
 
 fn paste_in(
@@ -3511,6 +3611,12 @@ impl Model {
             return invalid(SAME_LEVEL);
         }
         self.clip_paste_many(clip, &opts, true)
+    }
+
+    /// [`Model::clip_paste_levels`] onto one level with a shift `by` in plan.
+    pub fn clip_paste_storey(&mut self, clip: &Clip, level: i64, by: (f64, f64)) -> Result<PasteReport, Error> {
+        let o = PasteOpts { dx: by.0, dy: by.1, level: PlaceLevel::Base(level) };
+        self.clip_paste_many(clip, &[o], true)
     }
 
     fn clip_paste_many(

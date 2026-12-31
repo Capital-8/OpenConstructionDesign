@@ -514,6 +514,10 @@ pub(super) fn finish(
         report,
         at: 0,
     };
+    if let Some(f) = &pl.file {
+        let q = "SELECT 1 FROM src_file WHERE source=?1 AND written_hash=?2";
+        merge.own_file = db.query_row(q, params![source, f.stamp.hash], |_| Ok(())).optional()?.is_some();
+    }
     let deleted = merge.finish(db, snaps, seen, &w)?;
     if let Some(f) = &pl.file {
         stamp_db(db, &source, &f.stamp, None)?;

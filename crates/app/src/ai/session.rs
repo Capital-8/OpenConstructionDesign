@@ -3,6 +3,7 @@
 //! One assistant session: `Core` on the worker thread owns the scratch `Editor`; `UiSession` on the
 //! UI thread is the only place that ever changes the live model, and only through `exec::apply`.
 
+use crate::fault::Said as _;
 use super::critic_hook;
 use super::fmt::{self, Reply};
 use super::plan::{
@@ -188,6 +189,8 @@ pub enum ToWorker {
     SetScope(Option<Vec<ddc_model::ElKey>>),
     /// The cheaper connection of the quick family, and whether the next turn starts with one.
     SetQuick(Option<ddc_ai::family_quick::Link>, bool),
+    /// The family texts open in the family editor and not loaded; sent before each turn.
+    SetOpenFamilies(Vec<super::quick_family::OpenText>),
     /// The next turn reads this attached file as a floor plan.
     SetPlanFile(Option<u32>),
     /// Attached files and the requirements the person confirmed; replaces the last ones.
@@ -660,6 +663,10 @@ pub struct Core {
     /// Agent items the person has not looked at since they joined the card.
     unreviewed: BTreeSet<u32>,
     pub(crate) stop: CancelToken,
+    /// Per agent, the last tool its client cancelled; `draft_status` tells it once.
+    pub(crate) cancelled_calls: std::collections::HashMap<String, String>,
+    /// Set while an agent's call runs: its client may cancel that call alone.
+    pub(crate) client_cancel: Option<CancelToken>,
     /// An idle UI paints no frames: the worker wakes it after every message.
     wake: Arc<OnceLock<egui::Context>>,
     /// The card shows a plan: emptying it has to reach the UI too.
@@ -1986,6 +1993,10 @@ impl Core {
         super::tool_progress::note_args(&self.tools_now, args);
         let limit = super::tool_progress::box_of(&self.tools_now, name);
         let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
+        let tok = match &self.client_cancel {
+            Some(c) => tok.following(c.flag()),
+            None => tok,
+        };
         let boxed = super::tool_progress::time_box(&tok, limit);
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
@@ -2091,7 +2102,7 @@ impl Core {
             }
             Err(e) => {
                 let r = fmt::error_with(&e, || {
-                    let mut r = super::advice::advise(self, name, args)?;
+                    let mut r = super::advice::advise(self, name, args).or_else(|| super::advice::elsewhere(self, name, args, &e, spec.kind == catalog::Kind::Edit))?;
                     r.args = r.args.filter(|a| catalog::validate(spec, a).is_ok());
                     Some(r)
                 });
@@ -2191,8 +2202,9 @@ impl Core {
         self.ask_retried &= decide;
         self.ask_items0 = self.plan.items.len();
         let mut note = format!(
-            "{} {} answer_language={}{run}",
+            "{}{} {} answer_language={}{run}",
             self.context_note(),
+            self.open_note(),
             self.depth_note(&text),
             self.run_lang
         );
@@ -2596,6 +2608,7 @@ impl Core {
                 self.quick.cheap = link;
                 self.quick_next = next;
             }
+            ToWorker::SetOpenFamilies(open) => self.take_open_texts(open),
             ToWorker::SetPlanFile(id) => {
                 self.plan_file = id;
             }
@@ -2853,6 +2866,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     let asked = pictures.clone();
     conv.set_picture_check(Arc::new(move || asked.chat()));
     let mut core = Core {
+        client_cancel: None,
+        cancelled_calls: Default::default(),
         live_file: None,
         live_unsaved: false,
         ed: Editor::new_in_memory()?,
@@ -3573,6 +3588,11 @@ impl UiSession {
         self.send(ToWorker::SetScope(scope));
     }
 
+    /// Goes before the turn on the same channel, so the turn builds on the person's own changes.
+    pub fn set_open_families(&mut self, open: Vec<super::quick_family::OpenText>) {
+        self.send(ToWorker::SetOpenFamilies(open));
+    }
+
     /// Goes before the turn on the same channel: that turn reads the file as a floor plan.
     pub fn set_plan_file(&mut self, id: Option<u32>) {
         self.send(ToWorker::SetPlanFile(id));
@@ -3743,15 +3763,27 @@ impl UiSession {
         let top = ed.model.op_top()?;
         let pushes = ed.pushes;
         let locked = super::storey_lock::before(&ed.model, None)?;
-        let run = ddc_model::with_held_runs(locked.runs(), || ed.run_ops(env));
+        let access = super::access::before(&ed.model)?;
+        // inside the write: what is refused, or cannot be checked, never becomes a step
+        let mut refused = None;
+        let run = ddc_model::with_held_runs(locked.runs(), || {
+            ed.run_ops_if(env, &mut |m| {
+                let why = match locked.refusal(m)? {
+                    None => access.refusal(m)?,
+                    why => why,
+                };
+                refused.clone_from(&why);
+                why.map_or(Ok(()), |w| Err(ddc_model::Error::Invalid(w)))
+            })
+        });
+        access.end(&ed.model);
+        if let Some(why) = refused {
+            return Err(AiError::Model(why));
+        }
         if ed.pushes == pushes {
             // no undo step: the executor wrote nothing or rolled its write back
             run?;
             return Err(AiError::EmptyPlan);
-        }
-        if let Some(why) = locked.refusal(&ed.model)? {
-            ed.drop_last_step();
-            return Err(AiError::Model(why));
         }
         let mut reload_error = run.err().map(|e| e.to_string());
         let seq = match ed.model.op_top() {
@@ -3773,6 +3805,11 @@ impl UiSession {
             self.resync_due = false;
             self.force_sync = true;
         }
+    }
+
+    /// A setting drafts are checked by has changed: they are made again on a new copy.
+    pub fn recheck_drafts(&mut self) {
+        self.force_sync = true;
     }
 
     /// An applied proposal waits for the view to reload; no Apply runs until it has.
@@ -5088,7 +5125,7 @@ fn applied_seq(
     match read {
         Ok(seq) => seq,
         Err(e) => {
-            events.push_back(UiEvent::Failed(AiError::AppliedNotRefreshed(e.to_string())));
+            events.push_back(UiEvent::Failed(AiError::AppliedNotRefreshed(e.in_words())));
             top + 1
         }
     }

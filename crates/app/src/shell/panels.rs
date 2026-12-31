@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Shell panels as components: title bar, command surfaces, project browser, tool options,
 //! inspector, view area, data table, status bar. `arrange()` decides which ones show and where.
+use crate::fault::Said as _;
 use super::*;
 
 use super::prop_multi;
@@ -22,8 +23,12 @@ pub(crate) mod browser;
 pub(crate) mod library_ai;
 #[path = "library_card.rs"]
 pub(crate) mod library_card;
+#[path = "library_fav.rs"]
+pub(crate) mod library_fav;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
+#[path = "live_preview.rs"]
+pub(crate) mod live_preview;
 #[path = "opt_ctx.rs"]
 pub(super) mod opt_ctx;
 #[path = "param_editor.rs"]
@@ -34,8 +39,14 @@ pub(crate) mod replace_type;
 mod tool_opts;
 #[path = "type_catalog_view.rs"]
 pub(crate) mod type_catalog_view;
+#[path = "type_diff.rs"]
+mod type_diff;
+#[path = "layer_draft.rs"]
+pub(crate) mod layer_draft;
 #[path = "type_dialog.rs"]
 pub(crate) mod type_dialog;
+#[path = "type_drag.rs"]
+pub(crate) mod type_drag;
 #[path = "type_items.rs"]
 pub(crate) mod type_items;
 #[path = "type_library.rs"]
@@ -388,6 +399,7 @@ impl EditorApp {
                     .kit_show(ui, |ui| {
                         // rows sit edge to edge: one pitch in every section
                         ui.spacing_mut().item_spacing.y = 0.0;
+                        let shelves = browser::shelves(ui, &s.theme, &mut s.icons, &s.cat, &mut self.ed);
                         let mut row =
                             |ui: &mut egui::Ui, icon: &str, text: &str, right: &str, on: bool| {
                                 // one row system for every section; long names end in an ellipsis
@@ -403,7 +415,7 @@ impl EditorApp {
                                     egui::Sense::click(),
                                 )
                             };
-                        let mut hits = 0usize;
+                        let mut hits = usize::from(shelves);
                         let f2 = ui.input(|i| i.key_pressed(egui::Key::F2));
                         let plan_on = !self.view3d
                             && active.is_none()
@@ -1063,6 +1075,7 @@ impl EditorApp {
                 }
             });
         }
+        crate::ui_kit::find::slot(ui, c);
         fold |= hit.double_clicked() && !float;
         if let Some(m) = moved {
             self.move_panel(Which::Props, m);
@@ -1081,6 +1094,9 @@ impl EditorApp {
                 crate::erp_panel::show_at(self, m.el);
                 return;
             }
+        }
+        if crate::links_ui::pick::note(ui, &self.links, &self.ed) {
+            _ = self.run_cmd("mgr.link_reload");
         }
         // a tool that takes a family: its pictures lead the panel, the view's rows wait
         let picking = self.family_picker(ui, true);
@@ -1119,6 +1135,8 @@ impl EditorApp {
             crate::keynote_ui::props(ui, ed, ru);
             crate::phase_ui::props(ui, ed, ru);
             crate::gap_ui::props(ui, ed);
+            crate::fam_params_ui::props_of_many(ui, ed, ru);
+            crate::layer_type_ui::props(ui, ed, ru);
             ui_kit::hint_footer(ui);
             return;
         }
@@ -1149,7 +1167,7 @@ impl EditorApp {
                 ui,
                 &[
                     (c.t("props.in_wall"), o.wall.to_string()),
-                    (c.t("props.area"), crate::unit_text::area_ui(o.width * o.height)),
+                    (c.t("props.area"), crate::unit_text::area_ui(ed.model.shaped_opening_areas().ok().and_then(|a| a.get(&o.id).copied()).unwrap_or(o.width * o.height))),
                 ],
             );
             if o.kind != Kind::Void {
@@ -1260,9 +1278,8 @@ impl EditorApp {
                     new_type = Some(id);
                 }
                 edit_type = edit;
-                if !open {
-                    return;
-                }
+                let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.size") else { return };
+                let ui = rows_ui.ui();
                 if straight {
                     let id = egui::Id::new(("props.wall.length", w.id));
                     new_len = ui_kit::kv_opt(ui, id, &c.t("props.length"), Some(len), kind, 0.02, crate::units::MAX_LEN, unit_label(u), &tip, "");
@@ -1282,7 +1299,8 @@ impl EditorApp {
                     (k_layers.as_str(), t.layers.len().to_string()),
                 ]
             });
-            if open {
+            if let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.more") {
+                let ui = rows_ui.ui();
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
                 crate::wall_ext_ui::show_top(ui, ed, w.id);
@@ -1316,7 +1334,8 @@ impl EditorApp {
                     ],
                 );
             }
-            if ui_kit::heading(ui, &c.t("props.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.instance")) {
+                let ui = rows_ui.ui();
                 let rev = ed.revision;
                 let (_, _, mut num, mut name) = match self.chrome.room_edit.take() {
                     Some(b) if b.0 == r.id && b.1 == rev => b,
@@ -1425,6 +1444,7 @@ impl EditorApp {
         crate::value_src_ui::bulk_bar(ui, &mut self.ed, ru);
         crate::params_ui::props(ui, &mut self.ed, ru);
         crate::fam_params_ui::props(ui, &mut self.ed, ru);
+        crate::layer_type_ui::props(ui, &mut self.ed, ru);
         crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
         crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
@@ -1834,7 +1854,7 @@ impl EditorApp {
                         ),
                         Some(Err(e)) => (
                             Level::Warning,
-                            crate::tr("type_dialog.panels.not_saved", &[("e", e.to_string().as_str())]),
+                            crate::tr("type_dialog.panels.not_saved", &[("e", e.in_words().as_str())]),
                         ),
                         None => (Level::Warning, crate::tr("type_dialog.panels.not_saved_empty", &[])),
                     };
@@ -1845,7 +1865,7 @@ impl EditorApp {
     }
 
     /// Parts of the 3D picture are still on their way.
-    fn loading_3d(&self) -> bool {
+    pub(super) fn loading_3d(&self) -> bool {
         self.opening.is_some()
             || self.warm.is_some()
             || self.ed.big.storeys.unfinished()
@@ -1904,8 +1924,8 @@ impl EditorApp {
         vis.phase = crate::phase_ui::layer_3d(&self.ed);
         vis.gfx = crate::view_gfx_ui::layer(&self.ed, ddc_model::ViewKey::ThreeD);
         vis.range = None;
-        // provider bodies are dropped by this filter only: a saved view's set reaches them here
-        vis.hidden.extend(self.view.nav.view_hidden.iter().filter(|s| matches!(s, crate::editor::Sel::Body(..) | crate::editor::Sel::Ext(..))));
+        // provider bodies and other storeys are dropped by this filter only: a saved view's set reaches them here
+        vis.hidden.extend(self.view.nav.view_hidden.iter().copied());
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
@@ -2067,7 +2087,7 @@ impl EditorApp {
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
                         let _span = ddc_model::perf::span("frame3d.paint");
-                        let sc = crate::edit3d::scene3d::filter(&vis, &self.ed, sc, &ext);
+                        let sc = crate::edit3d::scene3d::filter_all(&vis, &self.ed, sc, &ext, &self.view.e3.cache);
                         let sc = crate::view_gfx_ui::paint_scene(&vis.gfx, &self.ed, sc, &ext);
                         self.view.e3.set_ext(ext);
                         self.host_base = Some(crate::links_ui::HostBase::of(&sc));
@@ -2132,6 +2152,7 @@ impl EditorApp {
             self.ed.rooms3d_pref = self.prefs.rooms_3d;
             self.ed.revision += 1;
         }
+        self.run_late_3d();
         let span = ddc_model::perf::span("frame3d.sync");
         crate::view3d::sync(self, rs, t);
         drop(span);
@@ -2171,6 +2192,8 @@ impl EditorApp {
             .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
         view.reveal = self.reveal.as_mut().map(|p| p.current());
+        let back = self.sh.theme.c("canvas.bg.top");
+        view.dim = crate::shell::highlight::frame(ed, &self.plan.b.vis, &view.e3, self.scene.serial(), t.accent, back);
         view.follow = self.reveal.as_ref().and_then(|p| p.follow_data());
         view.dark = self.sh.theme.mode == ddc_ui::Mode::Dark;
         view.bg = crate::report_shot::paper().map_or_else(
@@ -2231,13 +2254,19 @@ impl EditorApp {
         // before 3D composes: a scene composed now is not taken for the gone one
         crate::view3d::scene::release_gone(rs, &self.scene);
         let panes_3d = panes_on && self.panes.shows_3d();
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.view.nav.late.drop_waiting();
+        }
+        self.view.nav.late.beside = ai_3d || (!panes_on && split.is_some() && section.is_none());
         if panes_3d || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
             || ai_3d
         {
             self.prepare_3d(rs, t);
         } else {
             self.ed.big.storeys.pause();
+            self.view.nav.late.drop_waiting();
         }
+        crate::annot_text::veil(self.plan.b.vis.hidden_annos());
         let mut titles: Vec<(i64, String)> = self
             .tabs
             .iter()
@@ -2378,6 +2407,28 @@ impl EditorApp {
                     plan_rect = r;
                     plan.show(ui, ed, t);
                 }
+                if sheet.is_none() && drafting.is_none() {
+                    let view = match section {
+                        _ if cur == Tab::D3 => ddc_model::ViewKey::ThreeD,
+                        Some(id) => ddc_model::ViewKey::Section(id),
+                        None => ddc_model::ViewKey::Plan(ed.level),
+                    };
+                    // each half of a split or of the panes speaks for its own view
+                    let plan_key = ddc_model::ViewKey::Plan(ed.level);
+                    let marks = if panes_on {
+                        [(plan_rect, plan_key), (d3_rect, ddc_model::ViewKey::ThreeD)]
+                    } else if split.is_some() {
+                        let right = egui::Rect::from_min_max(egui::pos2(plan_rect.max.x, r.min.y), r.max);
+                        [(plan_rect, plan_key), (right, section.map_or(ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Section))]
+                    } else {
+                        [(r, view), (egui::Rect::NOTHING, view)]
+                    };
+                    for (at, key) in marks {
+                        if at.is_positive() {
+                            crate::isolate::hidden_mark(ui.ctx(), at, ed, &mut plan.b.vis, key);
+                        }
+                    }
+                }
                 plan.b.tag_all_window(ui, ed);
                 crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
             });
@@ -2501,6 +2552,8 @@ impl EditorApp {
             .fixed_pos(area.center_bottom() - egui::vec2(0.0, 16.0))
             .constrain_to(area)
             .show(ctx, |ui| {
+                // the area offers the width of the last frame: the bar would creep to its size
+                ui.set_max_width(area.width() - 2.0 * 16.0);
                 frame.show(ui, |ui| {
                     ui.set_min_height(28.0);
                     ui.horizontal_centered(|ui| self.tool_bar(ui, t, fire));
@@ -2523,6 +2576,7 @@ impl EditorApp {
             let r = ui_kit::Dialog::new(dock_place::FOCUS_KEY, &title, ui_kit::DialogSize::Tool)
                 .open(&mut open)
                 .esc_closes(false)
+                .panel()
                 .size(egui::vec2(self.prefs.props_width.max(tool.x * 0.5), tool.y))
                 .min_size(egui::vec2(ui_kit::PROPS_MIN_W, dock_place::BOTTOM_MIN_H))
                 .show(ctx, |ui| {
@@ -3139,7 +3193,8 @@ fn props_multi(
             let ch = vals.common_height.clone();
             let (mut new_t, mut new_h) = (None, None);
             let mut edit_type = false;
-            if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+                let ui = rows_ui.ui();
                 ui_kit::props(ui, "sel.multi", |ui| {
                     let rows = type_items::items(&ed.types, u, ru);
                     let (pick, edit) = type_items::props_type_row(
@@ -3185,7 +3240,8 @@ fn props_multi(
                 ),
             ];
             let affects = ct.and_then(|id| type_affects(ui, ed, id));
-            if ui_kit::heading(ui, &c.t("props.type_head")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.type_head")) {
+                let ui = rows_ui.ui();
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             if edit_type {

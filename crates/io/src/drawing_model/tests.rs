@@ -280,6 +280,52 @@ fn noise_makes_no_false_walls() {
 }
 
 #[test]
+fn a_drawing_in_us_survey_units_keeps_its_size() {
+    // 3937 survey feet are 1200 m by definition; an inch is 1/12, a yard 3, a mile 5280 feet
+    for (code, metres) in [(21, 1200.0), (22, 100.0), (23, 3600.0), (24, 6_336_000.0)] {
+        let mut d = DxfDocument::default();
+        d.header.push(dxf::HeaderVar {
+            name: "$INSUNITS".into(),
+            values: vec![dxf::Pair::new(70, code.to_string())],
+        });
+        d.entities.push(Entity::Line(Line {
+            common: Common::on_layer("0"),
+            start: [0.0; 3],
+            end: [3937.0, 0.0, 0.0],
+        }));
+        let u = Underlay::from_dxf(&d, guess_unit(&d));
+        let (a, b) = (u.lines[0].a, u.lines[0].b);
+        assert!((b.0 - a.0 - metres).abs() < 1e-6, "unit {code}: {a:?} {b:?}");
+    }
+}
+
+#[test]
+fn an_object_on_a_tilted_plane_is_named_as_left_out() {
+    let tilted = || {
+        let mut c = Common::on_layer("0");
+        c.extra = vec![dxf::Pair::new(210, "1"), dxf::Pair::new(220, "0"), dxf::Pair::new(230, "0")];
+        c
+    };
+    let circle = || Entity::Circle(dxf::Circle { common: tilted(), center: [0.0; 3], radius: 1.0 });
+    let arc = Entity::Arc(DArc { common: tilted(), center: [0.0; 3], radius: 1.0, start_angle: 0.0, end_angle: 90.0 });
+    let v = |x: f64| dxf::LwVertex { x, ..Default::default() };
+    let poly = Entity::LwPolyline(dxf::LwPolyline { common: tilted(), flags: 0, vertices: vec![v(0.0), v(1.0)] });
+    let mut b = dxf::Block::new("B");
+    b.entities = vec![circle()];
+    let mut d = DxfDocument::default();
+    d.blocks.push(b);
+    d.entities = vec![
+        circle(),
+        arc,
+        poly,
+        Entity::Insert(dxf::Insert { common: Common::on_layer("0"), block: "B".into(), ..Default::default() }),
+    ];
+    let u = Underlay::from_dxf(&d, 1.0);
+    assert!(u.arcs.is_empty() && u.lines.is_empty());
+    assert_eq!(u.unknown.get("OBJECT (tilted)"), Some(&4), "{:?}", u.unknown);
+}
+
+#[test]
 fn of_two_equally_thick_types_the_newest_is_taken_and_flagged() {
     let base = types()[0].clone();
     let twin = WallTypeInfo { id: base.id + 10, name: "Project twin".into(), thickness: base.thickness };

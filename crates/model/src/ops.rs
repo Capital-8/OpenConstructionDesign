@@ -689,6 +689,7 @@ impl Model {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
+        crate::rebar::note_moved(None);
         let headroom = self.well_headroom(kind)?;
         let derives = crate::derives(kind) || self.moves_wells(kind)?;
         // a phase edit moves nothing, only which walls stand in the lining of a roof
@@ -698,6 +699,8 @@ impl Model {
         }
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
+        // free bars of strip footings as they lie before the edit
+        let strip_bars = crate::rebar::strip_bars(&tx)?;
         let pre = crate::perf::span("model.op.pre");
         let orphans = if derives {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -710,10 +713,22 @@ impl Model {
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
+        let tapers = crate::roof_edge::taper_marks(&tx)?;
         drop(pre);
         let body = crate::perf::span("model.op.body");
+        let members = self.group_guard.before(&tx, kind)?;
+        let footed = crate::footings::on_host_level(&tx)?;
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // before the passes below: what they derive is not the caller's change
+        crate::group_guard::check(&tx, members)?;
+        let moved = crate::changes::tx_rows(&self.tracker, start, &["col", "beam", "brace", "wall"]);
+        let inv = crate::steel_conn::follow_levels(&tx, &moved)?.then(inv);
+        let inv = if moved.contains_key("col") || moved.contains_key("wall") {
+            crate::footings::follow_host_level(&tx, &footed)?.then(inv)
+        } else {
+            inv
+        };
         // the component of a door or window goes with its opening and stays linked to it
         let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
         let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
@@ -775,6 +790,7 @@ impl Model {
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
+        let inv = crate::roof_edge::taper_follow(&tx, &tapers, inv)?;
         // the wells of stairs and ramps, once everything that stands over them is in place
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
         let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
@@ -826,10 +842,12 @@ impl Model {
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
-            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?)
+            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?).then(crate::view_hidden::prune(&tx)?)
+                .then(crate::view_hand::prune(&tx)?).then(crate::value_source::prune(&tx)?)
         } else {
             inv
         };
+        let inv = if t.any_deleted() { crate::views3d::prune(&tx, inv)? } else { inv };
         // XLSX created-row records of deleted elements: same entry, so undo keeps the pairing;
         // before `settle`, which empties the row journal this reads
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
@@ -855,6 +873,7 @@ impl Model {
         };
         let _fin = crate::perf::span("model.op.log_commit");
         let inv = if recount && !held { self.regen.with_old(&tx, inv)? } else { inv };
+        let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let mut inv = crate::mep::clash_gone(&tx, inv)?;
         // a known file read again leaves most rows as they were, and their images were most of the note
@@ -1058,7 +1077,9 @@ impl Model {
             if !quiet {
                 self.regen.remember(&tx)?;
             }
+            let strip_bars = crate::rebar::strip_bars(&tx)?;
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
+            let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;

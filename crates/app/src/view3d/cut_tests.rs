@@ -148,6 +148,32 @@ fn section_on_a_face_is_undone_saved_and_restored() {
     assert!((back.n - was.n).length() < 1e-5 && (back.d - was.d).abs() < 1e-4);
 }
 
+/// The fill a cut switched on goes with it; a fill changed by hand afterwards is not undone.
+#[test]
+fn undo_of_a_cut_takes_the_fill_it_switched_on() {
+    for cmd in ["view.section_plane", "view.level_3d"] {
+        let mut a = app();
+        a.view.nav.caps = false;
+        assert!(a.run(cmd));
+        sync_undo(&mut a.view, &mut a.ed);
+        assert!(a.view.nav.caps, "{cmd} fills the cut");
+        a.ed.undo();
+        sync_undo(&mut a.view, &mut a.ed);
+        assert!(!a.view.nav.caps, "{cmd}: undo");
+        a.ed.redo();
+        sync_undo(&mut a.view, &mut a.ed);
+        assert!(a.view.nav.caps, "{cmd}: redo");
+    }
+    let mut a = app();
+    a.view.nav.caps = false;
+    assert!(a.run("view.section_box"));
+    sync_undo(&mut a.view, &mut a.ed);
+    a.view.nav.caps = true;
+    a.ed.undo();
+    sync_undo(&mut a.view, &mut a.ed);
+    assert!(a.view.section_box.is_none() && a.view.nav.caps, "the box had nothing to do with the fill");
+}
+
 #[test]
 fn set_cut_sets_plane_box_flip_and_fill_in_one_step() {
     let mut a = app();
@@ -213,4 +239,18 @@ fn a_box_around_the_whole_model_is_told_apart_from_a_cut() {
     let mut in_model = b;
     in_model.max.z = 1.0;
     assert!(!super::boxdrag::cuts_nothing(&in_model, a.scene.bounds));
+}
+
+/// The box switched on after a level view is a box of its own, not that level's cut.
+#[test]
+fn a_box_after_a_level_view_is_no_level_view() {
+    let mut a = app();
+    assert!(a.run("view.level_3d"));
+    assert!(a.view.nav.level_view.is_some());
+    assert!(a.run("view.section_box"));
+    assert_eq!(cut(&a), (None, None, None), "off");
+    assert!(a.run("view.section_box"));
+    let b = a.view.section_box.expect("on again");
+    assert!((b.max.z - b.min.z - 3.6).abs() < 1e-4, "{b:?}");
+    assert_eq!(a.view.nav.level_view, None);
 }

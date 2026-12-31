@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementtiä: pituudet muunnettu tuumista metreiksi",
  "io.w.ifcImpFeet": "{n} elementtiä: pituudet muunnettu jaloista metreiksi",
  "io.w.ifcImpByHeight": "{n} {class}: ei missään tiedoston kerroksessa, sijoitettu kerrokseen korkeuden perusteella",
+ "io.w.ifcImpKeptStraight": "{n} seinää pidettiin suorina: niiden ääriviivassa on syvennyksiä tai reikiä, eikä niitä voi taivuttaa ({list})",
  "io.w.ifcImpClassesLeft": "Tiedostossa valittuja IFC-luokkia ei otettu käyttöön, projektissa on komponentteja tai oma valinta: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementtiä: {how}",
  "io.w.ifcImpOpenJoints": "{n} kohtaa: putki- tai kanavaosuudet kohtaavat tiedostossa ilman liitososaa, säilytetty erillisinä osuuksina avoimella liitoksella eikä kulmakappaletta lisätty (yhdistä kaksi tyhjentämällä niiden ominaisuus {property})",
@@ -78,6 +79,7 @@
  "io.w.ifcImpAdded": "Tiedoston uusia elementtejä lisätty: {n}",
  "io.w.ifcImpRemoved": "Elementtejä, joita tiedostossa ei enää ole, poistettu: {n}",
  "io.w.ifcImpOwnAgain": "Tästä projektista viedyt tiedoston elementit ovat nyt projektissa kahteen kertaan: {n}. Tiedostolla ei ole linkkiä niihin. Kumoa tuonti tai poista toinen sarjoista",
+ "io.w.ifcImpNorthNotTaken": "Tiedoston mukaan todellinen pohjoinen on {deg} astetta pohjan yläsuunnasta; projekti pitää oman pohjoissuuntansa",
  "io.w.ifcImpKeptHere": "{n} arvoa säilyy sellaisina kuin ne ovat täällä; tiedostossa on muut arvot: {list}",
  "io.w.siteImpNoCrs": "ei koordinaatistoa: koordinaatteja käytetään sellaisinaan",
  "io.w.siteImpConverted": "muunnettu järjestelmästä {from} järjestelmään {to}",
@@ -88,5 +90,8 @@
  "io.w.compImpNotClosed": "verkot eivät yhdessä ole suljettuja: tilavuus on 0",
  "io.w.compImpFewCorners": "{n} tahkoa, joilla on alle 3 kulmaa",
  "io.w.compImpNotTessellated": "{n} × {type} jäi tesseloimatta",
- "io.w.u_typical": "Sisältää tyypillisiä arvoja, tarkista: {materials}"
+ "io.w.u_typical": "Sisältää tyypillisiä arvoja, tarkista: {materials}",
+ "io.w.ifcImpSurveyOff": "Tiedoston mittauspistettä {name} ei otettu: projektin georeferenssi sijoittaa sen {dist} m päähän tiedoston paikasta",
+ "io.w.ifcImpSurveyOwn": "Tiedoston mittauspistettä {name} ei otettu: projektilla on omat mittauspisteet",
+ "io.w.ifcImpSurveyNoSystem": "Tiedoston mittauspistettä {name} ei otettu: koordinaattijärjestelmää ei ole nimetty"
 }

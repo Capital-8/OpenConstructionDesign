@@ -170,6 +170,8 @@ fn a_mass_deletion_is_not_saved_without_a_person() {
     // new walls take the freed row ids: the deletion is still counted
     let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
     assert!(!err, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+    assert!(v["not_saved"].as_str().is_some_and(|w| w.contains("confirm")), "{text}");
     let (err, text) = a.call("request_apply", json!({}));
     assert!(err && text.contains("confirm"), "{text}");
     assert!(!out.exists());

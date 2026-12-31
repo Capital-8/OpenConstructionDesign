@@ -23,8 +23,6 @@ use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 /// Bar color (tag `TAG_RGB`) and analytical axis color.
 pub const REBAR_RGB: [u8; 3] = [0xb0, 0x3a, 0x2e];
 pub const AXIS_RGB: [u8; 3] = [0x2e, 0x7d, 0xd0];
-/// Plan cut height above the level, m (same as the structural `struct_plan`).
-pub const PLAN_CUT: f64 = 1.2;
 /// Radius of the analytical axis tube in 3D, m.
 const AXIS_R: f64 = 0.02;
 
@@ -302,7 +300,7 @@ fn p2(v: V3) -> V2 {
 pub fn plan_polys(m: &Model, level: i64, shown: Shown) -> Vec<(bool, [u8; 3], Vec<V2>, bool)> {
     let mut out = vec![];
     if shown.rebar {
-        for p in m.rebar_plan(level, PLAN_CUT).unwrap_or_default() {
+        for p in m.rebar_plan(level, m.plan_view_range(level).cut).unwrap_or_default() {
             for l in p.lines {
                 out.push((false, REBAR_RGB, l, false));
             }
@@ -374,13 +372,15 @@ pub(crate) fn pick_sets(m: &Model, level: i64, shown: Shown) -> Vec<(i64, Vec<Ve
             (set, sig).hash(&mut h);
         }
     }
+    let cut = m.plan_view_range(level).cut;
+    cut.to_bits().hash(&mut h);
     let key = (level, h.finish());
     if let Some(v) = PICK_SETS.with_borrow(|c| c.as_ref().filter(|x| x.0 == key).map(|x| x.1.clone()))
     {
         return v;
     }
     let out: Vec<_> = m
-        .rebar_plan(level, PLAN_CUT)
+        .rebar_plan(level, cut)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|p| {

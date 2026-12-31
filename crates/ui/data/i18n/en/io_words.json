@@ -66,6 +66,7 @@
   "io.w.ifcImpInches": "{n} elements: lengths converted from inches to metres",
   "io.w.ifcImpFeet": "{n} elements: lengths converted from feet to metres",
   "io.w.ifcImpByHeight": "{n} {class}: in no storey of the file, put on a storey by height",
+  "io.w.ifcImpKeptStraight": "{n} walls kept straight: they have niches or holes in their outline and cannot be bent ({list})",
   "io.w.ifcImpClassesLeft": "IFC classes chosen in the file were not taken, this project has components or a choice of its own: {list}",
   "io.w.ifcImpPhaseLine": "{n} elements: {how}",
   "io.w.ifcImpOpenJoints": "{n} places: pipe or duct runs meet with no fitting in the file, kept as separate runs with an open joint and no elbow added (to join two, clear their {property} property)",
@@ -78,6 +79,7 @@
   "io.w.ifcImpAdded": "{n} elements new in the file were added",
   "io.w.ifcImpRemoved": "{n} elements the file no longer has were removed",
   "io.w.ifcImpOwnAgain": "{n} elements of this file were exported from this project and are now in it twice: the file has no link back to them. Undo the import, or delete one of the two sets",
+  "io.w.ifcImpNorthNotTaken": "The file gives true north as {deg} degrees from the up direction of the plan; the project keeps its own north",
   "io.w.ifcImpKeptHere": "{n} values stay as they are here; the file gives others: {list}",
   "io.w.siteImpNoCrs": "no coordinate system: the coordinates are used as they are",
   "io.w.siteImpConverted": "converted from {from} to {to}",
@@ -88,5 +90,8 @@
   "io.w.compImpNotClosed": "the meshes are not closed together: the volume is 0",
   "io.w.compImpFewCorners": "{n} faces with fewer than 3 corners",
   "io.w.compImpNotTessellated": "{n} × {type} not tessellated",
-  "io.w.u_typical": "Contains typical values, please check: {materials}"
+  "io.w.u_typical": "Contains typical values, please check: {materials}",
+  "io.w.ifcImpSurveyOff": "Survey point {name} of the file was not taken over: the georeference of the project puts it {dist} m from where the file has it",
+  "io.w.ifcImpSurveyOwn": "Survey point {name} of the file was not taken over: the project has survey points of its own",
+  "io.w.ifcImpSurveyNoSystem": "Survey point {name} of the file was not taken over: no coordinate system is named"
 }

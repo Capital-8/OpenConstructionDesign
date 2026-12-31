@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "krever et horisontalt arbeidsplan",
  "e3d.err.no_layers": "typen har ingen lag",
  "e3d.err.noop": "ingenting er endret",
+ "e3d.err.off_slope": "elementet ville forlate denne takflaten: flytt det mindre, eller flytt det først lenger fra kanten",
  "e3d.err.opening": "åpningen må være over 10 mm og ligge innenfor veggen",
  "e3d.err.thickness": "tykkelsen må være over 5 mm",
  "e3d.err.tilt": "bare bjelker og søyler kan vippes",

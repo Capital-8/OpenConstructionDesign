@@ -68,6 +68,7 @@
  "dset.openings.sill": "Sill {v}",
  "dset.rooms_numbered": "Mga silid na may numero: {n}",
  "dset.axes_added": "Mga axis na idinagdag: {n}",
+ "dset.kept_by_hand": "Pinanatili kung saan mo inilagay: {n}",
  "dset.axes_will": "Walang axis ang model: idadagdag ang mga ito sa mga pangunahing dingding",
  "dset.dlg.stage": "Yugto",
  "dset.dlg.axes": "Magdagdag ng axis kung wala",

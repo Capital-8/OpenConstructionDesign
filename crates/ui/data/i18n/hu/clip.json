@@ -57,5 +57,6 @@
  "clip.group_deleted": "Csoportdefiníció törölve",
  "clip.group_cancelled": "Csoportszerkesztés megszakítva",
  "clip.group_delete_prompt": "Melyik definíciót törölje? A példányokkal rendelkező csoport nem törlődik",
- "src.stat.pinned": "rögzítve és kihagyva"
+ "src.stat.pinned": "rögzítve és kihagyva",
+ "clip.lone_member": "Az elem egy csoporthoz tartozik: szerkessze a csoportot, vagy előbb jelölje ki az egész csoportot"
 }

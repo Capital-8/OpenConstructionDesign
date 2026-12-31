@@ -49,6 +49,8 @@
  "iso.isolate": "Ideiglenes izolálás",
  "iso.hide": "Ideiglenesen elrejtve",
  "iso.apply": "Alkalmazás a nézetre",
+ "iso.hidden_count": "Elrejtve ebben a nézetben: {n}",
+ "iso.show_all": "Összes megjelenítése",
  "flt.title": "Szűrő",
  "flt.only": "Csak ez",
  "flt.all": "Mind",

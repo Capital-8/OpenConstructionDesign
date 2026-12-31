@@ -351,7 +351,9 @@ pub(super) fn all(
                 ("LoadBearing", flag(bearing)),
             ],
         );
-        let (area, vol) = (mesh.area(), mesh.volume().abs());
+        // the outline has no root fillets, the steel does
+        let fillets = ddc_geom::steel::rolled::fillet_factor(shape);
+        let (area, vol) = (mesh.area(), mesh.volume().abs() * fillets);
         if area.is_finite() && vol.is_finite() {
             let (lo, hi) = ddc_geom::gsolid::bbox(mesh);
             let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);

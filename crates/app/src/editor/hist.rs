@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Undo stack for the "History" panel: a step label key by command kind, jumping to a step.
+use crate::fault::Said as _;
 use super::{Cmd, Editor};
 use crate::drawing::history::Step;
 
@@ -232,6 +233,11 @@ impl Editor {
         }
     }
 
+    /// The next Ctrl+Z takes back a cut of the 3D view and nothing else.
+    pub fn top_is_cut(&self) -> bool {
+        self.drag.is_none() && !self.drawing() && matches!(self.undo.last(), Some(Cmd::SectionBox(..)))
+    }
+
     pub fn undo_len(&self) -> usize {
         self.undo.len()
     }
@@ -393,7 +399,7 @@ impl Editor {
         let wrote = match self.model.set_display_units(u.key()) {
             Ok(wrote) => wrote,
             Err(e) => {
-                self.say(crate::status::Severity::Error, e.to_string());
+                self.say(crate::status::Severity::Error, e.in_words());
                 return false;
             }
         };
