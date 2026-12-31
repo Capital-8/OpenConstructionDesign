@@ -433,7 +433,7 @@ mod tests {
             for t in p.headless_list().as_array().unwrap() {
                 let name = t["name"].as_str().unwrap();
                 assert!(served::needs_window(name).is_none(), "{name}");
-                let own = served::PICTURES.contains(&name) || ddc_ai::mcp::tools::is_meta(name);
+                let own = served::PICTURES.contains(&name) || served::EXPORTS.contains(&name) || ddc_ai::mcp::tools::is_meta(name);
                 if let Some(s) = ddc_ai::catalog::find(name).filter(|_| !own) {
                     assert_eq!(crate::tool::where_runs(s), "cli", "{name}");
                 }

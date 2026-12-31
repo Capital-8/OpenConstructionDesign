@@ -202,11 +202,11 @@ fn with_handle(mut schema: J) -> J {
 
 /// Tools that answer with a card, a step of the editor's drafts or the person's files: a server
 /// without the editor window can only refuse them, so it does not list them.
-pub const NEEDS_WINDOW: [&str; 24] = [
+pub const NEEDS_WINDOW: [&str; 23] = [
     CHANGESET_BEGIN, CHANGESET_COMMIT, CHANGESET_ABORT, DISCARD_DRAFT, PLAN_STATUS, OPS_DRY_RUN, OPS_PROPOSE, JOURNAL_READ,
     "review_clashes", "create_issue", "define_rule", "load_requirements", "export_ids_report", "ids_to_issues", "merge_copy",
     "source_reimport", "place_underlay", "attachments_list", "attachments_read", "undo_step", "redo_step",
-    "export_dwg", "export_schedule", "family_export",
+    "export_schedule", "family_export",
 ];
 
 /// Of [`NEEDS_WINDOW`], what a command line still does on its own files: `--attach` brings the
@@ -236,6 +236,7 @@ pub fn runs_without_window(name: &str) -> bool {
 fn headless_entry(tool: &J) -> J {
     let said = match tool["name"].as_str().unwrap_or("") {
         REQUEST_APPLY | SAVE_PROJECT => "Save the queued work into the output file now. This server has no editor window and no Apply click; draft_status follows it.",
+        "export_dwg" => "Write the drawing sheets as one DWG file (version 2000), a layout per sheet, into the project's exports folder. `sheets` picks them by number; `path` is a plain .dwg file name.",
         DRAFT_STATUS => "What is queued, and whether it is saved into the output file (last.state none, open or applied).",
         _ => return tool.clone(),
     };

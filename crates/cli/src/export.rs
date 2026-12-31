@@ -544,6 +544,21 @@ pub fn is_sheet_format(f: Format) -> bool {
     matches!(f, Format::Svg | Format::Pdf | Format::Dwg)
 }
 
+/// Writes only the sheets with these numbers; a number no sheet has is an error.
+pub(crate) fn only_sheets(m: &Model, numbers: &[&str]) -> Result<(), String> {
+    let all = m.sheets().map_err(|e| e.to_string())?;
+    let mut ids = vec![];
+    for n in numbers {
+        let Some((id, _)) = all.iter().find(|s| s.1.number == *n) else {
+            let has: Vec<&str> = all.iter().map(|s| s.1.number.as_str()).collect();
+            return Err(format!("no sheet has the number {n}; the project has: {}", has.join(", ")));
+        };
+        ids.push(*id);
+    }
+    *VIEW_SHEETS.lock().map_err(|e| e.to_string())? = Some(ids);
+    Ok(())
+}
+
 /// Adds the plan sheets a sheet export needs to a private copy: the `--view` level, or one
 /// per level for a model without sheets (`--auto-sheets`).
 pub fn add_auto_sheets(m: &mut Model) -> Result<(), String> {
