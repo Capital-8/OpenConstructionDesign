@@ -72,6 +72,8 @@
  "ai.err.busy.hint": "Warten, bis die Antwort endet, oder sie stoppen.",
  "ai.err.needs_confirm": "Diese Änderung braucht Ihre Bestätigung",
  "ai.err.needs_confirm.hint": "Plankarte öffnen und selbst anwenden.",
+ "ai.err.cut": "Die Antwort ist mittendrin abgebrochen",
+ "ai.err.cut.hint": "Nichts daraus wurde auf das Modell angewendet. Bereits fertige Schritte warten auf der Plankarte: dort prüfen oder erneut fragen.",
  "ai.err.context": "Die Anfrage ist zu lang für das KI-Modell",
  "ai.err.context.hint": "Auswahl verkleinern oder ein neues Gespräch beginnen.",
  "ai.err.disk": "Kein Speicherplatz mehr",

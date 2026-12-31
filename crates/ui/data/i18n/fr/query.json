@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# pièce",
   "other": "# pièces"
- }
+ },
+ "query.err.no_material": "Aucun matériau « {name} » : il a été renommé ou supprimé."
 }

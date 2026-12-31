@@ -574,6 +574,15 @@ proptest! {
         }
     }
 
+    /// The top ridge ends 7.5 micrometres beside the ridge of the underside.
+    #[test]
+    fn roof_whose_ridge_almost_vanishes(turn in 0usize..2, t in 1i32..30) {
+        let slopes = [[29.0, 23.0, 28.0, 23.0], [28.0, 23.0, 29.0, 23.0]][turn].map(Some);
+        for t in [20, t] {
+            told(roof(&rect(0.0, 0.0, 6.9, 5.4), &slopes, 0, &[t]).map(|_| ()))?;
+        }
+    }
+
     #[test]
     fn skylight_and_dormer_take_their_hole(w in 70i32..150, d in 70i32..150, deg in 15i32..60, t in 10i32..40, sx in 200i32..500, sw in 50i32..120, sl in 50i32..120) {
         told((|| {

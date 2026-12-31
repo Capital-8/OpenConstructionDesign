@@ -329,3 +329,56 @@ fn a_corner_beats_the_angle_step() {
     e.handle(Event::Move(v2(6.0, 4.0)));
     assert!((e.wall_snapped() - v2(6.0, 4.0)).len() < 1e-9, "{:?}", e.wall_snapped());
 }
+
+/// The size beside a sketched shape reads in the units of the project, as every other length.
+#[test]
+fn the_size_of_a_shape_is_in_project_units() {
+    use super::loop_shapes::dim_label;
+    use crate::units::{format_length, Units};
+    let mut e = start(Kind::Floor, SketchShape::Rect);
+    click(&mut e, 0.0, 0.0);
+    let a = e.model_tool().unwrap();
+    for u in [Units::Metric, Units::Imperial] {
+        let want = format!("{} x {}", format_length(3.0, u), format_length(2.0, u));
+        assert_eq!(dim_label(a, v2(3.0, -2.0), u), Some(want));
+    }
+    assert_eq!(dim_label(a, v2(3.0, -2.0), Units::Metric).as_deref(), Some("3000 x 2000"));
+}
+
+/// A typed width and height go to the side of the first corner the cursor is on.
+#[test]
+fn a_typed_rectangle_goes_to_the_side_of_the_cursor() {
+    for (x, y) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+        let mut e = start(Kind::Floor, SketchShape::Rect);
+        click(&mut e, 0.0, 0.0);
+        e.handle(Event::Move(v2(3.0 * x, 2.0 * y)));
+        "6000;4000".chars().for_each(|c| e.handle(Event::Char(c)));
+        let to = crate::tools::shown(&e, e.model_tool().unwrap());
+        assert!((to - v2(6.0 * x, 4.0 * y)).len() < 1e-9, "{to:?}");
+    }
+}
+
+/// A floor by walls takes the wall under the cursor: on either face, also zoomed in close, and at
+/// a corner the one that is pointed at, not the first drawn.
+#[test]
+fn an_outline_by_walls_takes_the_wall_under_the_cursor() {
+    let mut e = ed();
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    e.reload().unwrap();
+    let (one, two) = (e.walls[0].id, e.walls[1].id);
+    let face = e.type_by_id(e.walls[0].wall_type).unwrap().thickness() / 2.0 - 0.001;
+    for (radius, x, y, want) in [
+        (0.01, 1.0, face, one),
+        (0.01, 1.0, -face, one),
+        (0.01, 4.0 + face, 2.0, two),
+        (0.3, 3.9, 0.0, one),
+        (0.3, 4.0, 0.1, two),
+    ] {
+        arm(&mut e, Kind::Floor, Lang::En);
+        let a = e.model_tool_mut().unwrap();
+        (a.opts.walls, a.opts.pick) = (true, false);
+        (e.tool.radius, e.tool.grid_on) = (radius, false);
+        click(&mut e, x, y);
+        assert_eq!(e.model_tool().unwrap().picked, [want], "at {x};{y}: {:?}", e.status);
+    }
+}

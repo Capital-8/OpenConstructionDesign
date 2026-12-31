@@ -13,6 +13,8 @@
  "clip.cut_done": "Klippet",
  "clip.pasted": "Indsat: {n}, sprunget over: {skipped}",
  "clip.materials_differ": "{n} materialer afviger fra de samme navne her; de eksisterende er beholdt",
+ "clip.phases_missing": "Faser, der ikke findes i dette projekt: {list}. Deres elementer er indsat i den aktuelle fase uden nedrivningsmarkering",
+ "clip.demolition_dropped": "Markeret til nedrivning i originalen, indsat uden markeringen: {list}",
  "clip.clip_empty": "Udklipsholderen er tom: kopiér elementer først",
  "clip.paste_hint": "Klik på indsætningspunktet. Enter indsætter ved markøren, Esc annullerer",
  "clip.levels_prompt": "Indsæt på hvilke etager",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Gruppen er opløst, elementerne bliver",
  "clip.edit_hint": "Rediger instanselementerne, og afslut derefter: hver instans opdateres",
  "clip.not_editing": "Ingen gruppe redigeres",
+ "clip.already_editing": "En gruppe redigeres allerede: afslut eller annuller det først",
  "clip.member_added": "Føjes til gruppen, når redigeringen er færdig",
  "clip.member_removed": "Forlader gruppen, når redigeringen er færdig",
  "clip.group_updated": "Gruppen opdateret i alle instanser",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Gruppedefinition slettet",
  "clip.group_cancelled": "Grupperedigering annulleret",
  "clip.group_delete_prompt": "Hvilken definition skal slettes? En gruppe med instanser slettes ikke",
- "src.stat.pinned": "fastlåst og sprunget over"
+ "src.stat.pinned": "fastlåst og sprunget over",
+ "clip.lone_member": "Elementet hører til en gruppe: rediger gruppen, eller vælg først hele gruppen"
 }

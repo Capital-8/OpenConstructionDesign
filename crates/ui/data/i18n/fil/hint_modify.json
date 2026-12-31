@@ -49,6 +49,8 @@
  "iso.isolate": "Pansamantalang isolate",
  "iso.hide": "Pansamantalang nakatago",
  "iso.apply": "Ilapat sa view",
+ "iso.hidden_count": "Nakatago sa view na ito: {n}",
+ "iso.show_all": "Ipakita lahat",
  "flt.title": "Filter",
  "flt.only": "Ito lamang",
  "flt.all": "Lahat",

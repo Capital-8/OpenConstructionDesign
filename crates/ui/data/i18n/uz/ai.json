@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Javob tugashini kuting yoki to'xtating.",
  "ai.err.needs_confirm": "Bu o'zgarish tasdiqlashingizni talab qiladi",
  "ai.err.needs_confirm.hint": "Reja kartasini oching va o'zingiz qo'llang.",
+ "ai.err.cut": "Javob yarmida uzilib qoldi",
+ "ai.err.cut.hint": "Undan modelga hech narsa qo‘llanmadi. Tugagan qadamlar reja kartasida kutmoqda: o‘sha yerda tekshiring yoki qayta so‘rang.",
  "ai.err.context": "So'rov AI modeli uchun juda uzun",
  "ai.err.context.hint": "Tanlovni kamaytiring yoki yangi suhbat boshlang.",
  "ai.err.disk": "Diskda joy tugadi",

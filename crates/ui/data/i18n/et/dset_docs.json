@@ -68,6 +68,7 @@
  "dset.openings.sill": "Aknalaud {v}",
  "dset.rooms_numbered": "Nummerdatud ruume: {n}",
  "dset.axes_added": "Lisatud teljed: {n}",
+ "dset.kept_by_hand": "Jäetud nii, nagu paigutasite: {n}",
  "dset.axes_will": "Mudelil pole telgi: need lisatakse selle peamistele seintele",
  "dset.dlg.stage": "Etapp",
  "dset.dlg.axes": "Lisa teljed, kui neid pole",

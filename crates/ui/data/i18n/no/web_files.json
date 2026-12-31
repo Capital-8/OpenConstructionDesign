@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ligger i nedlastingsmappen. Ta vare på den: filen er prosjektet ditt.",
+ "web_files.saved": "{name} er gitt til nettleseren for nedlasting. Ta vare på filen: den er prosjektet ditt.",
  "web_files.opened": "Åpnet: {name}",
  "web_files.read_failed": "Kunne ikke lese {name}: {why}",
  "web_files.too_big": "{name} er {size} MB, nettleseren tar høyst {max} MB. Åpne den i skrivebordsprogrammet.",

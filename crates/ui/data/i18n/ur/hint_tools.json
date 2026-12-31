@@ -82,6 +82,7 @@
  "status.mass.zero": "فاصلہ صفر ہے: چہرہ کھینچیں یا قدر لکھیں",
  "status.mass.pick_face": "حجم کا چہرہ منتخب کریں",
  "status.mass.pick_element": "دیوار، سلیب، پردہ دیوار یا حجم منتخب کریں",
+ "status.mass.plan_opened": "خاکہ پلان میں بنایا جاتا ہے، اس لیے پلان منظر کھولا گیا",
  "status.mass.curved": "خمدار چہرہ دھکیلا یا کھینچا نہیں جا سکتا",
  "status.mass.no_wall_type": "پروجیکٹ میں دیوار کی کوئی قسم نہیں",
  "name.mass.form": "حجم",

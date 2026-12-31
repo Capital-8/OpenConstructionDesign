@@ -82,6 +82,7 @@
  "status.mass.zero": "Masofa nol: yuzni torting yoki qiymat kiriting",
  "status.mass.pick_face": "Massaning yuzini tanlang",
  "status.mass.pick_element": "Devor, plita, parda devor yoki massani tanlang",
+ "status.mass.plan_opened": "Kontur planda chiziladi, shuning uchun plan ko‘rinishi ochildi",
  "status.mass.curved": "Egri yuzni itarib yoki tortib bo'lmaydi",
  "status.mass.no_wall_type": "Loyihada devor turi yo'q",
  "name.mass.form": "Massa",

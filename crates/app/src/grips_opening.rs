@@ -3,6 +3,7 @@
 //! Plan grips and flips for a placed door or window: slide along its wall, width by its jambs,
 //! flip hand, flip facing.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::{Change, Grip, Kind, Role};
 use crate::shell::EditorApp;
@@ -103,8 +104,9 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
 /// The slid opening must not overlap a neighbour in the same wall.
 fn check_free(m: &Model, id: i64, wall: i64, s: &OpeningSpec) -> Result<(), Error> {
     let n: i64 = m.sql().query_row(
-        "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3",
-        rusqlite::params![wall, id, s.along + EPS, s.along + s.width - EPS],
+        "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3 \
+         AND sill < ?6 AND sill + height > ?5",
+        rusqlite::params![wall, id, s.along + EPS, s.along + s.width - EPS, s.sill + EPS, s.sill + s.height - EPS],
         |r| r.get(0),
     )?;
     if n > 0 {
@@ -164,8 +166,9 @@ pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
         let (mut lo, mut hi) = (0.0_f64, len);
         let mut st = m
             .sql()
-            .prepare("SELECT along, width FROM opening WHERE wall=?1 AND id<>?2")?;
-        let others = st.query_map(rusqlite::params![r.wall, g.id], |x| Ok((x.get::<_, f64>(0)?, x.get::<_, f64>(1)?)))?;
+            .prepare("SELECT along, width FROM opening WHERE wall=?1 AND id<>?2 AND sill < ?4 AND sill + height > ?3")?;
+        let (z0, z1) = (r.spec.sill + EPS, r.spec.sill + r.spec.height - EPS);
+        let others = st.query_map(rusqlite::params![r.wall, g.id, z0, z1], |x| Ok((x.get::<_, f64>(0)?, x.get::<_, f64>(1)?)))?;
         for o in others {
             let (oa, ow) = o?;
             if oa + ow <= along + w / 2.0 {
@@ -227,6 +230,8 @@ pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
 }
 
 pub fn write(m: &mut Model, id: i64, spec: &OpeningSpec, swing: Swing) -> Result<(), Error> {
+    let wall = row(m, id)?.wall;
+    m.opening_under_top(wall, Some(id), spec)?;
     m.update_opening_with(id, spec, swing)
 }
 
@@ -275,7 +280,7 @@ pub fn flip_selected(ed: &mut Editor, hand: bool) -> usize {
             n
         }
         Err(e) => {
-            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.in_words())]));
             0
         }
     }
@@ -583,6 +588,21 @@ mod tests {
             assert_eq!(now.get(&k), base.get(&k), "opening element {k} lost or moved");
         }
         assert!(e.opening(d).is_some() && e.opening(o).is_some());
+    }
+
+    /// A door 2.1 high under a transom from 2.1 to 2.7: it slides and measures past the transom.
+    #[test]
+    fn a_door_slides_under_a_transom() {
+        let (mut e, w, d, _) = setup();
+        let transom = OpeningSpec { along: 1.0, width: 0.9, sill: 2.1, height: 0.6, kind: "window".into() };
+        e.model.add_opening(w, &transom).unwrap();
+        let g = find(&e.model, d, Role::Move);
+        // centre 1.6: jambs 1.15 and 2.05, the next opening in its height starts at 6.0
+        let to = v2(1.6, 0.0);
+        let Change::Opening(_, s, ..) = compute(&e.model, &g, to).unwrap() else { panic!() };
+        assert!((s.along - 1.15).abs() < 1e-9);
+        let v: Vec<f64> = gaps(&e.model, &g, to).iter().map(|t| t.value).collect();
+        assert!((v[0] - 1.15).abs() < 1e-9 && (v[1] - 3.95).abs() < 1e-9, "{v:?}");
     }
 
     #[test]

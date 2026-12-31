@@ -4,6 +4,7 @@
 //! model op through `Editor::run_op`, so plan, 3D and undo follow the normal path. Tests fail
 //! when a spec field is neither a row nor listed in `ELSEWHERE`.
 
+use crate::fault::Said as _;
 use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::editor::bodies::BodyItem;
 use crate::editor::{Editor, OpFn, Sel};
@@ -104,6 +105,7 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("col", "level", "formula bar"),
     ("col", "top_level", "formula bar"),
     ("col", "structural", "classification, not geometry"),
+    ("col", "limits_rooms", "checkbox under the column's rows"),
     ("col", "top_at", "end grip of a slanted column"),
     ("beam", "level", "formula bar"),
     ("beam", "top_level", "formula bar"),
@@ -258,8 +260,9 @@ pub(crate) fn wall_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -
 }
 
 fn opening_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut OpeningSpec)) -> Result<(), Error> {
-    let (_, mut s) = opening_row(m, id)?;
+    let (wall, mut s) = opening_row(m, id)?;
     f(&mut s);
+    m.opening_under_top(wall, Some(id), &s)?;
     m.update_opening(id, &s)
 }
 
@@ -1053,7 +1056,14 @@ pub fn rows() -> Vec<Row> {
             ScenePlan,
             &["width"],
             true,
-            field!(stair, update_stair, |s| s.width),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.width),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.width = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1075,7 +1085,14 @@ pub fn rows() -> Vec<Row> {
             Scene,
             &["landing"],
             true,
-            field!(stair, update_stair, |s| s.landing),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.landing),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.landing = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1099,12 +1116,12 @@ pub fn rows() -> Vec<Row> {
             &["tread"],
             true,
             pair(
-                |m: &Model, id: i64| match m.stair(id)?.tread {
+                |m: &Model, id: i64| match with_flights(m, id)?.tread {
                     Some(t) => Ok(t),
                     None => Ok(m.stair_layout(id)?.tread),
                 },
                 |m: &mut Model, id: i64, v: f64| {
-                    let mut s = m.stair(id)?;
+                    let mut s = with_flights(m, id)?;
                     s.tread = Some(v);
                     m.update_stair(id, &s)
                 },
@@ -1460,6 +1477,15 @@ fn stair_post_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     m.update_stair(id, &s)
 }
 
+/// The stair, if it has straight flights: a spiral takes its going and width from radius and turn.
+fn with_flights(m: &Model, id: i64) -> Result<ddc_model::StairSpec, Error> {
+    let s = m.stair(id)?;
+    if matches!(s.shape, ddc_model::StairShape::Spiral { .. }) {
+        return Err(Error::Invalid("a spiral stair has no flight: set spiral [radius, core, turn]".into()));
+    }
+    Ok(s)
+}
+
 fn no_stringer() -> Error {
     Error::Invalid("stair has no stringer".into())
 }
@@ -1606,7 +1632,7 @@ pub fn commit(ed: &mut Editor, r: &Row, id: i64, v: f64) {
     let op = OpFn(Arc::new(move |m: &mut Model| set(m, id, v)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1649,9 +1675,32 @@ pub fn show_rows(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, keep: 
             crate::shell::panels::with_type_dialog(ed, crate::shell::panels::type_dialog::Fam::Slab, t);
         }
     }
+    if kind == "col" {
+        limits_rooms_row(ui, ed, id, kw);
+    }
     // the kinds whose own panel has no material field
     if matches!(kind, "stair" | "railing") {
         material_row(ui, ed, kind, id, kw);
+    }
+}
+
+/// Whether the column takes its section off the rooms it stands in.
+fn limits_rooms_row(ui: &mut egui::Ui, ed: &mut Editor, id: i64, kw: f32) {
+    let Ok(was) = ed.model.column_limits_rooms(id) else {
+        return;
+    };
+    let mut on = was;
+    ui_kit::props_at(ui, &format!("geom.col.{id}.limits_rooms"), kw, |ui| {
+        ui_kit::kv_widget(ui, &tr("sched.col.limits_rooms", &[]), |ui| {
+            ui.checkbox(&mut on, tr(if was { "sch.val.yes" } else { "sch.val.no" }, &[]));
+        });
+    });
+    if on != was {
+        let op = OpFn(Arc::new(move |m: &mut Model| m.set_column_limits_rooms(id, on)));
+        ed.status = Some(match ed.run_op(op) {
+            Ok(()) => tr("geom.changed", &[]),
+            Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        });
     }
 }
 
@@ -1692,7 +1741,7 @@ pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Fiel
     let op = OpFn(Arc::new(move |m: &mut Model| (f.set)(m, id, &text)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1772,7 +1821,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
     let found = match ed.model.recognize_mesh(id, None) {
         Ok(c) => c,
         Err(e) => {
-            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
             return;
         }
     };
@@ -1797,7 +1846,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
         Ok(())
     }));
     if let Err(e) = ed.run_op(op) {
-        ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
         return;
     }
     let rep = report.lock().ok().and_then(|g| g.clone());
@@ -2102,7 +2151,8 @@ pub fn refusal(m: &Model, r: &Row, ids: &[i64], v: f64, u: Units) -> Option<Stri
 /// Returns how many elements changed.
 pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
     if let Some(why) = refusal(&ed.model, r, ids, v, ed.tool.units) {
-        ed.status = Some(tr("geom_props.refused", &[("e", why.as_str())]));
+        let why = crate::units::named_reason(crate::ui_is_ru(), &tr(r.key, &[]), &why);
+        ed.say(crate::status::Severity::Refusal, tr("geom_props.refused", &[("e", why.as_str())]));
         return 0;
     }
     let todo: Vec<i64> = ids
@@ -2115,7 +2165,7 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         .collect();
     let n = todo.len();
     if n == 0 {
-        ed.status = Some(tr("geom_props.same", &[("n", ids.len().to_string().as_str())]));
+        ed.say(crate::status::Severity::Info, tr("geom_props.same", &[("n", ids.len().to_string().as_str())]));
         return 0;
     }
     let (set, kind) = (r.set, format!("{}_geom_multi", r.kind));
@@ -2133,11 +2183,11 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         }
         // the record is written and only the reload failed
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.in_words().as_str())]));
             n
         }
         Err(e) => {
-            ed.status = Some(tr("geom_props.refused", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.refused", &[("e", e.in_words().as_str())]));
             0
         }
     }
@@ -2237,9 +2287,8 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
         let kind = tr(&format!("geom_props.kind.{table}"), &[]);
         let n = ids.len().to_string();
         let head = tr("geom_props.head", &[("kind", kind.as_str()), ("n", n.as_str())]);
-        if !ui_kit::heading(ui, &head) {
-            continue;
-        }
+        let Some(mut rows_ui) = ui_kit::section_keyed(ui, &format!("geom_props.head.{table}"), &head, None) else { continue };
+        let ui = rows_ui.ui();
         ui_kit::props(ui, &format!("geom.multi.{table}"), |ui| {
             for (r, common) in vals {
                 if let Some(v) = multi_row(ui, shown, r, ids, *common) {

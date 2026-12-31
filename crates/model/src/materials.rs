@@ -422,6 +422,28 @@ fn repoint(db: &Connection, from: &str, to: &str) -> Result<Inv, Error> {
             params![id, crate::type_facts::SLAB_FNS, new],
         )?;
     }
+    let mut known = used_names(db)?;
+    let mut st = db.prepare("SELECT name FROM material")?;
+    for n in st.query_map([], |r| r.get::<_, String>(0))? {
+        known.insert(n?);
+    }
+    inv = inv.then(crate::view_gfx::rename_filter_material(db, from, to, &known)?);
+    // a bar material set by hand in the analytical model is a name too
+    if crate::rebar::has_table(db, "an_override")? {
+        let rows: Vec<(i64, String)> = db
+            .prepare("SELECT id, value FROM an_override WHERE field='material'")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (id, text) in rows {
+            let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+            if v.get("name").and_then(serde_json::Value::as_str) != Some(from) {
+                continue;
+            }
+            v["name"] = to.into();
+            inv = inv.restore(db, "an_override", "id", id)?;
+            db.execute("UPDATE an_override SET value=?2 WHERE id=?1", params![id, v.to_string()])?;
+        }
+    }
     Ok(inv)
 }
 
@@ -446,6 +468,10 @@ pub(crate) fn write_material(
     let (id, mut inv) = match row_id(db, name)? {
         Some(id) => {
             let inv = Inv::default().restore(db, "material", "id", id)?;
+            // "none" typed over a pattern is the person's own choice, kept apart from the "none" of
+            // a row nobody gave one; a library pattern that does not exist, which 2.1.5 takes too
+            let was: String = db.query_row("SELECT hatch FROM material WHERE id=?1", [id], |r| r.get(0))?;
+            let hatch = if s.hatch == "none" && was != "none" { "lib:-" } else { s.hatch.as_str() };
             db.execute(
                 "UPDATE material SET name=?2,color=?3,hatch=?4,density=?5,conductivity=?6,\
                  specific_heat=?7,note=?8 WHERE id=?1",
@@ -453,7 +479,7 @@ pub(crate) fn write_material(
                     id,
                     s.name,
                     s.color.map(i64::from),
-                    s.hatch,
+                    hatch,
                     s.density,
                     s.conductivity,
                     s.specific_heat,
@@ -599,6 +625,21 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_hatch_taken_off_by_hand_is_told_from_one_never_chosen() {
+        let (mut m, _) = with_wall_type(&["brick"]);
+        let mut s = material_defaults("Granite");
+        s.hatch = "none".into();
+        m.add_material(&s).unwrap();
+        let hatch = |m: &Model| m.material_rows().unwrap().into_iter().find(|r| r.spec.name == "Granite").unwrap().spec.hatch;
+        assert_eq!(hatch(&m), "none", "nothing chosen yet");
+        for (set, stored) in [("dots", "dots"), ("none", "lib:-"), ("lib:-", "lib:-"), ("none", "lib:-"), ("stone", "stone")] {
+            s.hatch = set.into();
+            m.set_material("Granite", &s).unwrap();
+            assert_eq!(hatch(&m), stored, "after {set}");
+        }
+    }
 
     #[test]
     fn glulam_clt_and_studs_get_distinct_colours_and_the_timber_density() {
@@ -831,6 +872,66 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(layers(&m, wt), ["Tuff", "Tuff"]);
         assert_eq!(m.material("Tuff").unwrap().id, 0);
+    }
+
+    #[test]
+    fn a_view_filter_follows_a_renamed_and_a_replaced_material() {
+        use crate::{FilterRule, RuleOp, ViewFilterSpec};
+        let (mut m, _) = with_wall_type(&["Tuff"]);
+        let rule = |op, value: &str| FilterRule { param: "Material".into(), op, value: value.into() };
+        let rules = vec![rule(RuleOp::Eq, "tuff"), rule(RuleOp::Ne, "Tuff")];
+        m.add_view_filter(&ViewFilterSpec { name: "f".into(), rules, ..Default::default() }).unwrap();
+        let values = |m: &Model| -> Vec<String> {
+            m.view_filters().unwrap()[0].spec.rules.iter().map(|r| r.value.clone()).collect()
+        };
+        let mut s = m.material("Tuff").unwrap().spec;
+        s.name = "Tuff M50".into();
+        m.set_material("Tuff", &s).unwrap();
+        assert_eq!(values(&m), ["Tuff M50", "Tuff M50"]);
+        m.undo().unwrap();
+        assert_eq!(values(&m), ["tuff", "Tuff"]);
+        m.replace_material("Tuff", "brick").unwrap();
+        assert_eq!(values(&m), ["brick", "brick"]);
+    }
+
+    #[test]
+    fn a_view_filter_keeps_a_name_another_material_reads_as_and_follows_a_layer() {
+        use crate::{FilterRule, RuleOp, ViewFilterSpec};
+        let filtered = |mats: &[&str], value: &str| {
+            let (mut m, _) = with_wall_type(mats);
+            let rules = vec![FilterRule { param: "material".into(), op: RuleOp::Eq, value: value.into() }];
+            m.add_view_filter(&ViewFilterSpec { name: "f".into(), rules, ..Default::default() }).unwrap();
+            let mut s = m.material("Tuff").unwrap().spec;
+            s.name = "Tuff M50".into();
+            m.set_material("Tuff", &s).unwrap();
+            m.view_filters().unwrap()[0].spec.rules[0].value.clone()
+        };
+        assert_eq!(filtered(&["Tuff", "tuff"], "tuff"), "tuff");
+        assert_eq!(filtered(&["Tuff"], " tuff "), "Tuff M50");
+        assert_eq!(filtered(&["Tuff", "clay"], "tuff, clay"), "Tuff M50, clay");
+    }
+
+    #[test]
+    fn a_hand_set_bar_material_follows_a_renamed_material() {
+        let (mut m, _) = with_wall_type(&["Tuff"]);
+        let value = serde_json::json!({ "name": "Tuff" });
+        m.set_an_override(&crate::AnOverride {
+            id: 0,
+            target: "m:beam:1".into(),
+            field: "material".into(),
+            value: value.clone(),
+            anchor: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        })
+        .unwrap();
+        let mut s = m.material("Tuff").unwrap().spec;
+        s.name = "Tuff M50".into();
+        m.set_material("Tuff", &s).unwrap();
+        assert_eq!(m.an_overrides().unwrap()[0].value, serde_json::json!({ "name": "Tuff M50" }));
+        m.undo().unwrap();
+        assert_eq!(m.an_overrides().unwrap()[0].value, value);
     }
 
     #[test]

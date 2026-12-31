@@ -672,6 +672,42 @@ fn sheet_has_measures() {
 }
 
 #[test]
+fn a_dimension_that_lost_its_wall_is_printed_as_unsure() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let (mut m, lv, _) = house();
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id").unwrap();
+        st.query_map([lv], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+    };
+    let refs = vec![
+        DimRef::WallEnd { wall: ids[0], face: 1, end: 0 },
+        DimRef::WallEnd { wall: ids[2], face: 0, end: 0 },
+    ];
+    let spec = DimSpec {
+        level: lv,
+        kind: DimKind::Linear,
+        refs,
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    };
+    m.add_dim(&spec).unwrap();
+    let s = m.add_sheet(&SheetDef::new("A-103", "Plan")).unwrap();
+    m.add_viewport(&plan(s, lv, 100.0)).unwrap();
+    let f = long(0);
+    let printed = |m: &ddc_model::Model| texts(&compose_sheet(m, s, &ctx(&f)).unwrap().drawing, None);
+    let before = printed(&m);
+    assert!(!before.iter().any(|t| t.ends_with(" (?)")), "{before:?}");
+    m.delete_wall(ids[2]).unwrap();
+    let after = printed(&m);
+    let unsure: Vec<&str> = after.iter().filter_map(|t| t.strip_suffix(" (?)")).collect();
+    assert_eq!(unsure.len(), 1, "{after:?}");
+    assert!(before.iter().any(|t| t == unsure[0]), "the last number stays: {before:?} {after:?}");
+}
+
+#[test]
 fn sheet_orphan_measure_says_why_never_zero() {
     use ddc_model::{DimRef, MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
     let (mut m, lv, _) = house();

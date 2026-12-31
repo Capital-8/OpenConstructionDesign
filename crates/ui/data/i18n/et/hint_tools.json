@@ -82,6 +82,7 @@
  "status.mass.zero": "Kaugus on null: lohista pinda või sisesta väärtus",
  "status.mass.pick_face": "Vali mahu pind",
  "status.mass.pick_element": "Vali sein, põrand, klaassein või maht",
+ "status.mass.plan_opened": "Kontuur joonistatakse plaanil, seepärast avanes plaanivaade",
  "status.mass.curved": "Kumerat pinda ei saa suruda ega tõmmata",
  "status.mass.no_wall_type": "Projektis puudub seinatüüp",
  "name.mass.form": "Maht",

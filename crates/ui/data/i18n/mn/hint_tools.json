@@ -82,6 +82,7 @@
  "status.mass.zero": "Зай тэг: гадаргууг чирэх эсвэл утга бичнэ үү",
  "status.mass.pick_face": "Массын гадаргууг заа",
  "status.mass.pick_element": "Хана, дэвсгэр, шилэн хана эсвэл масс заа",
+ "status.mass.plan_opened": "Контурыг планд зурдаг тул план харагдацыг нээлээ",
  "status.mass.curved": "Муруй гадаргууг түлхэх, татах боломжгүй",
  "status.mass.no_wall_type": "Төсөлд ханын төрөл байхгүй",
  "name.mass.form": "Масс",

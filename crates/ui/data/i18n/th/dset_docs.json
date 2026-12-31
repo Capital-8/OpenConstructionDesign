@@ -68,6 +68,7 @@
  "dset.openings.sill": "ขอบล่าง {v}",
  "dset.rooms_numbered": "ห้องที่ใส่หมายเลขแล้ว: {n}",
  "dset.axes_added": "เพิ่มแนวแกนแล้ว: {n}",
+ "dset.kept_by_hand": "คงไว้ตามที่คุณวาง: {n}",
  "dset.axes_will": "โมเดลไม่มีแนวแกน: จะเพิ่มบนผนังหลักของโมเดล",
  "dset.dlg.stage": "ขั้นตอน",
  "dset.dlg.axes": "เพิ่มแนวแกนหากยังไม่มี",

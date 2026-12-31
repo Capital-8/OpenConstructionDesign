@@ -49,6 +49,8 @@
  "iso.isolate": "בידוד זמני",
  "iso.hide": "מוסתר זמנית",
  "iso.apply": "החל על המבט",
+ "iso.hidden_count": "מוסתרים במבט זה: {n}",
+ "iso.show_all": "הצג הכול",
  "flt.title": "מסנן",
  "flt.only": "רק זה",
  "flt.all": "הכול",

@@ -60,7 +60,7 @@ impl EditorApp {
             LevelAct::AreaPlan => {
                 self.open_level_plan(id);
                 if let Err(e) = self.ed.toggle_area_plan() {
-                    self.ed.status = Some(e.to_string());
+                    self.ed.status = Some(crate::said(&e));
                 }
             }
             LevelAct::Dependent => {
@@ -71,7 +71,7 @@ impl EditorApp {
             LevelAct::AreaScheme => {
                 self.open_level_plan(id);
                 if let Err(e) = self.ed.toggle_area_scheme() {
-                    self.ed.status = Some(e.to_string());
+                    self.ed.status = Some(crate::said(&e));
                 }
             }
         }

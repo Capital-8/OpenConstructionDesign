@@ -13,6 +13,7 @@ mod fit;
 mod foreign;
 mod gsolid;
 pub use gsolid::{PMass, PSolid};
+mod clip_top;
 mod host_voids;
 pub(in crate::ifc) use host_voids::MADE_KEY;
 mod matdef;
@@ -25,6 +26,7 @@ mod phasing;
 mod project;
 mod routes;
 mod props;
+mod restate;
 mod roof_exact;
 pub use roof_exact::RoofExtras;
 mod segments;
@@ -40,10 +42,11 @@ pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
+pub(in crate::ifc) use uparams::unfit;
 mod wall_top;
 pub use wall_top::WallTop;
 
-pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, OWN_SET, PLAIN_SET, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
+pub(in crate::ifc) use props::{own_units, units as file_units, OwnUnit, Units, CLASS_REFS, OWN_SET, PLAIN_SET, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
@@ -287,6 +290,19 @@ pub struct PProp {
     pub key: String,
     pub value: PVal,
     pub unit: String,
+    /// How an earlier version stored it, where that differs.
+    pub was: Option<Box<Was>>,
+}
+
+/// A property as an earlier version stored it: its number * `k` + `off` is today's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Was {
+    pub value: PVal,
+    pub unit: &'static str,
+    pub k: f64,
+    pub off: f64,
+    /// Only a version before [`MASS_IN_KG`] did.
+    pub before_kg: bool,
 }
 
 /// Identity of a product inside its file: the entity, and hashes that survive a reordered file.
@@ -425,10 +441,10 @@ pub struct PMember {
     pub exact: Option<MemberExact>,
 }
 
-/// Exact column (with its top level by name) or beam row.
+/// Exact column (with its top level in the plan) or beam row.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MemberExact {
-    Column(ddc_model::ColumnSpec, Option<String>),
+    Column(ddc_model::ColumnSpec, Option<usize>),
     Beam(ddc_model::BeamSpec),
     Brace(ddc_model::BraceSpec),
 }
@@ -635,6 +651,8 @@ pub struct Plan {
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
     pub types: Vec<PType>,
+    /// GlobalId of the IfcWallType of a type no wall uses, by index in `types`.
+    pub type_guids: Vec<(usize, String)>,
     pub walls: Vec<PWall>,
     pub openings: Vec<POpening>,
     pub slab_types: Vec<PType>,
@@ -659,6 +677,8 @@ pub struct Plan {
     pub wall_tops: Vec<(usize, WallTop)>,
     /// Walls whose `DDC_WallTop` their body does not confirm.
     pub wall_loose: Vec<usize>,
+    /// Walls whose top was read from the cuts of their body.
+    pub wall_cut: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -684,6 +704,8 @@ pub struct Plan {
     pub project_info: Option<ddc_model::ProjectInfo>,
     /// Coordinate system and base point of the file's map conversion, when it has one.
     pub site_crs: Option<ddc_model::SiteProps>,
+    /// Model points with known real coordinates.
+    pub survey: Vec<ddc_model::SurveyPoint>,
     /// The file this plan was read from (path, content hash, stat): recorded as the source.
     pub file: Option<IfcFile>,
     pub report: ImportReport,
@@ -908,6 +930,10 @@ type Why = &'static str;
 
 /// Ends the reader version of a source whose weights and masses were read into kilograms.
 pub(in crate::ifc) const MASS_IN_KG: &str = "+kg";
+
+/// In the reader version of a source whose other measures were converted too. Without it their
+/// values are the file's own numbers, and "K" may be any unit of temperature.
+pub(in crate::ifc) const MEASURES_IN_SI: &str = "+si";
 
 /// A line for an export and for the source panel: an IFC source read without the mass mark may
 /// have left the file's own numbers as kilograms.
@@ -1664,7 +1690,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.schema = schema;
     pl.report.length_unit = scale;
     pl.report.warnings.extend(f.warnings.iter().cloned());
-    pl.materials = matdef::read(f);
+    pl.materials = matdef::read(f, &units);
     let mut rd = Rd {
         f,
         scale,
@@ -1896,6 +1922,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.project_props = props::georef(f, &units);
     pl.project_info = project::read(f);
     pl.site_crs = props::site_crs(f, &units);
+    pl.survey = props::survey_points(f, &units);
     // storey of a product: its container, else the container of the assembly it belongs to
     let storey_of = |id: u32| -> Option<usize> {
         let mut cur = id;
@@ -2087,6 +2114,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         pl.cuts.extend(hosts.iter().map(|h| PCut { host: *h, by: cut.by.clone(), opening: guid_of(id) }));
     };
+    // openings of the walls that keep their cut body: cut into it when it is read
+    let mut kept_voids: HashMap<u32, Vec<u32>> = HashMap::new();
     // doors and windows of this exporter that carry the component filling the opening
     let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
@@ -2117,6 +2146,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 |h: &u32| f.type_of(*h).is_some_and(|t| is_slab(t) || t == "IFCROOF");
             if let Some(h) = host.filter(slab_or_roof) {
                 slab_voids.push((id, h));
+                continue;
+            }
+            if let Some(h) = host.filter(|h| why_native.get(h).is_some_and(|w| clip_top::kept(w))) {
+                kept_voids.entry(h).or_default().push(id);
                 continue;
             }
             let why = match host {
@@ -2196,6 +2229,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                             key: "IFC.OpeningGlobalId".into(),
                             value: PVal::Text(guid_of(id)),
                             unit: String::new(),
+                            was: None,
                         });
                         el.props.extend(extra);
                     }
@@ -2509,6 +2543,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("slabs_members");
     // zones of the imported rooms
     let mut zone_ix: HashMap<u32, usize> = HashMap::new();
+    let zone_name = |g: u32| -> String {
+        let name = f.get(g).and_then(|e| Rd::arg(e, 2).as_str()).filter(|n| !n.trim().is_empty());
+        name.unwrap_or("Zone").to_string()
+    };
     let mut members: Vec<(u32, u32)> = grouped.iter().map(|(&x, &g)| (g, x)).collect();
     members.sort_unstable();
     for (g, x) in members {
@@ -2516,16 +2554,15 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             continue;
         };
         let k = *zone_ix.entry(g).or_insert_with(|| {
-            let e = f.get(g);
-            let name = e
-                .and_then(|e| Rd::arg(e, 2).as_str())
-                .filter(|n| !n.trim().is_empty())
-                .unwrap_or("Zone")
-                .to_string();
-            pl.zones.push(PZone { name, guid: guid_of(g), rooms: vec![] });
+            pl.zones.push(PZone { name: zone_name(g), guid: guid_of(g), rooms: vec![] });
             pl.zones.len() - 1
         });
         pl.zones[k].rooms.push(room);
+    }
+    for (g, ty) in f.iter() {
+        if ty == "IFCZONE" && !zone_ix.contains_key(&g) && guid_of(g).len() == 22 {
+            pl.zones.push(PZone { name: zone_name(g), guid: guid_of(g), rooms: vec![] });
+        }
     }
 
     // round-trip components and networks
@@ -2614,7 +2651,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     run_ent.insert(id, n);
                     link(&mut pl, "mep_run", n, id, guid_of(id));
                     if let (Some(ends), Some(e)) = (kv.get("OpenJoint"), pl.elems.last_mut()) {
-                        e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends.clone()), unit: String::new() });
+                        e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends.clone()), unit: String::new(), was: None });
                     }
                 }
                 Err(why) => pl.report.skip(ty, why),
@@ -2704,7 +2741,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         link(&mut pl, "mep_run", n, id, guid_of(id));
         // without it the network would add a fitting the file does not have and cut the run back
         if let (Some(ends), Some(e)) = (open, pl.elems.last_mut()) {
-            e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends), unit: String::new() });
+            e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends), unit: String::new(), was: None });
         }
         done.insert(id);
     }
@@ -2823,7 +2860,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             None => {}
         }
         match product_mesh(&mut rd, e) {
-            Ok((m, approx)) => {
+            Ok((mut m, approx)) => {
+                for v in kept_voids.remove(&id).unwrap_or_default() {
+                    let tool = f.get(v).ok_or("missing entity").and_then(|v| product_mesh(&mut rd, v));
+                    if let Err(why) = tool.and_then(|(t, _)| tess::cut_solid(&mut m, &t, tess::CUT_TRIS)) {
+                        pl.report.skip(f.type_of(v).unwrap_or("IFCOPENINGELEMENT"), why);
+                    }
+                }
                 for a in approx {
                     *pl.report
                         .approximated
@@ -2903,6 +2946,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     .push(format!("{ty} #{id} '{name}': skipped, no usable body ({why})"));
             }
         }
+    }
+    let lost: usize = kept_voids.values().map(Vec::len).sum();
+    if lost > 0 {
+        *pl.report.skipped.entry("IFCOPENINGELEMENT: host wall not imported".into()).or_default() += lost;
     }
     crate::ifc::laps::mark("meshes");
     let known = mep_links::Known {
@@ -3416,32 +3463,6 @@ fn quad_axis(mut r: Vec<V3>) -> Result<(V3, V3, f64), Why> {
     Ok((p0, p1, thick))
 }
 
-/// Half-space cuts of the body (DIFFERENCE chain of the single body item): (point, normal of
-/// the removed side), product frame.
-fn clip_planes(rd: &mut Rd, e: &Entity) -> Result<Vec<(V3, V3)>, Why> {
-    let items = rd.body_items(e)?;
-    let &[mut id] = items.as_slice() else {
-        return Ok(vec![]);
-    };
-    let mut out = vec![];
-    for _ in 0..32 {
-        if !matches!(
-            rd.f.type_of(id),
-            Some("IFCBOOLEANCLIPPINGRESULT" | "IFCBOOLEANRESULT")
-        ) {
-            break;
-        }
-        let b = rd.ent(id, &[])?;
-        if Rd::arg(b, 0).as_enum() == Some("DIFFERENCE") {
-            if let Some((o, n, _)) = rd.half_space(Rd::reference(b, 2)?)? {
-                out.push((o, n));
-            }
-        }
-        id = Rd::reference(b, 1)?;
-    }
-    Ok(out)
-}
-
 /// Elevations a body is intersected with: an extrusion across the element (horizontal
 /// direction) whose profile outlines the element's side view; world rings and direction.
 fn elevation_rings(rd: &mut Rd, e: &Entity, fr: &Frame) -> Vec<(Vec<V3>, V3)> {
@@ -3600,63 +3621,6 @@ fn straight_runs(prof: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     out
 }
 
-/// Top of a straight wall a→b (bottom at `z0`, flat top at `height`) under clipping planes:
-/// (u along the axis, h above the bottom); `None` when no plane lowers the top.
-fn top_profile(
-    a: (f64, f64),
-    b: (f64, f64),
-    z0: f64,
-    height: f64,
-    planes: &[(V3, V3)],
-) -> Result<Option<Vec<(f64, f64)>>, Why> {
-    let l = (b.0 - a.0).hypot(b.1 - a.1);
-    let d = ((b.0 - a.0) / l, (b.1 - a.1) / l);
-    let mut lines = vec![(height, 0.0)];
-    for (o, n) in planes {
-        if n[2] <= 1e-6 {
-            if n[2] < -1e-6 {
-                return Err("clipped from below");
-            }
-            continue; // vertical cuts trim the ends: joins do that natively
-        }
-        let c = o[2] - (n[0] * (a.0 - o[0]) + n[1] * (a.1 - o[1])) / n[2] - z0;
-        let k = -(n[0] * d.0 + n[1] * d.1) / n[2];
-        lines.push((c, k));
-    }
-    if lines.len() == 1 {
-        return Ok(None);
-    }
-    let mut us = vec![0.0, l];
-    for i in 0..lines.len() {
-        for j in i + 1..lines.len() {
-            let (ci, ki) = lines[i];
-            let (cj, kj) = lines[j];
-            if (ki - kj).abs() > 1e-12 {
-                let u = (cj - ci) / (ki - kj);
-                if u > 1e-9 && u < l - 1e-9 {
-                    us.push(u);
-                }
-            }
-        }
-    }
-    us.sort_by(f64::total_cmp);
-    us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
-    let h = |u: f64| {
-        lines
-            .iter()
-            .map(|(c, k)| c + k * u)
-            .fold(f64::INFINITY, f64::min)
-    };
-    let prof: Vec<(f64, f64)> = us.iter().map(|&u| (snap(u), snap(h(u)))).collect();
-    if prof.iter().any(|p| !(p.1 > 1e-6) || !p.1.is_finite()) {
-        return Err("clipped to zero height");
-    }
-    if prof.iter().all(|p| (p.1 - height).abs() < 1e-9) {
-        return Ok(None);
-    }
-    Ok(Some(straight_runs(prof)))
-}
-
 /// Layer offset of body points from a plan segment (left of a→b positive; arcs: radial).
 fn offsets(segs: &[((f64, f64), (f64, f64), f64)], pts: &[V3]) -> (f64, f64) {
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -3765,6 +3729,27 @@ fn wall(
     if height.is_nan() || height <= 0.0 {
         return Err("zero height");
     }
+    let straight = match segs[..] {
+        [(a, b, bulge)] if bulge == 0.0 => Some((a, b)),
+        _ => None,
+    };
+    // before a level or a type is made: a wall may be refused here
+    let cut = match clip_top::read(rd, e, &fr, straight) {
+        Ok(c) => c,
+        Err(why) if clip_top::kept(why) => return Err(why),
+        Err(why) => {
+            let what = format!("{}: cuts of a wall not read ({why})", f.type_of(id).unwrap_or("IFCWALL"));
+            *pl.report.approximated.entry(what).or_default() += 1;
+            None
+        }
+    };
+    if let (Some(c), [s]) = (&cut, &mut segs[..]) {
+        (s.0, s.1) = (c.a, c.b);
+        for what in &c.notes {
+            let what = format!("{}: {what}", f.type_of(id).unwrap_or("IFCWALL"));
+            *pl.report.approximated.entry(what).or_default() += 1;
+        }
+    }
     let level = level_for(pl, storey, zmin);
     let base_offset = snap(zmin - pl.levels[level].elevation);
 
@@ -3843,24 +3828,15 @@ fn wall(
             (wt, offset0)
         }
     };
-    let planes: Vec<(V3, V3)> = clip_planes(rd, e)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(o, n)| (fr.apply(o), fr.dir(n)))
-        .collect();
     let elevations = elevation_rings(rd, e, &fr);
     let single = segs.len() == 1;
     let mut ids = vec![];
     for (a, b, bulge) in segs {
-        let (top, h) = if bulge == 0.0 && !planes.is_empty() {
-            match top_profile(a, b, zmin, height, &planes) {
-                Ok(Some(t)) => {
-                    let h = t.iter().map(|p| p.1).fold(0.0, f64::max);
-                    (Some(t), h)
-                }
-                Ok(None) => (None, height),
-                Err(_) => (None, height),
+        let (top, h) = if let Some(c) = &cut {
+            if c.top.is_some() {
+                pl.wall_cut.push(pl.walls.len());
             }
+            (c.top.clone(), c.height)
         } else if bulge == 0.0 && !elevations.is_empty() {
             // several axis pieces share one body: each keeps to its own ends
             let reach = if single { along(a, b, &pts) } else { (0.0, 0.0) };
@@ -4425,10 +4401,7 @@ fn exact_member(
                 (Some(x), Some(y)) => Some((x, y)),
                 _ => None,
             };
-            let top = get("TopLevel")
-                .ok()
-                .filter(|t| !t.is_empty())
-                .map(str::to_string);
+            let top = stairs::top_of(pl, kv);
             MemberExact::Column(
                 ColumnSpec {
                     level: 0,
@@ -5337,39 +5310,91 @@ pub fn import_plan(
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
     let again = own_again(model, &pl)?;
+    let drawn = drawn(model)?;
+    let mut north = None;
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
-        let sync = crate::words::saying_in(&lang, || {
+        let (sync, notes) = crate::words::saying_in(&lang, || {
             model.batch_walls_edit("wall_import_ifc", |db, snaps| {
                 let sync = commit::commit_with(db, snaps, &pl, policy)?;
-                apply_project_info(db, snaps, &pl)?;
-                Ok(sync)
+                let left = apply_project_info(db, snaps, &pl)?;
+                north = apply_true_north(db, snaps, &pl, drawn)?;
+                Ok((sync, left))
             })
         })
         .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
+        rep.warnings.extend(notes);
         sync.fill(&mut rep);
         rep.warnings.extend(again);
+        rep.warnings.extend(north);
         Ok(rep)
     })
 }
 
+/// Something stands on a level: the project is not a new one.
+pub(in crate::ifc) fn drawn(model: &Model) -> Result<bool, ImportError> {
+    let failed = |e: ddc_model::Error| ImportError::Model(e.to_string());
+    for (level, ..) in model.level_list().map_err(failed)? {
+        if !model.level_contents(level).map_err(failed)?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// True north of a file without a map conversion (it still has no georeference): a new project
+/// takes it, any other keeps its own and the report names the file's.
+pub(in crate::ifc) fn apply_true_north(
+    db: &Connection,
+    snaps: &mut ddc_model::Snapshots,
+    pl: &Plan,
+    drawn: bool,
+) -> Result<Option<String>, ddc_model::Error> {
+    let stated = pl.project_props.iter().find(|p| p.key == "Georef.TrueNorth").and_then(|p| match p.value {
+        PVal::Real(v) if v.abs() > 1e-6 => Some(v),
+        _ => None,
+    });
+    let Some(deg) = stated.filter(|_| pl.site_crs.is_none()) else {
+        return Ok(None);
+    };
+    let kept = ddc_model::take_north_in_batch(db, snaps, deg, !drawn)?;
+    let shown = format!("{}", (deg * 100.0).round() / 100.0);
+    Ok(((kept - deg).abs() > 1e-6).then(|| crate::words::said("io.w.ifcImpNorthNotTaken", &[("deg", &shown)])))
+}
+
 /// Fills the model's empty project fields from the file inside the import batch (one undo step
 /// with the import). Non-empty local values stay; a fresh model takes the file's values.
+/// Returns what the report has to say about survey points left out.
 pub(in crate::ifc) fn apply_project_info(
     db: &Connection,
     snaps: &mut ddc_model::Snapshots,
     pl: &Plan,
-) -> Result<(), ddc_model::Error> {
+) -> Result<Vec<String>, ddc_model::Error> {
     if let Some(found) = &pl.site_crs {
         ddc_model::fill_site_in_batch(db, snaps, found)?;
     }
+    let left = ddc_model::fill_survey_in_batch(db, snaps, &pl.survey)?;
+    let notes = left.iter().enumerate().map(|(i, (p, why))| survey_note(i, p, *why)).collect();
     let Some(file) = &pl.project_info else {
-        return Ok(());
+        return Ok(notes);
     };
     let cur = ddc_model::read_project_info(db)?;
     ddc_model::write_project_info_in_batch(db, snaps, &project::merge(&cur, file))?;
-    Ok(())
+    Ok(notes)
+}
+
+fn survey_note(i: usize, p: &ddc_model::SurveyPoint, why: ddc_model::SurveyLeft) -> String {
+    use ddc_model::SurveyLeft::*;
+    let name = match p.name.trim() {
+        "" => (i + 1).to_string(),
+        n => n.to_string(),
+    };
+    match why {
+        NoSystem => crate::words::said("io.w.ifcImpSurveyNoSystem", &[("name", &name)]),
+        Own => crate::words::said("io.w.ifcImpSurveyOwn", &[("name", &name)]),
+        Off(m) => crate::words::said("io.w.ifcImpSurveyOff", &[("name", &name), ("dist", &format!("{m:.3}"))]),
+    }
 }
 
 /// Plan of `.ifc` or IFCZIP bytes; damaged references become report warnings.
@@ -5389,8 +5414,27 @@ pub fn plan_bytes(bytes: &[u8]) -> Result<Plan, ImportError> {
 
 /// The header of the file names this program as its writer.
 pub(in crate::ifc) fn written_here(head: &[u8]) -> bool {
-    let mark = crate::ifc::step::SOFTWARE.as_bytes();
-    head[..head.len().min(4096)].windows(mark.len()).any(|w| w == mark)
+    use crate::ifc::step::{SOFTWARE, SOFTWARE_EARLIER};
+    let head = &head[..head.len().min(4096)];
+    [SOFTWARE, SOFTWARE_EARLIER].iter().any(|name| {
+        // the quoted application string: a file merely named after the program is not ours
+        let mark = format!("'{name} ");
+        head.windows(mark.len()).any(|w| w == mark.as_bytes())
+    })
+}
+
+#[cfg(test)]
+mod written_here_tests {
+    use super::written_here;
+
+    #[test]
+    fn files_of_both_names_are_ours() {
+        let head = |app: &str| format!("FILE_NAME('a.ifc','',(''),(''),'{app}','{app}','');");
+        assert!(written_here(head("OpenConstructionDesign 2.1.6").as_bytes()));
+        assert!(written_here(head("DDC OpenConstructionDesign 2.1.4").as_bytes()));
+        assert!(!written_here(head("Another program 1").as_bytes()));
+        assert!(!written_here(b"FILE_NAME('OpenConstructionDesign.ifc','',(''),(''),'x','x','');"));
+    }
 }
 
 pub fn import_ifc_file(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {

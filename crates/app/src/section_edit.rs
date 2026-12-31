@@ -9,6 +9,7 @@ use crate::edit3d::xform::{self, Xform};
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::Role;
 use crate::overlay;
+use crate::status::Severity;
 use ddc_geom::{v2, V2};
 use ddc_render::glam::Vec3;
 use egui::{Pos2, Stroke};
@@ -180,9 +181,54 @@ struct Drag {
     r: f64,
 }
 
+/// Move or Copy by two points of the drawing, or by a typed distance.
+struct Shift {
+    view: i64,
+    copy: bool,
+    /// The selection is made; until then clicks pick elements.
+    picked: bool,
+    from: Option<V2>,
+    /// The aimed point.
+    to: Option<V2>,
+    text: String,
+    /// The shift shown now.
+    now: Option<V2>,
+    /// Shifts of the copies already made.
+    made: crate::modify_tools::Series<V2>,
+}
+
+/// What the pointer is held by while Move or Copy looks for a point.
+#[derive(Clone, Copy, Default)]
+pub struct Aim {
+    /// A point of the drawing.
+    pub snap: Option<V2>,
+    /// The height of a level line.
+    pub level: Option<f64>,
+    /// Shift: along one axis only.
+    pub lock: bool,
+    /// Reach of the axes through the base point, m.
+    pub r: f64,
+}
+
+impl Aim {
+    fn point(&self, base: Option<V2>, w: V2) -> V2 {
+        let Some(b) = base else {
+            return self.snap.unwrap_or(v2(w.x, self.level.unwrap_or(w.y)));
+        };
+        if let Some(p) = self.snap {
+            return b + ortho(p - b, !self.lock);
+        }
+        let d = w - b;
+        let near = d.x.abs().min(d.y.abs()) <= self.r;
+        let up = self.level.map_or(round(d.y), |z| z - b.y);
+        b + ortho(v2(round(d.x), up), !(self.lock || near))
+    }
+}
+
 #[derive(Default)]
 pub struct SectionEdit {
     drag: Option<Drag>,
+    shift: Option<Shift>,
 }
 
 impl SectionEdit {
@@ -209,6 +255,136 @@ impl SectionEdit {
 
     pub fn cancel(&mut self) {
         self.drag = None;
+    }
+
+    /// Starts Move or Copy in section `view`; a selection nothing here can move is refused.
+    pub fn start_shift(&mut self, ed: &mut Editor, view: i64, copy: bool) {
+        self.drag = None;
+        self.shift = None;
+        let picked = !ed.selection.is_empty();
+        if picked && !ed.selection.iter().any(|s| Target::from_sel(*s).is_some_and(|t| xform::supported(t.cat))) {
+            ed.say(Severity::Refusal, crate::tr("e3d.err.unsupported", &[]));
+            return;
+        }
+        self.shift = Some(Shift { view, copy, picked, from: None, to: None, text: String::new(), now: None, made: Default::default() });
+    }
+
+    pub fn stop_shift(&mut self) {
+        self.shift = None;
+    }
+
+    /// The section Move or Copy runs in.
+    pub fn shift_view(&self) -> Option<i64> {
+        self.shift.as_ref().map(|s| s.view)
+    }
+
+    /// Move or Copy takes the clicks: its elements are chosen.
+    pub fn aiming(&self, view: i64) -> bool {
+        self.shift.as_ref().is_some_and(|s| s.view == view && s.picked)
+    }
+
+    /// The running tool and its step, as the hint keys name them.
+    pub fn shift_step(&self) -> Option<(&'static str, &'static str)> {
+        let s = self.shift.as_ref()?;
+        let step = match (s.picked, s.from) {
+            (false, _) => "select",
+            (true, None) => "first",
+            (true, Some(_)) => "second",
+        };
+        Some((if s.copy { "copy" } else { "move" }, step))
+    }
+
+    /// A distance is being typed.
+    pub fn typing(&self) -> bool {
+        self.shift.as_ref().is_some_and(|s| !s.text.is_empty())
+    }
+
+    /// Esc takes back the typed text, then the base point, then the tool; false when none runs.
+    pub fn shift_esc(&mut self) -> bool {
+        let Some(s) = &mut self.shift else {
+            return false;
+        };
+        if !s.text.is_empty() {
+            s.text.clear();
+        } else if s.from.take().is_none() {
+            self.shift = None;
+        }
+        true
+    }
+
+    /// A typed character; `None` takes the last one back.
+    pub fn shift_char(&mut self, c: Option<char>) {
+        let Some(s) = self.shift.as_mut().filter(|s| s.picked) else {
+            return;
+        };
+        match c {
+            Some(c) if crate::units::typed_char(&s.text, c) => s.text.push(c),
+            Some(_) => {}
+            None => {
+                s.text.pop();
+            }
+        }
+    }
+
+    /// The pointer is at `w`; `middle` of the selection is the base until one is clicked.
+    pub fn shift_to(&mut self, ed: &Editor, w: Option<V2>, aim: Aim, middle: V2) {
+        let Some(s) = &mut self.shift else {
+            return;
+        };
+        let typed = !s.text.is_empty();
+        let base = s.from.or(typed.then_some(middle));
+        s.to = w.map(|w| aim.point(base, w));
+        s.now = base.and_then(|b| s.by(ed, b).ok());
+    }
+
+    /// A click, or Enter (`click` false), at the aimed point. Writes one undo step; a refusal is
+    /// said and keeps what was typed.
+    pub fn shift_go(&mut self, ed: &mut Editor, f: &Frame, middle: V2, click: bool) {
+        let Some(s) = &mut self.shift else {
+            return;
+        };
+        if !s.picked {
+            if click {
+                return;
+            }
+            if ed.selection.is_empty() {
+                ed.say(Severity::Info, crate::tr("clip.nothing_selected", &[]));
+                return;
+            }
+            let (view, copy) = (s.view, s.copy);
+            return self.start_shift(ed, view, copy);
+        }
+        if s.text.is_empty() && (!click || s.from.is_none()) {
+            if click {
+                s.from = s.to;
+            }
+            return;
+        }
+        let d = match s.by(ed, s.from.unwrap_or(middle)) {
+            Ok(d) => d,
+            Err(why) => return ed.say(Severity::Refusal, why),
+        };
+        if d.len() < 1e-9 {
+            return;
+        }
+        let copy = s.copy;
+        if copy && s.made.has(ed, |u| (*u - d).len() < 1e-6) {
+            return ed.say(Severity::Refusal, crate::tr("drafting_tools.free.zero", &[]));
+        }
+        let ts: Vec<Target> = ed.selection.iter().filter_map(|s| Target::from_sel(*s)).collect();
+        let picked = ed.selection.clone();
+        if !crate::edit3d::commit_sel(ed, &ts, Xform::Move(f.shift(d)), copy) {
+            return;
+        }
+        if copy {
+            // a copy to another level selects itself: the next one is again made of the original
+            ed.selection = picked;
+            s.made.push(ed, d);
+        }
+        s.text.clear();
+        if !copy {
+            self.shift = None;
+        }
     }
 
     /// The pointer is at `w`; `free` (Shift) lets a move go in both directions at once.
@@ -238,17 +414,10 @@ impl SectionEdit {
             }
             What::Body(ts) => {
                 let x = Xform::Move(d.body_shift());
-                if x.is_identity() {
-                    return;
+                if !x.is_identity() {
+                    crate::edit3d::commit_sel(ed, ts, x, false);
                 }
-                let (ts, note) = (ts.clone(), xform::partial_note(ts, &x, false));
-                let r = ed.apply_ext(crate::tools::Rec::new("edit3d_xform", move |m| {
-                    xform::apply(m, z0, &ts, &x, false)
-                }));
-                if let (Ok(()), Some(n)) = (&r, note) {
-                    ed.say(crate::status::Severity::Warning, n);
-                }
-                r
+                return;
             }
         };
         match r {
@@ -256,7 +425,7 @@ impl SectionEdit {
             Err(ddc_model::Error::Invalid(k)) if k == "e3d.err.noop" => {}
             Err(e) => {
                 let text = crate::edit3d::err_text(crate::ui_is_ru(), &e);
-                ed.say(crate::status::Severity::Refusal, text);
+                ed.say(Severity::Refusal, text);
             }
             Ok(()) => {}
         }
@@ -264,7 +433,9 @@ impl SectionEdit {
 
     /// Shift of the dragged elements' drawing for their ghost.
     pub fn body_ghost(&self) -> Option<V2> {
-        let d = self.drag.as_ref()?;
+        let Some(d) = &self.drag else {
+            return self.shift.as_ref()?.now;
+        };
         matches!(d.what, What::Body(_)).then(|| d.body_delta())
     }
 
@@ -279,6 +450,25 @@ impl SectionEdit {
         ov: &overlay::Palette,
     ) {
         use overlay::Grip as Shape;
+        let units = ed.tool.units;
+        if let Some(s) = self.shift.as_ref().filter(|s| s.picked) {
+            let Some(to) = s.to else {
+                return;
+            };
+            let end = to_s(s.from.zip(s.now).map_or(to, |(a, v)| a + v));
+            if let Some(a) = s.from {
+                p.line_segment([to_s(a), end], Stroke::new(1.0, ov.preview));
+            }
+            let value = s.now.map(|v| crate::units::format_length(v.len(), units)).unwrap_or_default();
+            let text = match s.text.as_str() {
+                "" => value,
+                t => format!("{t}\u{258f}  {value}"),
+            };
+            if !text.is_empty() {
+                plate(p, end, text, if s.now.is_some() { ov.preview } else { ov.error }, ov);
+            }
+            return;
+        }
         let Some(d) = &self.drag else {
             for (g, q) in grips_in(ed, f) {
                 let at = to_s(q);
@@ -293,7 +483,6 @@ impl SectionEdit {
             }
             return;
         };
-        let units = ed.tool.units;
         let (at, text, col) = match &d.what {
             What::Grip(g) => {
                 let to = d.grip_to(ed, g);
@@ -319,11 +508,28 @@ impl SectionEdit {
                 (to_s(d.from + v), l, ov.preview)
             }
         };
-        let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
-        let g = p.layout_no_wrap(text, font, col);
-        let r = egui::Rect::from_min_size(at + egui::vec2(12.0, 12.0), g.size()).expand2(egui::vec2(6.0, 3.0));
-        p.rect_filled(r, 4.0, ov.plate);
-        p.galley(at + egui::vec2(12.0, 12.0), g, col);
+        plate(p, at, text, col, ov);
+    }
+}
+
+/// A value beside the pointer.
+fn plate(p: &egui::Painter, at: Pos2, text: String, col: egui::Color32, ov: &overlay::Palette) {
+    let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
+    let g = p.layout_no_wrap(text, font, col);
+    let r = egui::Rect::from_min_size(at + egui::vec2(12.0, 12.0), g.size()).expand2(egui::vec2(6.0, 3.0));
+    p.rect_filled(r, 4.0, ov.plate);
+    p.galley(at + egui::vec2(12.0, 12.0), g, col);
+}
+
+impl Shift {
+    /// The shift from `base`: the typed one, towards the aimed point or at its angle, else to it.
+    fn by(&self, ed: &Editor, base: V2) -> Result<V2, String> {
+        let d = self.to.map_or(v2(0.0, 0.0), |p| p - base);
+        if self.text.is_empty() {
+            return Ok(d);
+        }
+        let toward = if d.len() > 1e-9 { d * (1.0 / d.len()) } else { v2(1.0, 0.0) };
+        crate::modify_tools::typed_shift(&self.text, toward, ed.tool.units, crate::units::ui_decimal_mark())
     }
 }
 
@@ -433,6 +639,40 @@ mod tests {
         ed.undo();
         let w = spec(&ed, id);
         assert!(near(w.a.0, 4.0) && near(w.base_offset, 0.0), "{w:?}");
+    }
+
+    /// A member dragged away alone would leave its group unlike the others, as in the plan and 3D.
+    #[test]
+    fn a_group_member_is_not_dragged_alone() {
+        let (mut ed, t) = editor();
+        let a = wall(&mut ed, t, (4.0, 0.0), (4.0, 4.0));
+        let b = wall(&mut ed, t, (7.0, 0.0), (7.0, 4.0));
+        ed.model.group_create("G", &[("wall", a), ("wall", b)]).unwrap();
+        ed.reload().unwrap();
+        let (f, z, n) = (frame(&ed), ed.elevation, ed.undo_depth());
+        ed.selection = vec![Sel::Wall(a)];
+        assert!(drag(&mut ed, &f, v2(4.0, z + 1.2), v2(5.0, z + 1.2), Some(Sel::Wall(a))));
+        assert!(near(spec(&ed, a).a.0, 4.0), "{:?}", spec(&ed, a));
+        assert_eq!((ed.undo_depth(), ed.status.clone()), (n, Some(crate::tr("clip.lone_member", &[]))));
+        ed.selection = vec![Sel::Wall(a), Sel::Wall(b)];
+        assert!(drag(&mut ed, &f, v2(4.0, z + 1.2), v2(5.0, z + 1.2), Some(Sel::Wall(a))));
+        assert!(near(spec(&ed, a).a.0, 5.0) && near(spec(&ed, b).a.0, 8.0));
+    }
+
+    #[test]
+    fn the_aimed_point_keeps_to_a_corner_a_level_or_an_axis() {
+        let base = Some(v2(1.0, 2.0));
+        let at = |aim: Aim, x, y| aim.point(base, v2(x, y));
+        let near = |p: V2, x: f64, y: f64| (p - v2(x, y)).len() < 1e-9;
+        let free = Aim { r: 0.05, ..Aim::default() };
+        assert!(near(at(free, 2.503, 3.004), 2.5, 3.0));
+        assert!(near(at(free, 2.503, 2.04), 2.5, 2.0), "beside the axis: on it");
+        let corner = Aim { snap: Some(v2(3.127, 2.031)), ..free };
+        assert!(near(at(corner, 3.1, 2.0), 3.127, 2.031), "a corner is taken exactly");
+        assert!(near(at(Aim { lock: true, ..corner }, 3.1, 2.0), 3.127, 2.0), "Shift: to the line of the corner");
+        let level = Aim { level: Some(5.737), ..free };
+        assert!(near(at(level, 1.02, 5.7), 1.0, 5.737), "{:?}", at(level, 1.02, 5.7));
+        assert!(near(level.point(None, v2(1.02, 5.7)), 1.02, 5.737));
     }
 
     #[test]

@@ -13,6 +13,8 @@
  "clip.cut_done": "Đã cắt",
  "clip.pasted": "Đã dán: {n}, bỏ qua: {skipped}",
  "clip.materials_differ": "{n} vật liệu khác với cùng tên ở đây; giữ các vật liệu hiện có",
+ "clip.phases_missing": "Các giai đoạn không có trong dự án này: {list}. Phần tử của chúng được dán vào giai đoạn hiện tại, không đánh dấu phá dỡ",
+ "clip.demolition_dropped": "Được đánh dấu phá dỡ trong bản gốc, dán không kèm dấu: {list}",
  "clip.clip_empty": "Clipboard trống: hãy sao chép cấu kiện trước",
  "clip.paste_hint": "Nhấp điểm chèn. Enter dán tại con trỏ, Esc hủy",
  "clip.levels_prompt": "Dán vào tầng nào",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Đã giải tán nhóm, cấu kiện được giữ lại",
  "clip.edit_hint": "Sửa các cấu kiện của thể hiện, rồi hoàn tất: mọi thể hiện sẽ cập nhật",
  "clip.not_editing": "Không có nhóm nào đang được sửa",
+ "clip.already_editing": "Đang sửa một nhóm: hãy hoàn tất hoặc hủy trước",
  "clip.member_added": "Sẽ vào nhóm khi kết thúc sửa",
  "clip.member_removed": "Sẽ rời nhóm khi kết thúc sửa",
  "clip.group_updated": "Đã cập nhật nhóm trong mọi thể hiện",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Đã xóa định nghĩa nhóm",
  "clip.group_cancelled": "Đã hủy sửa nhóm",
  "clip.group_delete_prompt": "Xóa định nghĩa nào? Nhóm có thể hiện sẽ không bị xóa",
- "src.stat.pinned": "đã ghim và bỏ qua"
+ "src.stat.pinned": "đã ghim và bỏ qua",
+ "clip.lone_member": "Cấu kiện này thuộc một nhóm: hãy sửa nhóm hoặc chọn cả nhóm trước"
 }

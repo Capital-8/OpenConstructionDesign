@@ -82,6 +82,7 @@
  "status.mass.zero": "Distância nula: arraste a face ou digite um valor",
  "status.mass.pick_face": "Escolha uma face de uma massa",
  "status.mass.pick_element": "Escolha uma parede, piso, parede-cortina ou massa",
+ "status.mass.plan_opened": "O contorno é desenhado em planta, por isso a vista de planta foi aberta",
  "status.mass.curved": "Não é possível empurrar ou puxar uma face curva",
  "status.mass.no_wall_type": "Não existe tipo de parede no projeto",
  "name.mass.form": "Massa",

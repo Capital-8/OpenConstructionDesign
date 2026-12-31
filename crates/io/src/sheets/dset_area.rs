@@ -174,11 +174,11 @@ pub fn finishes(m: &Model, text: Text, units: LengthUnits) -> Result<Table, Shee
     let sep = text("dset.area.decimal");
     let (unit, per) = area_in(units, text);
     let header: Vec<String> = [
-        "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "basis",
+        "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "openings", "wall_net", "basis",
     ]
     .iter()
     .map(|k| match *k {
-        "floor_area" | "wall_area" => titled_in(text(&format!("dset.finish.col.{k}")), &unit, units),
+        "floor_area" | "wall_area" | "openings" | "wall_net" => titled_in(text(&format!("dset.finish.col.{k}")), &unit, units),
         _ => text(&format!("dset.finish.col.{k}")),
     })
     .collect();
@@ -201,6 +201,8 @@ pub fn finishes(m: &Model, text: Text, units: LengthUnits) -> Result<Table, Shee
                 finish_name(&f.ceiling, text),
                 num(f.floor_area * per, &sep),
                 num(f.wall_area * per, &sep),
+                num(f.openings_area * per, &sep),
+                num((f.wall_area - f.openings_area) * per, &sep),
                 text(&format!("dset.finish.basis.{basis}")),
             ]
         })

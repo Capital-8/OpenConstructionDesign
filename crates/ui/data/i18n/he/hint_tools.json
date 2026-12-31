@@ -82,6 +82,7 @@
  "status.mass.zero": "המרחק הוא אפס: גרור את הפנים או הקלד ערך",
  "status.mass.pick_face": "בחר פנים של מסה",
  "status.mass.pick_element": "בחר קיר, רצפה, קיר מסך או מסה",
+ "status.mass.plan_opened": "קו המתאר משורטט בתוכנית, ולכן נפתחה תצוגת התוכנית",
  "status.mass.curved": "לא ניתן לדחוף או למשוך פנים מעוגלת",
  "status.mass.no_wall_type": "אין סוג קיר בפרויקט",
  "name.mass.form": "מסה",

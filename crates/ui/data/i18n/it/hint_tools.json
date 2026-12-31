@@ -82,6 +82,7 @@
  "status.mass.zero": "Distanza zero: trascina la faccia o digita un valore",
  "status.mass.pick_face": "Scegli una faccia di una massa",
  "status.mass.pick_element": "Scegli un muro, un solaio, una facciata continua o una massa",
+ "status.mass.plan_opened": "Il contorno si disegna in pianta, perciò si è aperta la vista in pianta",
  "status.mass.curved": "Una faccia curva non può essere spinta o tirata",
  "status.mass.no_wall_type": "Nessun tipo di muro nel progetto",
  "name.mass.form": "Massa",

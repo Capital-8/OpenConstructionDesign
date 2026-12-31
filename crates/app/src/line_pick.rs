@@ -7,6 +7,7 @@
 //! along the line; `Tab` takes the connected chain. One pick or window is one `apply_ext`,
 //! so one undo step; a refused pick writes nothing and says why.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_geom::{v2, V2};
@@ -225,9 +226,9 @@ fn pick(ed: &mut Editor, p: V2) {
         // committed (the op and its undo step exist), only the reload failed: not a failure
         Err(e) if top.is_some() && ed.model.op_top().ok() != top => {
             ed.tool.lp.pick_chain = false;
-            crate::tr("line_pick.st.reload_warn", &[("err", &e.to_string())])
+            crate::tr("line_pick.st.reload_warn", &[("err", &e.in_words())])
         }
-        Err(e) => crate::tr("line_pick.st.failed", &[("err", &e.to_string())]),
+        Err(e) => crate::tr("line_pick.st.failed", &[("err", &e.in_words())]),
     });
     refresh(ed);
 }

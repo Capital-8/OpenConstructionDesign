@@ -82,6 +82,7 @@
  "status.mass.zero": "Khoảng cách bằng 0: kéo mặt hoặc nhập giá trị",
  "status.mass.pick_face": "Chọn một mặt của khối",
  "status.mass.pick_element": "Chọn một tường, sàn, tường kính hoặc khối",
+ "status.mass.plan_opened": "Đường bao được vẽ trên mặt bằng nên đã mở khung nhìn mặt bằng",
  "status.mass.curved": "Không thể đẩy hoặc kéo mặt cong",
  "status.mass.no_wall_type": "Dự án chưa có loại tường",
  "name.mass.form": "Khối",

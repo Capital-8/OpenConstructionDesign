@@ -82,6 +82,7 @@
  "status.mass.zero": "距离为零：拖动面或输入数值",
  "status.mass.pick_face": "选择体量的一个面",
  "status.mass.pick_element": "选择墙、楼板、幕墙或体量",
+ "status.mass.plan_opened": "轮廓在平面中绘制，因此已打开平面视图",
  "status.mass.curved": "曲面无法推拉",
  "status.mass.no_wall_type": "项目中没有墙类型",
  "name.mass.form": "体量",

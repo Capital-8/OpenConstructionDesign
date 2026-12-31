@@ -82,6 +82,7 @@
  "status.mass.zero": "A távolság nulla: húzza a felületet, vagy írjon be értéket",
  "status.mass.pick_face": "Válasszon egy tömeg felületét",
  "status.mass.pick_element": "Válasszon falat, födémet, függönyfalat vagy tömeget",
+ "status.mass.plan_opened": "A körvonal alaprajzon rajzolható, ezért megnyílt az alaprajz",
  "status.mass.curved": "Görbe felület nem tolható vagy húzható",
  "status.mass.no_wall_type": "A projektben nincs faltípus",
  "name.mass.form": "Tömeg",

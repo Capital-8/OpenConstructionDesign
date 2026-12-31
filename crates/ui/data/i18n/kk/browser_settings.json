@@ -21,6 +21,10 @@
  "browser.level.new": "Жаңа деңгей…",
  "browser.reset_search": "Іздеуді тазалау",
  "props.title": "Қасиеттер",
+ "props.find": "Қасиетті табу",
+ "props.pins.title": "Бекітілген",
+ "props.pins.pin": "Жоғарыға бекіту",
+ "props.pins.unpin": "Бекітуді алып тастау",
  "props.instance": "Дана",
  "props.type": "Түрі",
  "props.wall": "Қабырға",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "Жүйе қасиеттері",
  "browser.selected": "таңдалған: {what}",
  "browser.search_hint": "Жобаны іздеу…",
+ "browser.unused": "Қолданылмайды",
+ "browser.type_unused": "пайдаланылмайды",
+ "browser.n_versions": "{n} нұсқа",
+ "browser.n_in_project": "Жобада {n}",
  "browser.import_types": "Басқа жобадан түрлерді импорттау",
  "job.no_cancel": "Бұл кезеңді тоқтату мүмкін емес: аяқталуын күтіңіз",
  "recover.later": "Кейінірек",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "Ішкі",
  "wall_ext.auto": "Автоматты",
  "wall_ext.auto_is": "Автоматты ({side})",
- "settings.density.touch": "Сенсорлық"
+ "settings.density.touch": "Сенсорлық",
+ "browser.highlight.count": "{name}: элементтер {n}, осы деңгейде {here}",
+ "browser.highlight.zoom": "Соларға жақындату"
 }

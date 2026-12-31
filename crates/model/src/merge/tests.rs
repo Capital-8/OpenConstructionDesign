@@ -455,6 +455,23 @@ fn ai_bookkeeping_is_not_a_model_difference() {
     assert!(v.tables.iter().any(|t| t.table == "ai_option"));
 }
 
+/// The list of tool runs belongs to its file: a merge brings the content, not the list.
+#[test]
+fn the_list_of_tool_runs_stays_with_its_file() {
+    use crate::tool_steps::{ToolWork, KEY};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let work = ToolWork::begin(&theirs).unwrap();
+    theirs.add_wall(&wall_spec(60.0, c.level, c.types.0)).unwrap();
+    work.end(&theirs, true).unwrap();
+    assert!(theirs.ai_policy(KEY).unwrap().is_some());
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert_eq!(mine.merge_apply(&p, &plan, &[]).unwrap().added, 1);
+    assert_eq!(mine.ai_policy(KEY).unwrap(), None);
+}
+
 #[test]
 fn merge_remaps_bool_ids() {
     use crate::{BoolRequest, Form, MassSpec};
@@ -1108,4 +1125,38 @@ fn a_circuit_of_the_other_side_stays_with_its_own_panel_and_level() {
     assert_eq!(at("SELECT c.x FROM elec_circuit e JOIN comp c ON c.id=e.panel"), 9.0);
     assert_eq!(at("SELECT c.x FROM elec_circuit_dev e JOIN comp c ON c.id=e.comp"), 9.5);
     assert_eq!(at("SELECT l.elevation FROM elec_cable e JOIN level l ON l.id=e.level"), 9.0);
+}
+
+fn survey(e: f64) -> ([crate::SurveyPoint; 1], crate::GeoEdit) {
+    let p = crate::SurveyPoint { name: "SP".into(), at: (1.0, 2.0, 0.0), real: (e, 2000.0, 10.0) };
+    ([p], crate::GeoEdit { crs_name: Some("Site grid".into()), ..Default::default() })
+}
+
+#[test]
+fn a_survey_point_of_the_colleague_arrives_with_its_site() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let (pts, e) = survey(1000.0);
+    theirs.set_survey(&pts, &e).unwrap();
+    let site = theirs.site().unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!((mine.survey_points().unwrap(), mine.site().unwrap()), (pts.to_vec(), site));
+}
+
+#[test]
+fn two_different_survey_points_are_a_conflict() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    for (m, v) in [(&mut mine, 1000.0), (&mut theirs, 1003.0)] {
+        let (pts, e) = survey(v);
+        m.set_survey(&pts, &e).unwrap();
+    }
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(!plan.conflicts.is_empty(), "{plan:?}");
 }

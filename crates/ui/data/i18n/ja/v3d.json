@@ -65,6 +65,8 @@
  "v3d.temp.hide": "一時的に非表示",
  "v3d.temp.isolate": "一時的に単独表示",
  "v3d.msg.no_sel": "先に要素を選択してください",
+ "v3d.msg.sel_hidden": "選択した要素は 3D で非表示です。表示するには: {cmd}",
+ "v3d.msg.waits": "{name}: 3D の作成が終わると実行されます。Esc でキャンセル",
  "v3d.msg.saved": "3D ビューを保存しました",
  "v3d.msg.deleted": "3D ビューを削除しました",
  "v3d.msg.restored": "3D ビューを開きました",

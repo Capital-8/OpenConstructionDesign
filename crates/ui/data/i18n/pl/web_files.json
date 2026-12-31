@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} jest w folderze pobranych plików. Zachowaj go: ten plik to Twój projekt.",
+ "web_files.saved": "{name} przekazano przeglądarce do pobrania. Zachowaj plik: to Twój projekt.",
  "web_files.opened": "Otwarto: {name}",
  "web_files.read_failed": "Nie można odczytać {name}: {why}",
  "web_files.too_big": "{name} ma {size} MB, przeglądarka przyjmuje najwyżej {max} MB. Otwórz go w programie na komputer.",

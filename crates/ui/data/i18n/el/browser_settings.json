@@ -21,6 +21,10 @@
  "browser.level.new": "Νέο επίπεδο…",
  "browser.reset_search": "Καθαρισμός αναζήτησης",
  "props.title": "Ιδιότητες",
+ "props.find": "Εύρεση ιδιότητας",
+ "props.pins.title": "Καρφιτσωμένα",
+ "props.pins.pin": "Καρφίτσωμα στην κορυφή",
+ "props.pins.unpin": "Ξεκαρφίτσωμα",
  "props.instance": "Στιγμιότυπο",
  "props.type": "Τύπος",
  "props.wall": "Τοίχος",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "Ιδιότητες συστήματος",
  "browser.selected": "επιλεγμένα: {what}",
  "browser.search_hint": "Αναζήτηση στο έργο…",
+ "browser.unused": "Δεν χρησιμοποιούνται",
+ "browser.type_unused": "δεν χρησιμοποιείται",
+ "browser.n_versions": "παραλλαγές: {n}",
+ "browser.n_in_project": "{n} στο έργο",
  "browser.import_types": "Εισαγωγή τύπων από άλλο έργο",
  "job.no_cancel": "Αυτό το στάδιο δεν μπορεί να σταματήσει: περιμένετε να ολοκληρωθεί",
  "recover.later": "Αργότερα",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "Εσωτερική",
  "wall_ext.auto": "Αυτόματη",
  "wall_ext.auto_is": "Αυτόματη ({side})",
- "settings.density.touch": "Αφής"
+ "settings.density.touch": "Αφής",
+ "browser.highlight.count": "{name}: στοιχεία {n}, σε αυτό το επίπεδο {here}",
+ "browser.highlight.zoom": "Εστίαση σε αυτά"
 }

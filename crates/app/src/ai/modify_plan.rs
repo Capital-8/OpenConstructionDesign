@@ -252,6 +252,8 @@ pub enum ToolAct {
     EditCircuit { id: i64, change: crate::circuit_edit::Change },
     /// A category shown or hidden in one view, as the visibility window does.
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
+    /// Elements hidden in one view; no rows: everything hidden there is shown again.
+    ViewHidden { view: ddc_model::ViewKey, rows: Vec<(String, i64)> },
     /// A view's crop region; `None` clears it. `part`: the dependent view of that plan it is set on.
     ViewCrop { view: ddc_model::ViewKey, part: Option<i64>, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     /// A saved 3D view added, or the one of that name replaced.
@@ -409,6 +411,7 @@ pub enum ToolStep {
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
+    ViewHidden { view: ddc_model::ViewKey, rows: Vec<(String, i64)> },
     ViewCrop { view: ddc_model::ViewKey, part: Option<i64>, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     View3dSave(Box<ddc_model::View3dSpec>),
     View3dDelete(i64),
@@ -1051,6 +1054,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                     Host::New(i) => walls[*i],
                     Host::Existing(id) => *id,
                 };
+                m.opening_under_top(wall, None, spec)?;
                 made.push(("opening", m.add_opening(wall, spec)?));
             }
             Ok(made)
@@ -1140,6 +1144,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::ViewVisibility { view, category, visible } => {
             m.set_view_category_visible(*view, category, *visible)?;
+            Ok(vec![])
+        }
+        ToolStep::ViewHidden { view, rows } => {
+            if rows.is_empty() {
+                m.show_in_view(*view)?;
+            } else {
+                m.hide_in_view(*view, rows)?;
+            }
             Ok(vec![])
         }
         ToolStep::ViewCrop { view, part, crop, far } => {
@@ -2090,6 +2102,7 @@ pub fn compile_tool(
         ToolAct::ViewVisibility { view, category, visible } => {
             ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
         }
+        ToolAct::ViewHidden { view, rows } => ToolStep::ViewHidden { view: *view, rows: rows.clone() },
         ToolAct::ViewCrop { view, part, crop, far } => ToolStep::ViewCrop { view: *view, part: *part, crop: *crop, far: *far },
         ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
         ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),

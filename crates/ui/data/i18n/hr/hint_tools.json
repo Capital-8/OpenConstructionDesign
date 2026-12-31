@@ -82,6 +82,7 @@
  "status.mass.zero": "Udaljenost je nula: povuci plohu ili upiši vrijednost",
  "status.mass.pick_face": "Odaberi plohu volumena",
  "status.mass.pick_element": "Odaberi zid, ploču, zavjesnu stijenu ili volumen",
+ "status.mass.plan_opened": "Obris se crta u tlocrtu, stoga se otvorio tlocrt",
  "status.mass.curved": "Zakrivljena ploha ne može se gurati ni povlačiti",
  "status.mass.no_wall_type": "Nema tipa zida u projektu",
  "name.mass.form": "Volumen",

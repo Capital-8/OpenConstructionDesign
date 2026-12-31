@@ -49,6 +49,8 @@
  "iso.isolate": "Väliaikainen eristys",
  "iso.hide": "Väliaikaisesti piilotettu",
  "iso.apply": "Käytä näkymään",
+ "iso.hidden_count": "Piilotettu tässä näkymässä: {n}",
+ "iso.show_all": "Näytä kaikki",
  "flt.title": "Suodatin",
  "flt.only": "Vain tämä",
  "flt.all": "Kaikki",

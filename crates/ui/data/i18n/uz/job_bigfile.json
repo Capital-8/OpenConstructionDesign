@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} ta blok qayta ishlatildi",
  "job.dxf.paper": "Qog‘oz maketlardagi {n} ta obyekt import qilinmadi",
  "job.dxf.array_limit": "Blok massivlarining {n} ta nusxasi import qilinmadi: bitta chizmada juda ko‘p",
+ "job.dxf.layers_off": "Faylda o‘chirilgan {n} ta qatlam obyektlari bilan import qilindi: {list}",
+ "job.dxf.attrs_hidden": "{n} ta yashirin atribut ma’lumot sifatida saqlandi",
  "job.dxf.dropped": "import qilinmadi: {list}",
  "job.dxf.kind.spline": "splaynlar",
  "job.dxf.kind.ellipse": "ellipslar",

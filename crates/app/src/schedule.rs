@@ -25,7 +25,8 @@ use crate::opening_tool::Kind as OpKind;
 use crate::expr_field::Scope as ExprScope;
 use crate::units::{
     area_in_units, edit_length, fmt_fixed, fmt_num, fmt_num_en, parse_edit_length,
-    parse_edit_length_lang, precision, small_volume, ui_decimal_mark, volume_in_units, volume_places,
+    parse_edit_length_lang, parse_typed_signed, precision, small_volume,
+    small_volume_factor, ui_decimal_mark, volume_in_units, volume_places,
     DecimalMark, InputError, NumError, Units,
 };
 use crate::doc_lang::AsLang;
@@ -348,6 +349,13 @@ pub struct Table {
     pub scope: String,
     /// Cell colours by condition, set by the view that shows the table.
     pub format: Vec<paint::Rule>,
+}
+
+impl Table {
+    /// Column `key` is here and holds numbers.
+    pub fn numeric(&self, key: &str) -> bool {
+        self.cols.iter().any(|c| c.key == key && c.kind.numeric())
+    }
 }
 
 pub fn wall_length(w: &crate::editor::Wall) -> f64 {
@@ -832,6 +840,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
             let door = cat == Cat::Doors;
             // the number as the tag and the drawing set show it ("" when none), read once
             let marks = ed.model.opening_marks().unwrap_or_default();
+            let shaped = ed.model.shaped_opening_areas().unwrap_or_default();
             for o in openings
                 .iter()
                 .filter(|o| o.kind == if door { OpKind::Door } else { OpKind::Window })
@@ -847,7 +856,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                         n(o.width),
                         n(o.height),
                         n(o.sill),
-                        n(o.width * o.height),
+                        n(shaped.get(&o.id).copied().unwrap_or(o.width * o.height)),
                         n(o.along),
                     ],
                 });
@@ -1038,6 +1047,32 @@ pub fn export_num(x: f64, k: Kind, u: Units) -> f64 {
     }
 }
 
+/// The number a cell shows, in header units, and the step between two such numbers: rounded as
+/// [`fmt`] writes it, so a filter compares with what is on screen.
+fn shown_num(x: f64, k: Kind, u: Units) -> (f64, f64) {
+    let exact = export_num(x, k, u);
+    let round = |v: f64, d: usize| format!("{v:.d$}").parse::<f64>().unwrap_or(v);
+    let to = |d: usize| (round(exact, d), 0.1f64.powi(d as i32));
+    match k {
+        Kind::Int => to(0),
+        Kind::Text | Kind::Num => to(2),
+        Kind::Pct | Kind::Mass => to(1),
+        Kind::Area => to(precision().0),
+        Kind::Vol => match small_volume(x, u, precision().1, crate::ui_lang()) {
+            Some((v, d, _)) => {
+                let f = exact / v;
+                (round(v, d) * f, 0.1f64.powi(d as i32) * f.abs())
+            }
+            None => to(precision().1),
+        },
+        Kind::Len if u == Units::Imperial => {
+            let den = crate::units::frac_denominator() as f64;
+            ((x / crate::units::INCH * den).round() / (12.0 * den), 1.0 / (12.0 * den))
+        }
+        Kind::Len => to(3),
+    }
+}
+
 pub fn header(c: &Col, u: Units) -> String {
     header_in(c, u, crate::ui_lang())
 }
@@ -1121,25 +1156,32 @@ fn unit_factor(k: Kind, unit: &str) -> Option<f64> {
             let (w, f) = e.split_once('=')?;
             (w.to_lowercase() == want).then(|| f.parse().ok())?
         })
+        .or_else(|| (k == Kind::Vol).then(|| small_volume_factor(want, crate::ui_lang()))?)
 }
 
 /// A filter operand in the display units of the column: a bare number is already in them,
-/// a number with a unit word ("3 m", "12 ft²") is converted. `unit` stands in when the text
-/// has none (the other end of `a..b`).
+/// a number with a unit word ("3 m", "12 ft²") is converted and rounded as a cell of that size is
+/// shown. `unit` stands in when the text has none (the other end of `a..b`).
 fn operand(rest: &str, k: Kind, u: Units, mark: DecimalMark, unit: Option<&str>) -> Option<f64> {
     let _filter = crate::units::plain_points();
     let (num, own) = split_unit(rest);
     let word = if own.is_empty() { unit.unwrap_or("") } else { own };
     if !word.is_empty() {
         if let (Some(f), Ok(x)) = (unit_factor(k, word), typed_num(num, mark)) {
-            return Some(export_num(x * f, k, u));
+            // 21.5 * 0.001 is 0.021500000000000002 and would round up where a cell of 0.0215 does not
+            let x = format!("{:.11e}", x * f).parse().unwrap_or(x * f);
+            return Some(shown_num(x, k, u).0);
         }
         if k != Kind::Len {
             return None;
         }
     }
     match (k, u) {
-        (Kind::Len, Units::Imperial) => parse_edit_length(rest, u).map(|m| m / 0.3048),
+        (Kind::Len, Units::Imperial) => {
+            // a length field refuses zero and a minus, a filter compares with them
+            let m = parse_edit_length(rest, u).or_else(|| parse_typed_signed(rest, u, mark).ok())?;
+            Some(if word.is_empty() { m / 0.3048 } else { shown_num(m, k, u).0 })
+        }
         _ => typed_num(rest.trim(), mark).ok(),
     }
 }
@@ -1162,7 +1204,9 @@ pub fn matches(v: &Val, k: Kind, f: &str, u: Units) -> bool {
         return matches!(v, Val::T(s) if s.trim().is_empty() || s == "—");
     }
     if let (Val::N(x), true) = (v, k.numeric()) {
-        let shown = export_num(*x, k, u);
+        let (shown, step) = shown_num(*x, k, u);
+        // noise of a converted unit, always less than the next number a cell can show
+        let slack = |w: f64| (1e-6 * w.abs().max(1.0)).min(step * 0.4);
         let mark = ui_decimal_mark();
         if !f.starts_with(['>', '<', '=']) {
             if let Some((a, b)) = f.split_once("..") {
@@ -1172,27 +1216,45 @@ pub fn matches(v: &Val, k: Kind, f: &str, u: Units) -> bool {
                 return match (lo, hi) {
                     (Some(l), Some(h)) => {
                         let (l, h) = if l <= h { (l, h) } else { (h, l) };
-                        shown >= l - 1e-9 && shown <= h + 1e-9
+                        shown >= l - slack(l) && shown <= h + slack(h)
                     }
                     _ => false,
                 };
             }
         }
-        let ops: [(&str, fn(f64, f64) -> bool); 5] = [
-            (">=", |a, b| a >= b - 1e-9),
-            ("<=", |a, b| a <= b + 1e-9),
-            (">", |a, b| a > b),
-            ("<", |a, b| a < b),
-            ("=", |a, b| (a - b).abs() < 1e-6 * b.abs().max(1.0)),
+        let ops: [(&str, fn(f64, f64, f64) -> bool); 5] = [
+            (">=", |a, b, e| a >= b - e),
+            ("<=", |a, b, e| a <= b + e),
+            (">", |a, b, e| a > b + e),
+            ("<", |a, b, e| a < b - e),
+            ("=", |a, b, e| (a - b).abs() < e),
         ];
         for (op, cmp) in ops {
             if let Some(rest) = f.strip_prefix(op) {
-                return operand(rest, k, u, mark, None).is_some_and(|w| cmp(shown, w));
+                return operand(rest, k, u, mark, None).is_some_and(|w| cmp(shown, w, slack(w)));
             }
         }
     }
-    let s = fmt(v, k, u).replace(['\u{a0}', '\u{202f}'], " ");
-    s.to_lowercase().contains(&f.to_lowercase())
+    let s = fmt(v, k, u).replace(['\u{a0}', '\u{202f}'], " ").to_lowercase();
+    let f = f.to_lowercase();
+    s.contains(&f) || (matches!(v, Val::N(_)) && ungrouped(&s, ui_decimal_mark().as_char()).contains(&f))
+}
+
+/// A displayed number without its thousands groups, as people type it: `6,000` is `6000`.
+fn ungrouped(s: &str, decimal: char) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let digit = |i: usize| c.get(i).is_some_and(char::is_ascii_digit);
+    let group = |i: usize| {
+        let sep = match c[i] {
+            ' ' | '\u{2019}' => true,
+            // a lone point may be the decimal of a feet or inch figure in any language
+            '.' => decimal == ',' && c.contains(&','),
+            ',' => decimal == '.',
+            _ => false,
+        };
+        sep && i > 0 && digit(i - 1) && (1..=3).all(|n| digit(i + n)) && !digit(i + 4)
+    };
+    (0..c.len()).filter(|&i| !group(i)).map(|i| c[i]).collect()
 }
 
 fn cmp_val(a: &Val, b: &Val) -> Ordering {
@@ -1871,7 +1933,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
             Err(true) => crate::tr("decimal_input.comma_decimal", &[]),
             _ => crate::tr("sch.edit.not_number", &[("text", text)]),
         };
-        ed.status = Some(crate::units::named_reason(crate::ui_is_ru(), &c.title, &why))
+        ed.say(crate::status::Severity::Refusal, crate::units::named_reason(crate::ui_is_ru(), &c.title, &why))
     };
     let text = text.trim().to_string();
     match (tb.cat, c.key.as_str()) {
@@ -1881,7 +1943,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
                     let t = t.id;
                     ed.edit_wall(r.id, None, Some(t), None)
                 }
-                None => ed.status = Some(crate::tr("sch.edit.no_type", &[("text", &text)])),
+                None => ed.say(crate::status::Severity::Refusal, crate::tr("sch.edit.no_type", &[("text", &text)])),
             }
         }
         (Cat::Walls, k @ ("len" | "h")) => match num() {
@@ -1909,7 +1971,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
         (Cat::Panels, "kind") => {
             match panel_kind_parse(&text) {
                 Some(k) => ed.set_panel_kind(r.id, r.sub, k),
-                None => ed.status = Some(panel_kind_unknown_status(crate::ui_lang_now(), &text)),
+                None => ed.say(crate::status::Severity::Refusal, panel_kind_unknown_status(crate::ui_lang_now(), &text)),
             }
         }
         (Cat::Panels, "name") => ed.set_panel(r.id, r.sub, |p| p.name = text),
@@ -2043,6 +2105,28 @@ mod tests {
         let rooms = tb.cols.iter().position(|c| c.key == "rooms").unwrap();
         assert_eq!(tb.rows[0].vals[rooms], Val::N(1.0));
         assert_eq!(count_scope(&e, Cat::Rooms, &Scope::Building), 1);
+    }
+
+    #[test]
+    fn a_shaped_window_is_scheduled_and_totalled_with_the_area_of_its_hole() {
+        let mut e = Editor::new_in_memory().unwrap();
+        test_room(&mut e);
+        let wall = e.walls[0].id;
+        let spec = ddc_model::OpeningSpec { kind: "window".into(), along: 1.0, sill: 0.9, width: 1.0, height: 1.0 };
+        let id = e.model.add_opening(wall, &spec).unwrap();
+        e.reload().unwrap();
+        // as the recompute of a round window records its hole
+        let round = std::f64::consts::PI * 0.25;
+        e.model.sql().execute("INSERT INTO opening_shape VALUES (?1,?2)", rusqlite::params![id, round]).unwrap();
+        assert_eq!(e.model.shaped_opening_areas().unwrap().get(&id), Some(&round));
+        let tb = build(&e, Cat::Windows);
+        let j = tb.cols.iter().position(|c| c.key == "area").unwrap();
+        let row = tb.rows.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(row.vals[j], Val::N(round));
+        let level = e.level;
+        let totals = e.model.level_totals().unwrap();
+        let of = totals.iter().find(|t| t.level == level).unwrap();
+        assert!((of.window_area - round).abs() < 1e-9, "{}", of.window_area);
     }
 
     #[test]
@@ -2202,6 +2286,167 @@ mod tests {
             assert!(matches(&Val::N(2.5), Kind::Num, "=2,50", m));
             assert!(matches(&Val::N(0.0), Kind::Num, "<=0,0", m));
         });
+    }
+
+    /// 12.3412 m² is shown as 12.34; 5.4134 m is 213.126 in, shown to the fraction as 213 1/8 in.
+    #[test]
+    fn an_equals_filter_finds_the_value_the_cell_shows() {
+        let m = Units::Metric;
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                let a = Val::N(12.3412);
+                assert_eq!(fmt(&a, Kind::Area, m), "12.34");
+                assert!(matches(&a, Kind::Area, "=12.34", m));
+                assert!(!matches(&a, Kind::Area, "<>12.34", m));
+                for no in ["=12.3", "=12.35", "=12.3449", "=12.3412"] {
+                    assert!(!matches(&a, Kind::Area, no, m), "{no}");
+                }
+                let l = Val::N(5.4134);
+                let shown = fmt(&l, Kind::Len, Units::Imperial);
+                assert!(matches(&l, Kind::Len, &format!("={shown}"), Units::Imperial), "{shown}");
+            });
+        });
+        crate::with_test_lang(true, || {
+            with_mark(DecimalMark::Comma, || {
+                assert!(matches(&Val::N(1234.5678), Kind::Area, "=1234,57", m));
+                assert!(!matches(&Val::N(1234.5678), Kind::Area, "=1234,56", m));
+            });
+        });
+    }
+
+    /// One number per cell for every sign: 12.346 shows 12.35, 12.3412 shows 12.34, 10 m² are
+    /// 107.6391 ft² and show 107.64, 5.4133 m and 5.4134 m are 213.122 in and 213.126 in and show
+    /// 213 1/8 in.
+    #[test]
+    fn every_comparison_uses_the_number_the_cell_shows() {
+        let check = |x: f64, k: Kind, u: Units, at: &str, lo: &str, hi: &str| {
+            let is = |f: String| matches(&Val::N(x), k, &f, u);
+            for f in [format!("={at}"), format!(">={at}"), format!("<={at}"), format!("{at}..{hi}"), format!("{lo}..{at}"), format!(">{lo}"), format!("<{hi}")] {
+                assert!(is(f.clone()), "{x} {f}");
+            }
+            for f in [format!("<>{at}"), format!(">{at}"), format!("<{at}"), format!("={lo}"), format!(">={hi}"), format!("<={lo}")] {
+                assert!(!is(f.clone()), "{x} {f}");
+            }
+        };
+        let (m, ft) = (Units::Metric, Units::Imperial);
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                check(12.346, Kind::Area, m, "12.35", "12.34", "12.36");
+                check(12.3412, Kind::Area, m, "12.34", "12.33", "12.35");
+                check(-12.346, Kind::Num, m, "-12.35", "-12.36", "-12.34");
+                check(-12.3412, Kind::Num, m, "-12.34", "-12.35", "-12.33");
+                check(10.0, Kind::Area, ft, "107.64", "107.63", "107.65");
+                for x in [5.4133, 5.4134] {
+                    check(x, Kind::Len, ft, "17'-9 1/8\"", "17'-9\"", "17'-9 1/4\"");
+                }
+                // 8.2046 litres show as 8.20 L
+                check(0.0082046, Kind::Vol, m, "8.20 L", "8.19 L", "8.21 L");
+            });
+        });
+        crate::with_test_lang(true, || {
+            with_mark(DecimalMark::Comma, || {
+                check(12.346, Kind::Area, m, "12,35", "12,34", "12,36");
+                check(1234.5678, Kind::Area, m, "1 234,57", "1234,56", "1234,58");
+            });
+        });
+    }
+
+    /// 3 m are 118.11 in and show 9'-10 1/8" (118.125 in); 12 ft² are 1.1148 m² and show 1.11;
+    /// 12.5 L and 21.5 L are 0.0125 and 0.0215 m³, 250 g are 0.25 kg: each a digit too long to show.
+    #[test]
+    fn an_operand_with_a_unit_is_rounded_like_the_cell() {
+        let (m, ft) = (Units::Metric, Units::Imperial);
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                assert_eq!(fmt(&Val::N(3.0), Kind::Len, ft).replace('\u{a0}', " "), "9'-10 1/8\"");
+                for (x, k, u, at, lo, hi) in [
+                    (3.0, Kind::Len, ft, "3 m", "2 m", "4 m"),
+                    (3.0, Kind::Len, ft, "118.11\"", "9'-10\"", "9'-10 1/4\""),
+                    (12.0 * 0.09290304, Kind::Area, m, "12 ft²", "11 ft²", "13 ft²"),
+                    (0.0125, Kind::Vol, m, "12.5 L", "11 L", "14 L"),
+                    (0.0215, Kind::Vol, m, "21.5 L", "20 L", "24 L"),
+                    (0.25, Kind::Mass, m, "250 g", "100 g", "400 g"),
+                ] {
+                    let is = |f: String| matches(&Val::N(x), k, &f, u);
+                    for f in [format!("={at}"), format!(">={at}"), format!("<={at}"), format!("{at}..{hi}"), format!("{lo}..{at}"), format!(">{lo}"), format!("<{hi}")] {
+                        assert!(is(f.clone()), "{x} {f}");
+                    }
+                    for f in [format!("<>{at}"), format!(">{at}"), format!("<{at}"), format!("={lo}"), format!(">={hi}"), format!("<={lo}")] {
+                        assert!(!is(f.clone()), "{x} {f}");
+                    }
+                }
+                for f in ["2..3 m", "3..4 m", "3 m..4"] {
+                    assert!(matches(&Val::N(3.0), Kind::Len, f, ft), "{f}");
+                }
+            });
+        });
+    }
+
+    /// -0.6096 m are -2 ft, that is -24 in.
+    #[test]
+    fn a_filter_in_feet_takes_zero_and_a_minus() {
+        let is = |x: f64, f: &str| matches(&Val::N(x), Kind::Len, f, Units::Imperial);
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                for f in ["<0", "<=0", "<>0", "=-24", "=-2'", "=-2'-0\"", "<-1'-6\"", "-3'..-1'", ">-2'-6\""] {
+                    assert!(is(-0.6096, f), "{f}");
+                }
+                for f in [">0", "=0", ">-2'", "<-2'-6\"", "0..3'"] {
+                    assert!(!is(-0.6096, f), "{f}");
+                }
+                assert!(is(0.6096, ">0") && !is(0.6096, "<0") && is(0.0, "=0"));
+            });
+        });
+    }
+
+    /// 95.5 cm³, 40 mm³ and 5.83 in³ (one is 16.387064 cm³), typed as the cells show them.
+    #[test]
+    fn a_small_volume_is_found_by_the_unit_its_cell_shows() {
+        let (m, ft) = (Units::Metric, Units::Imperial);
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                for (x, u, shown, n, below, above) in [
+                    (95.5e-6, m, "95.5 cm³", "95.5 cm", "95.4 cm", "95.6 cm"),
+                    (40e-9, m, "40.0 mm³", "40.0 mm", "39.9 mm", "40.1 mm"),
+                    (5.83 * 16.387064e-6, ft, "5.83 in³", "5.83 in", "5.82 in", "5.84 in"),
+                ] {
+                    let v = Val::N(x);
+                    assert_eq!(fmt(&v, Kind::Vol, u).replace('\u{a0}', " "), shown);
+                    let is = |f: String| matches(&v, Kind::Vol, &f, u);
+                    for c in ["3", "³"] {
+                        assert!(is(format!("={n}{c}")) && is(format!(">{below}{c}")) && is(format!("<{above}{c}")), "{shown}");
+                        assert!(is(format!("{n}{c}..{above}{c}")) && is(format!("{below}{c}..{n}{c}")), "{shown}");
+                        assert!(!is(format!("={below}{c}")) && !is(format!(">{n}{c}")) && !is(format!("<{n}{c}")), "{shown}");
+                    }
+                }
+            });
+        });
+    }
+
+    #[test]
+    fn a_plain_number_filter_finds_a_number_shown_in_groups() {
+        let m = Units::Metric;
+        crate::with_test_lang(false, || {
+            with_mark(DecimalMark::Point, || {
+                assert_eq!(fmt(&Val::N(6.0), Kind::Len, m), "6,000");
+                assert!(matches(&Val::N(6.0), Kind::Len, "6000", m));
+                assert!(matches(&Val::N(6.0), Kind::Len, "6,000", m));
+                assert!(!matches(&Val::N(6.0), Kind::Len, "!6000", m));
+                assert!(!matches(&Val::N(6.0), Kind::Len, "7000", m));
+                assert!(matches(&Val::N(1_234_567.5), Kind::Area, "1234567.5", m));
+                assert!(!matches(&Val::N(1.25), Kind::Vol, "1250", m), "1.250 is no 1250");
+            });
+        });
+        crate::with_test_lang(true, || {
+            with_mark(DecimalMark::Comma, || {
+                assert!(matches(&Val::N(6.0), Kind::Len, "6000", m));
+                assert!(matches(&Val::N(1234.5), Kind::Area, "1234,5", m));
+                assert!(!matches(&Val::N(1.25), Kind::Vol, "1250", m));
+            });
+        });
+        assert_eq!(ungrouped("1.234,50", ','), "1234,50");
+        assert_eq!(ungrouped("12.345", ','), "12.345");
+        assert_eq!(ungrouped("17'-9 1/8\"", '.'), "17'-9 1/8\"");
     }
 
     #[test]
@@ -2418,7 +2663,7 @@ mod tests {
         let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..5).collect();
         let by: &[usize] = if grouped { &[0] } else { &[] };
-        group::sort(&tb, &mut ord, by);
+        group::sort(&tb, &mut ord, by, Units::Metric);
         let lines = group::lines(&tb, &ord, by, true, Units::Metric);
         let p = std::env::temp_dir().join(format!("ddc_sched_grp_{tag}_{}.xlsx", std::process::id()));
         export_xlsx_grouped(&tb, &ord, &[0, 1], Units::Metric, &p, &lines).unwrap();
@@ -2466,7 +2711,7 @@ mod tests {
             .collect();
         let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..4).collect();
-        group::sort(&tb, &mut ord, &[0]);
+        group::sort(&tb, &mut ord, &[0], Units::Metric);
         let lines = group::lines(&tb, &ord, &[0], true, Units::Metric);
         let heads = lines.iter().filter(|l| matches!(l, group::Line::Head { .. })).count();
         assert_eq!(heads, 2);
@@ -2510,6 +2755,27 @@ mod tests {
         assert!(a.contains("SUBTOTAL(109,B2:B6)"), "{a}");
         let _ = std::fs::remove_file(&p);
         let _ = std::fs::remove_file(&plain);
+    }
+
+    #[test]
+    fn every_number_a_table_or_a_row_cannot_read_counts_as_refused() {
+        let mut e = crate::geom_props::tests::fixture().ed;
+        let mut seen = 0;
+        for c in Cat::ALL {
+            let tb = build(&e, c);
+            for j in (0..tb.cols.len()).filter(|j| !tb.rows.is_empty() && tb.cols[*j].edit == Edit::Num) {
+                let before = e.before_typed();
+                apply_edit(&mut e, &tb, 0, j, "abc");
+                assert!(e.typed_refused(before), "{c:?} {}: {:?}", tb.cols[j].key, e.status);
+                seen += 1;
+            }
+        }
+        assert!(seen > 3, "{seen}");
+        for r in crate::geom_props::rows() {
+            let before = e.before_typed();
+            crate::geom_props::commit_many(&mut e, &r, &[], f64::NAN);
+            assert!(e.typed_refused(before), "{} {}: {:?}", r.kind, r.key, e.status);
+        }
     }
 
     #[test]

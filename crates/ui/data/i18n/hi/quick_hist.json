@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "कोई पिछला चयन नहीं",
  "quick.sets.name": "सेट",
  "quick.sets.empty": "सहेजने के लिए कुछ नहीं: चयन खाली है",
+ "quick.sets.left": "सेट के {n} तत्व नहीं मिले और छोड़ दिए गए",
  "quick.sets.saved": "“{name}” सहेजा गया ({n})",
  "quick.sets.none": "कोई सहेजे गए सेट नहीं",
  "quick.clip.copied": "पैरामीटर कॉपी किए गए",

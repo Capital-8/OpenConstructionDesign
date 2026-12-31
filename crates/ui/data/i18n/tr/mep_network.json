@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Besleme havası",
  "mep.kind.return_air": "Dönüş havası",
  "mep.kind.exhaust_air": "Egzoz havası",
+ "mep.kind.medical_gas": "Tıbbi gazlar",
  "mep.kind.cold_water": "Soğuk su",
  "mep.kind.hot_water": "Sıcak su",
  "mep.kind.sanitary": "Sıhhi tesisat",

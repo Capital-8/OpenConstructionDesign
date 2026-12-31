@@ -5,6 +5,7 @@
 //! updated file (3-way merge), conflict dialog, export of local changes
 //! (XLSX delta, IFC with the original GlobalIds). Model edits go through `Editor::run_op`.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -348,7 +349,7 @@ fn apply_reimport(
             }
         }
         Err(e) if e.to_string().contains(MASS_CHANGE) => status(a, "src.status.mass_change", &[]),
-        Err(e) => status(a, "src.status.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "src.status.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -483,7 +484,8 @@ enum Act {
     Delta(String),
     Ifc(String),
     SetParam(&'static str, i64, String, Sql, String),
-    Refused(BadValue),
+    /// Parameter key and the reason.
+    Refused(String, BadValue),
     Detach(&'static str, i64),
     Cancel,
 }
@@ -830,14 +832,19 @@ fn param_row(
                 r = r.on_hover_text(b.message(cat));
             }
             if r.lost_focus() {
-                let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
+                let changed = *text != show(&p.value);
                 match parsed {
-                    Ok(v) if enter => {
+                    Ok(v) if enter || (changed && !esc) => {
                         *act = Some(Act::SetParam(kind, id, p.key.clone(), v, p.unit.clone()));
                         done = true;
                     }
-                    // Refused: the field stays open with its error, nothing is written.
-                    Err(b) if enter => *act = Some(Act::Refused(b)),
+                    // Refused: nothing is written; after Enter the field stays open with its error,
+                    // left another way it closes and does not take the keys from the next field.
+                    Err(b) if enter || (changed && !esc) => {
+                        *act = Some(Act::Refused(p.key.clone(), b));
+                        done = !enter;
+                    }
                     _ => done = true,
                 }
             } else {
@@ -884,6 +891,12 @@ fn value_text(
 }
 
 fn field_label(cat: &ddc_ui::i18n::Catalog, f: &str) -> String {
+    if f == ddc_model::source::ZONE_HERE {
+        return cat.t("elem.zone.one");
+    }
+    if let Some(way) = f.strip_prefix(ddc_model::source::CIRCUITS_HERE).and_then(|w| w.strip_prefix(':')) {
+        return format!("{} {way}", cat.t("mep.sched.name"));
+    }
     match f.strip_prefix("p:") {
         Some(k) => k.to_string(),
         None => or_raw(cat, &format!("src.field.{f}"), f),
@@ -923,16 +936,19 @@ fn run(a: &mut EditorApp, x: Act) {
         }
         Act::SetParam(kind, id, key, v, unit) => {
             if let Err(e) = set_param(&mut a.ed, kind, id, key, v, unit) {
-                status(a, "src.status.failed", &[("error", &e.to_string())]);
+                status(a, "src.status.failed", &[("error", &e.in_words())]);
             }
         }
-        Act::Refused(b) => a.ed.status = Some(b.message(&a.sh.cat)),
+        Act::Refused(key, b) => {
+            let why = crate::units::named_reason(crate::ui_is_ru(), &key, &b.message(&a.sh.cat));
+            a.ed.say(crate::status::Severity::Refusal, why);
+        }
         Act::Detach(kind, id) => {
             let f = OpFn(Arc::new(move |m: &mut Model| {
                 m.detach_from_source(kind, id)
             }));
             if let Err(e) = a.ed.run_op(f) {
-                status(a, "src.status.failed", &[("error", &e.to_string())]);
+                status(a, "src.status.failed", &[("error", &e.in_words())]);
             }
         }
     }
@@ -976,8 +992,24 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
                 source_cf::pick_all(picks, list.iter().map(|c| c.id), Pick::Theirs);
             }
         });
-        let rows: Vec<CfRow> = list
+        let (sure, unsure) = source_cf::by_origin(list);
+        if !unsure.is_empty() {
+            kit::warn_note(ui, &cat.tf("src.cf.old", &[("n", &unsure.len().to_string())]));
+            // one decision for the group; without other conflicts the buttons above are it
+            if !sure.is_empty() {
+                ui.horizontal(|ui| {
+                    for (key, side) in [("src.cf.all_mine", Pick::Mine), ("src.cf.all_theirs", Pick::Theirs)] {
+                        let label = format!("{} ({})", cat.t(key), unsure.len());
+                        if Button::quiet(&label).show(ui, &th).clicked() {
+                            source_cf::pick_all(picks, unsure.iter().map(|c| c.id), side);
+                        }
+                    }
+                });
+            }
+        }
+        let rows: Vec<CfRow> = sure
             .iter()
+            .chain(&unsure)
             .take(SHOWN)
             .map(|c| {
                 let kids = c.field == "kids";
@@ -997,16 +1029,17 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
                     base: value_text(cat, f, Side::Base, &c.base, n),
                     mine: value_text(cat, f, Side::Mine, &c.mine, n),
                     theirs: value_text(cat, f, Side::Theirs, &c.theirs, n),
-                    theirs_tip: if kids { cat.t("src.kids.take_tip") } else { String::new() },
+                    theirs_tip: if kids || f.starts_with(ddc_model::source::CIRCUITS_HERE) { cat.t("src.kids.take_tip") } else { String::new() },
                 }
             })
             .collect();
-        // room for the footer below the table
-        let footer_h = th.d().control_lg + 3.0 * ddc_ui::theme::space::LG;
-        let table_h = ui.available_height() - footer_h;
+        let more = (list.len() > SHOWN).then(|| cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]));
+        // the table bounds its rows only: its head row, the note and the footer come on top
+        let below = th.d().row + more.as_ref().map_or(0.0, |m| kit::note_room(ui, m)) + kit::footer_room(ui);
+        let table_h = ui.available_height() - below;
         source_cf::conflict_table(ui, &th, cat, &rows, picks, table_h);
-        if list.len() > SHOWN {
-            kit::elided_weak(ui, &cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]));
+        if let Some(m) = &more {
+            kit::elided_weak(ui, m);
         }
         let why = source_cf::apply_blocked(picks).map(|k| cat.t(k));
         kit::dialog_footer(ui, |ui| {
@@ -1061,13 +1094,20 @@ fn resolve(a: &mut EditorApp, chosen: Vec<(i64, Pick)>) {
                 ],
             );
         }
-        Err(e) => status(a, "src.status.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "src.status.failed", &[("error", &e.in_words())]),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl State {
+        /// The value field of parameter `key` with `text` typed into it.
+        pub(crate) fn type_param(&mut self, key: &str, text: &str) {
+            self.edit = Some((key.into(), text.into()));
+        }
+    }
 
     #[test]
     fn dates_are_utc_civil() {

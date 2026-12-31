@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "답변이 끝날 때까지 기다리거나 중지하세요.",
  "ai.err.needs_confirm": "이 변경에는 확인이 필요합니다",
  "ai.err.needs_confirm.hint": "계획 카드를 열어 직접 적용하세요.",
+ "ai.err.cut": "답변이 중간에 끊겼습니다",
+ "ai.err.cut.hint": "이 답변의 내용은 모델에 적용되지 않았습니다. 이미 끝난 단계는 계획 카드에서 대기 중입니다. 거기에서 확인하거나 다시 질문하세요.",
  "ai.err.context": "요청이 AI 모델에 비해 너무 깁니다",
  "ai.err.context.hint": "선택 항목을 줄이거나 새 대화를 시작하세요.",
  "ai.err.disk": "디스크 공간 부족",

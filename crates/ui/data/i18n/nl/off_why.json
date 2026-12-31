@@ -26,5 +26,7 @@
  "off_why.in_use": "Wordt gebruikt",
  "off_why.unsaved": "Sla eerst op",
  "off_why.read_end": "Lees eerst de tekst tot het einde",
- "off_why.read_width": "Maak het venster breder om de hele tekst te zien"
+ "off_why.read_width": "Maak het venster breder om de hele tekst te zien",
+ "off_why.no_sheet": "Open eerst een blad",
+ "off_why.no_set": "Er is nog geen bladenset"
 }

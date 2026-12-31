@@ -82,6 +82,7 @@
  "status.mass.zero": "Etäisyys on nolla: vedä pintaa tai kirjoita arvo",
  "status.mass.pick_face": "Valitse massan pinta",
  "status.mass.pick_element": "Valitse seinä, lattia, verhoseinä tai massa",
+ "status.mass.plan_opened": "Ääriviiva piirretään pohjakuvaan, joten pohjakuva avattiin",
  "status.mass.curved": "Kaareva pinta ei voi työntyä tai vetäytyä",
  "status.mass.no_wall_type": "Projektissa ei ole seinätyyppiä",
  "name.mass.form": "Massa",

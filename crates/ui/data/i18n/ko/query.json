@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "방 #개",
   "other": "방 #개"
- }
+ },
+ "query.err.no_material": "\"{name}\" 재료가 없습니다. 이름이 바뀌었거나 삭제되었습니다."
 }

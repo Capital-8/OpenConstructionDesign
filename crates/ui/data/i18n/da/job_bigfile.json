@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} blokke genbrugt",
  "job.dxf.paper": "{n} objekter på papirlayouts er ikke importeret",
  "job.dxf.array_limit": "{n} kopier af blokmatricer er ikke importeret: for mange i én tegning",
+ "job.dxf.layers_off": "{n} lag, der er slået fra i filen, blev importeret med deres objekter: {list}",
+ "job.dxf.attrs_hidden": "{n} skjulte attributter beholdt som data",
  "job.dxf.dropped": "ikke importeret: {list}",
  "job.dxf.kind.spline": "splines",
  "job.dxf.kind.ellipse": "ellipser",

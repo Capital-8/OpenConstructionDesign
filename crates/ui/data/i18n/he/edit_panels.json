@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "ציין תחילה את נקודת ההתחלה",
  "edit_panels.dim.min_refs": "ציין לפחות שתי הפניות",
  "edit_panels.dim.no_wall": "קו הרשת הזה אינו חוצה קיר ישר, והמידה זקוקה לקיר כזה כדי להיאחז בו",
+ "edit_panels.dim.angle_lines": "לזווית דרושים שני קירות ישרים שאינם מקבילים",
  "edit_panels.dim.fail": "המידה לא נוצרה: {e}",
  "edit_panels.sec.added_grips": "“{name}” נוסף: גרור את החץ כדי להפוך את הצד ואת הקצה המקווקו כדי לקבוע עומק"
 }

@@ -1012,6 +1012,14 @@ fn replace_text() -> Schema {
     ])
 }
 
+fn purge_unused() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("items", desc("What to remove, each as list_unused gives it: wall_type:3, comp_family:7", arr_max(str_max(60), 2000))),
+    ])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -1628,6 +1636,20 @@ fn set_view_visibility() -> Schema {
     ])
 }
 
+fn list_hidden() -> Schema {
+    obj(vec![("view", desc("A view as set_view_visibility takes it", str_max(120)))])
+}
+
+fn set_view_hidden() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("A view as set_view_visibility takes it", str_max(120))),
+        ("target", opt(target())),
+        ("show_all", opt(desc("true shows everything hidden by hand in the view again; give it instead of target", bool_()))),
+    ])
+}
+
 fn save_view3d() -> Schema {
     obj(vec![
         ("title", title()),
@@ -1649,7 +1671,7 @@ fn set_view_crop() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
+        ("view", desc("A level name or level:ID for its plan, or a section or elevation name or view:ID; the 3D view has no crop", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
         ("clear", opt(desc("true removes the crop region; give crop, clear or far", bool_()))),
         ("far", opt(desc("A section or elevation: far clip depth in metres, beyond it nothing is drawn; 0 turns the far clip off", num()))),
@@ -3623,6 +3645,10 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_display_units", "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.", set_display_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    read("list_hidden", "What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.", list_hidden),
+    propose("set_view_hidden", "Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.", set_view_hidden).plan_item().with_effect(Effect::Overwrites),
+    read("list_unused", "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.", no_args),
+    propose("purge_unused", "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.", purge_unused).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
@@ -4215,6 +4241,8 @@ mod tests {
             "set_project_units",
             "set_display_units",
             "set_view_visibility",
+            "set_view_hidden",
+            "purge_unused",
             "edit_boundary_links",
             "tag_elements",
             "replace_text",
@@ -4302,6 +4330,7 @@ mod tests {
     // Every tool by access. The catalog totals are derived from these lists, so a new tool
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
+        "list_unused",
         "set_3d_view",
         "underlay_on_sheets",
         "place_underlay",
@@ -4395,6 +4424,7 @@ mod tests {
         "family_export",
     ];
     const CONTRACT_WRITES: &[&str] = &[
+        "purge_unused",
         "distribute_openings",
         "set_view_props",
         "create_section",
@@ -4505,6 +4535,7 @@ mod tests {
         "write_documents",
         "set_view_crop",
         "set_view_visibility",
+        "set_view_hidden",
         "save_view3d",
         "edit_groups",
         "edit_boundary_links",
@@ -4689,6 +4720,9 @@ mod tests {
         bad("edit_circuit", json!({ "title": "Kitchen", "panel": "comp:3" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
+        ok("list_hidden", json!({ "view": "L1" }));
+        ok("set_view_hidden", json!({ "title": "Show", "view": "L1", "show_all": true }));
+        bad("set_view_hidden", json!({ "title": "Show", "show_all": true }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         ok("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": 4.5 }));

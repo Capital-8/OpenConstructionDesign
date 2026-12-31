@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Αέρας προσαγωγής",
  "mep.kind.return_air": "Αέρας επιστροφής",
  "mep.kind.exhaust_air": "Απαγωγή αέρα",
+ "mep.kind.medical_gas": "Ιατρικά αέρια",
  "mep.kind.cold_water": "Κρύο νερό",
  "mep.kind.hot_water": "Ζεστό νερό",
  "mep.kind.sanitary": "Υγιεινή",

@@ -146,14 +146,15 @@ pub fn ring(a: &Active, cur: V2) -> Result<Vec<V2>, &'static str> {
     }
 }
 
-/// Live dimension label for the preview.
-pub fn dim_label(a: &Active, cur: V2) -> Option<String> {
+/// Live dimension label for the preview, in the units of the project.
+pub fn dim_label(a: &Active, cur: V2, u: crate::units::Units) -> Option<String> {
+    let len = |v: f64| crate::units::format_length(v, u);
     let p0 = *a.pts.first()?;
     let d = cur - p0;
     Some(match a.opts.shape {
         SketchShape::Points => return None,
-        SketchShape::Rect => format!("{:.2} x {:.2}", d.x.abs(), d.y.abs()),
-        _ => format!("{} {:.2}", a.t("sketch.radius"), d.len()),
+        SketchShape::Rect => format!("{} x {}", len(d.x.abs()), len(d.y.abs())),
+        _ => format!("{} {}", a.t("sketch.radius"), len(d.len())),
     })
 }
 

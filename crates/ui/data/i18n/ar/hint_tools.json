@@ -82,6 +82,7 @@
  "status.mass.zero": "المسافة صفر: اسحب الوجه أو اكتب قيمة",
  "status.mass.pick_face": "اختر وجهًا لكتلة",
  "status.mass.pick_element": "اختر جدارًا أو أرضية أو جدارًا ستائريًا أو كتلة",
+ "status.mass.plan_opened": "يُرسم المحيط في المسقط الأفقي، لذلك فُتح عرض المسقط",
  "status.mass.curved": "لا يمكن دفع الوجه المنحني أو سحبه",
  "status.mass.no_wall_type": "لا يوجد نوع جدار في المشروع",
  "name.mass.form": "كتلة",

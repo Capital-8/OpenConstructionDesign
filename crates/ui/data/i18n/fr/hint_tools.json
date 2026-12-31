@@ -82,6 +82,7 @@
  "status.mass.zero": "Distance nulle : faites glisser la face ou saisissez une valeur",
  "status.mass.pick_face": "Choisissez une face d'une masse",
  "status.mass.pick_element": "Choisissez un mur, une dalle, un mur-rideau ou une masse",
+ "status.mass.plan_opened": "Le contour se dessine en plan : la vue en plan a été ouverte",
  "status.mass.curved": "Une face courbe ne peut pas être poussée ou tirée",
  "status.mass.no_wall_type": "Aucun type de mur dans le projet",
  "name.mass.form": "Masse",

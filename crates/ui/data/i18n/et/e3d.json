@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "vajab horisontaalset tööpinda",
  "e3d.err.no_layers": "tüübil pole kihte",
  "e3d.err.noop": "midagi ei muutunud",
+ "e3d.err.off_slope": "element väljuks sellelt katusekaldelt: nihutage seda vähem või viige see enne servast kaugemale",
  "e3d.err.opening": "ava peab olema üle 10 mm ja jääma oma seina sisse",
  "e3d.err.thickness": "paksus peab olema üle 5 mm",
  "e3d.err.tilt": "kallutada saab ainult talasid ja poste",

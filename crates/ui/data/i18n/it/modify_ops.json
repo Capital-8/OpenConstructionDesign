@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Muri copiati senza collegamento a tetto, solaio o livello, altezza mantenuta: {n}",
+ "modify_ops.loose_group": "La copia del gruppo {name} è fatta di elementi sciolti, non è un gruppo: una parte che appartiene anche a elementi non copiati, come una modanatura su altri muri, non è stata copiata",
  "modify_ops.op.done": "{op}: fatto",
  "modify_ops.op.failed": "Operazione non applicata: {why}",
  "modify_ops.op.select_first": "Seleziona prima gli elementi",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Seleziona una facciata continua",
  "modify_ops.con.refused": "Modifica annullata: {why}. Rimuovi il blocco (clic sul suo badge) o cambia il valore",
  "modify_ops.con.breaks": "la modifica viola un vincolo",
+ "modify_ops.con.needs_straight": "«{rule}» richiede una linea retta, ma {line} diventerebbe un arco",
+ "modify_ops.con.would_collapse": "{line} resterebbe senza lunghezza",
  "modify_ops.con.added": "{title}: aggiunto",
  "modify_ops.con.removed": "Vincolo rimosso",
  "modify_ops.con.lock_length": "Blocco lunghezza",
@@ -52,5 +55,6 @@
  "modify_ops.line.at_end": "Il taglio è a un'estremità: scegli un punto sulla linea",
  "modify_ops.line.bend": "Il taglio è in una curva o su una parte verticale",
  "modify_ops.line.mep_joined": "Questa estremità è unita al percorso {what}: staccala prima",
- "modify_ops.line.mep_tap": "Il percorso {what} si dirama dalla parte che verrebbe rimossa"
+ "modify_ops.line.mep_tap": "Il percorso {what} si dirama dalla parte che verrebbe rimossa",
+ "modify_ops.level_ended": "Il comando è terminato perché ora è attivo un altro livello"
 }

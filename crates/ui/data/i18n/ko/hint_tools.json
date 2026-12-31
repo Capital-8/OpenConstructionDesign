@@ -82,6 +82,7 @@
  "status.mass.zero": "거리가 0입니다: 면을 끌거나 값을 입력하세요",
  "status.mass.pick_face": "매스의 면을 선택하세요",
  "status.mass.pick_element": "벽, 슬래브, 커튼월 또는 매스를 선택하세요",
+ "status.mass.plan_opened": "윤곽선은 평면에서 그리므로 평면 뷰를 열었습니다",
  "status.mass.curved": "곡면은 밀거나 당길 수 없습니다",
  "status.mass.no_wall_type": "프로젝트에 벽 유형이 없습니다",
  "name.mass.form": "매스",

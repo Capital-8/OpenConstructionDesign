@@ -404,6 +404,7 @@ fn bench_scene(
 }
 
 fn main() -> Result<(), String> {
+    ddc_model::guard_all_groups();
     ddc_app::perf_bench::mark_start();
     std::hint::black_box(&ddc_app::build_record::BUILD_RECORD);
     // file associations are set only by an explicit request, never at start

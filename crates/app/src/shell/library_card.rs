@@ -434,7 +434,7 @@ fn similar_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry
         .collect();
     if let Some(r) = pick_list(ui, th, "c.lib.similar", &cat.t("library.col_name"), &rows, None) {
         let x = &entries[idx[r]];
-        lib.source = x.source;
+        lib.open_source(x.source);
         lib.pick = Some(x.fam.name.clone());
         lib.ty = None;
     }
@@ -634,6 +634,11 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
             lib.download = Some((f.name.clone(), e.def.clone()));
         }
     });
+    if let Some(v) = lib.kept.as_ref().filter(|_| lib.import.is_none()) {
+        if let Some(ask) = crate::family_keep::block(ui, th, cat, e, v) {
+            lib.ask = Some((v.name.clone(), ask));
+        }
+    }
     super::library_ai::own_buttons(ui, th, cat, e);
     ui.add_space(space::SM);
     let ctx = ui.ctx().clone();

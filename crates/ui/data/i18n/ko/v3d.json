@@ -65,6 +65,8 @@
  "v3d.temp.hide": "일시적으로 숨김",
  "v3d.temp.isolate": "일시적으로 격리",
  "v3d.msg.no_sel": "먼저 요소를 선택하세요",
+ "v3d.msg.sel_hidden": "선택한 요소가 3D에서 숨겨져 있습니다. 다시 표시하려면: {cmd}",
+ "v3d.msg.waits": "{name}: 3D가 완성되면 실행됩니다. Esc로 취소",
  "v3d.msg.saved": "3D 뷰 저장됨",
  "v3d.msg.deleted": "3D 뷰 삭제됨",
  "v3d.msg.restored": "3D 뷰 열림",

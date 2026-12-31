@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "کوئی پچھلا انتخاب نہیں",
  "quick.sets.name": "سیٹ",
  "quick.sets.empty": "محفوظ کرنے کو کچھ نہیں: انتخاب خالی ہے",
+ "quick.sets.left": "سیٹ کے {n} عناصر نہیں ملے اور چھوڑ دیے گئے",
  "quick.sets.saved": "“{name}” محفوظ ({n})",
  "quick.sets.none": "کوئی محفوظ سیٹ نہیں",
  "quick.clip.copied": "پیرامیٹرز کاپی ہو گئے",

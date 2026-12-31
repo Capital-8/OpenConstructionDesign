@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "yatay bir çalışma düzlemi gerekir",
  "e3d.err.no_layers": "tipin katmanı yok",
  "e3d.err.noop": "hiçbir şey değişmedi",
+ "e3d.err.off_slope": "öğe bu çatı yüzeyinden çıkar: daha az taşıyın veya önce kenardan uzaklaştırın",
  "e3d.err.opening": "açıklık 10 mm'den büyük olmalı ve duvarının içinde kalmalı",
  "e3d.err.thickness": "kalınlık 5 mm'den büyük olmalı",
  "e3d.err.tilt": "yalnızca kiriş ve kolonlar eğilebilir",

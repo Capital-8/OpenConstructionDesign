@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Mga pader na kinopya nang hindi nakakabit sa bubong, sahig o antas, napanatili ang taas: {n}",
+ "modify_ops.loose_group": "Hiwalay na elemento at hindi grupo ang kopya ng grupong {name}: hindi nakopya ang bahaging kabilang din sa mga elementong hindi isinama, gaya ng moldura sa ibang pader",
  "modify_ops.op.done": "{op}: tapos na",
  "modify_ops.op.failed": "Hindi nailapat ang operasyon: {why}",
  "modify_ops.op.select_first": "Pumili muna ng mga elemento",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Pumili ng curtain wall",
  "modify_ops.con.refused": "Nakansela ang edit: {why}. Alisin ang lock (i-click ang badge nito) o baguhin ang value",
  "modify_ops.con.breaks": "sinisira ng edit ang constraint",
+ "modify_ops.con.needs_straight": "Kailangan ng “{rule}” ng tuwid na linya, ngunit magiging arko ang {line}",
+ "modify_ops.con.would_collapse": "Mawawalan ng haba ang {line}",
  "modify_ops.con.added": "{title}: naidagdag",
  "modify_ops.con.removed": "Naalis ang constraint",
  "modify_ops.con.lock_length": "Lock ng haba",
@@ -52,5 +55,6 @@
  "modify_ops.line.at_end": "Nasa dulo ang hiwa: pumili ng punto sa linya",
  "modify_ops.line.bend": "Nasa liko o sa patayong bahagi ang hiwa",
  "modify_ops.line.mep_joined": "Nakadugtong ang dulong ito sa run {what}: ihiwalay muna ito",
- "modify_ops.line.mep_tap": "Sumasanga ang run {what} mula sa bahaging tatanggalin"
+ "modify_ops.line.mep_tap": "Sumasanga ang run {what} mula sa bahaging tatanggalin",
+ "modify_ops.level_ended": "Natapos ang command dahil ibang level na ang aktibo ngayon"
 }

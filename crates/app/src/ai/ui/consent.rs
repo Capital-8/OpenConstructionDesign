@@ -584,7 +584,7 @@ pub fn plan_export(
         })
         .collect();
     if let Some(j) = g {
-        schedule::group::sort(tb, &mut rows, &[j]);
+        schedule::group::sort(tb, &mut rows, &[j], units);
     }
     Ok((rows, cols))
 }

@@ -49,6 +49,8 @@
  "iso.isolate": "عزل مؤقت",
  "iso.hide": "مخفي مؤقتاً",
  "iso.apply": "تطبيق على العرض",
+ "iso.hidden_count": "المخفي في هذا العرض: {n}",
+ "iso.show_all": "إظهار الكل",
  "flt.title": "تصفية",
  "flt.only": "هذا فقط",
  "flt.all": "الكل",

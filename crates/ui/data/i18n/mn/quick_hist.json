@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Өмнөх сонголт байхгүй",
  "quick.sets.name": "Багц",
  "quick.sets.empty": "Хадгалах зүйл байхгүй: сонголт хоосон",
+ "quick.sets.left": "Багцын {n} элемент олдоогүй тул орхилоо",
  "quick.sets.saved": "“{name}” хадгалагдлаа ({n})",
  "quick.sets.none": "Хадгалсан багц байхгүй",
  "quick.clip.copied": "Параметрүүд хуулагдлаа",

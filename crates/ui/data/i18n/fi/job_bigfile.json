@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} lohkoa käytetty uudelleen",
  "job.dxf.paper": "{n} paperiasettelun kohdetta jätettiin tuomatta",
  "job.dxf.array_limit": "{n} lohkotaulukoiden kopiota jätettiin tuomatta: liikaa yhdessä piirustuksessa",
+ "job.dxf.layers_off": "{n} tiedostossa pois päältä olevaa tasoa tuotiin kohteineen: {list}",
+ "job.dxf.attrs_hidden": "{n} piilotettua attribuuttia säilytettiin tietoina",
  "job.dxf.dropped": "ei tuotu: {list}",
  "job.dxf.kind.spline": "splinet",
  "job.dxf.kind.ellipse": "ellipsit",

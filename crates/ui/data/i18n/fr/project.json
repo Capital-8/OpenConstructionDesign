@@ -20,6 +20,7 @@
  "project.locked_save.body": "« {name} » est ouvert dans une autre fenêtre de OpenConstructionDesign : il ne peut pas être écrit. Fermez-le là-bas ou choisissez un autre nom.",
  "project.newer.title": "Fichier d'une version plus récente",
  "project.newer.body": "Ce projet a été enregistré par une version plus récente de OpenConstructionDesign (format {found} ; cette version lit jusqu'au format {supported}). Mettez le programme à jour pour l'ouvrir. Le fichier n'a pas été modifié.",
+ "project.newer.page": "Ce fichier a été enregistré par une version plus récente. Rechargez la page pour l'ouvrir. Le fichier n'a pas été modifié.",
  "project.damaged.title": "Fichier endommagé",
  "project.damaged.body": "Le projet n'a pas pu être lu : {detail}. Le fichier n'a pas été modifié.",
  "project.damaged.prev": "Copie précédente : {name}, enregistrée le {date}. Elle s'ouvre en lecture seule ; Enregistrer demandera un nouveau nom.",

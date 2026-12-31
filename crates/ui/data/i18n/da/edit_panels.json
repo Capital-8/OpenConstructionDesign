@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "angiv først startpunktet",
  "edit_panels.dim.min_refs": "angiv mindst to referencer",
  "edit_panels.dim.no_wall": "denne akse krydser ingen lige væg, og målet skal have en at holde fast i",
+ "edit_panels.dim.angle_lines": "en vinkel kræver to lige vægge, der ikke er parallelle",
  "edit_panels.dim.fail": "mål ikke oprettet: {e}",
  "edit_panels.sec.added_grips": "„{name}“ tilføjet: træk i pilen for at vende siden og i den stiplede kant for at sætte dybden"
 }

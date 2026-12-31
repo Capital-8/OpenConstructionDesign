@@ -31,6 +31,8 @@ pub struct SectionView {
     pub scale: f64,
     /// View the scale was fitted for.
     fitted: Option<i64>,
+    /// A person asked for the fit: a view that already fits says so.
+    fit_asked: bool,
     /// (level of a plan or none, view, editor revision, drawing).
     cache: Option<(Option<i64>, i64, u64, Drawing)>,
     /// Shows the plan of this level read-only (a view pane on a level that is not active).
@@ -96,15 +98,39 @@ pub fn sel_of(table: &str, element: i64) -> Option<Sel> {
     }
 }
 
-fn selected(ed: &Editor, table: &str, element: i64) -> bool {
-    if ed.selection.is_empty() {
-        return false;
+/// The selection as sets: every primitive asks on every frame.
+struct Picked {
+    sels: std::collections::HashSet<Sel>,
+    /// Curtain walls with a selected panel.
+    panels: std::collections::HashSet<i64>,
+}
+
+impl Picked {
+    fn new(selection: &[Sel]) -> Self {
+        let panels = selection.iter().filter_map(|s| if let Sel::Panel(i, _) = *s { Some(i) } else { None });
+        Picked { sels: selection.iter().copied().collect(), panels: panels.collect() }
     }
-    let own = sel_of(table, element);
-    ed.selection.iter().any(|s| match *s {
-        Sel::Panel(i, _) => table == "curtain_wall" && i == element,
-        s => own == Some(s),
-    })
+
+    fn has(&self, table: &str, element: i64) -> bool {
+        !self.sels.is_empty()
+            && (table == "curtain_wall" && self.panels.contains(&element)
+                || sel_of(table, element).is_some_and(|s| !matches!(s, Sel::Panel(..)) && self.sels.contains(&s)))
+    }
+}
+
+/// Middle of what the drawing shows of the selection.
+fn middle(d: &Drawing, picked: &Picked) -> V2 {
+    let mut own = Drawing { prims: vec![], bbox: d.bbox, dims: None };
+    own.prims = d
+        .prims
+        .iter()
+        .filter(|p| match p {
+            ViewPrim::SectionCut { table, element, .. } | ViewPrim::Edge { table, element, .. } => picked.has(table, *element),
+            _ => false,
+        })
+        .cloned()
+        .collect();
+    extent(&own).map_or(v2(0.0, 0.0), |b| v2((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0))
 }
 
 /// Bounding box of all drawing primitives.
@@ -316,6 +342,26 @@ fn level_grids(ed: &Editor, level: i64) -> Vec<ddc_model::GridAxis> {
     axes.into_iter().map(|g| g.0).collect()
 }
 
+/// Why the armed tool does not draw in a section, with the views it draws in.
+fn drawn_elsewhere(ed: &Editor) -> Option<String> {
+    use crate::interact::Scope;
+    let id = match *ed.ix.scope() {
+        Scope::Drafting { tool, .. } | Scope::Placing { tool } => tool.0,
+        _ => return None,
+    };
+    if !crate::quick::defaults::draws_elements(id) {
+        return None;
+    }
+    let kinds: &[&str] = match &ed.mass {
+        Some(t) if t.cmd.in_plan() => &["plan"],
+        Some(_) => &["3d"],
+        None => &["plan", "3d"],
+    };
+    let views: Vec<String> = kinds.iter().map(|k| crate::tr(&format!("view_cmds.goto.kind.{k}"), &[])).collect();
+    let name = crate::tr(&format!("cmd.{id}"), &[]);
+    Some(crate::tr("view_cmds.not_here", &[("name", &name), ("views", &views.join(", "))]))
+}
+
 impl SectionView {
     /// Re-fit the scale on the next frame.
     /// The section `id` as a view adapter; `c` is the canvas center on screen.
@@ -333,6 +379,12 @@ impl SectionView {
 
     pub fn refit(&mut self) {
         self.fitted = None;
+    }
+
+    /// [`Self::refit`] on a person's press, for the view on screen.
+    pub(crate) fn ask_fit(&mut self) {
+        self.refit();
+        self.fit_asked = true;
     }
 
     /// Every element section `id` draws, as a selection frame around all of it takes them.
@@ -456,6 +508,57 @@ impl SectionView {
         }
     }
 
+    /// Starts Move or Copy in section `id`.
+    pub(crate) fn start_shift(&mut self, ed: &mut Editor, id: i64, copy: bool) {
+        self.edit.start_shift(ed, id, copy);
+    }
+
+    /// Move or Copy of the drawing goes on only in section `at`.
+    pub(crate) fn keep_shift(&mut self, at: Option<i64>) {
+        if self.edit.shift_view() != at {
+            self.edit.stop_shift();
+        }
+    }
+
+    /// Tool and step of Move or Copy running here, for the step line.
+    pub(crate) fn shift_hint(&self) -> Option<(String, String)> {
+        self.edit.shift_step().map(|(tool, step)| (tool.into(), step.into()))
+    }
+
+    /// A tool here reads typed numbers.
+    pub(crate) fn takes_value(&self) -> bool {
+        self.level_tool || self.edit.shift_view().is_some()
+    }
+
+    /// A number is being typed here.
+    pub(crate) fn typing_value(&self) -> bool {
+        (self.level_tool && !self.level_text.is_empty()) || self.edit.typing()
+    }
+
+    /// A click while a modify tool of the plan runs: Move and Copy without a base point go on
+    /// here, any other says that this view has no point for it. True when the click is used up.
+    fn take_over(&mut self, ed: &mut Editor, id: i64) -> bool {
+        use crate::interact::sessions::modify;
+        use crate::modify_tools::Op;
+        let Some((op, step, copy)) = modify::tool(ed).map(|t| (t.op, t.step(), t.op == Op::Copy || t.opts.copy)) else {
+            return false;
+        };
+        match (op, step) {
+            (_, "select") => false,
+            (Op::Move | Op::Copy, "first") => {
+                modify::stop(ed);
+                self.edit.start_shift(ed, id, copy);
+                false
+            }
+            _ => {
+                let views = format!("{}, {}", crate::tr("view_cmds.goto.kind.plan", &[]), crate::tr("view_cmds.goto.kind.3d", &[]));
+                let name = crate::tr(&format!("cmd.{}", op.command()), &[]);
+                ed.say(crate::status::Severity::Refusal, crate::tr("view_cmds.not_here", &[("name", &name), ("views", &views)]));
+                true
+            }
+        }
+    }
+
     /// Fixes the zoom and the centre of view `id`, so a caller knows the pixel of every point.
     pub fn pin(&mut self, id: i64, center: V2, scale: f64) {
         self.center = center;
@@ -488,10 +591,14 @@ impl SectionView {
         vis: &crate::isolate::Vis,
         ms: &mut Option<crate::tools::measure::MeasureTool>,
     ) {
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
+            let was = (self.center, self.scale);
             self.fit(ed, id, rect.size());
+            if std::mem::take(&mut self.fit_asked) && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
+            }
         }
         // navigation: middle/left drag on empty space pans, wheel zooms to the cursor
         let s = self.scale;
@@ -516,9 +623,16 @@ impl SectionView {
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
             && !crate::shell::pane_focus::keys_taken(ui.ctx())
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
-            if self.edit.dragging() {
+            if self.crop.dragging() {
+                // the region gives its own drag up
+            } else if self.edit.dragging() {
                 self.edit.cancel();
+            } else if self.plan_level.is_none() && self.edit.shift_esc() {
+            } else if !crate::view_cmds::plan_shown() && crate::interact::sessions::modify::running(ed) {
+                // a tool started for a plan that is no longer shown
+                crate::interact::sessions::modify::stop(ed);
             } else if self.frame.take().is_some() {
             } else if self.level_tool && !self.level_text.is_empty() {
                 self.level_text.clear();
@@ -533,7 +647,8 @@ impl SectionView {
             }
         }
         if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
+            let mine = !crate::shell::pane_focus::focus_on_another(&resp);
+            if mine && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 for e in ui.input(|i| i.events.clone()) {
                     match e {
                         egui::Event::Copy => {
@@ -550,7 +665,7 @@ impl SectionView {
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
-        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             for e in ui.input(|i| i.events.clone()) {
                 match e {
                     egui::Event::Text(s) => {
@@ -566,6 +681,18 @@ impl SectionView {
                     egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } if !self.level_text.is_empty() => {
                         crate::tools::level_place_typed(ed, &mut self.level_text);
                     }
+                    _ => {}
+                }
+            }
+        }
+        let mut shift_enter = false;
+        let keys_here = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx());
+        if self.plan_level.is_none() && self.edit.shift_view() == Some(id) && keys_here {
+            for e in ui.input(|i| i.events.clone()) {
+                match e {
+                    egui::Event::Text(s) => s.chars().for_each(|c| self.edit.shift_char(Some(c))),
+                    egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => self.edit.shift_char(None),
+                    egui::Event::Key { key: egui::Key::Enter, pressed: true, repeat: false, .. } => shift_enter = true,
                     _ => {}
                 }
             }
@@ -629,7 +756,7 @@ impl SectionView {
             });
             fit_hot = r.hovered();
             if r.clicked() {
-                self.refit();
+                self.ask_fit();
                 ui.ctx().request_repaint();
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
@@ -762,7 +889,7 @@ impl SectionView {
         if let Some(h) = hover.filter(|_| pro) {
             self.tab.moved(h.x, h.y);
             let idle = plan_level.is_none() && !level_tool && !ed.opening_mode && ms.is_none();
-            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 if let Some(back) = crate::plan_view::idle_tab(ui) {
                     self.tab.step(h.x, h.y, back, || under(h));
                 }
@@ -779,7 +906,10 @@ impl SectionView {
             None => hover.and_then(pick),
         };
         let anno_view = plan_level.map_or(ddc_model::AnnoView::Section(id), ddc_model::AnnoView::Plan);
-        let anno_used = crate::annot_text::view_input(ui, &resp, ed, anno_view, &to_w);
+        let foreign = plan_level.is_none() && resp.clicked() && self.take_over(ed, id);
+        // Move and Copy take the clicks and the pointer
+        let aiming = foreign || plan_level.is_none() && self.edit.aiming(id);
+        let anno_used = !aiming && crate::annot_text::view_input(ui, &resp, ed, anno_view, &d.prims, &to_w);
         // a hosted family places on the wall under the section pointer
         let hosted = ed.opening_mode && plan_level.is_none() && self.pointer.is_some();
         let frame = spec.as_ref().filter(|_| plan_level.is_none()).and_then(|sp| {
@@ -848,11 +978,37 @@ impl SectionView {
                 O::Done | O::Nothing => {}
             }
         }
+        let mut shift_snap = None;
+        if let Some(f) = frame.as_ref().filter(|_| self.edit.shift_view() == Some(id)) {
+            let at = resp.clicked().then(|| resp.interact_pointer_pos()).flatten().or(hover).map(&to_w);
+            let reach = 12.0 / s;
+            let level = |w: V2| {
+                let zs = d.prims.iter().filter_map(|p| if let ViewPrim::Level { a, .. } = p { Some(a.1) } else { None });
+                zs.filter(|z| (z - w.y).abs() <= reach).min_by(|a, b| (a - w.y).abs().total_cmp(&(b - w.y).abs()))
+            };
+            let mut aim = crate::section_edit::Aim { r: 6.0 / s, lock: ui.input(|i| i.modifiers.shift), ..Default::default() };
+            if let Some(w) = at.filter(|_| aiming && !ed.tool.no_snap) {
+                shift_snap = crate::tools::measure::section_snap(&d.prims, (w.x, w.y), reach);
+                aim.snap = shift_snap.map(|x| x.p);
+                aim.level = level(w);
+            }
+            let middle = middle(&d, &Picked::new(&ed.selection));
+            self.edit.shift_to(ed, at, aim, middle);
+            if resp.clicked() && !foreign || shift_enter {
+                self.edit.shift_go(ed, f, middle, !shift_enter);
+            }
+        }
         let crop_took = plan_level.is_none()
             && !level_tool
+            && !aiming
             && !measuring
             && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Section(id), &to_v, &to_w);
-        let free = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        // a tool of the plan is armed: its click must not turn into a selection here
+        let elsewhere = if plan_level.is_none() && !hosted && !level_tool && !aiming && !measuring { drawn_elsewhere(ed) } else { None };
+        if let (Some(why), true) = (&elsewhere, resp.clicked() && !crop_took && !anno_used) {
+            ed.say(crate::status::Severity::Refusal, why.clone());
+        }
+        let free = !crop_took && !level_tool && !aiming && !hosted && !measuring && elsewhere.is_none() && !crate::annot_text::dragging();
         let ann_took = free
             && match plan_level {
                 Some(l) => {
@@ -920,7 +1076,7 @@ impl SectionView {
                 self.frame = None;
             }
         }
-        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring && !ann_took {
+        if resp.clicked() && !crop_took && !level_tool && !aiming && !anno_used && !hosted && !measuring && !ann_took && elsewhere.is_none() {
             let m = if pro { ui.input(|i| i.modifiers) } else { egui::Modifiers::NONE };
             let new: Vec<Sel> = chosen
                 .or_else(|| resp.interact_pointer_pos().and_then(pick).and_then(|(tb, el)| sel_of(tb, el)))
@@ -929,7 +1085,9 @@ impl SectionView {
             ed.selection = crate::selection::combine(&ed.selection, &new, m.command, m.shift);
             self.tab.reset();
         }
-        if hot.is_some() && !resp.dragged() {
+        if elsewhere.is_some() && resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
+        } else if hot.is_some() && !resp.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
 
@@ -1014,8 +1172,9 @@ impl SectionView {
                 );
             }
         }
+        let picked = Picked::new(&ed.selection);
         let col_of = |tb: &str, el: i64, base: Color32| {
-            if selected(ed, tb, el) {
+            if picked.has(tb, el) {
                 t.accent
             } else if hot.is_some_and(|h| h.0 == tb && h.1 == el) {
                 t.ov().hover
@@ -1035,11 +1194,17 @@ impl SectionView {
                 let (w, base) = match class {
                     LineClass::Projection => (lw[1], t.cut),
                     LineClass::Beyond | LineClass::Overhead => (lw[2], t.beyond),
+                    LineClass::Unbuilt => (lw[1], t.projected),
                 };
                 let base = gfx.line_at(table, *element, base);
                 let col = col_of(table, *element, base);
                 let w = gfx.width_at(table, *element, if col == base { w } else { w + 0.5 });
-                painter.line_segment([to_s(*a), to_s(*b)], Stroke::new(w, col));
+                let (line, st) = ([to_s(*a), to_s(*b)], Stroke::new(w, col));
+                if *class == LineClass::Unbuilt {
+                    painter.extend(egui::Shape::dashed_line(&line, st, 6.0, 4.0));
+                } else {
+                    painter.line_segment(line, st);
+                }
             }
         }
         let hatch_st = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
@@ -1055,7 +1220,7 @@ impl SectionView {
                 let mut all: Vec<Vec<Pos2>> = vec![rings.iter().map(|&q| to_s(q)).collect()];
                 all.extend(holes.iter().map(|h| h.iter().map(|&q| to_s(q)).collect()));
                 let k = mat_class(material);
-                let sel = selected(ed, table, *element);
+                let sel = picked.has(table, *element);
                 let is_hot = hot == Some((*table, *element));
                 let base = gfx.fill_at(table, *element, cut_color(material, &gfx, t));
                 let fill = t.ov().state_fill(sel, base);
@@ -1215,19 +1380,19 @@ impl SectionView {
                 }
             }
         }
-        if let Some(sn) = measure_snap {
+        if let Some(sn) = measure_snap.or(shift_snap) {
             crate::plan_view::snap_marker(&painter, &to_v, sn, &[sn], 0, None, &t.ov());
         }
-        if let Some(f) = frame.as_ref().filter(|_| editing) {
+        if let Some(f) = frame.as_ref().filter(|_| editing || aiming) {
             let ghost = Stroke::new(1.5, t.ov().preview);
             if let Some(v) = self.edit.body_ghost() {
                 let at = |q: (f64, f64)| to_s((q.0 + v.x, q.1 + v.y));
                 for p in &d.prims {
                     match p {
-                        ViewPrim::Edge { table, element, a, b, .. } if selected(ed, table, *element) => {
+                        ViewPrim::Edge { table, element, a, b, .. } if picked.has(table, *element) => {
                             painter.line_segment([at(*a), at(*b)], ghost);
                         }
-                        ViewPrim::SectionCut { table, element, rings, .. } if selected(ed, table, *element) => {
+                        ViewPrim::SectionCut { table, element, rings, .. } if picked.has(table, *element) => {
                             painter.add(egui::Shape::closed_line(rings.iter().map(|q| at(*q)).collect(), ghost));
                         }
                         _ => {}
@@ -1642,14 +1807,14 @@ mod tests {
         for (t, id) in drawn {
             let s = sel_of(t, id).unwrap_or_else(|| panic!("{t} cannot be selected in a section"));
             ed.selection = vec![s];
-            assert!(selected(&ed, t, id), "{t}: the selected element is not marked");
+            assert!(Picked::new(&ed.selection).has(t, id), "{t}: the selected element is not marked");
             let f = crate::elem::of_sel(s).map(|f| f.table);
             assert_eq!(f, Some(if t == "footing" { "iso_footing" } else { t }), "{t}");
             ed.selection.clear();
-            assert!(!selected(&ed, t, id), "{t}");
+            assert!(!Picked::new(&ed.selection).has(t, id), "{t}");
         }
         ed.selection = vec![Sel::Panel(5, 0)];
-        assert!(selected(&ed, "curtain_wall", 5) && !selected(&ed, "curtain_wall", 6));
+        assert!(Picked::new(&ed.selection).has("curtain_wall", 5) && !Picked::new(&ed.selection).has("curtain_wall", 6));
     }
 
     /// One frame of the view with these events.
@@ -2007,6 +2172,116 @@ mod tests {
         assert!(v.level_tool && v.level_text.is_empty());
         frame(&mut v, &mut ed, id, &ctx, vec![key(egui::Key::Escape)]);
         assert!(!v.level_tool);
+    }
+
+    fn wall_at(ed: &Editor, s: Sel) -> (f64, f64) {
+        let Sel::Wall(w) = s else { unreachable!() };
+        let w = crate::edit3d::grips::wall_spec(&ed.model, w).unwrap();
+        (w.a.0, w.base_offset)
+    }
+
+    fn put(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, text: &str, k: egui::Key) {
+        for c in text.chars() {
+            frame(v, ed, id, ctx, vec![egui::Event::Text(c.into())]);
+        }
+        let key = |pressed| egui::Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+        frame(v, ed, id, ctx, vec![key(true), key(false)]);
+    }
+
+    /// Move in a section: a corner, then the place it goes to; or the typed distance. One undo step.
+    #[test]
+    fn move_works_by_two_points_and_by_a_typed_distance_in_a_section() {
+        let (mut ed, mut v, ctx, id, [a, b]) = two_cut_walls();
+        let (z, none) = (ed.elevation, egui::Modifiers::NONE);
+        let click = |v: &mut SectionView, ed: &mut Editor, x: f64, h: f64| {
+            let p = at(v, x, z + h);
+            left(v, ed, id, &ctx, none, p, p);
+        };
+        ed.selection = vec![a];
+        let n = ed.undo_depth();
+        v.start_shift(&mut ed, id, false);
+        // a little beside the corner at 2.1: the corner is taken
+        click(&mut v, &mut ed, 2.14, 2.97);
+        assert_eq!(v.shift_hint(), Some(("move".into(), "second".into())));
+        assert_eq!(ed.selection, vec![a], "the base click changed the selection");
+        click(&mut v, &mut ed, 3.6, 3.0);
+        assert!((wall_at(&ed, a).0 - 3.5).abs() < 1e-6, "{:?} {:?}", wall_at(&ed, a), ed.status);
+        assert_eq!((ed.undo_depth(), v.shift_hint()), (n + 1, None));
+        ed.undo();
+        assert_eq!(wall_at(&ed, a), (2.0, 0.0));
+        ed.selection = vec![a];
+
+        // upwards by a typed distance: exactly it, as typed in the plan
+        v.start_shift(&mut ed, id, false);
+        click(&mut v, &mut ed, 2.1, 0.0);
+        let up = at(&v, 2.1, z + 2.0);
+        frame(&mut v, &mut ed, id, &ctx, vec![egui::Event::PointerMoved(up)]);
+        put(&mut v, &mut ed, id, &ctx, "1234", egui::Key::Enter);
+        assert_eq!(wall_at(&ed, a), (2.0, 1.234), "{:?}", ed.status);
+        ed.undo();
+        ed.selection = vec![a];
+        // without a base point, at a typed angle
+        v.start_shift(&mut ed, id, false);
+        put(&mut v, &mut ed, id, &ctx, "500<180", egui::Key::Enter);
+        assert!((wall_at(&ed, a).0 - 1.5).abs() < 1e-6 && wall_at(&ed, a).1.abs() < 1e-6, "{:?}", wall_at(&ed, a));
+        assert_eq!(wall_at(&ed, b), (6.0, 0.0));
+    }
+
+    /// Copy goes on from the same base until Esc, never twice to one place; Esc takes back the text, the base, the tool.
+    #[test]
+    fn copy_in_a_section_repeats_until_esc() {
+        let (mut ed, mut v, ctx, id, [a, _]) = two_cut_walls();
+        let (z, none, n) = (ed.elevation, egui::Modifiers::NONE, ed.undo_depth());
+        // nothing selected: the click picks, Enter goes on
+        v.start_shift(&mut ed, id, true);
+        assert_eq!(v.shift_hint(), Some(("copy".into(), "select".into())));
+        for (k, x) in [2.0, 2.1, 3.6, 4.6, 4.6].into_iter().enumerate() {
+            let p = at(&v, x, z + if k == 0 { 1.2 } else { 3.0 });
+            left(&mut v, &mut ed, id, &ctx, none, p, p);
+            if k == 0 {
+                assert_eq!(ed.selection, vec![a]);
+                put(&mut v, &mut ed, id, &ctx, "", egui::Key::Enter);
+                assert_eq!(v.shift_hint(), Some(("copy".into(), "first".into())));
+            }
+        }
+        let mut xs: Vec<i64> = ed.walls.iter().map(|w| (w.a.x * 1000.0).round() as i64).collect();
+        xs.sort_unstable();
+        assert_eq!((xs, ed.undo_depth()), (vec![2000, 3500, 4500, 6000], n + 2));
+        put(&mut v, &mut ed, id, &ctx, "7", egui::Key::Escape);
+        assert!(!v.typing_value() && v.shift_hint().is_some_and(|h| h.1 == "second"));
+        put(&mut v, &mut ed, id, &ctx, "", egui::Key::Escape);
+        assert!(v.shift_hint().is_some_and(|h| h.1 == "first"));
+        put(&mut v, &mut ed, id, &ctx, "", egui::Key::Escape);
+        assert_eq!((v.shift_hint(), ed.walls.len(), ed.selection.clone()), (None, 4, vec![a]));
+    }
+
+    /// A tool started for the plan beside: Move goes on here, a turn says where it works, and
+    /// neither click changes the selection.
+    #[test]
+    fn a_click_in_a_section_goes_to_the_running_modify_tool() {
+        use crate::interact::{sessions::modify, Btn, Input};
+        use crate::modify_tools::Op;
+        let (mut ed, mut v, ctx, id, [a, _]) = two_cut_walls();
+        let (z, none) = (ed.elevation, egui::Modifiers::NONE);
+        ed.selection = vec![a];
+        assert!(modify::start(&mut ed, Op::Rotate));
+        let p = at(&v, 6.0, z + 1.2);
+        left(&mut v, &mut ed, id, &ctx, none, p, p);
+        assert_eq!(ed.selection, vec![a]);
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains(&crate::tr("cmd.mod.rotate", &[])) && modify::running(&ed), "{said}");
+
+        assert!(modify::start(&mut ed, Op::Move));
+        // a pointer without a plan point is refused in words, not by the key of a text
+        let mut blind = v.pointer.expect("a pointer over the section");
+        blind.ray.d = blind.plane.u;
+        assert_eq!(blind.plan(), None);
+        ed.input(Input::Click(blind, Btn::Left));
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains(&crate::tr("cmd.mod.move", &[])) && !said.contains("ix."), "{said}");
+        left(&mut v, &mut ed, id, &ctx, none, p, p);
+        assert!(!modify::running(&ed));
+        assert_eq!((v.shift_hint(), ed.selection.clone()), (Some(("move".into(), "second".into())), vec![a]));
     }
 
     /// The old scheme pans on the left drag and knows no frame.

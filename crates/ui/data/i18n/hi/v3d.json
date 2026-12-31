@@ -65,6 +65,8 @@
  "v3d.temp.hide": "अस्थायी रूप से छिपा",
  "v3d.temp.isolate": "अस्थायी रूप से अलग",
  "v3d.msg.no_sel": "पहले तत्व चुनें",
+ "v3d.msg.sel_hidden": "चुने गए तत्व 3D में छिपे हैं। वापस दिखाने के लिए: {cmd}",
+ "v3d.msg.waits": "{name}: 3D बनते ही चलेगा। Esc से रद्द करें",
  "v3d.msg.saved": "3D दृश्य सहेजा गया",
  "v3d.msg.deleted": "3D दृश्य हटाया गया",
  "v3d.msg.restored": "3D दृश्य खोला गया",

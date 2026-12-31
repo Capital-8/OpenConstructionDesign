@@ -29,6 +29,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   mcp-on            the agent server on, its token in memory only and not shown
 //!   motion-demo       a door, a sliding panel and a post, the clash window with the path check running
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
@@ -70,6 +71,9 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
+//!   panel-demo NAME [ARG]  the browser, the properties, the library or a type window in a state: fill, big N, width browser|props N|min,
+//!                     shelves [none], pins [none], feet, expand, find TEXT, find-prop, select-wall, wall-type, member-type, replace, replace-pinned, names, drag,
+//!                     library cards|size|fav|recent, close
 //!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
 //!                     panel or card on made-up data; `-ask`: at its question before something is lost
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -115,6 +119,7 @@ use crate::RenderState;
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
+mod panels_demo;
 mod windows_demo;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -215,6 +220,7 @@ const ACTIONS: &[&str] = &[
     "ai-mode",
     "ai-demo",
     "motion-demo",
+    "mcp-on",
     "ai-state",
     "task-demo",
     "ai-ask",
@@ -236,6 +242,7 @@ const ACTIONS: &[&str] = &[
     "fidelity-demo",
     "area-plan",
     "window-demo",
+    "panel-demo",
     "area-cat",
     "area-sheet",
     "focus",
@@ -1380,6 +1387,7 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "motion-demo" => crate::shell::clash_win::motion_demo(&mut app).map_err(|e| err(&e))?,
+            "mcp-on" => crate::ai::mcp_bridge::demo_on().map_err(|e| err(&e))?,
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ai-state" => {
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
@@ -1494,6 +1502,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "window-demo" => windows_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
+            "panel-demo" => panels_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
             "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
             "area-cat" => {
                 app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;

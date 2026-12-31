@@ -68,6 +68,7 @@
  "dset.openings.sill": "Bậu cửa {v}",
  "dset.rooms_numbered": "Số phòng đã đánh số: {n}",
  "dset.axes_added": "Số trục đã thêm: {n}",
+ "dset.kept_by_hand": "Giữ nguyên vị trí bạn đã đặt: {n}",
  "dset.axes_will": "Mô hình chưa có trục: trục sẽ được thêm vào các tường chính",
  "dset.dlg.stage": "Giai đoạn",
  "dset.dlg.axes": "Thêm trục nếu chưa có",

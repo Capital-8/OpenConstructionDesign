@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "needs a horizontal work plane",
  "e3d.err.no_layers": "the type has no layers",
  "e3d.err.noop": "nothing changed",
+ "e3d.err.off_slope": "it would leave this slope of the roof: move it less, or first further from the edge",
  "e3d.err.opening": "the opening must be over 10 mm and stay inside its wall",
  "e3d.err.thickness": "thickness must be over 5 mm",
  "e3d.err.tilt": "only beams and columns can be tilted",

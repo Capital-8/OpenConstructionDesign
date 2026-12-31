@@ -68,6 +68,7 @@
  "dset.openings.sill": "Терезе алды {v}",
  "dset.rooms_numbered": "Номерленген бөлмөлөр: {n}",
  "dset.axes_added": "Кошулган окторлор: {n}",
+ "dset.kept_by_hand": "Өзүңүз жайгаштыргандай калды: {n}",
  "dset.axes_will": "Моделде окторлор жок: алар негизги дубалдарга кошулат",
  "dset.dlg.stage": "Стадия",
  "dset.dlg.axes": "Окторлор жок болсо кошуу",

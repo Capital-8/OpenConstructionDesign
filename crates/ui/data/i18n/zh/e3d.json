@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "需要水平工作平面",
  "e3d.err.no_layers": "该类型没有层",
  "e3d.err.noop": "没有任何更改",
+ "e3d.err.off_slope": "构件会离开这个屋面：请减小移动距离，或先将其移离边缘",
  "e3d.err.opening": "洞口必须大于 10 mm 且位于其墙体内",
  "e3d.err.thickness": "厚度必须大于 5 mm",
  "e3d.err.tilt": "只有梁和柱可以倾斜",

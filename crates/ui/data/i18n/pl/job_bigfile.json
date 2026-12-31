@@ -38,6 +38,8 @@
  "job.dxf.reused": "ponownie użyto bloków: {n}",
  "job.dxf.paper": "Nie zaimportowano {n} obiektów z arkuszy papieru",
  "job.dxf.array_limit": "Nie zaimportowano {n} kopii szyków bloków: zbyt wiele w jednym rysunku",
+ "job.dxf.layers_off": "warstwy wyłączone w pliku, zaimportowane z obiektami: {n} ({list})",
+ "job.dxf.attrs_hidden": "ukryte atrybuty zachowane jako dane: {n}",
  "job.dxf.dropped": "nie zaimportowano: {list}",
  "job.dxf.kind.spline": "splajny",
  "job.dxf.kind.ellipse": "elipsy",

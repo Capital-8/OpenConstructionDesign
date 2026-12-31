@@ -82,6 +82,7 @@
  "status.mass.zero": "距離がゼロです: 面をドラッグするか値を入力",
  "status.mass.pick_face": "マスの面を指定",
  "status.mass.pick_element": "壁、スラブ、カーテンウォール、またはマスを指定",
+ "status.mass.plan_opened": "輪郭は平面図で描くため、平面図ビューを開きました",
  "status.mass.curved": "曲面は押し引きできません",
  "status.mass.no_wall_type": "プロジェクトに壁タイプがありません",
  "name.mass.form": "マス",

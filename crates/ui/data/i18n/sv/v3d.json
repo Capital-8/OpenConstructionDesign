@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Tillfälligt dold",
  "v3d.temp.isolate": "Tillfälligt isolerad",
  "v3d.msg.no_sel": "Välj element först",
+ "v3d.msg.sel_hidden": "Det markerade är dolt i 3D. Visa det igen: {cmd}",
+ "v3d.msg.waits": "{name}: körs när 3D är uppbyggt. Esc avbryter",
  "v3d.msg.saved": "3D-vy sparad",
  "v3d.msg.deleted": "3D-vy borttagen",
  "v3d.msg.restored": "3D-vy öppnad",

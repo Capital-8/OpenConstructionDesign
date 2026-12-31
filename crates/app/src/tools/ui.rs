@@ -204,7 +204,7 @@ pub fn paint(
 
 /// The option bar of the active tool, drawn last in a plan: nothing of the drawing shows on it.
 pub fn options(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, t: &Tokens) {
-    crate::interact::sessions::model_tool::with(ed, |ed, a| options_bar(ui, rect, ed, a, t));
+    crate::interact::sessions::model_tool::with(ed, |ed, a| options_bar(ui, rect, t, |ui| options_row(ui, ed, a, t.paper)));
 }
 
 fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn(V2) -> Pos2) {
@@ -241,6 +241,18 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
         }
         let stroke = if s.pinned { edge } else { st };
         super::grid_bubble::paint(p, s.centre, name, stroke, t.text, c.ov);
+    }
+    // walls of lower levels: pale beside the walls of this one, with the name of their level
+    let (pale, line) = (t.poche.gamma_multiply(0.4), Stroke::new(t.lw[1], t.beyond));
+    let clip = p.clip_rect();
+    for r in &l.through.rings {
+        let s: Vec<Pos2> = r.iter().map(|q| to_s(*q)).collect();
+        if s.len() > 2 && Rect::from_points(&s).intersects(clip) {
+            poly_any(p, &s, pale, line);
+        }
+    }
+    for r in &l.through.lines {
+        p.add(egui::Shape::line(r.iter().map(|q| to_s(*q)).collect(), line));
     }
     if !l.cuts.is_empty() {
         let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::Plan(ed.level));
@@ -365,6 +377,12 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
                 }
                 continue;
             }
+            Cls::Unbuilt => {
+                for w in s.windows(2) {
+                    dashed(p, w[0], w[1], Stroke::new(t.lw[1], tone(t.projected)), 6.0, 4.0);
+                }
+                continue;
+            }
             Cls::RoomSep => {
                 let n = s.len();
                 for i in 0..dash_segs(n, *closed) {
@@ -385,7 +403,7 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
             p.add(egui::Shape::line(s, st));
         }
     }
-    for (q, txt) in &l.labels {
+    for (q, txt) in l.labels.iter().chain(&l.through.names) {
         p.text(
             to_s(*q),
             egui::Align2::CENTER_CENTER,
@@ -498,6 +516,14 @@ fn preview(p: &egui::Painter, ed: &Editor, a: &Active, c: &Pal, to_s: &dyn Fn(V2
                         (to_s(sb) - to_s(sa)).normalized() * 14.0,
                         st,
                     );
+                    // the ends lie at different elevations: each says its own
+                    if let Some((za, zb)) = super::structx::heights(a).filter(|z| (z.0 - z.1).abs() > 1e-6) {
+                        for (q, z) in [(p0, za), (cur, zb)] {
+                            let lab = format!("{} {}", a.t("opt.z"), format_length(z, ed.tool.units));
+                            p.text(to_s(q) + Vec2::new(12.0, -12.0), egui::Align2::LEFT_BOTTOM, lab, font.clone(), col);
+                        }
+                        slope_label(p, a, cur, to_s((p0 + cur) * 0.5), &font, col);
+                    }
                 }
                 Kind::Grid => {
                     dashed(p, to_s(p0), to_s(cur), st, 14.0, 4.0);
@@ -548,6 +574,19 @@ fn preview(p: &egui::Painter, ed: &Editor, a: &Active, c: &Pal, to_s: &dyn Fn(V2
             for q in &v[1..v.len() - 1] {
                 p.circle(to_s(*q), 7.0, c.fill, Stroke::new(1.5, col));
             }
+            // where the run goes up or down: the elevation it goes on at
+            let path = mep::draft(a, cur);
+            for w in path.windows(2).filter(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1) < 1e-9) {
+                let at = to_s(v2(w[1].0, w[1].1));
+                p.circle_filled(at, 3.0, col);
+                let lab = format!("{} {}", a.t("opt.z"), format_length(w[1].2, ed.tool.units));
+                p.text(at + Vec2::new(12.0, -12.0), egui::Align2::LEFT_BOTTOM, lab, font.clone(), col);
+            }
+            if let (Some(super::rise::Rise::Slope(_, to, _)), [.., last, _]) = (super::rise::of(a, cur), &v[..]) {
+                let lab = format!("{} {}", a.t("opt.z"), format_length(to, ed.tool.units));
+                p.text(to_s(cur) + Vec2::new(12.0, -12.0), egui::Align2::LEFT_BOTTOM, lab, font.clone(), col);
+                slope_label(p, a, cur, to_s((*last + cur) * 0.5), &font, col);
+            }
             if elbows > 0 {
                 let lab = a.cat.tf("tool.mep.elbows", &[("n", &elbows.to_string())]);
                 p.text(
@@ -587,7 +626,7 @@ fn preview(p: &egui::Painter, ed: &Editor, a: &Active, c: &Pal, to_s: &dyn Fn(V2
                 if v.len() > 2 {
                     v.push(v[0]);
                 }
-                if let Some(lab) = super::loop_shapes::dim_label(a, cur) {
+                if let Some(lab) = super::loop_shapes::dim_label(a, cur, ed.tool.units) {
                     p.text(
                         to_s(cur) + Vec2::new(12.0, 12.0),
                         egui::Align2::LEFT_TOP,
@@ -667,7 +706,7 @@ fn stair_preview(
     let n = v2(-u.y, u.x) * (a.opts.width / 2.0);
     let (placed, total) = stair::count(a, len);
     let run = (placed.saturating_sub(1)) as f64 * a.opts.tread;
-    let full = (total.saturating_sub(1)) as f64 * a.opts.tread;
+    let full = stair::full_run(a, len);
     let ghost = [o + n, o + n + u * full, o - n + u * full, o - n];
     p.add(egui::Shape::closed_line(
         ghost.iter().map(|q| to_s(*q)).collect(),
@@ -679,11 +718,8 @@ fn stair_preview(
         let x = o + u * (k as f64 * a.opts.tread);
         p.line_segment([to_s(x + n), to_s(x - n)], Stroke::new(1.0, st.color));
     }
-    p.arrow(
-        to_s(o),
-        to_s(o + u * run.max(0.3)) - to_s(o),
-        Stroke::new(1.2, st.color),
-    );
+    let (low, high) = if stair::turned(a) { (o + u * full, o) } else { (o, o + u * run.max(0.3)) };
+    p.arrow(to_s(low), to_s(high) - to_s(low), Stroke::new(1.2, st.color));
     let lab = a.cat.tf(
         "tool.stair.count",
         &[("n", &placed.to_string()), ("m", &total.to_string())],
@@ -803,7 +839,7 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
     let cur = a.opts.shape;
     let items: Vec<String> = SketchShape::ALL.iter().map(|s| a.cat.t(s.key())).collect();
     let mut sel = SketchShape::ALL.iter().position(|s| *s == cur).unwrap_or(0);
-    let r = opt_field::pick(ui, "sketch_shape", &mut sel, &items, true)
+    let r = ddc_ui::widgets::field::in_row_named(&a.cat.t("geom.stair_shape"), || opt_field::pick(ui, "sketch_shape", &mut sel, &items, true))
         .on_hover_text(a.cat.t("sketch.shape.tip"));
     if r.changed() {
         super::loop_shapes::set_shape(a, SketchShape::ALL[sel]);
@@ -817,21 +853,85 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
 /// The option bar of a plan tool routed from the 3D view (`edit3d::plan_route`): build mode,
 /// slope, overhang and type stay at hand while the outline is drawn in 3D. Returns its height.
 pub fn options_3d(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, dark: bool) -> f32 {
+    let bar = |ed: &mut Editor, a: &mut Active| options_3d_of(ui, rect, ed, a, dark);
+    crate::interact::sessions::model_tool::with(ed, bar).unwrap_or(BAR_H)
+}
+
+/// The same bar for a tool the 3D view holds itself.
+pub(crate) fn options_3d_of(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, dark: bool) -> f32 {
+    let t = tokens_3d(dark);
+    // beside the plan the same bar is drawn twice: its controls need ids of their own
+    ui.push_id("options_3d", |ui| options_bar(ui, rect, t, |ui| options_row(ui, ed, a, t.paper))).inner
+}
+
+/// The option bar of an element drawn on a work plane off the level: only what is built there,
+/// the plane itself being the height. `a`: the plan tool's state, none for a wall. `tops_out`:
+/// a level above takes the top of a column.
+pub fn options_raised(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: Option<&mut Active>, tops_out: bool, dark: bool) -> f32 {
+    let row = |ui: &mut egui::Ui| match a {
+        Some(a) => raised_row(ui, ed, a, tops_out),
+        None => wall_row(ui, ed),
+    };
+    ui.push_id("options_raised", |ui| options_bar(ui, rect, tokens_3d(dark), row)).inner
+}
+
+fn wall_row(ui: &mut egui::Ui, ed: &mut Editor) {
+    let (tr, u) = (|k: &str| crate::tr(k, &[]), ed.tool.units);
+    ui.label(tr("opt.type"));
+    let names: Vec<String> = ed.types.iter().map(|t| t.name.clone()).collect();
+    opt_field::pick_type(ui, "raised_wall", &mut ed.current_type, &names);
+    ui.label(tr("opt.wall_line")).on_hover_text(tr("opt.wall_line.tip"));
+    let all = crate::editor::WallLine::ALL;
+    let lines: Vec<String> = all.iter().map(|l| tr(l.short_key())).collect();
+    let mut sel = all.iter().position(|l| *l == ed.wall_line).unwrap_or(0);
+    if opt_field::pick(ui, "raised_line", &mut sel, &lines, true).changed() {
+        ed.wall_line = all[sel];
+    }
+    opt_field::len(ui, &tr("opt.wall_offset"), &mut ed.wall_offset, (-10.0, 10.0), u);
+    opt_field::len(ui, &tr("opt.height"), &mut ed.height, (0.1, 100.0), u);
+    opt_field::toggle(ui, &tr("opt.wall_chain"), &mut ed.tool.chain);
+}
+
+fn raised_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, tops_out: bool) {
+    type_pick(ui, a);
+    match a.kind {
+        Kind::Column => {
+            if tops_out {
+                ui.label(a.cat.t("opt.top_above"));
+            } else {
+                opt_field::len(ui, &a.cat.t("opt.height"), &mut ed.height, (0.1, 50.0), ed.tool.units);
+            }
+            opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut a.opts.rot_deg, opt_field::FULL_TURN);
+        }
+        Kind::Beam => {
+            opt_field::toggle(ui, &a.cat.t("opt.chain"), &mut a.opts.chain);
+        }
+        _ => {}
+    }
+}
+
+fn type_pick(ui: &mut egui::Ui, a: &mut Active) {
+    if a.types.is_empty() {
+        return;
+    }
+    ui.label(a.t("opt.type"));
+    // built-in «Family : Type» names read in the interface language; the ids stay English
+    let lang = a.cat.lang;
+    let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
+    ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.type"), || opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names));
+}
+
+fn tokens_3d(dark: bool) -> &'static Tokens {
     static TOKENS: std::sync::OnceLock<[Tokens; 2]> = std::sync::OnceLock::new();
     let tok = TOKENS.get_or_init(|| {
         let of = |m| crate::ui_kit::from_theme(&ddc_ui::Theme::new(m, ddc_ui::Density::Compact));
         [of(ddc_ui::Mode::Light), of(ddc_ui::Mode::Dark)]
     });
-    let t = &tok[dark as usize];
-    // beside the plan the same bar is drawn twice: its controls need ids of their own
-    crate::interact::sessions::model_tool::with(ed, |ed, a| {
-        ui.push_id("options_3d", |ui| options_bar(ui, rect, ed, a, t)).inner
-    })
-    .unwrap_or(BAR_H)
+    &tok[dark as usize]
 }
 
 /// Returns the height the bar took.
-fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t: &Tokens) -> f32 {
+fn options_bar(ui: &mut egui::Ui, rect: Rect, t: &Tokens, row: impl FnOnce(&mut egui::Ui)) -> f32 {
     // Controls that do not fit the width go to the next line and the bar grows with them: a
     // field is never cut at the pane edge. The background is painted after the height is known.
     let top = Rect::from_min_size(rect.min, Vec2::new(rect.width(), BAR_H * MAX_LINES));
@@ -851,7 +951,7 @@ fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t
     let ui = &mut cu;
     ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
     ui.spacing_mut().interact_size.y = 22.0;
-    ui.horizontal_wrapped(|ui| options_row(ui, ed, a, t.paper));
+    ui.horizontal_wrapped(row);
     let h = (ui.min_rect().bottom() - rect.top() + 4.0).clamp(BAR_H, top.height());
     ui.data_mut(|d| d.insert_temp(size_id, h));
     let bar = Rect::from_min_size(rect.min, Vec2::new(rect.width(), h));
@@ -868,20 +968,25 @@ fn options_bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, a: &mut Active, t
     h
 }
 
+/// The slope the element being drawn gets, beside the middle of its last leg.
+fn slope_label(p: &egui::Painter, a: &Active, cur: V2, at: Pos2, font: &egui::FontId, col: egui::Color32) {
+    if let Some(super::rise::Rise::Slope(.., pct)) = super::rise::of(a, cur) {
+        let lab = format!("{} {} %", a.t("opt.slope_pct"), crate::units::fmt_num_lang(pct, 1, a.cat.lang));
+        p.text(at + Vec2::new(12.0, -12.0), egui::Align2::LEFT_BOTTOM, lab, font.clone(), col);
+    }
+}
+
 fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::Color32) {
     let m = " ".to_string() + &a.t("unit.m");
     let u = ed.tool.units;
     // the tool name, level and units sit in the option bar under the ribbon; this row carries
     // only what that bar does not have
-    if !a.types.is_empty() {
-        ui.label(a.t("opt.type"));
-        // built-in «Family : Type» names read in the interface language; the ids stay English
-        let lang = a.cat.lang;
-        let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
-        opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names);
-    }
+    let was = a.opts.ty;
+    type_pick(ui, a);
     let mut grids = false;
     let mut sketch = false;
+    let rise = a.above.map(|l| l.1 - a.elevation).filter(|h| a.kind == Kind::Stair && *h > 0.0);
+    let risers = rise.map(|_| stair::count(a, 0.0).1);
     let o = &mut a.opts;
     match a.kind {
         Kind::Floor if o.scheme.is_some() => {
@@ -943,7 +1048,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 opt_field::len(ui, &a.cat.t("props.length"), &mut o.module.0, side, u);
                 opt_field::len(ui, &a.cat.t("props.width"), &mut o.module.1, side, u);
                 let starts: Vec<String> = super::ceiling::STARTS.iter().map(|k| a.cat.t(k)).collect();
-                opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false);
+                ddc_ui::widgets::field::in_row_named(&a.cat.t("ceiling_grid.title"), || opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false));
                 opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
             }
         }
@@ -962,16 +1067,24 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 opt_field::len(ui, &a.cat.t("opt.stair.gap"), &mut o.gap, (0.0, 2.0), u);
             }
             opt_field::len(ui, &a.cat.t("opt.width"), &mut o.width, (0.6, 4.0), u);
+            if let (Some(h), Some(now)) = (rise, risers) {
+                let mut n = now;
+                if opt_field::count(ui, &a.cat.t("stair.risers"), &mut n, stair::riser_counts(h, now)) {
+                    let going = ed.model.country_stair(0, 0, (0.0, 0.0), 0.0).tread.unwrap_or(stair::TREAD);
+                    stair::set_risers(o, h, n, going);
+                }
+            }
             let js: Vec<String> = ["opt.just.center", "opt.just.left", "opt.just.right"]
                 .iter()
                 .map(|k| a.cat.t(k))
                 .collect();
-            opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true);
+            ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.wall_line"), || opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true));
             opt_field::toggle(ui, &a.cat.t("opt.auto_rail"), &mut o.auto_rail);
         }
         Kind::Railing => {
             opt_field::len(ui, &a.cat.t("opt.height"), &mut o.height, (0.3, 3.0), u);
             opt_field::toggle(ui, &a.cat.t("opt.pick_host"), &mut o.pick);
+            super::railing::agree(&mut a.types, o, was);
         }
         Kind::Shaft => {
             opt_field::len(ui, &a.cat.t("opt.base_off"), &mut o.base_off, (-10.0, 10.0), u);
@@ -990,15 +1103,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         }
         Kind::Duct | Kind::Tray => {
             mep::run_system(ui, ed, a.kind, &a.cat, &mut a.mep, paper);
-            if a.kind == Kind::Duct {
-                ui.checkbox(&mut o.duct_round, a.cat.t("mep.round"));
-            }
-            if a.kind == Kind::Duct && o.duct_round {
-                num(ui, &a.cat.t("mep3d.diameter"), &mut o.width, &m, (0.05, 3.0), u);
-            } else {
-                num(ui, &a.cat.t("opt.width"), &mut o.width, &m, (0.05, 3.0), u);
-                num(ui, &a.cat.t("opt.depth"), &mut o.depth, &m, (0.03, 2.0), u);
-            }
+            mep::section_options(ui, &a.cat, o, a.kind == Kind::Duct, &m, u);
             num(ui, &a.cat.t("opt.z"), &mut o.z, &m, (-5.0, 30.0), u);
             if a.kind == Kind::Duct {
                 num(
@@ -1048,6 +1153,9 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 u,
             );
         }
+    }
+    if super::rise::can_lift(a) && opt_field::button(ui, &a.t("tool.rise.all"), &a.t("tool.rise.all_tip")) {
+        super::rise::lift(a);
     }
     let roof_picks = a.kind == Kind::Roof && a.opts.pick;
     if super::loop_shapes::supports(a.kind) && !a.opts.walls && !roof_picks {
