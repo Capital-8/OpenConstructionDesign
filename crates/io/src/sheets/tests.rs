@@ -1353,3 +1353,35 @@ fn a_room_too_small_for_its_name_has_a_leader() {
     let tied = |m: &Mark| matches!(m, Mark::Line { pts, layer: TAGS, .. } if pts.len() == 2 && (pts[0][0] - at[0]).hypot(pts[0][1] - at[1]) < 1e-6);
     assert!(s.marks.iter().any(|(_, m)| tied(m)), "no leader");
 }
+
+/// A tag placed by hand is printed where it was put, and a tag drawn before it makes room.
+#[test]
+fn a_tag_keeps_off_the_tag_placed_by_hand_that_is_drawn_after_it() {
+    let (mut v, _) = plan_model();
+    v.prims.retain(|p| !matches!(p, ViewPrim::Dim { .. }));
+    let head = (1.45, 0.9);
+    for (id, mark, hand) in [(4, "D4", false), (5, "D5", true)] {
+        let spec = ddc_model::TagSpec { level: 1, host: ddc_model::TagHost::Opening(id), offset: (0.0, 0.8), leader: false };
+        let text = ddc_model::TagText { mark: mark.into(), ..Default::default() };
+        let tag = ddc_model::Tag { id, spec, cat: TagCat::Door, anchor: (1.45, 0.1), head, text, hand, elbow: None, orient: Default::default(), angle: 0.0 };
+        v.prims.push(ViewPrim::Tag { tag });
+    }
+    let s = plan_at(&v, 50.0);
+    let frames: Vec<[f64; 4]> = s
+        .marks
+        .iter()
+        .filter_map(|(_, m)| match m {
+            Mark::Line { pts, closed: true, layer: TAGS, .. } if pts.len() == 4 => {
+                Some(pts.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                    [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+                }))
+            }
+            _ => None,
+        })
+        .collect();
+    let [a, b] = frames[..] else { panic!("{frames:?}") };
+    let (sc, mc, k) = s.transforms[0];
+    let at = [sc[0] + (head.0 - mc[0]) / k, sc[1] + (head.1 - mc[1]) / k];
+    assert!(((b[0] + b[2]) / 2.0 - at[0]).abs() < 1e-6 && ((b[1] + b[3]) / 2.0 - at[1]).abs() < 1e-6, "moved from {at:?} to {b:?}");
+    assert!(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], "{a:?} over {b:?}");
+}

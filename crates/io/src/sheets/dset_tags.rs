@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use super::declutter::{cut_edges, tag_words, Seg};
 use super::dset::mark_box;
 use super::set::{area_unit, clip_seg, extent_with_pens, Ctx, PlanMarks};
-use super::{data, pen_weights, tag_half, text, Mark, SheetError, CUT, DETAIL, DIMS, GRID, OPEN, PROJ, TAGS};
+use super::{data, pen_weights, tag_half, text, turned_frame, Mark, SheetError, CUT, DETAIL, DIMS, GRID, OPEN, PROJ, TAGS};
 
 /// Gap a tag keeps from other texts and marks, mm.
 const CLEAR: f64 = 0.4;
@@ -309,7 +309,8 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
 
 /// Tags of plan `d` (as drawn at 1:`scale` beside `views`' marks, its title and `marks`) that
 /// sit on another text or mark, moved clear: their new head offsets and leaders, by host.
-/// A tag with no free place about its host stays where it is. `rooms` are the outlines of the
+/// A tag with no free place about its host stays where it is; one placed by hand always does, and
+/// the others keep off it. `rooms` are the outlines of the
 /// rooms by id: a room's tag stays in its room, and the sizes inside the plan give way to it.
 /// `frames` are the model boxes other sheets draw larger: their callout frames are drawn later.
 #[allow(clippy::too_many_arguments)]
@@ -362,13 +363,20 @@ pub(super) fn settle_tags(
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
     let walls = cut_edges(&d.prims, &tf);
-    let mut placed: Vec<Box4> = vec![];
+    let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| scale <= m);
+    let (held, tags): (Vec<_>, Vec<_>) = tags.into_iter().partition(|t| t.hand);
+    let mut placed: Vec<Box4> = held
+        .iter()
+        .map(|t| {
+            let (th, c) = (super::tag_th(t, th), tf(t.head));
+            let (hw, hh) = tag_half(t.cat, &tag_words(t, &unit, &sep, show, th, c, &walls).0, th);
+            let wing = if t.cat == TagCat::Window { hh * 0.6 } else { 0.0 };
+            turned_frame(c, (hw + wing, hh), t.angle)
+        })
+        .collect();
     let mut out = vec![];
     for t in tags {
         super::dset::go_on()?;
-        let show = st["tag_finish_max_scale"]
-            .as_f64()
-            .is_some_and(|m| scale <= m);
         let th = super::tag_th(t, th);
         let words = |c: [f64; 2], w: &[Seg]| tag_words(t, &unit, &sep, show, th, c, w);
         let ring = match t.spec.host {

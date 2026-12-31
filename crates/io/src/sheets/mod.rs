@@ -871,6 +871,13 @@ pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
 }
 
+/// The upright box about a frame of half size `h` at `c`, turned by `angle` radians.
+pub(super) fn turned_frame(c: [f64; 2], h: (f64, f64), angle: f64) -> [f64; 4] {
+    let (sn, cs) = angle.sin_cos();
+    let (bx, by) = (h.0 * cs.abs() + h.1 * sn.abs(), h.0 * sn.abs() + h.1 * cs.abs());
+    [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]
+}
+
 /// The area unit of imperial sheets.
 pub(super) const SQ_FT: &str = "ft\u{b2}";
 
@@ -1241,6 +1248,21 @@ pub fn compose_stamped(
             })
             .chain(stairs.iter().copied())
             .collect();
+        // a tag that keeps its place (put there by hand, or of a wall or a part) is known to all others
+        let held = |tag: &ddc_model::Tag| tag.hand || tag.elbow.is_some() || !matches!(tag.cat, TagCat::Door | TagCat::Window | TagCat::Room);
+        for p in prims.iter().filter(|p| !quiet(p)) {
+            let ViewPrim::Tag { tag } = p else { continue };
+            if !held(tag) {
+                continue;
+            }
+            let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
+            let (th, c) = (tag_th(tag, wt.tag), tf(tag.head));
+            let (mut lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
+            if small && tag.cat == TagCat::Room {
+                lines.truncate(1);
+            }
+            blocks.push(turned_frame(c, tag_half(tag.cat, &lines, th), tag.angle));
+        }
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
         let behind = back.clone().count();
@@ -1514,7 +1536,9 @@ pub fn compose_stamped(
                         c = declutter::hold_in(c, [bx, by], rect, &walls, &blocks);
                     }
                     let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
-                    blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
+                    if !held(tag) {
+                        blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
+                    }
                     if dset_content::is_note(tag) {
                         // a note of a detail: words in line, a leader and a dot on what they name
                         let left = c[0] - dset_content::note_half(&lines[0]);
