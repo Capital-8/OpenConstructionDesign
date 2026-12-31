@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Formula, default value, tooltip and the types angle, material, reference.
 
+use super::ext::{value, value_in};
 use super::*;
 use crate::{LayerSpec, WallSpec};
 
