@@ -46,20 +46,21 @@ fn citation_and_attachment_survive_save_and_reopen() {
 #[test]
 fn citation_is_one_undo_step_and_checked() {
     let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
     let a = Source { quote: Some("a".into()), ..Source::default() };
     let b = Source { url: Some("u".into()), confidence: Some(1.0), ..Source::default() };
-    m.set_value_source("wall", 1, "Height", Some(&a)).unwrap();
-    m.set_value_source("wall", 1, "Height", Some(&b)).unwrap();
+    m.set_value_source("level", lv, "Height", Some(&a)).unwrap();
+    m.set_value_source("level", lv, "Height", Some(&b)).unwrap();
     m.undo().unwrap();
-    assert_eq!(m.value_source("wall", 1, "Height").unwrap(), Some(a.clone()));
-    m.set_value_source("wall", 1, "Height", None).unwrap();
-    assert_eq!(m.value_source("wall", 1, "Height").unwrap(), None);
+    assert_eq!(m.value_source("level", lv, "Height").unwrap(), Some(a.clone()));
+    m.set_value_source("level", lv, "Height", None).unwrap();
+    assert_eq!(m.value_source("level", lv, "Height").unwrap(), None);
     m.undo().unwrap();
-    assert_eq!(m.value_source("wall", 1, "Height").unwrap(), Some(a));
+    assert_eq!(m.value_source("level", lv, "Height").unwrap(), Some(a));
     let bad = Source { confidence: Some(2.0), quote: Some("q".into()), ..Source::default() };
-    assert!(m.set_value_source("wall", 1, "Height", Some(&bad)).is_err());
+    assert!(m.set_value_source("level", lv, "Height", Some(&bad)).is_err());
     let dangling = Source { attachment: Some(99), ..Source::default() };
-    assert!(m.set_value_source("wall", 1, "Height", Some(&dangling)).is_err());
+    assert!(m.set_value_source("level", lv, "Height", Some(&dangling)).is_err());
 }
 
 #[test]
