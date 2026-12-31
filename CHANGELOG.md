@@ -98,6 +98,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Recovery and stability
 
+- Two windows open at the same time can save their interface settings at the same moment without an error message.
 - A damaged, emptied or missing project offers its kept versions, and the next start says when the last session ended unexpectedly.
 - Exports of meshes, schedules and BCF and checks of large models run in the background with Cancel.
 - Fixes for crashes in empty tables, narrow 3D views and very long search text, and for half-written files on a full disk.
