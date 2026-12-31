@@ -16,6 +16,8 @@ use super::type_dialog::{self, Fam, TypeDraft};
 use super::type_drag::{self, TypeDrag};
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
+use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll as _;
 use crate::tools::component::Pick;
 use crate::units::Units;
 use ddc_model::Model;
@@ -30,6 +32,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 pub struct LaneC {
     pub type_dlg: Option<TypeDraft>,
     pub params: Option<Draft>,
+    /// Families offered before the parameter window opens, when nothing says which one.
+    params_pick: Option<Vec<String>>,
     pub library: Option<Library>,
     /// The library after «Place»: off the canvas until the library command opens it again.
     parked: Option<Library>,
@@ -122,19 +126,69 @@ fn change_type(app: &mut EditorApp) {
 }
 
 fn open_params(app: &mut EditorApp) {
-    let m = &app.ed.model;
-    let selected = match app.ed.selection.first() {
+    start_params(&app.ed);
+}
+
+/// The selected element's family; with nothing selected and several families, the person says which.
+fn start_params(ed: &Editor) {
+    let m = &ed.model;
+    let selected = match ed.selection.first() {
         Some(&Sel::Comp(id)) => Some(id),
         Some(&Sel::Opening(id)) => m.opening_component(id).ok().flatten(),
         _ => None,
     };
-    let fam = selected
-        .and_then(|id| crate::fam_params_ui::family_of(m, id))
-        .or_else(|| m.families().ok().and_then(|v| v.first().map(|f| f.0)))
+    if let Some(fid) = selected.and_then(|id| crate::fam_params_ui::family_of(m, id)) {
+        if let Ok(f) = stored_family(m, fid) {
+            with(|s| s.params = Some(Draft::from_family(&f)));
+        }
+        return;
+    }
+    let mut names: Vec<String> = m.families().map(|v| v.into_iter().map(|f| f.1).collect()).unwrap_or_default();
+    if names.is_empty() {
+        names = ddc_model::library().map(|v| v.into_iter().map(|f| f.name).collect()).unwrap_or_default();
+    }
+    match names.as_slice() {
+        [one] => open_named(m, one),
+        [] => {}
+        _ => with(|s| s.params_pick = Some(names)),
+    }
+}
+
+/// The parameter window on the project family `name`, else on the library one.
+fn open_named(m: &Model, name: &str) {
+    let f = m
+        .family_id(name)
+        .ok()
+        .flatten()
         .and_then(|id| stored_family(m, id).ok())
-        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().next()));
-    if let Some(f) = fam {
+        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().find(|f| f.name == name)));
+    if let Some(f) = f {
         with(|s| s.params = Some(Draft::from_family(&f)));
+    }
+}
+
+/// The question which family; stays until one is picked or it is closed.
+fn params_picker(ctx: &egui::Context, ed: &Editor, ru: bool, names: Vec<String>) {
+    let mut open = true;
+    let (mut picked, mut cancel) = (None, false);
+    kit::Dialog::new("params_pick", crate::tr_str(ru, "pe.which_family"), kit::DialogSize::Form)
+        .open(&mut open)
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(360.0).kit_show(ui, |ui| {
+                for n in &names {
+                    if kit::secondary_button(ui, n.as_str()).clicked() {
+                        picked = Some(n.clone());
+                    }
+                }
+            });
+            kit::dialog_footer(ui, |ui| {
+                cancel = kit::cancel_button(ui, crate::tr_str(ru, "pe.cancel")).clicked();
+            });
+        });
+    match picked {
+        Some(n) => open_named(&ed.model, &n),
+        None if open && !cancel => with(|s| s.params_pick = Some(names)),
+        None => {}
     }
 }
 
@@ -366,6 +420,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         if let Some(c) = cmd {
             app.run(c);
         }
+    }
+    if let Some(names) = with(|s| s.params_pick.take()) {
+        params_picker(ctx, &app.ed, ru, names);
     }
     if let Some(d) = with(|s| s.params.take()) {
         params_window(ctx, &mut app.ed, &app.sh.theme, &app.sh.cat, u, d);
@@ -811,6 +868,7 @@ pub(crate) fn on_model_reset() {
     with(|s| {
         s.type_dlg = None;
         s.params = None;
+        s.params_pick = None;
         s.drafts_memo = None;
     });
 }
@@ -2909,6 +2967,41 @@ mod tests {
         e.restore_revision(rev);
         assert_eq!(drafts_at(&e), (None, None), "the swap closed the dialog");
         assert_eq!(crate::project_ui::drafts::count(&e), 0);
+    }
+
+    #[test]
+    fn with_nothing_selected_the_person_says_which_family_by_a_click() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let names: Vec<String> = ddc_model::library().unwrap().into_iter().take(2).map(|f| f.name).collect();
+        for n in &names {
+            assert!(load_family(&mut e, n, &c));
+        }
+        with(|s| (s.params, s.params_pick) = (None, None));
+        start_params(&e);
+        assert!(with(|s| s.params.is_none() && s.params_pick.is_some()), "nothing is guessed");
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |events: Vec<Event>| {
+            let id = egui::Id::new("params_pick");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(n) = with(|s| s.params_pick.take()) {
+                    params_picker(ctx, &e, false, n);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(vec![]);
+        }
+        let p = frame(vec![]);
+        let found = p.controls.iter().find(|x| x.label == names[1] && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("no {:?}: {:?}", names[1], p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(vec![Event::PointerMoved(pos)]);
+        frame(vec![btn(true)]);
+        frame(vec![btn(false)]);
+        assert_eq!(with(|s| s.params.take()).map(|d| d.family), Some(names[1].clone()));
+        assert!(with(|s| s.params_pick.is_none()));
     }
 
     #[test]
