@@ -107,9 +107,27 @@ fn check(db: &Connection, s: &GridSpec) -> Result<(), Error> {
 }
 
 fn auto_name(db: &Connection) -> Result<String, Error> {
+    series_name(db, None)
+}
+
+/// Digits, letters, or the text before the number: grids 1 2 3 and A B count separately.
+fn series(name: &str) -> &str {
+    let head = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    if head.len() < name.len() {
+        return if head.is_empty() { "0" } else { head };
+    }
+    if name.chars().all(char::is_alphabetic) {
+        ""
+    } else {
+        name
+    }
+}
+
+/// The free name after the newest grid, of the series of `like` when given.
+fn series_name(db: &Connection, like: Option<&str>) -> Result<String, Error> {
     let mut st = db.prepare("SELECT name FROM grid ORDER BY id DESC")?;
     let names: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    let Some(last) = names.first() else {
+    let Some(last) = names.iter().find(|n| like.is_none_or(|l| series(n) == series(l))) else {
         return Ok("1".into());
     };
     let mut n = next_name(last).unwrap_or_else(|| format!("{last}-1"));
@@ -246,8 +264,23 @@ pub(crate) fn axes_at(db: &Connection, z: Option<f64>) -> Result<Vec<GridAxis>, 
 /// A copy of a grid row under the next free name; the caller moves it.
 pub(crate) fn copy_grid_row(db: &Connection, id: i64) -> Result<i64, Error> {
     let g = load_grid(db, id)?.ok_or_else(|| Error::Invalid(format!("no such grid {id}")))?;
-    let name = auto_name(db)?;
+    let name = series_name(db, Some(&g.name))?;
     write(db, None, &name, &g.spec)
+}
+
+/// `name`, or while a row of `table` has it the next free one: "Plane 1" gives "Plane 2", "Site" "Site 2".
+pub(crate) fn next_free(db: &Connection, table: &str, name: &str) -> Result<String, Error> {
+    let head = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let (n, wide) = (name[head.len()..].parse::<u32>().ok(), name.len() - head.len());
+    let mut st = db.prepare_cached(&format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE name=?1)"))?;
+    crate::free_name(
+        name,
+        |k| match n {
+            Some(n) => format!("{head}{:0wide$}", u64::from(n) + u64::from(k) - 1),
+            None => format!("{name} {k}"),
+        },
+        |c| Ok(st.query_row([c], |r| r.get(0))?),
+    )
 }
 
 pub(crate) fn has_grids(db: &Connection) -> Result<bool, Error> {
@@ -580,6 +613,22 @@ mod tests {
     }
 
     #[test]
+    fn a_copied_grid_continues_its_own_series() {
+        use crate::Target;
+        let mut m = Model::open(":memory:").unwrap();
+        let mut ids = vec![];
+        for (i, n) in ["1", "2", "3", "A", "B"].iter().enumerate() {
+            let x = i as f64;
+            ids.push(m.add_grid(&GridSpec::line(n, (x, 0.0), (x, 10.0))).unwrap());
+        }
+        m.copy_elements(&[Target::Grid(ids[0])], &[(20.0, 0.0)]).unwrap();
+        m.copy_elements(&[Target::Grid(ids[3])], &[(30.0, 0.0)]).unwrap();
+        let mut names: Vec<String> = m.grids().unwrap().into_iter().map(|g| g.name).collect();
+        names.sort();
+        assert_eq!(names, ["1", "2", "3", "4", "A", "B", "C"]);
+    }
+
+    #[test]
     fn grid_transforms_name_the_copy_and_undo_exactly() {
         use crate::Target;
         let mut m = Model::open(":memory:").unwrap();
@@ -630,6 +679,35 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.grid(g).unwrap().spec.a, (1.0, 0.0));
         assert_eq!(m.ref_plane(r).unwrap().1, (1.0, 0.0));
+    }
+
+    #[test]
+    fn a_copied_plane_or_section_takes_the_next_free_name() {
+        let mut m = Model::open(":memory:").unwrap();
+        let p = m.add_ref_plane("Plane 1", (0.0, 0.0), (0.0, 5.0)).unwrap();
+        m.add_ref_plane("Plane 2", (1.0, 0.0), (1.0, 5.0)).unwrap();
+        let named = |kind, name: &str| crate::SectionSpec {
+            kind,
+            name: name.into(),
+            a: (0.0, 0.0),
+            b: (4.0, 0.0),
+            depth: 5.0,
+            far_clip: false,
+            steps: vec![],
+        };
+        let s = m.add_view_def(&named(crate::ViewKind::Section, "Section 09")).unwrap();
+        let e = m.add_view_def(&named(crate::ViewKind::Elevation, "North")).unwrap();
+        let names = |m: &Model, t: &str| -> Vec<String> {
+            let mut st = m.sql().prepare(&format!("SELECT name FROM {t} ORDER BY id")).unwrap();
+            let v = st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+            v
+        };
+        m.copy_elements(&[Target::RefPlane(p)], &[(2.0, 0.0), (3.0, 0.0)]).unwrap();
+        assert_eq!(names(&m, "ref_plane"), ["Plane 1", "Plane 2", "Plane 3", "Plane 4"]);
+        m.undo().unwrap();
+        assert_eq!(names(&m, "ref_plane"), ["Plane 1", "Plane 2"]);
+        m.copy_elements(&[Target::View(s), Target::View(e)], &[(0.0, 9.0)]).unwrap();
+        assert_eq!(names(&m, "view_def"), ["Section 09", "North", "Section 10", "North 2"]);
     }
 
     #[test]

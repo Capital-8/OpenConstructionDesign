@@ -4,6 +4,7 @@
 //! applying (added / changed / deleted, cell list, errors with addresses like `Sheet!A1`).
 //! Live link: while the window is open the workbook is polled once a second; once it is saved
 //! the preview is rebuilt, no wizard. Unknown columns become parameter suggestions.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -367,7 +368,7 @@ fn apply_begin_with(
             return Err(e);
         }
         // the step is written (and undoable), only the view reload failed
-        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed")));
+        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed"), e = e.in_words()));
     }
     // conflicts the user left on the model value stay in the book through the re-export
     let kept = std::mem::take(&mut pv.report.kept);

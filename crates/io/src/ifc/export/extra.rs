@@ -272,12 +272,13 @@ pub(super) fn all(
                 .and_then(|t| x.levels.get(&t))
                 .cloned()
                 .unwrap_or_default();
+            let storey = super::stairs::storey_guid(c, sp.top_level);
             (
                 "col",
                 "IFCCOLUMN",
                 ".COLUMN.",
                 sp.member_type,
-                vec![("Spec", ftext(&spec)), ("TopLevel", ftext(&top))],
+                vec![("Spec", ftext(&spec)), ("TopLevel", ftext(&top)), ("TopStorey", ftext(&storey))],
                 sp.structural,
             )
         } else {
@@ -351,18 +352,23 @@ pub(super) fn all(
                 ("LoadBearing", flag(bearing)),
             ],
         );
-        let (area, vol) = (mesh.area(), mesh.volume().abs());
+        // the outline has no root fillets, the steel does
+        let fillets = ddc_geom::steel::rolled::fillet_factor(shape);
+        let (area, vol) = (mesh.area(), mesh.volume().abs() * fillets);
         if area.is_finite() && vol.is_finite() {
             let (lo, hi) = ddc_geom::gsolid::bbox(mesh);
             let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
-            let len = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
+            let boxed = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
+            // length along the axis and net volume are those of the model: the box of a sloped or
+            // turned member is shorter, and what a slab or a joint takes is counted once
+            let (len, net) = sql
+                .query_row(&format!("SELECT length, volume FROM member_qty WHERE kind='{kind}' AND ref={id}"), [], |r| {
+                    Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))
+                })
+                .unwrap_or((f64::NAN, f64::NAN));
+            let len = if len.is_finite() && len > 0.0 { len } else { boxed };
             let len = if len.is_finite() { len } else { 0.0 };
-            // the net volume of the model: what a slab or a joint takes from a member is counted once
-            let net = sql
-                .query_row(&format!("SELECT volume FROM member_qty WHERE kind='{kind}' AND ref={id}"), [], |r| r.get::<_, f64>(0))
-                .ok()
-                .filter(|v| v.is_finite() && *v >= 0.0)
-                .unwrap_or(vol);
+            let net = if net.is_finite() && net >= 0.0 { net } else { vol };
             let q = [
                 ("Length", 0, len),
                 ("CrossSectionArea", 1, if len > 0.0 { vol / len } else { 0.0 }),
@@ -701,6 +707,42 @@ mod tests {
 
     /// A steel beam and a concrete column carry NetWeight and GrossWeight (volume times density)
     /// in their base quantity sets; a material without a density carries none.
+    /// A beam of 4 m in plan that rises by 3 m is 5 m long, one turned 4 by 3 m in plan as well.
+    #[test]
+    fn a_sloped_or_turned_beam_has_its_length_along_the_axis() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let member_type = m.add_member_type("R", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Concrete").unwrap();
+        let mut s = BeamSpec {
+            top_level: None,
+            level,
+            member_type,
+            a: (0.0, 0.0, 3.0),
+            b: (4.0, 0.0, 6.0),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Pos,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        };
+        let id = m.add_beam(&s).unwrap();
+        for (b, want) in [((4.0, 0.0, 6.0), 5.0), ((12.0, 0.0, 8.0), 13.0), ((4.0, 3.0, 3.0), 5.0)] {
+            s.b = b;
+            m.update_beam(id, &s).unwrap();
+            let t = crate::ifc::export::export_ifc(&m).unwrap();
+            let said = |name: &str| -> f64 {
+                let l = t.lines().find(|l| l.contains(&format!("('{name}'"))).expect("the quantity");
+                l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number")
+            };
+            assert!((said("Length") - want).abs() < 1e-6, "{b:?}: {}", said("Length"));
+            assert!((said("CrossSectionArea") - 0.08).abs() < 1e-6, "{b:?}: {}", said("CrossSectionArea"));
+        }
+    }
+
     #[test]
     fn members_carry_their_weight_in_the_base_quantities() {
         use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape};

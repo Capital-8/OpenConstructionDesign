@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Temporary dimensions of a selected wall: the clear distance from its axis to the nearest
-//! parallel wall on each side. Click the value to type an exact distance (the wall moves), click
-//! the lock to keep that distance as a constraint (`LockDist`). Shown while no grip is in use.
+//! Temporary dimensions of a selected wall or grid: the clear distance from its axis to the
+//! nearest parallel neighbour on each side (a grid measures to grids). Click the value to type an
+//! exact distance (the selected one moves); a wall's lock keeps it as a constraint (`LockDist`).
 use crate::editor::{Editor, OpFn, Sel};
 use crate::wall_tool::{Event, Key};
 use ddc_geom::V2;
@@ -68,13 +68,22 @@ pub fn typing_in(ed: &Editor) -> Option<(usize, String)> {
     typing().filter(|_| OPENED.with(|o| o.borrow().as_ref().is_none_or(|s| *s == ed.selection)))
 }
 
-/// Dimensions for the current selection: exactly one straight wall, no grip in use.
+/// The id of a selected grid.
+fn grid_of(s: &Sel) -> Option<i64> {
+    match s {
+        Sel::Ext(code, id) if crate::editor::structx::code_of("grid") == Some(*code) => Some(*id),
+        _ => None,
+    }
+}
+
+/// Dimensions for the current selection: exactly one straight wall or grid, no grip in use.
 pub fn for_selection(ed: &Editor) -> Vec<SelDim> {
     if ed.grip.active.is_some() || crate::grips::last_here(ed) {
         return vec![];
     }
     match ed.selection.as_slice() {
         [Sel::Wall(w)] => for_wall(ed, *w),
+        [s] => grid_of(s).map_or_else(Vec::new, |g| for_grid(ed, g)),
         _ => vec![],
     }
 }
@@ -128,10 +137,20 @@ pub fn for_opening(ed: &Editor, id: i64) -> Vec<GapDim> {
         return vec![];
     }
     let left = ddc_geom::v2(-d.y / l, d.x / l);
-    let n = if o.flip.side { left } else { left * -1.0 } * (h.half + GAP_OFF);
+    let off = h.half + GAP_OFF;
+    let n = left * (h.mid + if o.flip.side { off } else { -off });
     let p = |q: (f64, f64)| ddc_geom::v2(q.0, q.1) + n;
     gs.iter()
         .map(|g| GapDim { opening: id, side: g.side, a: p(g.jamb), b: p(g.to), value: g.value })
+        .collect()
+}
+
+/// Straight grid axes, `except` left out.
+fn grid_axes(ed: &Editor, except: Option<i64>) -> Vec<(i64, V2, V2)> {
+    let grids = ed.model.grids().unwrap_or_default();
+    let straight = grids.iter().filter(|g| Some(g.id) != except && g.spec.bulge.abs() < 1e-9);
+    straight
+        .map(|g| (g.id, ddc_geom::v2(g.spec.a.0, g.spec.a.1), ddc_geom::v2(g.spec.b.0, g.spec.b.1)))
         .collect()
 }
 
@@ -140,27 +159,36 @@ pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
     let Some(w) = ed.walls.iter().find(|w| w.id == id && w.bulge == 0.0) else {
         return vec![];
     };
-    let d = w.b - w.a;
+    let walls = ed.walls.iter().filter(|o| o.id != id && o.bulge == 0.0).map(|o| (o.id, o.a, o.b));
+    let grids = grid_axes(ed, None).into_iter().map(|g| (GRID, g.1, g.2));
+    nearest(id, w.a, w.b, walls.chain(grids))
+}
+
+/// Nearest parallel grid on each side of grid `id`.
+fn for_grid(ed: &Editor, id: i64) -> Vec<SelDim> {
+    let Some(own) = grid_axes(ed, None).into_iter().find(|g| g.0 == id) else {
+        return vec![];
+    };
+    nearest(id, own.1, own.2, grid_axes(ed, Some(id)).into_iter().map(|g| (GRID, g.1, g.2)))
+}
+
+fn nearest(id: i64, from: V2, to: V2, near: impl Iterator<Item = (i64, V2, V2)>) -> Vec<SelDim> {
+    let d = to - from;
     let l = d.len();
     if l < 1e-9 {
         return vec![];
     }
     let u = d * (1.0 / l);
     let n = ddc_geom::v2(-u.y, u.x);
-    let m = w.a + d * 0.5;
+    let m = from + d * 0.5;
     let mut best: [Option<(f64, i64, V2, f64)>; 2] = [None, None];
-    let walls = ed.walls.iter().filter(|o| o.id != id && o.bulge == 0.0).map(|o| (o.id, o.a, o.b));
-    let grids = ed.model.grids().unwrap_or_default();
-    let grids = grids.iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| {
-        (GRID, ddc_geom::v2(g.spec.a.0, g.spec.a.1), ddc_geom::v2(g.spec.b.0, g.spec.b.1))
-    });
-    for (other, oa, ob) in walls.chain(grids) {
+    for (other, oa, ob) in near {
         let od = ob - oa;
         let ol = od.len();
         if ol < 1e-9 || (u.x * od.y - u.y * od.x).abs() / ol > PARALLEL {
             continue;
         }
-        let (s0, s1) = ((oa - w.a).dot(u), (ob - w.a).dot(u));
+        let (s0, s1) = ((oa - from).dot(u), (ob - from).dot(u));
         let (lo, hi) = (s0.min(s1), s0.max(s1));
         if hi <= 0.0 || lo >= l {
             continue;
@@ -171,7 +199,7 @@ pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
         }
         // the foot sits at the midpoint of the shared stretch so the line hits both walls
         let s = (lo.max(0.0) + hi.min(l)) * 0.5;
-        let a = w.a + u * s;
+        let a = from + u * s;
         let side = usize::from(off < 0.0);
         if best[side].is_none_or(|b| off.abs() < b.0) {
             best[side] = Some((off.abs(), other, a, off));
@@ -194,9 +222,9 @@ fn lock_op(d: SelDim) -> OpFn {
     }))
 }
 
-fn move_op(d: SelDim, v: f64) -> OpFn {
+fn move_op(d: SelDim, target: Target, v: f64) -> OpFn {
     let s = d.shift_for(v);
-    OpFn(Arc::new(move |m: &mut Model| m.move_elements(&[Target::Wall(d.wall)], (s.x, s.y))))
+    OpFn(Arc::new(move |m: &mut Model| m.move_elements(&[target], (s.x, s.y))))
 }
 
 /// Locks dimension `k`: one undo step; the badge then shows on the plan.
@@ -211,7 +239,7 @@ pub fn lock(ed: &mut Editor, k: usize) -> bool {
     true
 }
 
-/// Sets dimension `k` to `v` by moving the selected wall: one undo step.
+/// Sets dimension `k` to `v` by moving the selected wall or grid: one undo step.
 pub fn set_value(ed: &mut Editor, k: usize, v: f64) -> bool {
     let Some(d) = for_selection(ed).get(k).copied() else {
         return false;
@@ -220,7 +248,9 @@ pub fn set_value(ed: &mut Editor, k: usize, v: f64) -> bool {
         ed.status = Some(crate::tr("create_input.seldim.positive", &[]));
         return true;
     }
-    if let Err(e) = ed.run_op(move_op(d, v)) {
+    let grid = ed.selection.first().and_then(grid_of);
+    let target = grid.map_or(Target::Wall(d.wall), Target::Grid);
+    if let Err(e) = ed.run_op(move_op(d, target, v)) {
         ed.status = Some(crate::constraints_ui::report(&e));
     }
     true
@@ -409,6 +439,29 @@ mod tests {
         assert!(set_value(&mut ed, k, 1.0));
         let wall = ed.walls.iter().find(|x| x.id == w).unwrap();
         assert!((wall.a.y - 0.5).abs() < 1e-6, "{:?}", wall.a);
+    }
+
+    #[test]
+    fn a_selected_grid_takes_a_typed_spacing_to_its_neighbours() {
+        let (mut ed, _) = ed3();
+        let mut ids = vec![];
+        for (name, x) in [("1", 0.0), ("2", 6.0), ("3", 14.0)] {
+            ids.push(ed.model.add_grid(&ddc_model::GridSpec::line(name, (x, -5.0), (x, 10.0))).unwrap());
+        }
+        ed.reload().unwrap();
+        ed.selection = vec![Sel::Ext(crate::editor::structx::code_of("grid").unwrap(), ids[1])];
+        let ds = for_selection(&ed);
+        let mut values: Vec<f64> = ds.iter().map(|d| d.value).collect();
+        values.sort_by(f64::total_cmp);
+        assert_eq!(values, [6.0, 8.0], "to the grids, not to the walls");
+        let k = ds.iter().position(|d| (d.value - 6.0).abs() < 1e-9).unwrap();
+        let steps = ed.undo_len();
+        assert!(set_value(&mut ed, k, 7.5));
+        let x = |ed: &Editor| ed.model.grids().unwrap().into_iter().find(|g| g.id == ids[1]).unwrap().spec.a.0;
+        assert!((x(&ed) - 7.5).abs() < 1e-6, "{}", x(&ed));
+        assert_eq!(ed.undo_len(), steps + 1);
+        ed.undo();
+        assert!((x(&ed) - 6.0).abs() < 1e-6);
     }
 
     #[test]

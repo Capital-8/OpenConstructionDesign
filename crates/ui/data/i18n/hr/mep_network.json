@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Dovodni zrak",
  "mep.kind.return_air": "Povratni zrak",
  "mep.kind.exhaust_air": "Odsisni zrak",
+ "mep.kind.medical_gas": "Medicinski plinovi",
  "mep.kind.cold_water": "Hladna voda",
  "mep.kind.hot_water": "Topla voda",
  "mep.kind.sanitary": "Sanitarna",

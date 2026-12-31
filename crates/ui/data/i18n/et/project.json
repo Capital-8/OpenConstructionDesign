@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ on avatud teises OpenConstructionDesigni aknas, seega ei saa seda kirjutada. Sulge see seal või vali teine nimi.",
  "project.newer.title": "Uuema versiooni fail",
  "project.newer.body": "Selle projekti salvestas uuem OpenConstructionDesigni versioon (formaat {found}, see versioon loeb kuni {supported}). Avamiseks uuenda programmi. Faili ei muudetud.",
+ "project.newer.page": "Selle faili salvestas uuem versioon. Avamiseks laadige leht uuesti. Faili ei muudetud.",
  "project.damaged.title": "Fail on rikutud",
  "project.damaged.body": "Projekti ei õnnestunud lugeda: {detail}. Faili ei muudetud.",
  "project.damaged.prev": "Eelmine koopia: {name}, salvestatud {date}. Avaneb kirjutuskaitstult; salvestamisel küsitakse uut nime.",

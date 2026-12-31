@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruangan",
   "other": "# ruangan"
- }
+ },
+ "query.err.no_material": "Tidak ada material \"{name}\": namanya diganti atau sudah dihapus."
 }

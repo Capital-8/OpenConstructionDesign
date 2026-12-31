@@ -790,6 +790,21 @@ impl Model {
         })
     }
 
+    /// Renames a system; one undo step. Its colour stays.
+    pub fn rename_mep_system(&mut self, id: i64, name: &str) -> Result<(), Error> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return invalid("system name is empty");
+        }
+        self.op("mep_system_rename", |db| {
+            let inv = Inv::default().restore(db, "mep_system", "id", id)?;
+            if db.execute("UPDATE mep_system SET name=?1 WHERE id=?2", params![name, id])? == 0 {
+                return invalid("no such system");
+            }
+            Ok(((), id, inv))
+        })
+    }
+
     /// Deletes a system together with its runs.
     pub fn delete_mep_system(&mut self, id: i64) -> Result<(), Error> {
         self.op("mep_system_delete", |db| {
@@ -1732,6 +1747,7 @@ impl Model {
                 let pts = arc_points(a, b, bulge);
                 // an opening's `along` is the arc length; arc_points chords are equal, so linear along the chord
                 let seg = arc_len(a, b, bulge) / (pts.len() - 1) as f64;
+                let voids = if bulge == 0.0 { self.wall_voids(id)?.0 } else { vec![] };
                 let mut pieces = vec![];
                 for (k, w) in pts.windows(2).enumerate() {
                     // a zero-length wall has no volume, so it is absent from clashes
@@ -1768,9 +1784,51 @@ impl Model {
                         };
                         let zt = z0 + ha.max(hb);
                         add(ua, ub, z0, zt, 1.0);
+                        let doors = opens.get(&id).into_iter().flatten();
                         // openings (doors, windows, sleeves) are subtracted: same outline, part of the chord
                         for &[along, width, sill, oh] in opens.get(&id).into_iter().flatten() {
                             add(along.max(ua), (along + width).min(ub), z0 + sill.max(0.0), (z0 + sill + oh).min(zt), -1.0);
+                        }
+                        if voids.is_empty() || ub - ua <= 1e-9 {
+                            continue;
+                        }
+                        // niches and holes of the drawn outline, under this top, through the thickness
+                        let dir = (b - a) * (1.0 / seg);
+                        let n = v2(-dir.y, dir.x);
+                        let across = clash::wall_footprint(a, b, t, off);
+                        let ys = across.iter().map(|&p| (p - a).dot(n));
+                        let (y0, y1) = ys.fold((f64::MAX, f64::MIN), |m, y| (m.0.min(y), m.1.max(y)));
+                        let mut through = |ring: &[V2], sign: f64| {
+                            if ring.len() < 3 || ddc_geom::poly::area(ring).abs() < 1e-9 {
+                                return;
+                            }
+                            for tri in ddc_geom::poly::triangulate(ring) {
+                                let base: Vec<_> = tri
+                                    .iter()
+                                    .map(|&i| {
+                                        let at = a + dir * ring[i].x + n * y0;
+                                        v3(at.x, at.y, z0 + ring[i].y)
+                                    })
+                                    .collect();
+                                let c = Convex::extrude(&base, v3(n.x, n.y, 0.0) * (y1 - y0));
+                                if !c.faces.is_empty() {
+                                    pieces.push((c, sign));
+                                }
+                            }
+                        };
+                        let face = [v2(ua, 0.0), v2(ub, 0.0), v2(ub, hb), v2(ua, ha)];
+                        for void in &voids {
+                            let void: Vec<_> = void.iter().map(|q| v2(q.0, q.1)).collect();
+                            let cut = ddc_geom::poly::clip_convex(&void, &face);
+                            through(&cut, -1.0);
+                            // where an opening lies over the void both took it away: give one back
+                            for &[along, width, sill, oh] in doors.clone() {
+                                let (s0, s1) = (sill.max(0.0), sill + oh);
+                                let door = [v2(along, s0), v2(along + width, s0), v2(along + width, s1), v2(along, s1)];
+                                if cut.len() >= 3 {
+                                    through(&ddc_geom::poly::clip_convex(&cut, &door), 1.0);
+                                }
+                            }
                         }
                     }
                 }
@@ -1866,13 +1924,15 @@ impl Model {
             .map(|l| l.1)
             .filter(|&e| e > el + 1e-9)
             .fold(f64::INFINITY, f64::min);
+        // the lowest level also shows what lies under it (drains in the ground)
+        let floor = if levels.iter().any(|l| l.1 < el - 1e-9) { el - 1e-9 } else { f64::NEG_INFINITY };
         let net = self.network_now()?;
         let colors = self.run_colors()?;
         let mut out = vec![];
         for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
             let (a, b) = p.ends();
             let (z0, z1) = (a.z.min(b.z), a.z.max(b.z));
-            if z1 < el - 1e-9 || z0 >= top {
+            if z1 < floor || z0 >= top {
                 continue;
             }
             for prim in mep::plan(s.envelope(), p, detail, 24) {
@@ -1885,7 +1945,7 @@ impl Model {
         }
         for t in &net.tapers {
             let (a, b) = (t.ends[0].1.z, t.ends[1].1.z);
-            if a.max(b) < el - 1e-9 || a.min(b) >= top {
+            if a.max(b) < floor || a.min(b) >= top {
                 continue;
             }
             for prim in mep::loft_plan(t.by(Section::envelope), t.frame, detail) {
@@ -2094,7 +2154,7 @@ pub use cable::{
 pub use autoroute::{Blocks as MepBlocks, Exit as MepExit, Stand as MepStand};
 pub use autoroute::{LayoutPart, NetReq, Planned, PowerNeed, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
-pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
+pub(crate) use circuit::{circuits_in, migrate as migrate_circuits, prune as prune_circuits, take_circuits};
 pub use circuit::{
     auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, CableTrace, PanelSchedule,

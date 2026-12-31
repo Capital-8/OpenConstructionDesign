@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Žádný předchozí výběr",
  "quick.sets.name": "Sada",
  "quick.sets.empty": "Nic k uložení: výběr je prázdný",
+ "quick.sets.left": "{n} prvků sady nebylo nalezeno a byly vynechány",
  "quick.sets.saved": "Uloženo „{name}“ ({n})",
  "quick.sets.none": "Žádné uložené sady",
  "quick.clip.copied": "Parametry zkopírovány",

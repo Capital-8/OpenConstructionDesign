@@ -122,6 +122,44 @@ fn a_curved_neighbour_and_another_level_are_not_touched() {
 }
 
 #[test]
+fn a_corner_at_a_curved_wall_left_open_is_named() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (4.0, 0.0));
+    let arc = wall(&mut m, l, t, (4.0, 0.0), (4.0, 3.0));
+    m.set_wall_bulge(arc, 0.3).unwrap();
+    let up = |m: &mut Model, w, y| m.move_elements(&[ddc_model::Target::Wall(w)], (0.0, y)).unwrap();
+    ddc_model::take_left_open();
+    up(&mut m, p, -1.0);
+    assert_eq!(ddc_model::take_left_open(), vec![(arc, Stayed::Curved)], "the straight wall moved");
+    up(&mut m, p, 1.0);
+    ddc_model::take_left_open();
+    up(&mut m, arc, 1.0);
+    assert_eq!(ddc_model::take_left_open(), vec![(p, Stayed::Curved)], "the curved wall moved");
+    m.undo().unwrap();
+    // both together leave nothing open
+    m.move_elements(&[ddc_model::Target::Wall(p), ddc_model::Target::Wall(arc)], (0.0, 1.0)).unwrap();
+    assert!(ddc_model::take_left_open().is_empty());
+    // the pulled end names it too
+    assert_eq!(m.reshape_wall(p, (0.0, 1.0), (4.0, 1.5)).unwrap(), vec![(arc, Stayed::Curved)]);
+}
+
+#[test]
+fn partitions_above_follow_a_wall_of_two_storeys_that_turns() {
+    let (mut m, l, t) = setup();
+    let up = m.add_level("L1", 3.0).unwrap();
+    let tall = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: l, base_offset: 0.0, height: 6.0, wall_type: t, offset0: None })
+        .unwrap();
+    let above = wall(&mut m, up, t, (4.0, 0.0), (4.0, 3.0));
+    assert!(m.reshape_wall(tall, (0.0, 0.0), (8.0, 2.0)).unwrap().is_empty());
+    close(axis(&m, above).0, (4.0, 1.0));
+    close(axis(&m, above).1, (4.0, 3.0));
+    m.undo().unwrap();
+    close(axis(&m, above).0, (4.0, 0.0));
+    close(axis(&m, tall).1, (8.0, 0.0));
+}
+
+#[test]
 fn a_neighbour_that_may_not_follow_stays_and_is_named() {
     for why in [Stayed::Pinned, Stayed::JoinOff, Stayed::NoRoom] {
         let (mut m, l, t) = setup();
@@ -140,6 +178,8 @@ fn a_neighbour_that_may_not_follow_stays_and_is_named() {
                 door(&mut m, n, 0.1);
             }
             Stayed::PinnedHosted => unreachable!("a_pinned_door_keeps_its_wall_and_not_the_pull"),
+            Stayed::Curved => unreachable!("a_corner_at_a_curved_wall_left_open_is_named"),
+            Stayed::PinnedBeam => unreachable!("aligning_a_wall_names_the_pinned_beam_left_behind"),
         }
         assert_eq!(m.reshape_wall(p, (0.0, 0.0), (4.0, 0.5)).unwrap(), vec![(n, why)]);
         close(axis(&m, p).1, (4.0, 0.5));
@@ -330,4 +370,25 @@ fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
     assert!((after.0 - whole.0).abs() < 1e-9 && (after.1 - whole.1).abs() < 1e-9, "{after:?} {whole:?}");
     // the floor was drawn along the walls, so it follows them, moved or pulled
     assert!((after.2 - 6.0).abs() < 1e-9 && (whole.2 - 6.0).abs() < 1e-9, "{after:?} {whole:?}");
+}
+
+/// Bulge 0.3 over a chord of 4 m: the middle of the arc lies 0.3 * 4 / 2 = 0.6 m below the chord,
+/// where both halves run level although their chords do not.
+#[test]
+fn the_halves_of_a_divided_curved_wall_are_no_corner_left_open() {
+    let (mut m, l, t) = setup();
+    let arc = wall(&mut m, l, t, (0.0, 0.0), (4.0, 0.0));
+    m.set_wall_bulge(arc, 0.3).unwrap();
+    let halves = m.divide_wall(arc, 2).unwrap();
+    close(axis(&m, halves[0]).1, (2.0, -0.6));
+    let stem = wall(&mut m, l, t, (2.0, -4.0), (2.0, -0.6));
+    let down = |m: &mut Model| m.move_elements(&[ddc_model::Target::Wall(stem)], (0.0, -1.0)).unwrap();
+    ddc_model::take_left_open();
+    down(&mut m);
+    assert_eq!(ddc_model::take_left_open(), vec![]);
+    m.undo().unwrap();
+    // one half alone ends there: that corner is left open
+    m.delete_items("wall_delete_items", &[("wall", halves[1])]).unwrap();
+    down(&mut m);
+    assert_eq!(ddc_model::take_left_open(), vec![(halves[0], Stayed::Curved)]);
 }

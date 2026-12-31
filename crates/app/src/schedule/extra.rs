@@ -3,6 +3,7 @@
 //! Shared schedule columns: construction/demolition phases and category project parameters;
 //! a cell edit is a single model operation (`Editor::run_op`), reverted by Ctrl+Z.
 
+use crate::fault::Said as _;
 use super::{col, Cat, Edit as E, Kind as K, Row, Table, Val};
 use crate::editor::cw::panel_kind_parse;
 use crate::doc_lang::AsLang;
@@ -350,7 +351,7 @@ fn run(
     f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
 ) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+        ed.status = Some(crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
     }
 }
 
@@ -521,7 +522,7 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
     let (sets, locked) = match ed.model.split_locked_sets(&sets) {
         Ok(v) => v,
         Err(e) => {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
             return 0;
         }
     };
@@ -530,7 +531,7 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
     if n > 0 {
         let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.set_param_values(&sets)));
         if let Err(e) = ed.run_op(op) {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
             return 0;
         }
         parts.push(crate::tr("lnp.params_changed", &[("n", &n.to_string())]));
@@ -900,11 +901,11 @@ fn commit(ed: &mut Editor, staged: Vec<Staged>) -> Outcome {
         Ok(()) => out.done = n,
         // the op is in the journal and only the reload failed: written, not "not changed"
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(crate::tr("sched_edit.not_refreshed", &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr("sched_edit.not_refreshed", &[("e", &e.in_words())]));
             out.done = n;
         }
         Err(e) => {
-            ed.status = Some(crate::tr("sched_edit.failed", &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr("sched_edit.failed", &[("e", &e.in_words())]));
             out.bad += n;
         }
     }

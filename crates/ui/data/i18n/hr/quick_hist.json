@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Nema prethodnog odabira",
  "quick.sets.name": "Skup",
  "quick.sets.empty": "Nema što spremiti: odabir je prazan",
+ "quick.sets.left": "{n} elemenata skupa nije pronađeno i izostavljeni su",
  "quick.sets.saved": "Spremljeno “{name}” ({n})",
  "quick.sets.none": "Nema spremljenih skupova",
  "quick.clip.copied": "Parametri kopirani",

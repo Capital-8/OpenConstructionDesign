@@ -68,6 +68,7 @@
  "dset.openings.sill": "سل {v}",
  "dset.rooms_numbered": "نمبر لگے کمرے: {n}",
  "dset.axes_added": "شامل کیے گئے محور: {n}",
+ "dset.kept_by_hand": "آپ کی رکھی ہوئی جگہ پر برقرار: {n}",
  "dset.axes_will": "ماڈل میں محور نہیں: وہ اس کی مرکزی دیواروں پر شامل کیے جائیں گے",
  "dset.dlg.stage": "مرحلہ",
  "dset.dlg.axes": "محور نہ ہوں تو شامل کریں",

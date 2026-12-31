@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "These edits are older than the file: it was saved after them. A restore opens them as a separate copy, the file stays as it is.",
  "recover.untitled_note": "This project was never saved",
  "recover.file_missing": "The project file was not found",
  "recover.banner": "Unsaved work from an earlier session was found for {name}",

@@ -205,6 +205,12 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
         .chain(ddc_model::material_hatch::EXTRA_HATCHES.iter())
         .map(|h| (h.to_string(), t(&format!("view_gfx.hatch.{h}"))))
         .collect();
+    // a pattern taken off by hand reads as "none" like the rest
+    if current == "lib:-" {
+        for o in out.iter_mut().filter(|o| o.0 == "none") {
+            o.0 = current.to_string();
+        }
+    }
     for n in lib {
         out.push((
             format!("{LIB_HATCH_PREFIX}{n}"),
@@ -323,6 +329,9 @@ struct Win {
     draft: Option<Draft>,
     usage: Vec<(String, usize)>,
     replace_to: String,
+    /// Material asked for while the card holds edits.
+    leaving: Option<String>,
+    asked: bool,
 }
 
 thread_local! {
@@ -337,6 +346,36 @@ fn select(st: &mut Win, ed: &Editor, name: &str) {
     st.draft = st.list.iter().find(|m| m.spec.name == name).map(Draft::of);
     st.usage = ed.model.material_usage(name).unwrap_or_default();
     st.replace_to.clear();
+}
+
+/// Another material is asked for: an edited card asks first.
+fn go(st: &mut Win, ed: &Editor, name: &str) {
+    let edited = st.draft.as_ref().is_some_and(|d| d.orig != name && d.changed(&st.list));
+    if edited {
+        st.leaving = Some(name.to_string());
+    } else if st.draft.as_ref().is_none_or(|d| d.orig != name) {
+        select(st, ed, name);
+    }
+}
+
+/// The answer to that question; a refused or conflicting Apply stays on the card.
+fn leave(st: &mut Win, ed: &mut Editor, choice: Option<crate::unsaved::Choice>) {
+    use crate::unsaved::Switch;
+    let Some(to) = st.leaving.clone() else { return };
+    let dirty = st.draft.as_ref().is_some_and(|d| d.changed(&st.list));
+    let switch = match crate::unsaved::decide_switch(dirty, choice) {
+        Switch::Ask => return,
+        Switch::Stay => false,
+        Switch::ApplyThenGo => st.draft.as_mut().is_some_and(|d| !d.conflict && apply_draft(ed, d)),
+        Switch::Now | Switch::DiscardThenGo => true,
+    };
+    st.leaving = None;
+    if switch {
+        st.list = ed.model.materials().unwrap_or_default();
+        st.rev = Some(ed.cache_key());
+        select(st, ed, &to);
+        st.reveal = Some(to);
+    }
 }
 
 /// The model changed (undo, another window, a project swap): the list follows it. A clean card
@@ -402,7 +441,7 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
             ui.painter().rect_filled(rect, 0.0, fill);
         }
     }
-    if hatch != "none" {
+    if hatch != "none" && hatch != "lib:-" {
         let side = (rect.height() * 0.5).floor().min(24.0);
         let badge = egui::Rect::from_min_size(rect.right_bottom() - egui::vec2(side, side), egui::vec2(side, side));
         ui.painter().rect_filled(badge, 0.0, v.extreme_bg_color);
@@ -496,7 +535,7 @@ fn add_named(ed: &mut Editor, st: &mut Win) -> bool {
         st.add_error = None;
         st.list = ed.model.materials().unwrap_or_default();
         st.rev = Some(ed.cache_key());
-        select(st, ed, &name);
+        go(st, ed, &name);
         st.reveal = Some(name);
         true
     } else {
@@ -577,7 +616,7 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
         st.search.clear();
     }
     if let Some(n) = pick {
-        select(st, ed, &n);
+        go(st, ed, &n);
         st.reveal = Some(n);
     }
     ui.add_space(space::SM);
@@ -868,6 +907,9 @@ fn window_on(ctx: &egui::Context, ed: &mut Editor, rtl: bool) {
     if st.rev != Some(ed.cache_key()) && (st.open || st.draft.is_some()) {
         sync(&mut st, ed);
     }
+    if st.leaving.is_some() {
+        crate::unsaved::hold_esc(ctx);
+    }
     if st.open {
         let mut open = true;
         let mut answer = None;
@@ -886,6 +928,21 @@ fn window_on(ctx: &egui::Context, ed: &mut Editor, rtl: bool) {
         }
         st.open = open;
     }
+    if let Some(name) = st.leaving.as_ref().and(st.draft.as_ref()).map(|d| label(&d.orig)) {
+        let ru = crate::ui_lang() == ddc_ui::Lang::Ru;
+        let choice = crate::unsaved::ask(
+            ctx,
+            ru,
+            "view.materials.unsaved",
+            &name,
+            &t("draw_quality.unsaved.both_body"),
+            &t("view_gfx.apply"),
+            st.asked,
+        );
+        st.asked = choice.is_none();
+        leave(&mut st, ed, choice);
+    }
+    let _ = crate::unsaved::take_held_esc(ctx);
     WIN.with(|w| *w.borrow_mut() = st);
 }
 
@@ -1247,6 +1304,24 @@ mod tests {
         d.color = None;
         assert!(apply_draft(&mut ed, d));
         assert_eq!(color_of_named(&ed, "Zz Paint"), None);
+    }
+
+    #[test]
+    fn another_material_does_not_drop_an_edited_card() {
+        use crate::unsaved::Choice;
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut st = with_added(&mut ed, "Zz Card");
+        let other = st.list.iter().find(|m| m.spec.name != "Zz Card").unwrap().spec.name.clone();
+        st.draft.as_mut().unwrap().note = "Zz note".into();
+        go(&mut st, &ed, &other);
+        assert_eq!(st.draft.as_ref().unwrap().note, "Zz note");
+        leave(&mut st, &mut ed, Some(Choice::Cancel));
+        assert_eq!(st.draft.as_ref().unwrap().orig, "Zz Card");
+        go(&mut st, &ed, &other);
+        leave(&mut st, &mut ed, Some(Choice::Apply));
+        assert_eq!(st.draft.as_ref().unwrap().orig, other);
+        let all = ed.model.materials().unwrap();
+        assert_eq!(all.iter().find(|m| m.spec.name == "Zz Card").unwrap().spec.note, "Zz note");
     }
 
     #[test]

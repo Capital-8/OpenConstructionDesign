@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "انتخاب قبلی‌ای نیست",
  "quick.sets.name": "مجموعه",
  "quick.sets.empty": "چیزی برای ذخیره نیست: انتخاب خالی است",
+ "quick.sets.left": "{n} عنصر از مجموعه پیدا نشد و کنار گذاشته شد",
  "quick.sets.saved": "«{name}» ذخیره شد ({n})",
  "quick.sets.none": "مجموعهٔ ذخیره‌شده‌ای نیست",
  "quick.clip.copied": "پارامترها کپی شدند",

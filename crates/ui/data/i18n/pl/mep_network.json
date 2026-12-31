@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Powietrze nawiewne",
  "mep.kind.return_air": "Powietrze powrotne",
  "mep.kind.exhaust_air": "Powietrze wywiewne",
+ "mep.kind.medical_gas": "Gazy medyczne",
  "mep.kind.cold_water": "Woda zimna",
  "mep.kind.hot_water": "Woda ciepła",
  "mep.kind.sanitary": "Kanalizacja",

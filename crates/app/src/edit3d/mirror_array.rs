@@ -29,6 +29,7 @@ use super::xform::Xform;
 use super::{fmt_len, paint, parse_value, tr, Edit3d, Tool};
 use crate::editor::{Editor, OpFn};
 use crate::modify_opts as mo;
+use crate::scene_origin::SceneOrigin;
 use crate::units::Units;
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, field::TextField, Button};
@@ -105,6 +106,13 @@ impl State {
         self.val.clear();
         self.last = None;
         self.bar = None;
+    }
+
+    /// The scene frame moved by `dz`: the points stay where they are in the world.
+    pub(super) fn shift(&mut self, dz: f32) {
+        for p in self.pts.iter_mut().chain(&mut self.last) {
+            p.z += dz;
+        }
     }
 
     /// The first point is placed.
@@ -224,6 +232,18 @@ pub enum Request {
         c: (f64, f64),
         total: f64,
     },
+}
+
+impl Request {
+    /// The request with its points moved from the scene to the model; steps stay as they are.
+    pub fn in_model(self, o: SceneOrigin) -> Request {
+        let at = |p: (f64, f64)| (p.0 + o.x, p.1 + o.y);
+        match self {
+            Request::Mirror { a, b, copy } => Request::Mirror { a: at(a), b: at(b), copy },
+            Request::Radial { count, c, total } => Request::Radial { count, c: at(c), total },
+            Request::Linear { .. } => self,
+        }
+    }
 }
 
 /// One model operation (one journal entry, so one undo step).
@@ -622,7 +642,22 @@ pub(super) fn draw_ghost(
     xfs: &[Xform],
     col: Color32,
 ) {
-    if xfs.is_empty() {
+    draw_ghost_by(painter, cam, bodies, scene, idx, xfs.len(), |k, p| xfs[k].point(p), col);
+}
+
+/// [`draw_ghost`] of `n` placements given by a function.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_ghost_by(
+    painter: &egui::Painter,
+    cam: &Cam,
+    bodies: &mut Bodies,
+    scene: &Scene,
+    idx: &[usize],
+    n: usize,
+    at: impl Fn(usize, Vec3) -> Vec3,
+    col: Color32,
+) {
+    if n == 0 {
         return;
     }
     let total: usize = idx
@@ -630,7 +665,6 @@ pub(super) fn draw_ghost(
         .map(|&i| bodies.feature(i, scene).edges.len())
         .sum();
     let allowed = (GHOST_EDGES / total.max(1)).clamp(1, GHOST_MAX);
-    let n = xfs.len();
     let pick: Vec<usize> = if n <= allowed {
         (0..n).collect()
     } else {
@@ -639,8 +673,7 @@ pub(super) fn draw_ghost(
     for &i in idx {
         let f = &bodies.feature(i, scene).edges;
         for &k in &pick {
-            let x = xfs[k];
-            paint::edges(painter, cam, f, Stroke::new(1.0, col), |p| x.point(p));
+            paint::edges(painter, cam, f, Stroke::new(1.0, col), |p| at(k, p));
         }
     }
 }
@@ -717,8 +750,8 @@ impl Edit3d {
         ed.model.wall_bulge(h.id).ok().filter(|b| b.abs() < 1e-9)?;
         let s = wall_spec(&ed.model, h.id).ok()?;
         Some((
-            Vec3::new(s.a.0 as f32, s.a.1 as f32, z),
-            Vec3::new(s.b.0 as f32, s.b.1 as f32, z),
+            ed.plan_origin.at(s.a.0, s.a.1, z),
+            ed.plan_origin.at(s.b.0, s.b.1, z),
             "x3d.axis.wall",
         ))
     }
@@ -758,6 +791,7 @@ impl Edit3d {
     }
 
     fn ma_commit(&mut self, ed: &mut Editor, plan: &Plan, req: Request) {
+        let req = req.in_model(ed.plan_origin);
         let ts: Vec<ddc_model::Target> = plan.ok.iter().map(|p| p.1).collect();
         let n = match req {
             Request::Mirror { copy, .. } => usize::from(copy) * ts.len(),
@@ -1547,6 +1581,32 @@ mod tests {
             copy: true,
         };
         commit_on_plan_selection(Tool::Mirror, req, 4);
+    }
+
+    /// The centre of a radial array and a mirror line reach the model once, with the scene's zero;
+    /// a step is no point and stays.
+    #[test]
+    fn an_array_stands_right_with_the_scene_away_from_zero() {
+        let o = SceneOrigin { x: 1000.0, y: 500.0, z: 3.0 };
+        for (req, want) in [
+            (Request::Radial { count: 2, c: (0.0, 0.0), total: std::f64::consts::PI }, (996.0, 498.0)),
+            (Request::Linear { count: 2, v: (0.0, 5.0), fit: false }, (1004.0, 507.0)),
+        ] {
+            let mut a = plan_selected_walls();
+            let id = a.ed.walls[1].id;
+            let mut far = wall_spec(&a.ed.model, id).unwrap();
+            (far.a, far.b) = ((1004.0, 502.0), (1008.0, 502.0));
+            let id = a.ed.model.add_wall(&far).unwrap();
+            a.ed.reload().unwrap();
+            a.ed.plan_origin = o;
+            a.ed.selection = vec![crate::editor::Sel::Wall(id)];
+            start(&mut a, Tool::Array);
+            let plan = classify(&a.ed.model, &a.view.e3.sel, false);
+            assert_eq!(plan.ok.len(), 1);
+            a.view.e3.ma_commit(&mut a.ed, &plan, req);
+            let ends: Vec<_> = a.ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
+            assert!(ends.iter().any(|p| (p.x - want.0).hypot(p.y - want.1) < 1e-6), "{req:?}: {ends:?}");
+        }
     }
 
     #[test]

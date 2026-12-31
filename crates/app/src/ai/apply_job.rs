@@ -138,6 +138,11 @@ pub fn away() -> bool {
 }
 
 #[cfg(test)]
+pub(crate) fn set_away_for_test(on: bool) {
+    AWAY.with(|a| a.set(on));
+}
+
+#[cfg(test)]
 thread_local! {
     /// Test-only: the next worker of this thread waits for a message before it writes.
     pub static HOLD: RefCell<Option<Receiver<()>>> = const { RefCell::new(None) };

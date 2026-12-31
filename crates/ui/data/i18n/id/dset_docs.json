@@ -68,6 +68,7 @@
  "dset.openings.sill": "Ambang bawah {v}",
  "dset.rooms_numbered": "Ruang bernomor: {n}",
  "dset.axes_added": "As ditambahkan: {n}",
+ "dset.kept_by_hand": "Dipertahankan sesuai penempatan Anda: {n}",
  "dset.axes_will": "Model belum punya as: as akan ditambahkan pada dinding utamanya",
  "dset.dlg.stage": "Tahap",
  "dset.dlg.axes": "Tambahkan as jika belum ada",

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} está en su carpeta de descargas. Guárdelo: este archivo es su proyecto.",
+ "web_files.saved": "{name} se ha entregado al navegador para su descarga. Guarde el archivo: es su proyecto.",
  "web_files.opened": "Abierto: {name}",
  "web_files.read_failed": "No se pudo leer {name}: {why}",
  "web_files.too_big": "{name} ocupa {size} MB y el navegador admite {max} MB como máximo. Ábralo en el programa de escritorio.",

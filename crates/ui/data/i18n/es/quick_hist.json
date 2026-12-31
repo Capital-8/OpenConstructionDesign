@@ -96,6 +96,7 @@
  "quick.sel.no_prev": "No hay selección anterior",
  "quick.sets.name": "Conjunto",
  "quick.sets.empty": "Nada que guardar: la selección está vacía",
+ "quick.sets.left": "No se encontraron {n} elementos del conjunto y se omiten",
  "quick.sets.saved": "«{name}» guardado ({n})",
  "quick.sets.none": "No hay conjuntos guardados",
  "quick.clip.copied": "Parámetros copiados",

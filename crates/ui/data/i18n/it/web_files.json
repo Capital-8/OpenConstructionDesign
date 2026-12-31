@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} è nella cartella dei download. Conservalo: questo file è il tuo progetto.",
+ "web_files.saved": "{name} è stato consegnato al browser per il download. Conserva il file: è il tuo progetto.",
  "web_files.opened": "Aperto: {name}",
  "web_files.read_failed": "Impossibile leggere {name}: {why}",
  "web_files.too_big": "{name} è di {size} MB, il browser accetta al massimo {max} MB. Aprilo nel programma desktop.",

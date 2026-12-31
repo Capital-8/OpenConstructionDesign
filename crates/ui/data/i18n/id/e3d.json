@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "membutuhkan bidang kerja horizontal",
  "e3d.err.no_layers": "tipe ini tidak memiliki lapisan",
  "e3d.err.noop": "tidak ada yang berubah",
+ "e3d.err.off_slope": "elemen akan keluar dari bidang atap miring ini: geser lebih sedikit, atau jauhkan dulu dari tepi",
  "e3d.err.opening": "bukaan harus lebih dari 10 mm dan tetap di dalam dindingnya",
  "e3d.err.thickness": "tebal harus lebih dari 5 mm",
  "e3d.err.tilt": "hanya balok dan kolom yang bisa dimiringkan",

@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Bestand wordt ingelezen",
  "job.stage.check": "Project wordt gecontroleerd",
+ "job.stage.requant": "Hoeveelheden worden opnieuw berekend",
  "job.stage.done": "Gereed",
  "job.kind.wall": "Wanden",
  "job.kind.opening": "Deuren en ramen",

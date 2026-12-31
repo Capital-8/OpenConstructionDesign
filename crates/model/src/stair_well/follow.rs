@@ -714,6 +714,59 @@ impl Model {
         Ok(can.iter().any(|p| kind.starts_with(p)) && any(&self.db)?)
     }
 
+    /// The stair drawn last.
+    pub fn last_stair(&self) -> Result<Option<i64>, Error> {
+        Ok(self.db.query_row("SELECT MAX(id) FROM stair", [], |r| r.get(0))?)
+    }
+
+    /// Of `stairs`, those a slab or a ceiling still meets with less than the clear height over a
+    /// tread, a landing or a winder, each with what covers it as ("slab"|"ceiling", id).
+    #[allow(clippy::type_complexity)]
+    pub fn stairs_blocked(&self, stairs: &[i64]) -> Result<Vec<(i64, Vec<(&'static str, i64)>)>, Error> {
+        let bodies = bodies(&self.db)?;
+        let mut out = vec![];
+        if bodies.is_empty() || stairs.is_empty() {
+            return Ok(out);
+        }
+        let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
+        for &id in stairs {
+            // a stair that cannot be laid out has no steps to stand on
+            let Ok(climb) = climb(&self.db, Host::stair(id)) else { continue };
+            let mut by = vec![];
+            for b in &bodies {
+                let (under, top) = (b.z + b.span.0, b.z + b.span.1);
+                let bare = climb.stretches(under, top, clear, 0.0);
+                if bare.is_empty() {
+                    continue;
+                }
+                let host = b.rings(&self.db)?;
+                if host.is_empty() {
+                    continue;
+                }
+                let kind = if b.ceiling { "ceiling" } else { "slab" };
+                let pieces = crate::cuts::cut_region_but(&self.db, kind, b.id, &host, (under, top), &[])?.pieces;
+                let covered = bare.iter().any(|ring| {
+                    let area = poly::area(ring).abs();
+                    let left: f64 = pieces
+                        .iter()
+                        .map(|(o, hs)| {
+                            let part: Vec<Vec<V2>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
+                            crate::cuts::overlap(&part, ring)
+                        })
+                        .sum();
+                    area >= 1e-6 && left > 1e-6 * area.max(1.0)
+                });
+                if covered {
+                    by.push((kind, b.id));
+                }
+            }
+            if !by.is_empty() {
+                out.push((id, by));
+            }
+        }
+        Ok(out)
+    }
+
     /// Whether a shaft of the stair's well is no longer what it was cut as, or was deleted.
     pub(crate) fn stair_well_edited(&self, stair: i64) -> Result<bool, Error> {
         let h = Host::stair(stair);

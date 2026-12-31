@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Walang nakaraang pinili",
  "quick.sets.name": "Pangkat",
  "quick.sets.empty": "Walang sine-save: walang laman ang pinili",
+ "quick.sets.left": "{n} elemento ng set ang hindi nakita at hindi isinama",
  "quick.sets.saved": "Na-save ang “{name}” ({n})",
  "quick.sets.none": "Walang naka-save na set",
  "quick.clip.copied": "Nakopya ang mga parameter",

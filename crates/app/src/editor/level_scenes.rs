@@ -39,6 +39,8 @@ pub(super) struct Storey {
     /// The wall or slab behind each mesh, with its [`body_key`]: in the scene all of them carry
     /// `OTHER_LEVEL`.
     of: Vec<Option<(u64, Sel)>>,
+    /// The element behind each mesh, then what it stands in: hiding asks for them.
+    own: Vec<[Option<Sel>; 2]>,
     walls: HashSet<i64>,
     openings: HashSet<i64>,
     /// The model moved on: shown only until a worker brings the new bodies.
@@ -194,6 +196,26 @@ impl Sources {
 }
 
 impl LevelScenes {
+    /// Addresses in `scene` of the bodies whose element, with what it stands in, passes `want`.
+    /// The scene may keep an equal body of an earlier build in place of the one here: those are
+    /// matched by [`body_key`]. `parts` are the bodies known not to come from here.
+    pub(crate) fn bodies_of(&self, scene: &[Arc<SceneMesh>], parts: &HashSet<usize>, want: impl Fn(&[Option<Sel>; 2]) -> bool) -> HashSet<usize> {
+        let at = |m: &Arc<SceneMesh>| Arc::as_ptr(m) as usize;
+        let all = || self.by.values().flat_map(|s| s.meshes.iter().zip(&s.own));
+        let wanted = || all().filter(|(_, own)| own[0].is_some() && want(own)).map(|(m, _)| m);
+        let mut out: HashSet<usize> = wanted().map(at).collect();
+        let known: HashSet<usize> = all().map(|(m, _)| at(m)).collect();
+        let kept: Vec<_> = scene
+            .iter()
+            .filter(|m| m.element == OTHER_LEVEL && !known.contains(&at(m)) && !parts.contains(&at(m)))
+            .collect();
+        if !out.is_empty() && !kept.is_empty() {
+            let keys: HashSet<u64> = wanted().map(|m| body_key(m)).collect();
+            out.extend(kept.into_iter().filter(|m| keys.contains(&body_key(m))).map(at));
+        }
+        out
+    }
+
     pub(crate) fn sources(&self) -> Sources {
         let mut out = Sources::default();
         for (m, of) in self.by.values().flat_map(|s| s.meshes.iter().zip(&s.of)) {
@@ -309,6 +331,7 @@ impl Editor {
             meshes: vec![],
             z: vec![],
             of: vec![],
+            own: vec![],
             walls: self.walls.iter().map(|w| w.id).collect(),
             openings: self.openings.iter().map(|o| o.id).collect(),
             stale: false,
@@ -332,6 +355,12 @@ impl Editor {
                 p[2] += dz;
             }
             let of = sel.filter(|s| matches!(s, Sel::Wall(_) | Sel::Slab(_)));
+            let host = match sel {
+                Some(Sel::Opening(id)) => self.opening(id).map(|o| Sel::Wall(o.wall)),
+                Some(Sel::Panel(id, _)) => Some(Sel::Curtain(id)),
+                _ => None,
+            };
+            s.own.push([sel, host]);
             s.of.push(of.map(|sel| (body_key(&m), sel)));
             s.meshes.push(Arc::new(m));
         }

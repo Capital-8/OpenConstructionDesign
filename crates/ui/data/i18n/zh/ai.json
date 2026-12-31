@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "请等待回答结束或将其停止。",
  "ai.err.needs_confirm": "此更改需要您确认",
  "ai.err.needs_confirm.hint": "请打开计划卡片并自行应用。",
+ "ai.err.cut": "回答中途中断了",
+ "ai.err.cut.hint": "其中没有任何内容应用到模型。已完成的步骤在计划卡片上等待：请在那里检查，或重新提问。",
  "ai.err.context": "请求对于 AI 模型来说过长",
  "ai.err.context.hint": "请减少所选内容或开始新的对话。",
  "ai.err.disk": "磁盘空间不足",

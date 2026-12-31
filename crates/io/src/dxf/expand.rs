@@ -3,7 +3,7 @@
 //! INSERT expansion: nested blocks, scale/rotation/mirror, MINSERT arrays, ATTRIB/ATTDEF text,
 //! extrusion (OCS) and BYBLOCK / layer 0 inheritance. The result is a flat list in world coordinates.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
 use super::entities::*;
@@ -42,6 +42,8 @@ pub struct ExpandReport {
     pub depth_exceeded: usize,
     /// Inserts with a zero scale or a non-horizontal extrusion.
     pub skipped_degenerate: usize,
+    /// Other objects on a plane that is not horizontal: not drawn.
+    pub tilted: usize,
     /// Budget exhausted: the output is incomplete.
     pub truncated: bool,
 }
@@ -177,6 +179,8 @@ struct Ctx {
     color: Option<i32>,
     true_color: Option<i32>,
     lineweight: Option<i32>,
+    /// The frozen layer of an enclosing INSERT: it hides the whole block.
+    frozen: Option<String>,
 }
 
 impl Ctx {
@@ -187,6 +191,7 @@ impl Ctx {
             color: c.color,
             true_color: c.true_color,
             lineweight: c.lineweight,
+            frozen: None,
         }
     }
 }
@@ -212,6 +217,10 @@ fn resolve(c: &Common, ctx: &Ctx) -> Common {
     }
     if c.lineweight == Some(-2) {
         r.lineweight = ctx.lineweight;
+    }
+    // moved there, so that thawing the layer brings the block back
+    if let Some(l) = &ctx.frozen {
+        r.layer = l.clone();
     }
     r.extra.retain(|p| !(210..=230).contains(&p.code));
     r
@@ -311,6 +320,8 @@ struct St<'a> {
     blocks: HashMap<String, &'a Block>,
     /// Block bodies with raw records lowered, once per block.
     bodies: HashMap<String, std::rc::Rc<Vec<Lowered>>>,
+    /// Layers the file has frozen.
+    frozen: HashSet<String>,
     /// Local extents (min, max) per block, relative to its base point.
     extents: HashMap<String, Option<((f64, f64), (f64, f64))>>,
     /// Blocks whose extents are being computed (cycle guard for nested inserts).
@@ -428,6 +439,7 @@ pub(super) fn expand_list(doc: &DxfDocument, list: &[Entity], opt: &ExpandOption
             .map(|b| (b.name.to_uppercase(), b))
             .collect(),
         bodies: HashMap::new(),
+        frozen: lower::frozen_layers(doc),
         extents: HashMap::new(),
         ext_stack: vec![],
         alias: anon_sources(doc),
@@ -440,7 +452,7 @@ pub(super) fn expand_list(doc: &DxfDocument, list: &[Entity], opt: &ExpandOption
         rays: vec![],
     };
     let mut rep = LowerReport::default();
-    let top = lower::lower_list(list, opt.paper, &mut rep);
+    let top = lower::lower_list(&lower::shown(list), opt.paper, &mut rep);
     for e in &top {
         match e {
             Lowered::Ent(Entity::Insert(i)) => insert(&mut st, i, &Aff::ID, None),
@@ -489,7 +501,7 @@ impl St<'_> {
             return b.clone();
         }
         let mut rep = LowerReport::default();
-        let b = std::rc::Rc::new(lower::lower_list(&blk.entities, true, &mut rep));
+        let b = std::rc::Rc::new(lower::lower_list(&lower::shown(&blk.entities), true, &mut rep));
         self.out.lower.lowered += rep.lowered;
         self.out.lower.unsupported += rep.unsupported;
         for (k, v) in rep.unsupported_types {
@@ -589,6 +601,7 @@ const THINNED: &str = "some lines of a dense HATCH";
 /// Fill in world coordinates: loops mapped, pattern clipped in the entity plane, then mapped.
 fn fill(st: &mut St, f: &Fill, m: &Aff, ctx: Option<&Ctx>) {
     let Some(mm) = with_ocs(m, &f.common) else {
+        st.out.report.tilted += 1;
         return;
     };
     if !st.charge() {
@@ -676,7 +689,8 @@ fn insert(st: &mut St, ins: &Insert, parent: &Aff, ctx: Option<&Ctx>) {
         extra_f(&ins.common.extra, 45, 0.0),
     );
     let (sr, cr) = ins.rotation.to_radians().sin_cos();
-    let inner = Ctx::of(&common);
+    let mut inner = Ctx::of(&common);
+    inner.frozen = st.frozen.contains(&common.layer.to_uppercase()).then(|| common.layer.clone());
     let flip_m = if flip == Some(true) {
         Aff::FLIP
     } else {
@@ -897,7 +911,8 @@ fn block_body(st: &mut St, blk: &Block, m: &Aff, ctx: &Ctx) {
     }
     for d in &blk.attdefs {
         // Constant attributes are geometry; variable ones show only through ATTRIB.
-        if d.flags & 1 != 0 || d.flags & 2 == 0 || d.default.is_empty() {
+        let hidden = d.common.extra.iter().any(|p| p.code == 60 && p.value.trim() == "1");
+        if hidden || d.flags & 1 != 0 || d.flags & 2 == 0 || d.default.is_empty() {
             continue;
         }
         if let Some(mm) = with_ocs(m, &d.common) {
@@ -911,12 +926,15 @@ fn block_body(st: &mut St, blk: &Block, m: &Aff, ctx: &Ctx) {
                 rot,
                 d.default.clone(),
             );
+        } else {
+            st.out.report.tilted += 1;
         }
     }
 }
 
 fn attrib(st: &mut St, a: &Attrib, parent: &Aff, ctx: &Ctx) {
-    if a.flags & 1 != 0 || a.value.is_empty() {
+    let hidden = a.common.extra.iter().any(|p| p.code == 60 && p.value.trim() == "1");
+    if hidden || a.flags & 1 != 0 || a.value.is_empty() {
         return;
     }
     if let Some(mm) = with_ocs(parent, &a.common) {
@@ -930,6 +948,8 @@ fn attrib(st: &mut St, a: &Attrib, parent: &Aff, ctx: &Ctx) {
             rot,
             a.value.clone(),
         );
+    } else {
+        st.out.report.tilted += 1;
     }
 }
 
@@ -975,10 +995,8 @@ fn bulge_points(v: &LwVertex, w: &LwVertex) -> Vec<(f64, f64)> {
 fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
     match e {
         Entity::Line(l) => {
-            let Some(mm) = with_ocs(m, &l.common) else {
-                return;
-            };
-            let (a, b) = (mm.p(l.start[0], l.start[1]), mm.p(l.end[0], l.end[1]));
+            // LINE points are world ones, its extrusion only turns the thickness
+            let (a, b) = (m.p(l.start[0], l.start[1]), m.p(l.end[0], l.end[1]));
             st.push(Entity::Line(Line {
                 common: resolve(&l.common, ctx),
                 start: [a.0, a.1, l.start[2]],
@@ -987,6 +1005,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::LwPolyline(pl) => {
             let Some(mm) = with_ocs(m, &pl.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let uni = mm.uniform();
@@ -1035,6 +1054,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Circle(ci) => {
             let Some(mm) = with_ocs(m, &ci.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let c = resolve(&ci.common, ctx);
@@ -1052,6 +1072,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Arc(a) => {
             let Some(mm) = with_ocs(m, &a.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let c = resolve(&a.common, ctx);
@@ -1081,6 +1102,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
         }
         Entity::Text(t) => {
             let Some(mm) = with_ocs(m, &t.common) else {
+                st.out.report.tilted += 1;
                 return;
             };
             let p = mm.p(t.pos[0], t.pos[1]);
@@ -1202,6 +1224,40 @@ mod tests {
             (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9,
             "{a:?} != {b:?}"
         );
+    }
+
+    #[test]
+    fn hidden_objects_are_not_shown() {
+        let mut off = line("0", [0.0, 0.0], [5.0, 0.0]);
+        let Entity::Line(l) = &mut off else { unreachable!() };
+        l.common.extra.push(Pair {
+            code: 60,
+            value: "1".into(),
+        });
+        let d = doc(
+            vec![blk("B", vec![line("0", [0.0, 0.0], [1.0, 0.0]), off.clone()])],
+            vec![Entity::Insert(ins("B", 0.0, 0.0)), off],
+        );
+        assert_eq!(run(&d).entities.len(), 1);
+    }
+
+    #[test]
+    fn a_block_on_a_frozen_layer_goes_with_that_layer() {
+        let mut d = doc(
+            vec![blk("B", vec![line("WALLS", [0.0, 0.0], [1.0, 0.0])])],
+            vec![Entity::Insert(ins("B", 0.0, 0.0))],
+        );
+        d.layers.push(crate::dxf::Layer {
+            name: "a".into(),
+            flags: 1,
+            color: 7,
+            linetype: "Continuous".into(),
+            extra: vec![],
+        });
+        let Entity::Line(l) = &run(&d).entities[0] else {
+            panic!("not line")
+        };
+        assert_eq!(l.common.layer, "A");
     }
 
     #[test]

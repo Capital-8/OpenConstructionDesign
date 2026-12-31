@@ -25,6 +25,10 @@ pub struct Print {
     /// None means each sheet's own format.
     pub paper: Option<String>,
     pub landscape: bool,
+    /// Other paper than the sheet's: keep 100 % over several pages instead of fitting.
+    pub tiles: bool,
+    /// Colours as drawn, grey or black and white.
+    pub ink: ddc_io::pdf::Ink,
     pub separate: bool,
     pub pattern: String,
     pub pdf: bool,
@@ -39,6 +43,8 @@ pub struct Print {
     lists: Option<Rc<PrintLists>>,
     job: Option<PrintJob>,
     confirm: Option<Confirm>,
+    /// An element named in a notice was clicked: the plan shows it.
+    go: Option<(&'static str, i64)>,
 }
 
 /// Window lists: read when the revision changes, not every frame.
@@ -66,6 +72,7 @@ struct PreviewKey {
     units: Units,
     paper: Option<String>,
     landscape: bool,
+    ink: ddc_io::pdf::Ink,
     ru: bool,
     /// Changes when a linked model of a schedule is read.
     links: u64,
@@ -80,12 +87,20 @@ struct PreviewPage {
     prims: Vec<Prim>,
     texts: Vec<PaperText>,
     warnings: Vec<String>,
+    unbuilt: Vec<io::Unbuilt>,
 }
 
 enum Prim {
     /// `rgb` None: ink.
     Line { pts: Vec<Pos2>, width: f32, rgb: Option<[u8; 3]> },
     Fill(egui::Mesh),
+    /// A picture of a reference drawing: corners in paper mm with their uv, seen within `clip`.
+    Picture {
+        quad: [(Pos2, Pos2); 4],
+        clip: Rect,
+        image: Arc<egui::ColorImage>,
+        texture: std::sync::OnceLock<egui::TextureHandle>,
+    },
 }
 
 struct PaperText {
@@ -104,6 +119,8 @@ impl Print {
             set: None,
             paper: None,
             landscape: true,
+            tiles: false,
+            ink: Default::default(),
             separate: false,
             pattern: "{number} - {name}".into(),
             pdf: true,
@@ -116,6 +133,7 @@ impl Print {
             lists: None,
             job: None,
             confirm: None,
+            go: None,
         }
     }
 
@@ -139,6 +157,15 @@ impl Print {
         self.job = Some(PrintJob::start(plan, self.paper.clone(), self.landscape));
     }
 
+    /// The paper chosen in the window. Leaving "as on sheet" starts from the sheet's own orientation,
+    /// so an upright sheet is not shrunk onto a lying page.
+    fn choose_paper(&mut self, paper: Option<String>, first: Option<&SheetDef>) {
+        if self.paper.is_none() && paper.is_some() {
+            self.landscape = first.map_or(self.landscape, |d| d.landscape);
+        }
+        self.paper = paper;
+    }
+
     /// Sheets to print for the selected range, in project order.
     pub fn ids(&self, ed: &Editor) -> Vec<i64> {
         self.pick(
@@ -160,6 +187,67 @@ impl Print {
                 .unwrap_or_default(),
         }
     }
+}
+
+/// How much larger or smaller than drawn the sheets `ids` come out when fitted to the paper:
+/// the factor farthest from 1; `None` when every one of them stays to scale.
+fn fitted_factor(p: &Print, sheets: &[(i64, SheetDef)], ids: &[i64]) -> Option<f64> {
+    let (w, h) = io::paper_size(p.paper.as_deref()?, p.landscape).ok()?;
+    ids.iter()
+        .filter_map(|i| sheets.iter().find(|s| s.0 == *i))
+        .filter_map(|s| io::paper_size(&s.1.paper, s.1.landscape).ok())
+        .map(|(sw, sh)| (w / sw).min(h / sh))
+        .filter(|f| (f - 1.0).abs() > 0.005)
+        .max_by(|a, b| a.ln().abs().total_cmp(&b.ln().abs()))
+}
+
+/// Says that a fitted print is not to scale, and offers 100 % or the sheet's own paper.
+fn scale_notice(ui: &mut egui::Ui, ru: bool, p: &mut Print, sheets: &[(i64, SheetDef)], ids: &[i64]) {
+    let Some(f) = fitted_factor(p, sheets, ids) else {
+        return;
+    };
+    let th = ddc_ui::theme::of(ui.ctx());
+    let paper = p.paper.clone().unwrap_or_default();
+    let n = if p.tiles {
+        let (w, h) = io::paper_size(&paper, p.landscape).unwrap_or((1.0, 1.0));
+        ids.iter()
+            .filter_map(|i| sheets.iter().find(|s| s.0 == *i))
+            .filter_map(|s| io::paper_size(&s.1.paper, s.1.landscape).ok())
+            .map(|(sw, sh)| ddc_io::pdf::tile_origins(sw, sh, w, h).len())
+            .sum::<usize>()
+    } else {
+        0
+    };
+    let notice = if p.tiles {
+        let (n, mm) = (n.to_string(), format!("{:.0}", ddc_io::pdf::TILE_OVERLAP_MM));
+        Notice {
+            tone: Tone::Neutral,
+            title: String::new(),
+            lines: vec![msg(ru, "sheets.print.tiled", &[("n", &n), ("paper", &paper), ("mm", &mm)])],
+        }
+    } else {
+        let pct = format!("{:.0}", f * 100.0);
+        Notice {
+            tone: Tone::Warn,
+            title: msg(ru, "sheets.print.not_to_scale", &[]),
+            lines: vec![msg(ru, "sheets.print.fitted", &[("paper", &paper), ("pct", &pct)])],
+        }
+    };
+    ui.add_space(space::SM);
+    callout(ui, &th, &notice);
+    ui.add_space(space::XS);
+    widgets::checkbox(ui, &th, &mut p.tiles, &msg(ru, "sheets.print.tiles", &[]));
+    if Button::secondary(&msg(ru, "sheets.print.own_paper", &[])).show(ui, &th).clicked() {
+        p.paper = None;
+        p.tiles = false;
+    }
+}
+
+/// The "sheet N of M" of `ids[k]`: a set numbers its own sheets; the current or ticked sheets keep
+/// their places among `all`, as they show on screen.
+pub(super) fn stamp_index(range: u8, all: &[(i64, SheetDef)], ids: &[i64], k: usize) -> (usize, usize) {
+    let own = (range != 3).then(|| ids.get(k).and_then(|id| all.iter().position(|s| s.0 == *id))).flatten();
+    own.map_or((k + 1, ids.len()), |at| (at + 1, all.len()))
 }
 
 /// Headless set printing: a single PDF or one PDF per sheet, optionally a DXF per sheet. Returns a report;
@@ -284,6 +372,14 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     if let Some(i) = widgets::segmented_enabled(ui, &th, &range, usize::from(p.range), &flags) {
         p.range = i as u8;
     }
+    for (label, flag, why) in [(range[0], flags[0], "no_sheet"), (range[3], flags[3], "no_set")] {
+        if let Some(pill) = (!flag).then(|| ui.ctx().read_response(ui.id().with(("seg", label)))).flatten() {
+            // the pill only senses hover: egui does not count it as disabled
+            let why = crate::tr(&format!("off_why.{why}"), &[]);
+            pill.ctx.accesskit_node_builder(pill.id, |node| node.set_description(why.clone()));
+            pill.on_hover_text(why);
+        }
+    }
     match p.range {
         2 => {
             ui.add_space(space::SM);
@@ -311,7 +407,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
             ui.add_space(space::SM);
             let names: Vec<&str> = sets.iter().map(|s| s.1.as_str()).collect();
             let mut at = sets.iter().position(|s| Some(s.0) == p.set).unwrap_or(0);
-            if widgets::dropdown(ui, &th, "sheet.print.set", &mut at, &names, Some(OPTIONS_W))
+            if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.sheet_set"), || widgets::dropdown(ui, &th, "sheet.print.set", &mut at, &names, Some(OPTIONS_W)))
                 .changed()
             {
                 p.set = sets.get(at).map(|s| s.0);
@@ -326,8 +422,9 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     papers.extend(PAPERS.iter().copied());
     let mut at = paper_index(&p.paper);
     ui.horizontal(|ui| {
-        if widgets::dropdown(ui, &th, "sheet.print.paper", &mut at, &papers, None).changed() {
-            p.paper = paper_at(at);
+        if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.paper_2"), || widgets::dropdown(ui, &th, "sheet.print.paper", &mut at, &papers, None)).changed() {
+            let first = ids.first().and_then(|i| sheets.iter().find(|s| s.0 == *i));
+            p.choose_paper(paper_at(at), first.map(|s| &s.1));
         }
         if p.paper.is_some() {
             let items = [tr(ru, "shv.landscape_3"), tr(ru, "shv.portrait_3")];
@@ -337,6 +434,15 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
             }
         }
     });
+    scale_notice(ui, ru, p, sheets, ids);
+    ui.add_space(space::LG);
+    field_label(ui, &th, &msg(ru, "sheets.print.ink", &[]));
+    let inks = [ddc_io::pdf::Ink::Colour, ddc_io::pdf::Ink::Grey, ddc_io::pdf::Ink::Black];
+    let names = ["dlg.dw.print_drawn", "sheets.print.ink_grey", "sheets.print.ink_black"].map(|k| msg(ru, k, &[]));
+    let at = inks.iter().position(|i| *i == p.ink).unwrap_or(0);
+    if let Some(i) = widgets::segmented(ui, &th, &[names[0].as_str(), names[1].as_str(), names[2].as_str()], at) {
+        p.ink = inks[i];
+    }
     ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.output"));
     widgets::checkbox(ui, &th, &mut p.pdf, &msg(ru, "sheets.print.pdf", &[]));
@@ -348,7 +454,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     ];
     let mut mode = usize::from(p.separate);
     crate::off_why::gate(ui, p.pdf, "option", |ui| {
-        if widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W))
+        if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.output"), || widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W)))
             .changed()
         {
             p.separate = mode == 1;
@@ -356,7 +462,10 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     });
     ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.file_name"));
-    ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let r = ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let name = tr(ru, "shv.file_name");
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, name));
+    crate::ui_kit::track_field(ui, &r, &mut p.pattern);
     ui.label(
         RichText::new(msg(ru, "sheets.print.hint", &[]))
             .font(th.font(Role::Caption))
@@ -401,6 +510,12 @@ fn field_label(ui: &mut egui::Ui, th: &Theme, text: &str) {
 
 /// Notice block: tone background, bold title, then the lines. One block per cause.
 fn callout(ui: &mut egui::Ui, th: &Theme, n: &Notice) {
+    callout_to(ui, th, n, &[]);
+}
+
+/// [`callout`] whose lines about an element of `places` are links; the one clicked.
+fn callout_to(ui: &mut egui::Ui, th: &Theme, n: &Notice, places: &[io::Unbuilt]) -> Option<(&'static str, i64)> {
+    let mut go = None;
     let s = th.sem();
     let fg = n.tone.foreground(s);
     egui::Frame::new()
@@ -421,6 +536,12 @@ fn callout(ui: &mut egui::Ui, th: &Theme, n: &Notice) {
                 );
             }
             for l in &n.lines {
+                if let Some(u) = places.iter().find(|u| u.2 == *l) {
+                    if crate::ui_kit::link(ui, RichText::new(l).font(th.font(Role::Body))).clicked() {
+                        go = Some((u.0, u.1));
+                    }
+                    continue;
+                }
                 ui.add(
                     egui::Label::new(
                         RichText::new(l)
@@ -431,6 +552,7 @@ fn callout(ui: &mut egui::Ui, th: &Theme, n: &Notice) {
                 );
             }
         });
+    go
 }
 
 /// Settings, report and bottom line: buttons, the overwrite prompt, or print progress with cancel.
@@ -547,12 +669,12 @@ fn controls(
 }
 
 /// Right part of the window: the page as on paper, paging through the issue.
-fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64]) {
+fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &PrintLists, ids: &[i64]) {
     let th = ddc_ui::theme::of(ui.ctx());
     let s = th.sem();
     let pages = ids.len();
     p.page = p.page.min(pages.saturating_sub(1));
-    let typing = ui.ctx().wants_keyboard_input();
+    let typing = crate::shell::pane_focus::keys_taken(ui.ctx());
     let (prev_key, next_key) = if typing {
         (false, false)
     } else {
@@ -566,7 +688,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
     let mut fit = false;
     ui.horizontal(|ui| {
         let tip = |k: &str| msg(ru, k, &[]);
-        if widgets::glyph_button(ui, "arrow-left", p.page > 0, &tip("sheets.print.prev")).clicked()
+        if widgets::glyph_button(ui, "arrow-left", p.page > 0, &tip("sheets.print.prev")).why_off("end").clicked()
             || (prev_key && p.page > 0)
         {
             p.page = step_page(p.page, pages, -1);
@@ -578,7 +700,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
                 .color(s.text_primary),
         );
         let more = p.page + 1 < pages;
-        if widgets::glyph_button(ui, "arrow-right", more, &tip("sheets.print.next")).clicked()
+        if widgets::glyph_button(ui, "arrow-right", more, &tip("sheets.print.next")).why_off("end").clicked()
             || (next_key && more)
         {
             p.page = step_page(p.page, pages, 1);
@@ -609,15 +731,19 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         );
         return;
     };
+    let (at, of) = stamp_index(p.range, &lists.sheets, ids, p.page);
+    // tiled: the sheet as drawn, with the pages it is cut into
+    let tiles = p.tiles.then_some(p.paper.as_deref()).flatten().and_then(|s| io::paper_size(s, p.landscape).ok());
     let key = PreviewKey {
         sheet,
-        page: p.page,
-        pages,
+        page: at - 1,
+        pages: of,
         revision: ed.revision,
         underlays: ed.underlays.version,
         units: ed.tool.units,
-        paper: p.paper.clone(),
+        paper: p.paper.clone().filter(|_| tiles.is_none()),
         landscape: p.landscape,
+        ink: p.ink,
         ru,
         links: crate::schedule::linked::turn(),
     };
@@ -662,7 +788,17 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
             let at = preview_fit(page.size, area, p.zoom, p.pan);
             p.pan = at.center().to_vec2() - area / 2.0;
             let painter = ui.painter_at(rect);
-            paint_page(&painter, &th, at.translate(rect.min.to_vec2()), page);
+            let on_screen = at.translate(rect.min.to_vec2());
+            paint_page(&painter, &th, on_screen, page);
+            if let Some((w, h)) = tiles {
+                let k = on_screen.width() / page.size.x.max(1e-3);
+                let line = Stroke::new(ddc_ui::theme::stroke::HAIRLINE, Tone::Warn.foreground(s));
+                for [x, y] in ddc_io::pdf::tile_origins(page.size.x.into(), page.size.y.into(), w, h) {
+                    let min = on_screen.min + Vec2::new(x as f32, page.size.y - (y + h) as f32) * k;
+                    let part = Rect::from_min_size(min, Vec2::new(w as f32, h as f32) * k);
+                    painter.rect_stroke(part, 0.0, line, egui::StrokeKind::Inside);
+                }
+            }
             note = notice(ru, None, &page.warnings);
         }
         Shown::Failed(e) => {
@@ -711,9 +847,9 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
                 p.preview.retry();
             }
         }
-        Shown::Ready(_) => {
+        Shown::Ready(page) => {
             if let Some(n) = &note {
-                callout(ui, &th, n);
+                p.go = callout_to(ui, &th, n, &page.unbuilt);
             }
         }
     }
@@ -784,6 +920,7 @@ struct BuildReq {
     page: usize,
     pages: usize,
     paper: Option<(String, bool)>,
+    ink: ddc_io::pdf::Ink,
     units: LengthUnits,
     /// Document language of the sheet words.
     lang: Lang,
@@ -807,6 +944,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         page: key.page,
         pages: key.pages,
         paper: key.paper.clone().map(|s| (s, key.landscape)),
+        ink: key.ink,
         units: lu(key.units),
         lang,
         schedules,
@@ -846,7 +984,12 @@ fn compose_on(model: &ddc_model::Model, req: &BuildReq) -> Result<PreviewPage, S
     };
     let c = io::print_composed(model, req.sheet, &ctx).map_err(|e| e.0)?;
     let under = crate::drawing::sheets::of_sheet(model, req.sheet, &c, &req.underlays);
-    Ok(PreviewPage { under, ..build_page(c) })
+    let mut page = PreviewPage { under, ..build_page(c) };
+    recolour(&mut page, req.ink);
+    if req.ink != ddc_io::pdf::Ink::Colour {
+        inked_under(&mut page, req.ink);
+    }
+    Ok(page)
 }
 
 /// Page layout in paper millimetres. Black on white whatever the theme: it shows the paper, not
@@ -855,6 +998,7 @@ fn build_page(c: Composed) -> PreviewPage {
     let Composed {
         drawing: d,
         warnings,
+        unbuilt,
         ..
     } = c;
     let k = 1.0f32;
@@ -913,7 +1057,105 @@ fn build_page(c: Composed) -> PreviewPage {
         prims: shapes,
         texts,
         warnings,
+        unbuilt,
     }
+}
+
+/// The preview in the colours of the print; reference drawings keep theirs on screen.
+fn recolour(page: &mut PreviewPage, ink: ddc_io::pdf::Ink) {
+    let line = |c: [u8; 3]| ink.line(c);
+    for prim in &mut page.prims {
+        match prim {
+            Prim::Line { rgb, .. } => *rgb = rgb.map(line),
+            Prim::Fill(mesh) => mesh.vertices.iter_mut().for_each(|v| {
+                let [r, g, b] = ink.fill([v.color.r(), v.color.g(), v.color.b()]);
+                v.color = Color32::from_rgb(r, g, b); // design-lint: data
+            }),
+            Prim::Picture { .. } => {}
+        }
+    }
+    page.texts.iter_mut().for_each(|t| t.rgb = t.rgb.map(line));
+}
+
+/// Longest side of a reference picture in the preview, pixels.
+const UNDER_SIDE: u32 = 2048;
+
+/// Reference drawings keep their own colours when painted live: for a grey print they are built as
+/// the page items the print writes, inked, and laid under the sheet.
+fn inked_under(page: &mut PreviewPage, ink: ddc_io::pdf::Ink) {
+    use ddc_io::pdf::{Item, PdfImage};
+    if page.under.is_empty() {
+        return;
+    }
+    let mut sheet = ddc_io::pdf::Sheet {
+        width_mm: page.size.x.into(),
+        height_mm: page.size.y.into(),
+        layers: vec![],
+        items: vec![],
+    };
+    crate::drawing::sheets::add_to(&mut sheet, &page.under);
+    ink.apply(&mut sheet);
+    page.under.clear();
+    let height = page.size.y;
+    let sp = |q: [f64; 2]| Pos2::new(q[0] as f32, height - q[1] as f32);
+    let col = |c: [u8; 3]| Color32::from_rgb(c[0], c[1], c[2]); // design-lint: data
+    let picture = |i: &PdfImage, m: [f64; 6], clip: [f64; 4]| {
+        let step = i.width.max(i.height).div_ceil(UNDER_SIDE).max(1) as usize;
+        let size = [(i.width as usize).div_ceil(step), (i.height as usize).div_ceil(step)];
+        let mut rgba = Vec::with_capacity(size[0] * size[1] * 4);
+        for y in (0..i.height as usize).step_by(step) {
+            for x in (0..i.width as usize).step_by(step) {
+                let at = (y * i.width as usize + x) * 4;
+                rgba.extend_from_slice(&i.rgba[at..at + 4]);
+            }
+        }
+        // the unit square to mm, the image upright in it: its first row is at v = 1
+        let corner = |u: f64, v: f64| {
+            let at = [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
+            (sp(at), Pos2::new(u as f32, 1.0 - v as f32))
+        };
+        Prim::Picture {
+            quad: [corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)],
+            clip: Rect::from_two_pos(sp([clip[0], clip[1]]), sp([clip[0] + clip[2], clip[1] + clip[3]])),
+            image: Arc::new(egui::ColorImage::from_rgba_unmultiplied(size, &rgba)),
+            texture: Default::default(),
+        }
+    };
+    let mut prims = Vec::with_capacity(sheet.items.len());
+    let mut texts = vec![];
+    for item in &sheet.items {
+        match &*item.flattened() {
+            Item::Polyline { pts, closed, weight_mm, rgb, .. } => {
+                let mut v: Vec<Pos2> = pts.iter().map(|q| sp(*q)).collect();
+                if *closed {
+                    v.extend(v.first().copied());
+                }
+                prims.push(Prim::Line { pts: v, width: *weight_mm as f32, rgb: Some(*rgb) });
+            }
+            Item::Fill { rings, rgb, .. } => {
+                let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(|q| sp(*q)).collect()).collect();
+                let mesh = crate::section_view::even_odd_mesh(&rs, col(*rgb));
+                if !mesh.is_empty() {
+                    prims.push(Prim::Fill(mesh));
+                }
+            }
+            Item::Text { pos, height_mm, rotation, string, rgb, .. } => {
+                let px = *height_mm as f32;
+                let angle = -(*rotation as f32).to_radians();
+                let asc = px * 0.9;
+                let at = sp(*pos).to_vec2() + Vec2::new(asc * angle.sin(), -asc * angle.cos());
+                texts.push(PaperText { at, px, angle, s: string.clone(), rgb: Some(*rgb) });
+            }
+            Item::Picture { m, clip, image, .. } => prims.push(picture(image, *m, *clip)),
+            Item::Image { rect, image, .. } => {
+                prims.push(picture(image, [rect[2], 0.0, 0.0, rect[3], rect[0], rect[1]], *rect))
+            }
+            Item::Arc { .. } => {}
+        }
+    }
+    prims.append(&mut page.prims);
+    texts.append(&mut page.texts);
+    (page.prims, page.texts) = (prims, texts);
 }
 
 /// Printable margin on paper, mm: the hairline inside the page edge.
@@ -944,6 +1186,20 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
                     v.pos = at(v.pos);
                 }
                 painter.add(egui::Shape::mesh(m));
+            }
+            Prim::Picture { quad, clip, image, texture } => {
+                let t = texture.get_or_init(|| {
+                    painter.ctx().load_texture("sheet.print.under", image.clone(), egui::TextureOptions::LINEAR)
+                });
+                let mut m = egui::Mesh::with_texture(t.id());
+                m.vertices.extend(quad.iter().map(|(q, uv)| egui::epaint::Vertex {
+                    pos: at(*q),
+                    uv: *uv,
+                    color: Color32::WHITE, // design-lint: data
+                }));
+                m.indices = vec![0, 1, 2, 0, 2, 3];
+                let seen = Rect::from_min_max(at(clip.min), at(clip.max));
+                painter.with_clip_rect(seen.intersect(painter.clip_rect())).add(egui::Shape::mesh(m));
             }
         }
     }
@@ -1031,9 +1287,14 @@ pub(super) fn print_window(
             ui.add_space(space::MD);
             ui.separator();
             ui.add_space(space::MD);
-            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &ids));
+            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &lists, &ids));
         });
     });
+    if let Some((table, id)) = p.go.take() {
+        app.show_warning(table, id);
+        // a print that runs goes on in its window
+        keep = keep && p.job.is_some();
+    }
     // window closed during printing: cancel; the window goes away once the thread has cleaned up
     if !(keep && open) {
         p.preview.abandon();
@@ -1091,6 +1352,39 @@ mod tests {
     use super::*;
     use crate::jobs::Poll;
 
+    /// A click down the notice: the line about the stair leads to it, the title and the other do not.
+    #[test]
+    fn a_line_of_the_notice_leads_to_the_stair_it_names() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let words = "Stair #7: does not fit".to_string();
+        let places = [("stair", 7, words.clone())];
+        let run = |lines: &[String]| {
+            let n = Notice { tone: Tone::Warning, title: "Notes".into(), lines: lines.to_vec() };
+            let frame = |events: Vec<egui::Event>| {
+                let mut got = None;
+                let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 400.0)));
+                let _ = ctx.run(egui::RawInput { screen_rect, events, ..Default::default() }, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let th = ddc_ui::theme::of(ui.ctx());
+                        got = callout_to(ui, &th, &n, &places).or(got);
+                    });
+                });
+                got
+            };
+            let mut hits = std::collections::BTreeSet::new();
+            for y in (0..200).step_by(4) {
+                let pos = Pos2::new(50.0, y as f32);
+                let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+                frame(vec![egui::Event::PointerMoved(pos)]);
+                frame(vec![button(true)]);
+                hits.extend(frame(vec![button(false)]));
+            }
+            hits.into_iter().collect::<Vec<_>>()
+        };
+        assert_eq!(run(&["Another remark".to_string(), words.clone()]), [("stair", 7)]);
+        assert!(run(&["Another remark".to_string()]).is_empty());
+    }
+
     /// The window's job goes on with the sheets of its own project when another one opens.
     #[test]
     fn a_project_replaced_during_a_print_still_prints_its_sheets() {
@@ -1135,16 +1429,42 @@ mod tests {
             logo: None,
             links: vec![],
         };
-        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![], blank: 0 });
+        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![], blank: 0, moved: vec![], unbuilt: vec![] });
         let cols: Vec<Color32> = page
             .prims
             .iter()
             .filter_map(|p| match p {
                 Prim::Fill(m) => m.vertices.first().map(|v| v.color),
-                Prim::Line { .. } => None,
+                _ => None,
             })
             .collect();
         assert_eq!(cols, [Color32::from_rgb(200, 40, 30), Color32::from_gray(200)]);
+    }
+
+    #[test]
+    fn a_fitted_print_is_told_apart_from_one_to_scale() {
+        let mut d = SheetDef::new("S-1", "sheet");
+        (d.paper, d.landscape) = ("A1".into(), true);
+        let sheets = vec![(1, d)];
+        let mut p = Print::new(None);
+        assert_eq!(fitted_factor(&p, &sheets, &[1]), None, "as on sheet");
+        p.paper = Some("A1".into());
+        assert_eq!(fitted_factor(&p, &sheets, &[1]), None);
+        p.paper = Some("A3".into());
+        let f = fitted_factor(&p, &sheets, &[1]).unwrap();
+        assert!((f - 0.5).abs() < 0.01, "{f}");
+    }
+
+    #[test]
+    fn a_chosen_paper_starts_from_the_orientation_of_the_sheet() {
+        let mut upright = SheetDef::new("A-101", "a");
+        upright.landscape = false;
+        let mut p = Print::new(None);
+        p.choose_paper(Some("A3".into()), Some(&upright));
+        assert!(!p.landscape);
+        p.landscape = true;
+        p.choose_paper(Some("A4".into()), Some(&upright));
+        assert!(p.landscape, "a chosen orientation stays");
     }
 
     #[test]
@@ -1160,7 +1480,8 @@ mod tests {
             let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 800.0)));
             let input = egui::RawInput { screen_rect, time: Some(time), events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| preview(ui, &ed, false, p, &ids));
+                let lists = p.lists(&ed);
+                egui::CentralPanel::default().show(ctx, |ui| preview(ui, &ed, false, p, &lists, &ids));
             });
         };
         let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
@@ -1196,6 +1517,7 @@ mod tests {
             units: Units::Metric,
             paper: None,
             landscape: true,
+            ink: Default::default(),
             ru: false,
             links: 0,
         };

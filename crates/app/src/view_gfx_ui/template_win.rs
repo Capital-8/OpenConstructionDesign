@@ -39,6 +39,9 @@ struct Win {
     fields: HashSet<TemplateField>,
     new_name: String,
     checked: HashSet<ViewKey>,
+    /// Template (or none) asked for while the details hold edits.
+    leaving: Option<Option<i64>>,
+    asked: bool,
     /// Template whose deletion waits for the confirmation.
     confirm: Option<i64>,
     /// Event raised by the details pane this frame.
@@ -105,6 +108,10 @@ fn delete_body(ru: bool, name: &str, n: usize) -> String {
 
 thread_local! {
     static WIN: RefCell<Win> = RefCell::new(Win::default());
+}
+
+pub(super) fn forget() {
+    WIN.with(|w| *w.borrow_mut() = Win::default());
 }
 
 pub(super) fn open() {
@@ -181,7 +188,94 @@ fn select(st: &mut Win, id: Option<i64>) {
     st.fields = tpl.map_or(HashSet::new(), |x| x.fields.iter().copied().collect());
 }
 
+/// The stored name of the selected template when its details hold edits.
+fn edited(st: &Win) -> Option<&str> {
+    let x = st.list.iter().find(|x| Some(x.id) == st.sel)?;
+    let same = st.name.trim() == x.name && st.fields == x.fields.iter().copied().collect();
+    (!same).then_some(x.name.as_str())
+}
+
+/// Another template is asked for: edited details ask first.
+fn go(st: &mut Win, id: Option<i64>) {
+    if st.sel == id {
+        return;
+    }
+    if edited(st).is_some() {
+        st.leaving = Some(id);
+    } else {
+        select(st, id);
+    }
+}
+
+/// Stores the edited name and settings; false keeps them on screen.
+fn save_current(ed: &mut Editor, st: &mut Win) -> bool {
+    let Some(x) = st.list.iter().find(|x| Some(x.id) == st.sel) else { return true };
+    if name_block(&st.name, &st.list, st.sel).is_some() {
+        return false;
+    }
+    let (id, sp) = (x.id, x.spec.clone());
+    let (name, fields) = (st.name.clone(), ordered(&st.fields));
+    let ok = run(ed, move |m| m.edit_view_template(id, &name, &fields, &sp));
+    if ok {
+        let ru = st.ru.unwrap_or(false);
+        reload(st, ed, ru);
+        select(st, Some(id));
+    }
+    ok
+}
+
+/// The answer to the leaving question; a refused save stays on the template.
+fn leave(st: &mut Win, ed: &mut Editor, choice: Option<crate::unsaved::Choice>) {
+    use crate::unsaved::Switch;
+    let Some(to) = st.leaving else { return };
+    let dirty = edited(st).is_some();
+    let switch = match crate::unsaved::decide_switch(dirty, choice) {
+        Switch::Ask => return,
+        Switch::Stay => false,
+        Switch::ApplyThenGo => save_current(ed, st),
+        Switch::Now | Switch::DiscardThenGo => true,
+    };
+    st.leaving = None;
+    if switch {
+        select(st, to);
+    }
+}
+
+pub(crate) fn draft_name() -> Option<String> {
+    WIN.with(|w| w.try_borrow().ok().and_then(|st| edited(&st).map(str::to_string)))
+}
+
+pub(crate) fn discard_drafts() {
+    WIN.with(|w| {
+        let mut st = w.borrow_mut();
+        let sel = st.sel;
+        select(&mut st, sel);
+    });
+}
+
+/// Save on the project question; a refusal opens the window with the edits kept.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let ok = edited(&st).is_none() || save_current(ed, &mut st);
+    if !ok {
+        st.open = true;
+    }
+    WIN.with(|w| *w.borrow_mut() = st);
+    ok
+}
+
+/// Views of `views` whose linked template keeps settings that `fields` would change.
+fn held_views(st: &Win, ed: &Editor, views: &[ViewKey], fields: &HashSet<TemplateField>) -> usize {
+    let held = |v: &ViewKey| {
+        let linked = ed.model.view_gfx(*v).ok().and_then(|s| s.template);
+        let tpl = linked.and_then(|l| st.list.iter().find(|x| x.id == l));
+        tpl.is_some_and(|x| x.fields.iter().any(|f| fields.contains(f)))
+    };
+    views.iter().filter(|v| held(v)).count()
+}
+
 fn reload(st: &mut Win, ed: &Editor, ru: bool) {
+    let clean = edited(st).is_none();
     st.ru = Some(ru);
     st.list = ed.model.view_templates().unwrap_or_default();
     st.views = all_views(ed);
@@ -197,6 +291,10 @@ fn reload(st: &mut Win, ed: &Editor, ru: bool) {
     st.checked.retain(|v| st.views.contains(v));
     if st.sel.is_some_and(|i| !st.list.iter().any(|x| x.id == i)) {
         select(st, None);
+    } else if clean {
+        // an undo or another window changed it: the details follow
+        let sel = st.sel;
+        select(st, sel);
     }
 }
 
@@ -230,7 +328,7 @@ fn create_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey, 
                 st.new_name.clear();
                 reload(st, ed, ru);
                 let id = st.list.iter().find(|x| x.name == name).map(|x| x.id);
-                select(st, id);
+                go(st, id);
             }
         }
     });
@@ -312,14 +410,21 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, active: ViewKey,
         .filter(|v| st.checked.contains(v))
         .collect();
     let why = marked.is_empty().then(|| t(ru, "view_template.pick_blocked"));
+    // views take the stored template, so unsaved details are saved first
+    let why_use = why.clone().or_else(|| edited(st).is_some().then(|| t(ru, "view_gfx.tpl.save_first")));
     ui.horizontal(|ui| {
-        if quiet_action(ui, &t(ru, "view_gfx.tpl.apply"), why.as_deref()) {
+        if quiet_action(ui, &t(ru, "view_gfx.tpl.apply"), why_use.as_deref()) {
             let vs = marked.clone();
+            let held = held_views(st, ed, &vs, &st.fields);
             if run(ed, move |m| m.apply_view_template(id, &vs)) {
-                ed.status = Some(t(ru, "view_gfx.tpl.applied"));
+                ed.status = Some(if held == 0 {
+                    t(ru, "view_gfx.tpl.applied")
+                } else {
+                    crate::tr_lang(ru, "view_gfx.tpl.applied_locked", &[("n", &held.to_string())])
+                });
             }
         }
-        if quiet_action(ui, &t(ru, "view_gfx.tpl.link"), why.as_deref()) {
+        if quiet_action(ui, &t(ru, "view_gfx.tpl.link"), why_use.as_deref()) {
             let vs = marked.clone();
             run(ed, move |m| m.link_view_template(Some(id), &vs));
         }
@@ -442,6 +547,9 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
         if st.rev != Some(ed.cache_key()) || st.ru != Some(ru) {
             reload(&mut st, ed, ru);
         }
+        if st.leaving.is_some() {
+            crate::unsaved::hold_esc(ctx);
+        }
         let mut open = true;
         crate::ui_kit::Dialog::new("f5.templates", t(ru, "view_gfx.tpl.title"), crate::ui_kit::DialogSize::Wide)
             .id(egui::Id::new("f5.templates.win"))
@@ -468,7 +576,7 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
                             }
                         }
                         if pick.is_some() {
-                            select(&mut st, pick);
+                            go(&mut st, pick);
                         }
                     });
                     ui.separator();
@@ -491,6 +599,26 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
         }
         st.open = open;
     }
+    if st.leaving.is_some() {
+        let name = edited(&st).map(str::to_string).unwrap_or_default();
+        // nothing edited any more: the switch happens without a question
+        let choice = if name.is_empty() {
+            None
+        } else {
+            crate::unsaved::ask(
+                ctx,
+                ru,
+                "f5.templates.unsaved",
+                &name,
+                &crate::tr_lang(ru, "draw_quality.unsaved.both_body", &[]),
+                &t(ru, "view_gfx.tpl.save"),
+                st.asked,
+            )
+        };
+        st.asked = choice.is_none();
+        leave(&mut st, ed, choice);
+    }
+    let _ = crate::unsaved::take_held_esc(ctx);
     WIN.with(|w| *w.borrow_mut() = st);
 }
 
@@ -615,6 +743,28 @@ mod tests {
         ed.undo();
         assert_eq!(ed.model.view_templates().unwrap().len(), 1);
         assert_eq!(linked(&ed, id), 2);
+    }
+
+    #[test]
+    fn edited_details_survive_another_choice_and_block_applying_the_stored_one() {
+        use crate::unsaved::Choice;
+        let (mut ed, id) = with_template("Plans");
+        let mut st = Win::default();
+        reload(&mut st, &ed, false);
+        go(&mut st, Some(id));
+        st.name = "Plans 2".into();
+        assert_eq!(edited(&st), Some("Plans"));
+        go(&mut st, None);
+        assert_eq!(st.name, "Plans 2");
+        leave(&mut st, &mut ed, Some(Choice::Cancel));
+        assert_eq!((st.sel, st.name.as_str()), (Some(id), "Plans 2"));
+        go(&mut st, None);
+        leave(&mut st, &mut ed, Some(Choice::Apply));
+        assert_eq!(st.sel, None);
+        assert_eq!(ed.model.view_templates().unwrap()[0].name, "Plans 2");
+        let linked = all_views(&ed);
+        let fields = st.list[0].fields.iter().copied().collect();
+        assert_eq!(held_views(&st, &ed, &linked, &fields), 2);
     }
 
     #[test]

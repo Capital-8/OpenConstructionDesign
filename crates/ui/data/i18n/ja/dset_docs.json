@@ -68,6 +68,7 @@
  "dset.openings.sill": "腰高 {v}",
  "dset.rooms_numbered": "室番号を付けた部屋: {n}",
  "dset.axes_added": "追加した通り芯: {n}",
+ "dset.kept_by_hand": "手動で配置したまま保持: {n}",
  "dset.axes_will": "通り芯がないため主要な壁に追加します",
  "dset.dlg.stage": "段階",
  "dset.dlg.axes": "通り芯がなければ追加",

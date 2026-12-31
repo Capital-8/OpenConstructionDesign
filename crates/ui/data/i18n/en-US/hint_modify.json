@@ -48,6 +48,8 @@
  "iso.isolate": "Temporary isolate",
  "iso.hide": "Temporarily hidden",
  "iso.apply": "Apply to view",
+ "iso.hidden_count": "Hidden in this view: {n}",
+ "iso.show_all": "Show all",
  "flt.title": "Filter",
  "flt.only": "Only this",
  "flt.all": "All",

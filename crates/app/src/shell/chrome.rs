@@ -424,6 +424,12 @@ impl EditorApp {
         self.ed.settle_status();
         self.drop_stale_steps();
         let offered = crate::elem::panel_rule::take_offer();
+        let early = crate::clip_tools::take_edit_offer();
+        let held = self.ed.status.as_ref().is_some_and(|m| m.contains(ddc_model::GROUP_MEMBER_MSG));
+        if held {
+            self.ed.status = Some(crate::tr("clip.lone_member", &[]));
+        }
+        let lone = early || held;
         let fresh = self.ed.status_seq != self.chrome.seen_seq;
         self.chrome.seen_seq = self.ed.status_seq;
         let head = self.ed.model.change_head();
@@ -457,6 +463,9 @@ impl EditorApp {
                 self.sh
                     .toasts
                     .push_cmd(lvl, text, label, crate::elem::panel_rule::CMD);
+            } else if lone {
+                let label = self.sh.cat.t("cmd.mod.group_edit");
+                self.sh.toasts.push_cmd(lvl, text, label, "mod.group_edit");
             } else {
                 match cmd {
                     // Redo after Undo (and back): the toast steps the entry it reports
@@ -506,7 +515,7 @@ impl EditorApp {
         self.ed.selection.hash(&mut h);
         self.ed.revision.hash(&mut h);
         self.ed.grip.focus.len().hash(&mut h);
-        self.view.e3.sel.len().hash(&mut h);
+        crate::view_cmds::sel_3d(self).len().hash(&mut h);
         (self.wall_edit.is_some(), self.curtain_edit.is_some()).hash(&mut h);
         let key = h.finish();
         if self.chrome.caps_key == Some(key) {
@@ -960,7 +969,7 @@ mod tests {
     #[test]
     fn narrow_title_bar_keeps_the_names_clear_of_the_view_buttons() {
         for lang in [Lang::En, Lang::De, Lang::Ar] {
-            for w in [320.0_f32, 360.0, 390.0, 768.0] {
+            for w in [320.0_f32, 360.0, 390.0, 430.0, 768.0] {
                 let mut a = app();
                 a.sh.cat.lang = lang;
                 let ctx = egui::Context::default();

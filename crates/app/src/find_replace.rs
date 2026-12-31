@@ -5,6 +5,7 @@
 //! element and brings it into view; replacing is one `run_op`, so one undo step. Pinned elements
 //! and locked values are shown as such and refused with a count.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -47,6 +48,10 @@ struct FindUi {
     sel: Option<HitKey>,
     msg: Option<String>,
     err: Option<String>,
+    /// Find and replacement text already used or answered for: nothing to ask about.
+    settled: (String, String),
+    /// Find and replacement text of the last replace, with every hit it was carried out on.
+    done: ((String, String), HashSet<HitKey>),
 }
 
 type Stamp = (String, bool, bool, Option<&'static str>, Option<i64>, u64);
@@ -100,7 +105,7 @@ impl FindUi {
             }
             Err(e) => {
                 self.hits.clear();
-                self.err = Some(e.to_string());
+                self.err = Some(crate::said(&e));
             }
         }
         if self
@@ -125,9 +130,90 @@ impl FindUi {
     }
 }
 
+impl FindUi {
+    /// A replacement in the open window was not carried out; a closed one was left on purpose.
+    /// An empty replacement deletes what is found: it counts once there is something to delete.
+    fn waits(&self) -> bool {
+        self.open
+            && self.replace_mode
+            && !self.query.trim().is_empty()
+            && (&self.query, &self.with) != (&self.settled.0, &self.settled.1)
+            && (!self.with.trim().is_empty() || replace_report(&self.hits, &self.with, None).replaced > 0)
+    }
+
+    fn pair(&self) -> (String, String) {
+        (self.query.clone(), self.with.clone())
+    }
+
+    fn settle(&mut self) {
+        self.settled = self.pair();
+    }
+
+    /// The replace row comes up: a search made before it is not yet a wish to delete.
+    fn show_replace(&mut self) {
+        if !(self.open && self.replace_mode) && self.with.trim().is_empty() {
+            self.settle();
+        }
+        self.replace_mode = true;
+    }
+
+    /// `keys` were replaced: answered for only when no other hit is left to replace.
+    fn carried_out(&mut self, ed: &Editor, keys: Vec<HitKey>) {
+        let pair = self.pair();
+        if self.done.0 != pair {
+            self.done = (pair, HashSet::new());
+        }
+        self.done.1.extend(keys);
+        self.stamp = None;
+        self.refresh(ed);
+        let left: Vec<_> = self.hits.iter().map(FindHit::hit_key).filter(|k| !self.done.1.contains(k)).collect();
+        if replace_report(&self.hits, &self.with, Some(&left)).replaced == 0 {
+            self.settle();
+        } else {
+            self.settled = Default::default();
+        }
+    }
+}
+
+pub(crate) fn draft_count() -> usize {
+    ST.with(|s| usize::from(s.borrow().waits()))
+}
+
+pub(crate) fn discard_drafts() {
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.waits() {
+            s.with.clear();
+            s.settle();
+        }
+    });
+}
+
+/// Save never replaces unseen text: it stops once at the window with the hits, where the person
+/// replaces or leaves it; the next Save goes on.
+pub(crate) fn save_drafts() -> bool {
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        if !s.waits() {
+            return true;
+        }
+        s.settle();
+        s.focus = true;
+        false
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test() {
+    open_for_layout(true, "Office", "Lab");
+}
+
 fn open_with(replace_mode: bool) {
     ST.with(|s| {
         let mut s = s.borrow_mut();
+        if replace_mode {
+            s.show_replace();
+        }
         s.open = true;
         s.focus = true;
         s.replace_mode = replace_mode;
@@ -386,12 +472,11 @@ fn refusal(c: &Catalog, h: &FindHit) -> Option<(String, String)> {
     }
 }
 
-fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>) {
+fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>, below: f32) {
     let s = sem_of(ui.ctx());
     let row_h = ui.text_style_height(&TextStyle::Body) + 2.0 * space::XS;
     let label_w = layout::PROP_KEY_MIN + space::XL;
-    // room below for the summary line and the footer
-    let height = (ui.available_height() - space::XXXL - space::LG).max(row_h * 3.0);
+    let height = (ui.available_height() - below).max(row_h * 3.0);
     let mut clicked = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -520,10 +605,10 @@ fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut
         ddc_ui::widgets::checkbox(ui, &th, &mut st.whole_word, &c.t("find_replace.whole_word"));
     });
     labeled_row_id(ui, &c.t("find_replace.category"), |ui, _| {
-        choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.category"), || choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats));
     });
     labeled_row_id(ui, &c.t("find_replace.level"), |ui, _| {
-        choice(ui, &th, c, "find_replace.level", &mut st.level, &levels);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.level"), || choice(ui, &th, c, "find_replace.level", &mut st.level, &levels));
     });
 }
 
@@ -541,6 +626,7 @@ fn body(
     ui.add_space(space::XS);
     ui.separator();
     let s = sem_of(ui.ctx());
+    let all = replace_report(&st.hits, &st.with, None);
     if let Some(e) = &st.err {
         crate::ui_kit::error_note(ui, e);
     } else if st.query.is_empty() {
@@ -548,6 +634,8 @@ fn body(
     } else if st.hits.is_empty() {
         empty_note(ui, c.t("find_replace.none_title"), Some(c.t("find_replace.none_hint").as_str()));
     } else {
+        let status = status_line(c, st, &all);
+        let below = crate::ui_kit::footer_room(ui) + status.map_or(0.0, |m| crate::ui_kit::note_room(ui, &m));
         let rows: HashSet<_> = st.hits.iter().map(|h| (h.table.as_str(), h.id)).collect();
         let n = st.hits.len().to_string();
         let m = rows.len().to_string();
@@ -555,9 +643,8 @@ fn body(
             egui::RichText::new(c.tf("find_replace.found", &[("n", &n), ("m", &m)]))
                 .color(s.text_secondary),
         );
-        list(ui, c, st, goto);
+        list(ui, c, st, goto, below);
     }
-    let all = replace_report(&st.hits, &st.with, None);
     let one = st.sel.clone().map(|k| {
         let r = replace_report(&st.hits, &st.with, Some(std::slice::from_ref(&k)));
         (k, r)
@@ -605,7 +692,7 @@ fn body(
             }
             match f.btn {
                 Btn::SelectAll => acts.push(Act::Select),
-                Btn::ShowReplace => st.replace_mode = true,
+                Btn::ShowReplace => st.show_replace(),
                 Btn::ReplaceAll => acts.push(Act::All),
                 Btn::ReplaceOne => {
                     if let Some((k, _)) = one.clone() {
@@ -645,6 +732,7 @@ fn replace(ed: &mut Editor, st: &mut FindUi, c: &Catalog, only: Option<Vec<HitKe
         return;
     }
     let (opts, with) = (st.opts(), st.with.clone());
+    let keys = only.clone().unwrap_or_else(|| st.hits.iter().map(FindHit::hit_key).collect());
     let cell = Arc::new(Mutex::new(ReplaceReport::default()));
     let out = cell.clone();
     let f = move |m: &mut Model| -> Result<(), ddc_model::Error> {
@@ -662,11 +750,13 @@ fn replace(ed: &mut Editor, st: &mut FindUi, c: &Catalog, only: Option<Vec<HitKe
     } else {
         pre
     };
-    st.msg = Some(outcome_msg(c, committed, res.err().map(|e| e.to_string()), &r));
+    st.msg = Some(outcome_msg(c, committed, res.err().map(|e| e.in_words()), &r));
     if committed {
         ed.status = st.msg.clone();
+        st.carried_out(ed, keys);
+    } else {
+        st.stamp = None;
     }
-    st.stamp = None;
 }
 
 /// Per frame from the shell: the window, then the view jump of a clicked hit.
@@ -746,6 +836,27 @@ mod tests {
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
+    }
+
+    #[test]
+    fn a_typed_replacement_is_asked_about_and_never_carried_out_unseen() {
+        reset();
+        let mut a = app();
+        open_for_layout(false, "Office", "Lab");
+        assert_eq!(draft_count(), 0, "a search alone is no edit");
+        open_for_layout(true, "Office", "Lab");
+        assert_eq!(draft_count(), 1);
+        let top = a.ed.model.op_top().unwrap();
+        assert!(!crate::project_ui::drafts::save_all(&mut a), "Save stops at the window");
+        assert_eq!(state(), (true, true, true), "the window stands with the focus in it");
+        assert_eq!(a.ed.model.op_top().unwrap(), top, "nothing is replaced unseen");
+        assert_eq!(ST.with(|s| s.borrow().with.clone()), "Lab");
+        assert!(crate::project_ui::drafts::save_all(&mut a), "the next Save goes on");
+        ST.with(|s| s.borrow_mut().with = "Studio".into());
+        assert_eq!(draft_count(), 1, "another replacement is asked about again");
+        discard_drafts();
+        assert_eq!(draft_count(), 0);
+        reset();
     }
 
     #[test]
@@ -875,6 +986,8 @@ mod tests {
         let keys = st.hits.iter().map(FindHit::hit_key).collect();
         replace(&mut ed, &mut st, &c, Some(keys));
         assert_eq!(ed.model.op_top().unwrap(), top + 1, "one journal step");
+        (st.open, st.replace_mode) = (true, true);
+        assert!(!st.waits(), "a replacement carried out is asked about no more");
         let done = ReplaceReport {
             replaced: 2,
             elements: 2,
@@ -888,6 +1001,75 @@ mod tests {
         });
         assert_eq!(back.unwrap().len(), 2, "one undo restores both notes");
         assert_eq!(ed.model.op_top().unwrap(), top);
+    }
+
+    #[test]
+    fn deleting_what_is_found_is_asked_about() {
+        reset();
+        let mut a = app();
+        note(&mut a.ed, 0.0, "Office A");
+        let look = |a: &EditorApp| ST.with(|s| s.borrow_mut().refresh(&a.ed));
+        open_for_layout(false, "Office", "");
+        look(&a);
+        assert!(a.run("edit.find_replace"));
+        assert_eq!(draft_count(), 0, "the replace row alone is no wish to delete");
+        ST.with(|s| s.borrow_mut().query = "Offi".into());
+        look(&a);
+        assert_eq!(draft_count(), 1, "typed over the empty replacement: a deletion");
+        let top = a.ed.model.op_top().unwrap();
+        assert!(!save_drafts(), "Save stops at the window");
+        assert_eq!(a.ed.model.op_top().unwrap(), top, "nothing is deleted unseen");
+        assert!(save_drafts());
+        ST.with(|s| s.borrow_mut().query = "Office".into());
+        look(&a);
+        assert_eq!(draft_count(), 1);
+        discard_drafts();
+        assert_eq!(draft_count(), 0);
+        ST.with(|s| s.borrow_mut().query = "Nowhere".into());
+        look(&a);
+        assert_eq!(draft_count(), 0, "nothing found, nothing to delete");
+        reset();
+    }
+
+    /// The replaced text still holds the search word: the hits stay listed after their turn.
+    #[test]
+    fn one_replace_leaves_the_other_hits_asked_about() {
+        for with in ["Lab", "", "Office 2"] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            note(&mut ed, 0.0, "Office A");
+            note(&mut ed, 1.0, "Office B");
+            let c = Catalog::new(Lang::En);
+            let mut st = FindUi {
+                open: true,
+                replace_mode: true,
+                query: "Office".into(),
+                with: with.into(),
+                ..Default::default()
+            };
+            st.refresh(&ed);
+            let keys: Vec<_> = st.hits.iter().map(FindHit::hit_key).collect();
+            assert_eq!(keys.len(), 2);
+            replace(&mut ed, &mut st, &c, Some(vec![keys[0].clone()]));
+            assert!(st.waits(), "{with:?}: one hit is left");
+            replace(&mut ed, &mut st, &c, Some(vec![keys[1].clone()]));
+            assert!(!st.waits(), "{with:?}: both are replaced");
+        }
+    }
+
+    /// The browser asks at every page close while a draft is counted.
+    #[test]
+    fn a_replacement_left_in_a_closed_window_is_not_asked_about() {
+        reset();
+        let mut a = app();
+        crate::project_ui::drafts::discard_all();
+        open_for_layout(true, "Office", "Lab");
+        assert_eq!(crate::project_ui::unsaved(&a).drafts, 1);
+        ST.with(|s| s.borrow_mut().open = false);
+        assert_eq!(crate::project_ui::unsaved(&a).drafts, 0, "the window was left on purpose");
+        assert!(a.run("edit.find_replace"));
+        assert_eq!(ST.with(|s| s.borrow().with.clone()), "Lab", "the text is still there");
+        assert_eq!(crate::project_ui::unsaved(&a).drafts, 1);
+        reset();
     }
 
     fn note(ed: &mut Editor, at: f64, text: &str) {

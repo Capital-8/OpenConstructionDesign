@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Konturlar yangi qatlamlarni ko‘rsatadi. O‘zgarish tasdiqlangach, birikmalar, xonalar va hajmlar yangilanadi.",
+ "type_layers.draft_limit": "Oldindan ko‘rish: {of} ta elementdan {n} tasi",
  "type_layers.layer.insert": "Pastga qatlam qo'shish",
  "type_layers.layer.delete": "Qatlamni o'chirish",
  "type_layers.layer.delete_last": "Turda kamida bitta qatlam bo'lishi kerak",

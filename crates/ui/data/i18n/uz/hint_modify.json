@@ -49,6 +49,8 @@
  "iso.isolate": "Vaqtincha ajratish",
  "iso.hide": "Vaqtincha yashirilgan",
  "iso.apply": "Ko'rinishga qo'llash",
+ "iso.hidden_count": "Bu koʻrinishda yashirilgan: {n}",
+ "iso.show_all": "Hammasini koʻrsatish",
  "flt.title": "Filtr",
  "flt.only": "Faqat shu",
  "flt.all": "Hammasi",

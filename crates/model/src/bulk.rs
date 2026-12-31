@@ -330,9 +330,11 @@ impl Model {
             // openings that may have kept a wall top up
             let mut left = vec![];
             let mut marks: Vec<(String, u32, i64)> = vec![];
-            let mut defs: Option<Vec<crate::ParamDef>> = None;
+            let mut defs: Option<(Vec<crate::ParamDef>, crate::params::Pass)> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
             let mut edited_walls = vec![];
+            // walls with a top profile that go to another place
+            let mut placed = vec![];
             // walls that follow a floor whose height this batch changes
             let busy: HashSet<i64> = edits
                 .iter()
@@ -356,6 +358,17 @@ impl Model {
             // the undo of each edit by itself: they run newest first, since an edit saves rows as the
             // ones before it left them
             let mut parts = vec![park_renamed(db, Inv::default(), &mut seen, edits)?];
+            // a spline wall raised with all its pieces takes its axis along
+            let (splines, raised) = crate::wall_spline::raised_whole(
+                db,
+                edits.iter().filter_map(|e| match e {
+                    Edit::Wall { id, spec, bulge } => Some((*id, spec, *bulge)),
+                    _ => None,
+                }),
+            )?;
+            for id in splines {
+                parts.push(snap(db, Inv::default(), &mut seen, "wall_spline", "id", id)?);
+            }
             for e0 in edits {
                 let mut inv = Inv::default();
                 let resolved = resolve_levels(e0, &marks)?;
@@ -372,10 +385,10 @@ impl Model {
                         id,
                         value,
                     } => {
-                        if defs.is_none() {
-                            defs = Some(crate::params::load_defs(db)?);
-                        }
-                        let ds = defs.as_deref().unwrap_or_default();
+                        let (ds, pass) = match &mut defs {
+                            Some(d) => &*d,
+                            none => &*none.insert((crate::params::load_defs(db)?, Default::default())),
+                        };
                         let d = ds
                             .iter()
                             .find(|d| d.spec.name == param.trim())
@@ -386,7 +399,7 @@ impl Model {
                             id: *id,
                             value: value.clone(),
                         };
-                        inv = crate::params::write_value(db, ds, &set, Inv::default())?.then(inv);
+                        inv = crate::params::write_value(db, ds, pass, &set, Inv::default())?.then(inv);
                     }
                     Edit::Mark { kind, row } => {
                         let id = news
@@ -410,10 +423,10 @@ impl Model {
                             .ok_or_else(|| {
                                 Error::Invalid(format!("no new {kind} for row {row} of '{param}'"))
                             })?;
-                        if defs.is_none() {
-                            defs = Some(crate::params::load_defs(db)?);
-                        }
-                        let ds = defs.as_deref().unwrap_or_default();
+                        let (ds, pass) = match &mut defs {
+                            Some(d) => &*d,
+                            none => &*none.insert((crate::params::load_defs(db)?, Default::default())),
+                        };
                         let d = ds
                             .iter()
                             .find(|d| d.spec.name == param.trim())
@@ -424,7 +437,7 @@ impl Model {
                             id,
                             value: value.clone(),
                         };
-                        inv = crate::params::write_value(db, ds, &set, Inv::default())?.then(inv);
+                        inv = crate::params::write_value(db, ds, pass, &set, Inv::default())?.then(inv);
                     }
                     Edit::Phase {
                         kind,
@@ -501,7 +514,10 @@ impl Model {
                         bulge,
                     } => {
                         check_bulge(w.a, w.b, *bulge)?;
-                        crate::wall_spline::refuse_piece_change(db, *id, w, *bulge)?;
+                        if !raised.contains(id) {
+                            crate::wall_spline::refuse_piece_change(db, *id, w, *bulge)?;
+                        }
+                        crate::cuts::refuse_bend(db, *id, *bulge)?;
                         inv = snap(db, inv, &mut seen, "wall", "id", *id)?;
                         let level: Option<i64> = db
                             .query_row("SELECT level FROM wall WHERE id=?1", [*id], |r| r.get(0))
@@ -519,6 +535,15 @@ impl Model {
                             Some(*bulge),
                             Some(w.height),
                         )?;
+                        let stays = db.query_row(
+                            "SELECT level=?2 AND abs(ax-?3)<1e-9 AND abs(ay-?4)<1e-9 AND abs(bx-?5)<1e-9 \
+                             AND abs(by-?6)<1e-9 AND abs(base_offset-?7)<1e-9 FROM wall WHERE id=?1",
+                            params![id, w.level, w.a.0, w.a.1, w.b.0, w.b.1, w.base_offset],
+                            |r| r.get::<_, bool>(0),
+                        );
+                        if top.is_some() && !stays.optional()?.unwrap_or(true) {
+                            placed.push(*id);
+                        }
                         let n = exec(
                             db,
                             "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,\
@@ -798,6 +823,7 @@ impl Model {
                     Edit::DeleteColumn(id) => {
                         inv = snap(db, inv, &mut seen, "col", "id", *id)?;
                         changed(db.execute("DELETE FROM col WHERE id=?1", [id])?, "column", *id)?;
+                        inv = inv.then(crate::structure::drop_limits_rooms(db, *id)?);
                     }
                     Edit::Beam { id, spec } => {
                         check_beam(db, spec)?;
@@ -843,6 +869,7 @@ impl Model {
                 }
                 parts.push(inv);
             }
+            crate::wall_spline::follow_pieces(db, &raised)?;
             if let Some(before) = &stood {
                 parts.push(crate::level_services::follow(db, before, &ports, Inv::default())?);
             }
@@ -892,6 +919,7 @@ impl Model {
                         crate::cuts::sync_wall(db, w, true)?;
                     }
                 }
+                let synced = crate::roofs::reattach_walls(db, &placed, synced)?;
                 synced.then(crate::roof_auto::sync_batch(db, Inv::default(), &walls, &new, &roofs)?)
             } else {
                 Inv::default()

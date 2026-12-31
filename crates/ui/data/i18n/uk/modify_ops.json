@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Стіни скопійовано без прив’язки до даху, перекриття чи рівня, висоту збережено: {n}",
+ "modify_ops.loose_group": "Копія групи {name} — окремі елементи, а не група: частину, що належить і нескопійованим елементам, наприклад профіль по інших стінах, не скопійовано",
  "modify_ops.op.done": "{op}: виконано",
  "modify_ops.op.failed": "Операцію не застосовано: {why}",
  "modify_ops.op.select_first": "Спочатку виберіть елементи",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Оберіть навісну стіну",
  "modify_ops.con.refused": "Редагування скасовано: {why}. Зніміть фіксацію (клік по її мітці) або змініть значення",
  "modify_ops.con.breaks": "редагування порушує обмеження",
+ "modify_ops.con.needs_straight": "«{rule}»: потрібна пряма лінія, а {line} стала б дугою",
+ "modify_ops.con.would_collapse": "{line}: лінія лишилася б без довжини",
  "modify_ops.con.added": "{title}: додано",
  "modify_ops.con.removed": "Обмеження видалено",
  "modify_ops.con.lock_length": "Фіксація довжини",

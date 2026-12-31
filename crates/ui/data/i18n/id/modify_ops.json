@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Dinding disalin tanpa kaitan ke atap, lantai, atau level, tinggi dipertahankan: {n}",
+ "modify_ops.loose_group": "Salinan grup {name} berupa elemen lepas, bukan grup: bagian yang juga milik elemen yang tidak disalin, seperti lis pada dinding lain, tidak ikut disalin",
  "modify_ops.op.done": "{op}: selesai",
  "modify_ops.op.failed": "Operasi tidak diterapkan: {why}",
  "modify_ops.op.select_first": "Pilih elemen terlebih dahulu",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Pilih dinding tirai",
  "modify_ops.con.refused": "Edit dibatalkan: {why}. Lepaskan kunci (klik lencananya) atau ubah nilainya",
  "modify_ops.con.breaks": "edit melanggar batasan",
+ "modify_ops.con.needs_straight": "“{rule}” memerlukan garis lurus, tetapi {line} akan menjadi busur",
+ "modify_ops.con.would_collapse": "{line} akan kehilangan panjangnya",
  "modify_ops.con.added": "{title}: ditambahkan",
  "modify_ops.con.removed": "Batasan dihapus",
  "modify_ops.con.lock_length": "Kunci panjang",

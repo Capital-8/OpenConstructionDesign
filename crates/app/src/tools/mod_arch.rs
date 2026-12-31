@@ -47,6 +47,8 @@ mod ramp;
 pub(crate) mod refplane;
 #[path = "roof.rs"]
 mod roof;
+#[path = "rise.rs"]
+pub(crate) mod rise;
 #[path = "room.rs"]
 pub mod room;
 #[path = "room_sep.rs"]
@@ -83,6 +85,7 @@ mod ui;
 #[path = "zone.rs"]
 pub(crate) mod zone;
 
+use crate::fault::Said as _;
 pub use core_items::{core_rows, footprints as core_footprints, CoreEdit};
 pub(crate) use core_items::{zone_anchor, MARK as ZONE_MARK};
 pub use demo::demo;
@@ -93,7 +96,8 @@ pub(crate) use mep::size_label as mep_size_label;
 pub(crate) use mep_color::{kind_color as mep_kind_color, missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
 pub use layer::Layer;
 pub use level::{overlay as level_overlay, place as level_place, place_typed as level_place_typed, typed as level_typed};
-pub use ui::{options, options_3d, paint, paint_layer, BAR_H};
+pub use ui::{options, options_3d, options_raised, paint, paint_layer, BAR_H};
+pub(crate) use ui::options_3d_of;
 
 use crate::editor::Editor;
 use crate::shell::EditorApp;
@@ -523,12 +527,18 @@ pub struct Active {
     /// Collected elements: floor outline walls, zone rooms.
     pub picked: Vec<i64>,
     pub mep: mep::MepTool,
+    /// Elevation of the options when the start point of a two-point element was placed.
+    pub from_z: Option<f64>,
     /// Face under a 3D pointer (element, point, normal) at `cur`; `None` in plan.
     pub face: Option<crate::interact::HostHit>,
     /// The last click or Finish created an element; the hint says so until the next click.
     pub made: bool,
     /// An outline by clicks not started over a closed wall loop: the hint offers the loop mode.
     pub over_loop: bool,
+    /// Section of a project's member type, which no catalog knows: its name and shape.
+    pub own: Option<(String, ddc_model::MemberShape)>,
+    /// Started with a type picked in the project: the remembered type does not replace it.
+    pub type_picked: bool,
 }
 
 /// The families a tool places; `None`: it takes none.
@@ -595,9 +605,12 @@ impl Active {
             region: vec![],
             picked: vec![],
             mep: Default::default(),
+            from_z: None,
             face: None,
             made: false,
             over_loop: false,
+            own: None,
+            type_picked: false,
         }
     }
 
@@ -797,11 +810,74 @@ pub fn arm(ed: &mut Editor, kind: Kind, lang: Lang) {
     ed.status = None;
 }
 
+/// [`arm`] for the floor, column or beam tool with a type of the project chosen.
+pub fn arm_typed(ed: &mut Editor, kind: Kind, id: i64, lang: Lang) {
+    let (name, shape) = if matches!(kind, Kind::Floor | Kind::StructSlab) {
+        let q = "SELECT name FROM slab_type WHERE id=?1";
+        (ed.model.sql().query_row(q, [id], |r| r.get::<_, String>(0)).ok(), None)
+    } else {
+        let t = ed.model.member_types().unwrap_or_default().into_iter().find(|t| t.0 == id);
+        t.map_or((None, None), |t| (Some(t.1), Some(t.2)))
+    };
+    let Some(name) = name else { return };
+    arm(ed, kind, lang);
+    if let Some(a) = ed.model_tool_mut() {
+        choose_type(a, &name);
+        a.type_picked = true;
+        a.own = shape.map(|s| (name, s));
+    }
+}
+
+/// The type `name` of the project is chosen; the list of the tool takes it when it lacks it.
+fn choose_type(a: &mut Active, name: &str) {
+    if !a.types.iter().any(|t| t == name) {
+        a.types.insert(0, name.to_string());
+    }
+    a.opts.ty = a.types.iter().position(|t| t == name).unwrap_or(0);
+}
+
+/// The button of the running tool pressed again keeps its options, its type of the project too.
+fn arm_again(app: &mut EditorApp, kind: Kind, lang: Lang) {
+    let was = app.ed.model_tool().map(|a| (a.type_name().to_string(), a.own.clone()));
+    arm(&mut app.ed, kind, lang);
+    crate::quick::defaults::restore(&mut app.ed, &app.quick.ux);
+    let typed = matches!(kind, Kind::Floor | Kind::StructSlab | Kind::Column | Kind::StructColumn | Kind::Beam);
+    let (Some((name, own)), Some(a)) = (was.filter(|w| typed && !w.0.is_empty()), app.ed.model_tool_mut()) else {
+        return;
+    };
+    if let Some(own) = own {
+        choose_type(a, &own.0);
+        a.own = Some(own);
+    }
+    choose_type(a, &name);
+}
+
+/// The button of the running run tool with points drawn ends the run as Enter does: written, or
+/// refused with the points kept. The tool stays on. `false`: nothing is drawn.
+fn end_run(ed: &mut Editor) -> bool {
+    if !ed.model_tool().is_some_and(|a| a.kind.is_run() && !a.pts.is_empty()) {
+        return false;
+    }
+    crate::interact::sessions::model_tool::with(ed, |ed, a| {
+        finish(ed, a);
+        refresh(ed, a);
+    });
+    true
+}
+
 macro_rules! handlers {
     ($($f:ident => $k:expr),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) {
             let lang = app.sh.cat.lang;
-            arm(&mut app.ed, $k, lang);
+            let again = app.ed.model_tool().is_some_and(|t| t.kind == $k);
+            if again && end_run(&mut app.ed) {
+                return;
+            }
+            if again {
+                arm_again(app, $k, lang);
+            } else {
+                arm(&mut app.ed, $k, lang);
+            }
         })*
         const HANDLERS: &[(Kind, fn(&mut EditorApp))] = &[$(($k, $f)),*];
     };
@@ -877,6 +953,13 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Move(p) => track(ed, a, p),
         Event::Click(p) => {
             track(ed, a, p);
+            if typed_first(ed, a) {
+                enter(ed, a);
+                // refused: the text stays to be corrected, the click places nothing
+                if !ed.wall_draft().input.is_empty() {
+                    return true;
+                }
+            }
             // a typed value is what the preview shows, so the click places it
             let q = shown(ed, a);
             ed.wall_draft_mut().input.clear();
@@ -916,7 +999,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
                 ed.wall_draft_mut().lock_angle = None;
                 a.pts.pop();
                 a.slopes.truncate(a.pts.len());
-                a.mep.drop_last();
+                mep::taken_back(a);
                 let p = ed.tool.cursor;
                 track(ed, a, p);
             }
@@ -946,7 +1029,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
             a.slopes.truncate(a.pts.len());
             a.edit = None;
             if a.pts.is_empty() {
-                a.mep.clear_path();
+                mep::end_chain(a);
             } else if !typing {
                 a.mep.drop_last();
             }
@@ -994,7 +1077,8 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     let z = ed.tool.snap_state.z;
     let held = held_angle(ed, a);
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight(a)).held(held));
-    a.cur = ed.wall_snapped();
+    // a wall is picked under the cursor: at a corner the snap belongs to both walls
+    a.cur = if a.opts.walls { p } else { ed.wall_snapped() };
     a.seen = true;
     mep::snap(ed, a, p);
     refresh(ed, a);
@@ -1002,7 +1086,13 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
 
 /// Temporary dimensions and validity of the current preview.
 fn refresh(ed: &Editor, a: &mut Active) {
-    let refs = datum_lines(ed);
+    // a grid is spaced from the grids: a wall beside it must not take the dimension
+    let refs: Vec<(V2, V2)> = match a.kind {
+        Kind::Grid if !ed.tool.layer.grids.is_empty() => {
+            ed.tool.layer.grids.iter().map(|g| (g.1, g.2)).collect()
+        }
+        _ => datum_lines(ed),
+    };
     a.dims = match (a.kind.shape(), a.pts.last()) {
         _ if matches!(a.kind, Kind::Zone | Kind::Room) || a.opts.walls => vec![],
         (Shape::Point, _) | (_, None) => temp_dims::for_point(a.cur, &refs),
@@ -1046,10 +1136,8 @@ fn refresh(ed: &Editor, a: &mut Active) {
 /// Point from a typed value: open dimension, length/angle from the last point, or `dx;dy`.
 fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
     let t = parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark).ok()?;
-    let dim = a.edit.or(match a.kind.shape() {
-        Shape::Point => Some(0),
-        _ => None,
-    });
+    // the first point has no length to type: the number is the dimension shown as edited
+    let dim = a.edit.or((a.pts.is_empty() || matches!(a.kind.shape(), Shape::Point)).then_some(0));
     if let (Some(i), Typed::Polar(Some(l), None)) = (dim, &t) {
         return a.dims.get(i).map(|d| d.retarget(*l));
     }
@@ -1062,7 +1150,12 @@ fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
             return Some(q);
         }
     }
-    crate::wall_tool::typed_target(t, *a.pts.last()?, a.cur)
+    let last = *a.pts.last()?;
+    // width and height of a rectangle go to the side of the cursor, as in the wall rectangle
+    if let (Typed::Pair(w, h), true) = (&t, loop_shapes::active(a) && a.opts.shape == loop_shapes::SketchShape::Rect) {
+        return Some(last + crate::wall_tool::sized(a.cur - last, *w, *h));
+    }
+    crate::wall_tool::typed_target(t, last, a.cur)
 }
 
 /// The point the next click places and the preview draws to: the typed value while it reads as
@@ -1072,6 +1165,17 @@ pub fn shown(ed: &Editor, a: &Active) -> V2 {
         return a.cur;
     }
     typed_point(ed, a).unwrap_or(a.cur)
+}
+
+/// Does the typed text come before the click: a number that does not read, or a direction alone?
+/// Where the click picks an element or a region nothing is placed by a value.
+fn typed_first(ed: &Editor, a: &Active) -> bool {
+    if a.opts.walls || matches!(a.kind, Kind::Zone | Kind::Room) || !a.region.is_empty() {
+        return false;
+    }
+    let (s, u, mark) = (&ed.wall_draft().input, ed.tool.units, ed.tool.mark);
+    let turn = straight(a) && !a.pts.is_empty() && matches!(parse_typed(s, u, mark), Ok(Typed::Polar(None, Some(_))));
+    turn || crate::wall_tool::half_typed(s, u, mark).is_some()
 }
 
 fn enter(ed: &mut Editor, a: &mut Active) {
@@ -1192,6 +1296,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             }
             let Some(&p0) = a.pts.first() else {
                 a.pts.push(q);
+                a.from_z = Some(a.opts.z);
                 return;
             };
             if (q - p0).len() < crate::wall_tool::MIN_LEN {
@@ -1217,6 +1322,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             a.pts.clear();
             if a.opts.chain {
                 a.pts.push(q);
+                a.from_z = Some(a.opts.z);
             }
         }
         Shape::Path | Shape::Loop => {
@@ -1247,7 +1353,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             {
                 return;
             }
-            let ends = a.kind.is_run() && mep::on_point(a);
+            let ends = a.kind.is_run() && mep::on_point(ed, a);
             a.pts.push(q);
             a.slopes.push(true);
             if ends {
@@ -1314,6 +1420,8 @@ pub fn can_finish(a: &Active) -> Result<(), &'static str> {
     let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
     match a.pts.len() {
         n if n >= need => Ok(()),
+        // a riser alone
+        1 if mep::changed(a) => Ok(()),
         _ if need == 3 => Err("tool.err.open_loop"),
         _ => Err("tool.err.short"),
     }
@@ -1351,17 +1459,27 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
             return false;
         }
     };
+    stair::take_no_well();
     match ed.apply_ext(r) {
         Ok(()) => {
-            ed.status = Some(a.cat.tf(
+            let mut done = a.cat.tf(
                 "tool.done",
                 &[("what", &a.t(&format!("tool.{}", a.title())))],
-            ));
+            );
+            if let Some(why) = stair::take_no_well() {
+                done = format!("{done} {}", a.cat.tf("tool.stair.no_well", &[("why", &why)]));
+            }
+            if a.kind == Kind::Stair {
+                if let Some(note) = stair::covered_note(&ed.model, a) {
+                    done = format!("{done} {note}");
+                }
+            }
+            ed.status = Some(done);
             ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", a.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", a.t("tool.err.model"), e = e.in_words()));
             false
         }
     }

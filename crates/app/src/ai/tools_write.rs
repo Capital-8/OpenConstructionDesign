@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 110] = [
+pub const HANDLERS: [(&str, Handler); 111] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -66,6 +66,7 @@ pub const HANDLERS: [(&str, Handler); 110] = [
     ("insert_mep_fitting", super::modify_cmds::insert_mep_fitting),
     ("edit_circuit", super::modify_cmds::edit_circuit),
     ("set_view_visibility", super::view_cmds::set_view_visibility),
+    ("set_view_hidden", super::view_cmds::set_view_hidden),
     ("set_view_crop", super::view_cmds::set_view_crop),
     ("save_view3d", super::view_cmds::save_view3d),
     ("edit_groups", super::modify_cmds::edit_groups),
@@ -106,6 +107,7 @@ pub const HANDLERS: [(&str, Handler); 110] = [
     (ddc_ai::catalog::UNDERLAY_DETAIL, super::attach::underlay_detail),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
+    ("purge_unused", super::draft_cmds::purge_unused),
     ("create_type", create_type),
     ("add_param", add_param),
     ("load_family", load_family),
@@ -1867,6 +1869,9 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 }
 
 pub(super) fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if a["target"]["refs"].as_array().is_some_and(|l| l.iter().filter_map(J::as_str).any(super::draft_cmds::is_dim_ref)) {
+        return super::draft_cmds::delete_dims(c, a, cx);
+    }
     let target = target_of(c, &a["target"])?;
     let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {
@@ -2115,6 +2120,11 @@ fn with_type(def: String) -> String {
     }
 }
 
+/// A family text as `load_family` writes it to the project.
+pub(super) fn as_loaded(def: &str) -> String {
+    with_type(ddc_geom::component::parts::embed(def))
+}
+
 /// The definition `load_family` would check for `a`, when it names one.
 pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
@@ -2125,10 +2135,12 @@ pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
         }
         _ => return None,
     };
-    Some(with_type(ddc_geom::component::parts::embed(&def)))
+    Some(as_loaded(&def))
 }
 
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    // the editor may hold a text with errors; the assistant's own drafts passed the check
+    let mut unchecked = false;
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
         (Some(d), None) => d.to_string(),
         (None, Some(id)) => {
@@ -2137,6 +2149,7 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 .state(cx.actor, web_time::Instant::now())
                 .drafted(id)
                 .map(str::to_string);
+            unchecked = repaired.is_none() && c.draft_unchecked(id);
             repaired.or_else(|| c.kept_draft(id)).ok_or_else(|| {
                 let why = c.forgotten(id).unwrap_or_else(|| format!("no checked draft {}: send def", fmt::text(id)));
                 CmdError::wire(ErrorCode::NotFound, why)
@@ -2144,11 +2157,19 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
         _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),
     };
-    let def = with_type(ddc_geom::component::parts::embed(&def));
+    let def = as_loaded(&def);
     if !a["place"].is_null() {
-        return place_family(c, a, &def, cx);
+        let done = place_family(c, a, &def, cx)?;
+        c.draft_loaded(a["draft"].as_str(), &def);
+        return Ok(done);
     }
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::LoadFamily { def }, cx.actor)?;
+    if unchecked {
+        ddc_ai::family_draft::embedded(&def, &|n| super::fam_tools::project_def(&c.ed.model, n))
+            .and_then(|t| ddc_ai::family_draft::passes(&t))
+            .map_err(|r| r.wire())?;
+    }
+    let added = c.add_item(title_of(a), why_of(a), PlanOp::LoadFamily { def: def.clone() }, cx.actor)?;
+    c.draft_loaded(a["draft"].as_str(), &def);
     Ok(reply(c, &added_of(added, vec![])))
 }
 

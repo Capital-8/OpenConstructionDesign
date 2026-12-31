@@ -64,6 +64,24 @@ pub fn ifc_need(file: u64, zipped: bool) -> u64 {
     text.saturating_mul(3).saturating_add(256 * MIB)
 }
 
+/// What a DXF or DWG of `file` bytes needs at least: its text, and that text again as code pairs
+/// (32 bytes and a string of its own for about 15 bytes of file).
+pub fn drawing_need(file: u64) -> u64 {
+    file.saturating_mul(4)
+}
+
+/// Why the guard stopped the job of `ctl`, if it did.
+pub fn reason(ctl: &Progress) -> Option<String> {
+    match ctl.shortfall() {
+        Some((need, free)) => Some(format!(
+            "the import needs about {need} MB of free memory, {free} MB is free; the project is unchanged"
+        )),
+        None => ctl
+            .out_of_memory()
+            .then(|| "import stopped: free memory ran low; the project is unchanged".into()),
+    }
+}
+
 /// Before a job starts: refuses it on `ctl` when `need` bytes and the floor do not fit into
 /// free memory. False = refused.
 pub fn admit(ctl: &Progress, need: u64) -> bool {

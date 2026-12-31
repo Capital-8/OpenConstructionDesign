@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Walls copied without attachment to a roof, floor or level, height kept: {n}",
+ "modify_ops.loose_group": "The copy of group {name} is loose elements, not a group: a part that also belongs to elements left out, such as a moulding over other walls, was not copied",
  "modify_ops.op.done": "{op}: done",
  "modify_ops.op.failed": "Operation not applied: {why}",
  "modify_ops.op.select_first": "Select elements first",
@@ -41,6 +42,8 @@
  "modify_ops.bind.pick_cw": "Select a curtain wall",
  "modify_ops.con.refused": "Edit cancelled: {why}. Remove the lock (click its badge) or change the value",
  "modify_ops.con.breaks": "edit breaks constraints",
+ "modify_ops.con.needs_straight": "“{rule}” needs a straight line, but {line} would become an arc",
+ "modify_ops.con.would_collapse": "{line} would be left without length",
  "modify_ops.con.added": "{title}: added",
  "modify_ops.con.removed": "Constraint removed",
  "modify_ops.con.lock_length": "Length lock",

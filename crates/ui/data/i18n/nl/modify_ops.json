@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Wanden gekopieerd zonder koppeling aan dak, vloer of niveau, hoogte behouden: {n}",
+ "modify_ops.loose_group": "De kopie van groep {name} bestaat uit losse elementen en is geen groep: een deel dat ook bij niet gekopieerde elementen hoort, zoals een lijst over andere wanden, is niet gekopieerd",
  "modify_ops.op.done": "{op}: klaar",
  "modify_ops.op.failed": "Bewerking niet toegepast: {why}",
  "modify_ops.op.select_first": "Selecteer eerst elementen",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Selecteer een gordijngevel",
  "modify_ops.con.refused": "Bewerking geannuleerd: {why}. Verwijder de vergrendeling (klik op het label) of wijzig de waarde",
  "modify_ops.con.breaks": "bewerking breekt een beperking",
+ "modify_ops.con.needs_straight": "‘{rule}’ vereist een rechte lijn, maar {line} zou een boog worden",
+ "modify_ops.con.would_collapse": "{line} zou geen lengte meer hebben",
  "modify_ops.con.added": "{title}: toegevoegd",
  "modify_ops.con.removed": "Beperking verwijderd",
  "modify_ops.con.lock_length": "Vergrendeling lengte",

@@ -331,11 +331,13 @@ impl EditorApp {
                 kit::fixed_row(ui, "imp.file", |ui| {
                     if state == Phase::Pick {
                         let w = ui.available_width() - PICK_W - ui.spacing().item_spacing.x;
-                        TextField::new(&mut self.import_path)
+                        let hint = tr("dlg.imp.path_hint", &[]);
+                        let path = TextField::new(&mut self.import_path)
                             .id_salt("imp.path")
-                            .hint(&tr("dlg.imp.path_hint", &[]))
+                            .hint(&hint)
                             .width(w)
                             .show(ui, &th);
+                        path.response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &hint));
                         if Button::secondary(&tr("dlg.imp.pick", &[]))
                             .min_width(PICK_W)
                             .show(ui, &th)

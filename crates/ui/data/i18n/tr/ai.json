@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Yanıtın bitmesini bekleyin veya durdurun.",
  "ai.err.needs_confirm": "Bu değişiklik onayınızı gerektiriyor",
  "ai.err.needs_confirm.hint": "Plan kartını açıp kendiniz uygulayın.",
+ "ai.err.cut": "Yanıt yarıda kesildi",
+ "ai.err.cut.hint": "Ondan hiçbir şey modele uygulanmadı. Tamamlanan adımlar plan kartında bekliyor: orada kontrol edin veya yeniden sorun.",
  "ai.err.context": "İstek yapay zeka modeli için çok uzun",
  "ai.err.context.hint": "Seçimi küçültün veya yeni bir sohbet başlatın.",
  "ai.err.disk": "Disk alanı doldu",

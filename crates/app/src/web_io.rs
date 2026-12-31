@@ -20,6 +20,12 @@ pub enum Place {
     Cancelled,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: a save goes to a file the person picked, not to a download.
+    pub(crate) static PICKS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Largest file read into the page, bytes: the page has 4 GB at most, and a reader needs several
 /// times the file's size.
 pub const MAX_READ: u64 = 1 << 30;
@@ -114,6 +120,10 @@ mod imp {
         _ask: bool,
         then: impl FnOnce(&mut EditorApp, Place) + Send + 'static,
     ) {
+        #[cfg(test)]
+        if PICKS.with(std::cell::Cell::get) {
+            return then(a, Place::File(name));
+        }
         then(a, Place::Download(name));
     }
 

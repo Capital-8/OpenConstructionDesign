@@ -7,6 +7,7 @@
 //! drains go through `handle`; a pending command is cleared by a tool/level change, undo, opening a
 //! file, and any command of this module (`reset`).
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -308,7 +309,7 @@ pub(crate) fn run(
             true
         }
         Err(e) => {
-            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed")));
+            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed"), e = e.in_words()));
             false
         }
     }
@@ -601,7 +602,7 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
             true
         }
         Err(e) => {
-            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed")));
+            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed"), e = e.in_words()));
             false
         }
     }
@@ -814,7 +815,7 @@ pub fn scene_meshes(ed: &Editor, out: &mut Vec<SceneMesh>, issues: &mut Vec<Stri
                     push(out, tag_of(kind), mesh, ed.scene_origin());
                 }
             }
-            Err(e) => issues.push(format!("{}: {e}", t("roof_edge.failed"))),
+            Err(e) => issues.push(format!("{}: {e}", t("roof_edge.failed"), e = e.in_words())),
         }
     }
     issues.extend(

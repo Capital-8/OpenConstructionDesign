@@ -191,5 +191,7 @@
  "view_props.template_tip": "يتحكم القالب في بعض الخصائص: تظهر بصيغة “(قالب)” وتتغير في القالب",
  "view_props.by_template": "{value} (قالب)",
  "view_props.refused": "لم تتغير خصائص المنظر: {why}",
- "view_gfx.cat.group": "المجموعات"
+ "view_gfx.cat.group": "المجموعات",
+ "view_gfx.tpl.save_first": "احفظ القالب أولاً: فيه تغييرات غير محفوظة.",
+ "view_gfx.tpl.applied_locked": "تم التطبيق. طرق العرض التي احتفظت بإعدادات يقفلها قالب مرتبط: {n}."
 }

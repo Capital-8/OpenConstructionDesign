@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "CRS नाम",
  "data_export.info.crs_vertical": "ऊर्ध्वाधर डेटम",
  "data_export.web.saved": "डाउनलोड हुआ: {file}",
- "data_export.web.desktop": "ब्राउज़र में अभी उपलब्ध नहीं: डेस्कटॉप प्रोग्राम का उपयोग करें"
+ "data_export.web.desktop": "ब्राउज़र में अभी उपलब्ध नहीं: डेस्कटॉप प्रोग्राम का उपयोग करें",
+ "data_export.links_left": "लिंक किए गए मॉडल फ़ाइल में नहीं हैं: {names}",
+ "data_export.left.items": "नहीं लिखा गया: {what}",
+ "data_export.left.rebar": "न लिखे गए रीइन्फोर्समेंट सेट: {n}",
+ "data_export.left.cut": "कट नहीं लिखा गया: {what}",
+ "data_export.left.open": "बॉडी बंद नहीं है: {what}"
 }

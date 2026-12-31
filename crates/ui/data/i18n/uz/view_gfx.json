@@ -191,5 +191,7 @@
  "view_props.template_tip": "Shablon ba'zi xususiyatlarni boshqaradi: ular “(shablon)” ko'rinishida chiqadi va shablonda o'zgartiriladi",
  "view_props.by_template": "{value} (shablon)",
  "view_props.refused": "Ko'rinish xususiyatlari o'zgartirilmadi: {why}",
- "view_gfx.cat.group": "Guruhlar"
+ "view_gfx.cat.group": "Guruhlar",
+ "view_gfx.tpl.save_first": "Avval shablonni saqlang: unda saqlanmagan o‘zgarishlar bor.",
+ "view_gfx.tpl.applied_locked": "Qo‘llandi. Bog‘langan shablon qulflagan sozlamalari saqlangan ko‘rinishlar: {n}."
 }

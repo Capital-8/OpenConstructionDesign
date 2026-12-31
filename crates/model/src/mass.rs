@@ -1537,7 +1537,17 @@ fn element_parts_in(
             .into_iter()
             .map(|(k, m)| (k, Body::from_mesh(&m, 0)))
             .collect(),
-        "wall" => wall_parts(db, id, bulk)?,
+        "wall" => {
+            let mut parts = wall_parts(db, id, bulk)?;
+            for c in crate::cuts::void_bodies(db, id)? {
+                for (_, b) in &mut parts {
+                    let fresh = b.max_tag() + 1;
+                    *b = b.subtract(&c.clone().retagged(fresh), TOL);
+                    not_stopped()?;
+                }
+            }
+            parts
+        }
         "curtain_wall" => mesh(crate::curtain::mesh_db(db, id)?),
         "col" | "beam" => mesh(bulk.member_mesh(db, member_kind(kind), id)?),
         "roof" => mesh(crate::roofs::mesh_db(db, id)?),
@@ -2463,6 +2473,8 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
              (SELECT level FROM wall WHERE id=?1)) ORDER BY id",
             "SELECT * FROM wall_type_layer ORDER BY wtype,pos",
             "SELECT * FROM opening_shape ORDER BY opening",
+            "SELECT * FROM wall_profile WHERE wall IN (SELECT id FROM wall WHERE level=\
+             (SELECT level FROM wall WHERE id=?1)) ORDER BY wall",
         ],
         "slab" => &[
             "SELECT * FROM slab WHERE id=?1",
@@ -2598,9 +2610,16 @@ impl WallColumns {
             )?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
+        let won: HashSet<(i64, i64)> = db
+            .prepare("SELECT winner, loser FROM geom_join WHERE winner_kind='col' AND loser_kind='wall'")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
         for t in taken {
             let part = out.entry(t.wall).or_default().entry(t.pos).or_default();
-            match pairs.contains(&(t.col, t.wall)) {
+            // a join is measured by layer and misses the tier rows of a stacked wall: there the
+            // column that cuts the wall stays taken out as it is
+            let tier = t.pos >= crate::wall_edit::TIER_POS && won.contains(&(t.col, t.wall));
+            match pairs.contains(&(t.col, t.wall)) && !tier {
                 true => part.joined += t.volume,
                 false => part.free += t.volume,
             }
@@ -3049,7 +3068,11 @@ impl Model {
             Ok(m.db.query_row("SELECT coalesce(max(seq),0) FROM op", [], |r| r.get(0))?)
         };
         let before = top(self)?;
-        match f(self) {
+        let members = self.group_guard.before(&self.db, kind)?;
+        self.group_guard.depth += 1;
+        let out = f(self);
+        self.group_guard.depth -= 1;
+        match out.and_then(|v| crate::group_guard::check(&self.db, members).map(|()| v)) {
             Ok(v) => {
                 crate::ops::merge_ops(&mut self.db, kind, before)?;
                 Ok(v)

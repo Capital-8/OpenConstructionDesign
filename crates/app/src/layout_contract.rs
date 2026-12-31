@@ -1037,6 +1037,22 @@ fn site_crs(lang: Lang) {
     );
 }
 
+/// The survey point window with two stored points: the longest form it has.
+fn survey_point(lang: Lang) {
+    let mut app = app_in(lang);
+    app.ed.topo.survey.open = true;
+    let pt = |at, real| ddc_model::SurveyPoint { name: "SP 1".into(), at, real };
+    let two = [
+        pt((0.0, 0.0, 0.0), (691_000.0, 5_335_000.0, 520.0)),
+        pt((40.0, 0.0, 0.0), (691_040.012, 5_335_000.0, 520.0)),
+    ];
+    let edit = ddc_model::GeoEdit { crs_code: Some("EPSG:25832".into()), ..Default::default() };
+    app.ed.model.set_survey(&two, &edit).unwrap();
+    app.ed.topo.survey.read = Some((12.0, 7.0, 0.0));
+    let p = probe("survey_point", |ctx| crate::topo::window::window(&mut app, ctx));
+    assert_contract(&format!("survey_point {lang:?}"), &p, false);
+}
+
 macro_rules! en_ru {
     ($run:expr, $en:ident, $ru:ident) => {
         #[test]
@@ -1084,6 +1100,7 @@ en_ru!(pointcloud_window, pointcloud_window_en, pointcloud_window_ru);
 en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
+en_ru!(survey_point, survey_point_en, survey_point_ru);
 
 /// In a Properties-wide grid the standard "new" phase reads in full in the created
 /// list (it grows into the free part of its label cell).
@@ -2282,8 +2299,12 @@ fn probe_tells_a_cut_footer_from_a_scrolled_row() {
             ctx,
             |ui| {
                 if footer {
-                    ui.add_space(ui.available_height()); // design-lint: data (overflow probe)
-                    let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+                    // a child of its own: the window neither grows nor scrolls to hold it
+                    let at = ui.max_rect().left_bottom() - egui::vec2(0.0, 6.0); // design-lint: data (overflow probe)
+                    let under = egui::Rect::from_min_size(at, egui::vec2(120.0, 40.0)); // design-lint: data (overflow probe)
+                    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(under));
+                    foot.set_clip_rect(ui.ctx().screen_rect());
+                    let _ = foot.button("Save"); // design-lint: widget (probe fixture)
                     return;
                 }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -4333,6 +4354,33 @@ fn kept_work_ask(lang: Lang) {
 }
 
 en_ru!(kept_work_ask, kept_work_ask_en, kept_work_ask_ru);
+
+/// A damaged copy, or an old one of a newer page: Enter downloads it, Esc decides nothing.
+fn damaged_work_ask(lang: Lang) {
+    [false, true].into_iter().for_each(|newer| unreadable_work_ask(lang, newer));
+}
+
+fn unreadable_work_ask(lang: Lang, newer: bool) {
+    let cat = Catalog::new(lang);
+    use crate::web_keep::{ask_damaged, Answer};
+    let head = crate::web_keep::Head { name: Some("Office building".into()), ..crate::web_keep::sample() };
+    let kept: crate::web_keep::Stored = head.into();
+    let p = probe_id(modal_id("web_keep_damaged"), |ctx| {
+        ask_damaged(&cat, &kept, newer, false, ctx);
+    });
+    let tag = format!("web_keep_damaged {lang:?} newer {newer}");
+    assert_contract(&tag, &p, false);
+    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("recover.later"), cat.t("web_keep.discard")]);
+    // Enter never deletes
+    let asks = [(false, egui::Key::Enter, Some(Answer::Download)), (false, egui::Key::Escape, None), (true, egui::Key::Enter, None)];
+    for (sure, key, want) in asks {
+        let mut got = None;
+        pressed(key, |ctx| got = got.or(ask_damaged(&cat, &kept, newer, sure, ctx)));
+        assert_eq!(got, want, "{tag}: {key:?}");
+    }
+}
+
+en_ru!(damaged_work_ask, damaged_work_ask_en, damaged_work_ask_ru);
 
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
@@ -7049,29 +7097,21 @@ fn qa_settings_logo(lang: Lang) {
 
 en_ru!(qa_settings_logo, qa_settings_logo_en, qa_settings_logo_ru);
 
-/// A short page ends the window under its last row, no empty lower half; the search
+/// The window keeps one height on every page, so changing pages does not move it; the search
 /// text sits inside the field with room after the glyph, off the border.
 fn settings_short_page_fits(lang: Lang) {
     use crate::shell::settings_win::{layout_frame, AI_PAGE};
     let screen = (1280.0, 800.0);
     let mut app = app_neutral(lang);
     let hint = app.sh.cat.t("settings.search");
+    let tag = format!("settings pages {lang:?}");
+    let long = probe_on(modal_id("settings"), screen, |ctx| layout_frame(&mut app, ctx, 0, ""));
+    let long = long.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     let p = probe_on(modal_id("settings"), screen, |ctx| {
         layout_frame(&mut app, ctx, AI_PAGE, "")
     });
-    let tag = format!("settings short page {lang:?}");
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
-    let low = p
-        .spans
-        .iter()
-        .map(|(_, r)| *r)
-        .chain(p.controls.iter().map(|c| c.rect))
-        .filter(|r| win.contains_rect(r.shrink(EPS)))
-        .map(|r| r.bottom())
-        .fold(win.top(), f32::max);
-    let row = app.sh.theme.d().row;
-    let empty = win.bottom() - low;
-    assert!(empty <= 2.0 * row, "{tag}: {empty} px empty under the page");
+    assert!((win.height() - long.height()).abs() <= EPS, "{tag}: {win:?} against {long:?}");
     let text = p.spans.iter().find(|(s, _)| *s == hint).map(|(_, r)| *r);
     let text = text.unwrap_or_else(|| panic!("{tag}: no search hint in {:?}", p.text));
     let field = p.controls.iter().map(|c| c.rect).find(|r| r.contains(text.center()));
@@ -7079,6 +7119,15 @@ fn settings_short_page_fits(lang: Lang) {
     let pad = ddc_ui::theme::space::LG;
     assert!(text.left() >= field.left() + pad - EPS, "{tag}: hint on the glyph");
     assert!(field.contains_rect(text.shrink(EPS)), "{tag}: hint {text:?} out of {field:?}");
+    assert!(!p.elided.contains(&hint), "{tag}: hint {hint:?} cut");
+}
+
+/// The longest search hints stand whole in the field of the settings window.
+#[test]
+fn settings_search_hint_is_whole_in_long_languages() {
+    for lang in [Lang::Fr, Lang::De, Lang::El] {
+        settings_short_page_fits(lang);
+    }
 }
 
 en_ru!(settings_short_page_fits, settings_short_page_fits_en, settings_short_page_fits_ru);
@@ -7216,11 +7265,13 @@ fn qa_recover(lang: Lang) {
     use crate::shell::recover_win::{layout_recover, Recover};
     use web_time::{Duration, SystemTime, UNIX_EPOCH};
     for (name, screen) in QA_SCREENS {
-        for n in [0usize, 3, 12] {
+        for (n, old) in [(0usize, false), (3, false), (12, false), (3, true)] {
             let mut a = app_neutral(lang);
             let now = SystemTime::now();
             let ms = now.duration_since(UNIX_EPOCH).unwrap().as_millis();
-            let snaps = (0..n)
+            let book = std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"));
+            let saved = Some(now - Duration::from_secs(if old { 30 } else { 3600 }));
+            let snaps: Vec<_> = (0..n)
                 .map(|i| ddc_model::SnapInfo {
                     path: std::path::PathBuf::from(format!("snap_{i}.ddc")),
                     ms: ms - (i as u128 + 1) * 90_000,
@@ -7228,14 +7279,21 @@ fn qa_recover(lang: Lang) {
                     damage: (i == 1).then(|| "integrity check failed".to_string()),
                 })
                 .collect();
+            let owner = |s: &ddc_model::SnapInfo| crate::shell::recover_old::Owner {
+                snap: s.path.clone(),
+                project: Some(book.clone()),
+                file_time: saved,
+            };
+            let owners = snaps.iter().filter(|_| old).map(owner).collect();
             a.recover = Some(Recover {
-                project: Some(std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"))),
-                file_time: Some(now - Duration::from_secs(3600)),
+                project: (!old).then(|| book.clone()),
+                file_time: saved,
+                old: owners,
                 snaps,
                 ..Recover::default()
             });
             let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
-            let tag = format!("recover {n} snapshots {name} {lang:?}");
+            let tag = format!("recover {n} snapshots old {old} {name} {lang:?}");
             let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
             assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         }

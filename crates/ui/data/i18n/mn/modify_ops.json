@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Дээвэр, шал эсвэл түвшинд бэхлэгдээгүй хуулсан хана, өндөр хэвээр: {n}",
+ "modify_ops.loose_group": "{name} бүлгийн хуулбар нь бүлэг биш, тусдаа элементүүд: хуулаагүй элементэд ч хамаарах хэсэг, жишээ нь өөр хана дамнасан профиль хуулагдаагүй",
  "modify_ops.op.done": "{op}: дууслаа",
  "modify_ops.op.failed": "Үйлдэл хэрэглэгдсэнгүй: {why}",
  "modify_ops.op.select_first": "Эхлээд элемент сонгоно уу",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Шилэн хана сонгоно уу",
  "modify_ops.con.refused": "Засвар цуцлагдлаа: {why}. Түгжээг арилгана уу (тэмдгийг дарна уу) эсвэл утгыг өөрчилнө үү",
  "modify_ops.con.breaks": "засвар хязгаарлалтыг зөрчиж байна",
+ "modify_ops.con.needs_straight": "«{rule}»-д шулуун шугам хэрэгтэй, гэтэл {line} нум болно",
+ "modify_ops.con.would_collapse": "{line} уртгүй болно",
  "modify_ops.con.added": "{title}: нэмэгдлээ",
  "modify_ops.con.removed": "Хязгаарлалтыг устгалаа",
  "modify_ops.con.lock_length": "Уртын түгжээ",

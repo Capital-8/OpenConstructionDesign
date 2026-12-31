@@ -3,12 +3,12 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -24,7 +24,6 @@ use egui::{self, Color32, RichText};
 use super::EditorApp;
 use crate::range_ui::Loc;
 use crate::editor::{OpFn, Sel};
-use crate::isolate::Temp;
 
 /// Element numbers of markers in the 3D scene: far outside the range of model elements.
 pub(crate) const MARK: u32 = 1_000_000;
@@ -580,7 +579,7 @@ impl EditorApp {
         let mark = match self.ed.model.swing_mark() {
             Ok(m) => m,
             Err(e) => {
-                w.msg = e.to_string();
+                w.msg = e.in_words();
                 return;
             }
         };
@@ -637,7 +636,7 @@ impl EditorApp {
                     return;
                 }
                 if let Err(e) = self.ed.model.swing_record(&found) {
-                    w.msg = e.to_string();
+                    w.msg = e.in_words();
                     return;
                 }
                 self.ed.model.swing_checked(j.mark, &found);
@@ -682,7 +681,7 @@ impl EditorApp {
                         }
                         w.rev = None;
                     }
-                    Err(e) => w.msg = e.to_string(),
+                    Err(e) => w.msg = e.in_words(),
                 }
             }
             Poll::Running => ctx.request_repaint(),
@@ -805,17 +804,25 @@ impl EditorApp {
         self.plan.center = v2(c[0], c[1]);
         self.plan.scale = (320.0 / span).clamp(20.0, 2000.0);
         self.plan.clash_marks = plan;
-        // isolation: the pair's walls and floors, everything else hidden
-        let sels: HashSet<Sel> = [&it.a, &it.b]
-            .into_iter()
-            .filter_map(|k| match k.0.as_str() {
-                "wall" => Some(Sel::Wall(k.1)),
-                "slab" => Some(Sel::Slab(k.1)),
-                _ => None,
-            })
-            .collect();
-        self.plan.b.vis.temp = Temp::Isolate(sels);
-        w.iso = true;
+        // isolation: the pair, everything else hidden
+        let (mut sels, mut parts) = (vec![], vec![]);
+        for k in [&it.a, &it.b] {
+            let (table, id) = ddc_model::clash_model_key(k);
+            sels.extend(crate::isolate::sel_of_row(&table, id));
+            if let Some(crate::elem::Cap::Yes(kind)) = crate::elem::by_table(&table).map(|f| f.grips) {
+                parts.push((kind, id));
+            }
+        }
+        self.plan.b.vis.reset();
+        self.plan.b.vis.isolate_parts(&self.ed, &sels, &parts);
+        w.iso = self.plan.b.vis.isolating();
+    }
+
+    /// The coloured bodies stand where the pair was before a fix.
+    fn clash_drop_marks(&mut self, w: &mut ClashWin) {
+        w.marks.clear();
+        w.dirty3d = true;
+        self.plan.clash_marks.clear();
     }
 
     fn clash_reset_view(&mut self, w: &mut ClashWin) {
@@ -823,9 +830,7 @@ impl EditorApp {
             self.plan.b.vis.reset();
             w.iso = false;
         }
-        w.marks.clear();
-        w.dirty3d = true;
-        self.plan.clash_marks.clear();
+        self.clash_drop_marks(w);
     }
 
     fn clash_fix(&mut self, w: &mut ClashWin, p: &Pair, kind: Fix) {
@@ -855,11 +860,12 @@ impl EditorApp {
         });
         match res {
             Ok(()) => {
+                self.clash_drop_marks(w);
                 w.msg = self.t("clash.fix_done");
                 self.sh.toasts.push(Level::Info, w.msg.clone(), None);
             }
             Err(e) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -898,7 +904,7 @@ impl EditorApp {
             }
             Err(e) => {
                 w.bulk = None;
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
             }
         }
     }
@@ -918,6 +924,7 @@ impl EditorApp {
         let report = done.lock().unwrap_or_else(|e| e.into_inner()).take();
         match (res, report) {
             (Ok(()), Some(r)) => {
+                self.clash_drop_marks(w);
                 w.msg = self
                     .t("clash_list.fix_all_done")
                     .replace("{fixed}", &r.fixed.to_string())
@@ -926,7 +933,7 @@ impl EditorApp {
             }
             (Ok(()), None) => {}
             (Err(e), _) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -1058,7 +1065,7 @@ impl EditorApp {
                         m.clash_set_status(&test, &p.0, &p.1, s, &c)
                     }));
                     if let Err(e) = self.ed.run_op(save) {
-                        w.msg = e.to_string();
+                        w.msg = e.in_words();
                     }
                     w.rev = None;
                 }
@@ -1174,7 +1181,7 @@ impl EditorApp {
                                 .iter()
                                 .position(|l| Some(l.0) == s.level)
                                 .map_or(0, |p| p + 1);
-                            if widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None)
+                            if ddc_ui::widgets::field::in_row_named(&t("clash.level"), || widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None))
                                 .changed()
                             {
                                 s.level = idx.checked_sub(1).and_then(|p| levels.get(p)).map(|l| l.0);
@@ -1259,7 +1266,7 @@ impl EditorApp {
                     let need = t("clash.need_items");
                     let pick = ui
                         .add_enabled_ui(has_items, |ui| {
-                            widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None)
+                            ddc_ui::widgets::field::in_row_named(&t("clash.status"), || widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None))
                         })
                         .inner;
                     if pick.changed() {
@@ -1500,7 +1507,7 @@ impl EditorApp {
                 .iter()
                 .position(|s| *s == w.status)
                 .unwrap_or(0);
-            if widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&self.t("clash.status"), || widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None)).changed() {
                 w.status = ClashStatus::ALL[idx];
             }
         });
@@ -1922,6 +1929,63 @@ mod tests {
         assert!(shot.acts.iter().any(|x| matches!(x, Act::SelectUnchecked)));
         let report = a.clash_report(&w, units::active_units(), Loc::of(false));
         assert_eq!((report.rows.len(), report.total), (1, 0));
+    }
+
+    #[test]
+    fn a_shown_pair_is_alone_after_an_earlier_hiding() {
+        let mut a = app();
+        let roof = (crate::grips::Kind::Roof, 8);
+        a.plan.b.vis.hide_parts(&[], &[roof]);
+        let item = ClashItem {
+            test: "t".into(),
+            a: ("wall".into(), 1),
+            b: ("slab".into(), 2),
+            status: ClashStatus::Reviewed,
+            comment: String::new(),
+            volume: 0.1,
+            lo: [0.0; 3],
+            hi: [1.0; 3],
+            level: None,
+            present: true,
+            first_run: 1,
+            last_run: 1,
+        };
+        let pair = pair_of(&item);
+        let mut w = ClashWin { items: vec![item], ..ClashWin::default() };
+        a.clash_show(&mut w, &pair);
+        assert!(!a.plan.b.vis.part_visible(roof), "the roof hidden before is not part of the pair");
+    }
+
+    #[test]
+    fn a_shown_pair_of_any_kind_stays_in_sight_and_a_fix_takes_its_old_marks_away() {
+        let mut a = app();
+        demo(&mut a).unwrap();
+        let mut w = std::mem::take(&mut a.clash);
+        let level = a.ed.level;
+        let it = w.items.iter().find(|i| is_mep(&i.a.0) && i.b.0 == "wall").cloned().expect("run x wall");
+        let pipe = it.a.1;
+        a.clash_show(&mut w, &pair_of(&it));
+        let vis = &a.plan.b.vis;
+        assert!(w.iso && vis.visible(&a.ed, Sel::Mep(pipe)) && vis.visible(&a.ed, Sel::Wall(it.b.1)));
+        let far = a.ed.model.mep_runs(None).unwrap().into_iter().find(|&r| r != pipe).unwrap();
+        assert!(!vis.visible(&a.ed, Sel::Mep(far)), "another run is hidden");
+        assert!(!w.marks.is_empty() && !a.plan.clash_marks.is_empty());
+        a.clash_fix(&mut w, &pair_of(&it), Fix::Down);
+        assert_eq!(w.msg, a.t("clash.fix_done"));
+        assert!(w.marks.is_empty() && a.plan.clash_marks.is_empty(), "marks where the pipe was");
+
+        // two elements without a wall or a floor among them, one drawn only by its grip kind
+        let pair = ClashItem {
+            a: ("column".into(), 41),
+            b: ("roof".into(), 42),
+            level: Some(level),
+            ..it
+        };
+        w.items = vec![pair.clone()];
+        a.clash_show(&mut w, &pair_of(&pair));
+        let vis = &a.plan.b.vis;
+        assert!(vis.body_visible(&a.ed, Sel::Body(crate::editor::bodies::BodyKind::Column, 41), (crate::grips::Kind::Column, 41)));
+        assert!(vis.part_visible((crate::grips::Kind::Roof, 42)) && !vis.part_visible((crate::grips::Kind::Roof, 8)));
     }
 
     /// A moving part placed, its path check started and held on the worker.

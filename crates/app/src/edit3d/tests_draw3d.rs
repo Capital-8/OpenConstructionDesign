@@ -15,6 +15,18 @@ struct Rig {
     /// Texts and line colours painted by the last frame.
     texts: Vec<String>,
     lines: Vec<egui::Color32>,
+    /// Colours of the filled volumes painted by the last frame.
+    fills: Vec<egui::Color32>,
+    /// Keys held during the frames.
+    mods: egui::Modifiers,
+}
+
+fn filled(s: &egui::Shape, fills: &mut Vec<egui::Color32>) {
+    match s {
+        egui::Shape::Mesh(m) => fills.extend(m.vertices.first().map(|v| v.color)),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| filled(s, fills)),
+        _ => {}
+    }
 }
 
 fn painted(s: &egui::Shape, texts: &mut Vec<String>, lines: &mut Vec<egui::Color32>) {
@@ -39,7 +51,7 @@ impl Rig {
         a.view3d = true;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { a, ctx, level, texts: vec![], lines: vec![] };
+        let mut r = Rig { a, ctx, level, texts: vec![], lines: vec![], fills: vec![], mods: egui::Modifiers::NONE };
         r.settle();
         let c = &mut r.a.view.camera;
         c.target = Vec3::new(2.0, 2.0, 1.0);
@@ -68,6 +80,7 @@ impl Rig {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             events,
+            modifiers: self.mods,
             ..Default::default()
         };
         let a = &mut self.a;
@@ -80,6 +93,8 @@ impl Rig {
         });
         (self.texts, self.lines) = Default::default();
         out.shapes.iter().for_each(|s| painted(&s.shape, &mut self.texts, &mut self.lines));
+        self.fills.clear();
+        out.shapes.iter().for_each(|s| filled(&s.shape, &mut self.fills));
     }
 
     /// Where plan point (x, y), `up` above the active level, is on the screen.
@@ -121,6 +136,21 @@ impl Rig {
             }]);
         }
         // past the double-click time: each click is its own point
+        for _ in 0..30 {
+            self.frame(vec![]);
+        }
+    }
+
+    /// A left drag over the view between two plan points, `up` above the active level.
+    fn drag(&mut self, from: (f64, f64), to: (f64, f64), up: f64) {
+        let (a, b) = (self.screen(from.0, from.1, up), self.screen(to.0, to.1, up));
+        let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        self.frame(vec![Event::PointerMoved(a)]);
+        self.frame(vec![button(a, true)]);
+        for k in 1..=4 {
+            self.frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+        }
+        self.frame(vec![button(b, false)]);
         for _ in 0..30 {
             self.frame(vec![]);
         }
@@ -425,6 +455,46 @@ fn a_move_in_3d_takes_its_points_on_the_handles_of_the_selection() {
     }
 }
 
+/// While Move, Copy, Rotate... collects its selection in 3D or waits for its first point, a drag on
+/// a selected element moves nothing by hand; a click and a frame pick for the running tool.
+#[test]
+fn a_drag_under_a_modify_tool_in_3d_moves_nothing_by_hand() {
+    use crate::interact::sessions::modify;
+    use crate::modify_tools::Op;
+    for op in [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::Array, Op::Scale] {
+        for collecting in [false, true] {
+            let mut r = Rig::new("e3d.wall");
+            r.click(0.0, 0.0);
+            r.click(4.0, 0.0);
+            r.key(Key::Escape);
+            r.leave();
+            let wall = crate::editor::Sel::Wall(r.a.ed.walls[0].id);
+            let up = r.a.ed.walls[0].height * 0.5;
+            let (rows, undo) = (r.rows(WALLS), r.a.ed.undo_len());
+            r.a.ed.selection = if collecting { vec![] } else { vec![wall] };
+            r.settle();
+            assert!(modify::start(&mut r.a.ed, op), "{op:?}: {:?}", r.a.ed.status);
+            r.settle();
+            let targets = |r: &Rig| modify::tool(&r.a.ed).map(|t| (t.selecting, t.targets.clone()));
+            if collecting {
+                r.click_up(2.0, 0.0, up);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a click picks");
+            }
+            r.drag((2.0, 0.0), (3.0, 2.0), up);
+            assert_eq!(r.rows(WALLS), rows, "{op:?}, collecting {collecting}");
+            assert_eq!(r.a.ed.undo_len(), undo, "{op:?}, collecting {collecting}");
+            assert!(modify::running(&r.a.ed), "{op:?}, collecting {collecting}: the tool goes on");
+            if collecting {
+                modify::tool_mut(&mut r.a.ed).unwrap().targets.clear();
+                r.a.ed.selection.clear();
+                r.settle();
+                r.drag((-2.4, -0.7), (7.3, 1.5), 0.0);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a frame picks");
+            }
+        }
+    }
+}
+
 #[test]
 fn elements_on_a_raised_plane_are_those_of_the_plan_tools() {
     let mut r = Rig::new("");
@@ -511,3 +581,6 @@ fn the_column_preview_follows_a_change_while_the_tool_is_armed() {
     r.hover(1.2, 1.0, 0.5);
     assert!((height(&r) - before - 1.0).abs() < 1e-4, "{before} -> {}", height(&r));
 }
+
+#[path = "tests_btn_draw.rs"]
+mod btn;

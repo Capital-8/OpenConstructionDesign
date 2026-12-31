@@ -5,8 +5,8 @@
 //! jamb of the next opening), and the edit that sets one of them by sliding the opening.
 //! The plan's temporary dimensions and any other caller read and write through these two.
 
-use crate::{Error, Model, OpeningSpec};
-use rusqlite::params;
+use crate::{Error, Model, ModifyError, OpeningSpec};
+use rusqlite::{params, Connection, OptionalExtension};
 
 type P = (f64, f64);
 
@@ -33,6 +33,85 @@ pub struct OpeningGap {
     pub to: P,
     pub value: f64,
     pub what: GapRef,
+}
+
+/// How far a head may pass the wall top before it is refused or reported, metres.
+pub const TOP_EPS: f64 = 1e-6;
+
+/// How far the head of `o` stands above the top of `wall` as it is now, over the whole width of the
+/// hole, metres; zero or less under it. On an arc the hole reaches past the opening by its margin.
+pub(crate) fn above_top(db: &Connection, wall: i64, o: &OpeningSpec) -> Result<f64, Error> {
+    let row: Option<(f64, Option<String>)> = db
+        .query_row("SELECT height, top_profile FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((height, text)) = row else { return Ok(f64::NEG_INFINITY) };
+    let Some(top) = text.as_deref().and_then(crate::walls::parse_top_profile) else {
+        return Ok(o.sill + o.height - height);
+    };
+    let e = crate::walls::arc_and_faces(db, wall)?.map_or(0.0, |(ax, o0, o1)| ax.opening_margin(o.width, o0, o1));
+    // a wall leaning up to its roof carries the opening along its surface
+    let head = ddc_geom::wall_lean::head_z(&crate::walls::effective_lean(db, wall, true)?, o.sill, o.height);
+    Ok(head - ddc_geom::top::min_height(&top, o.along - e, o.along + o.width + e))
+}
+
+/// The one upper limit of an opening: refuses `o` in `wall` when its head comes above the wall top
+/// over its width. The stored opening `id` that already stands above may change while it goes no
+/// further above, and where a roof cut the wall the roof decides (see [`roof_makes_way`]).
+pub(crate) fn under_top(db: &Connection, wall: i64, id: Option<i64>, o: &OpeningSpec) -> Result<(), Error> {
+    let over = above_top(db, wall, o)?;
+    if over <= TOP_EPS {
+        return Ok(());
+    }
+    if let Some(id) = id {
+        let was: Option<OpeningSpec> = db
+            .query_row("SELECT along, width, sill, height, kind FROM opening WHERE id=?1 AND wall=?2", [id, wall], |r| {
+                Ok(OpeningSpec { along: r.get(0)?, width: r.get(1)?, sill: r.get(2)?, height: r.get(3)?, kind: r.get(4)? })
+            })
+            .optional()?;
+        if let Some(was) = was {
+            if over <= above_top(db, wall, &was)? + TOP_EPS {
+                return Ok(());
+            }
+        }
+    }
+    let auto: bool = db.query_row("SELECT coalesce(top_auto, 0)=1 FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    if auto && roof_makes_way(db, wall, id, o)? {
+        return Ok(());
+    }
+    Err(Error::OpeningOutsideHost { kind: "wall", host: wall })
+}
+
+/// Whether the wall stands up over `o` past its roof: the top is worked out with the opening in
+/// place, and all of it is taken back.
+fn roof_makes_way(db: &Connection, wall: i64, id: Option<i64>, o: &OpeningSpec) -> Result<bool, Error> {
+    let tried = || -> Result<bool, Error> {
+        let left = match id {
+            Some(id) => crate::roof_auto::opening_leaves(db, id)?,
+            None => None,
+        };
+        let id = match id {
+            Some(id) => {
+                db.execute(
+                    "UPDATE opening SET wall=?2, along=?3, width=?4, sill=?5, height=?6 WHERE id=?1",
+                    params![id, wall, o.along, o.width, o.sill, o.height],
+                )?;
+                id
+            }
+            None => {
+                db.execute(
+                    "INSERT INTO opening(wall,along,width,sill,height,kind) VALUES (?1,?2,?3,?4,?5,?6)",
+                    params![wall, o.along, o.width, o.sill, o.height, o.kind],
+                )?;
+                db.last_insert_rowid()
+            }
+        };
+        crate::roof_auto::sync_openings(db, crate::ops::Inv::default(), [id], left)?;
+        Ok(above_top(db, wall, o)? <= TOP_EPS)
+    };
+    db.execute_batch("SAVEPOINT opening_top")?;
+    let fits = tried();
+    db.execute_batch("ROLLBACK TO opening_top; RELEASE opening_top")?;
+    fits
 }
 
 struct Host {
@@ -126,6 +205,36 @@ impl Model {
         Ok(gaps_of(&h, &r))
     }
 
+    /// Refuses `o` in `wall` when its head comes above the sloped top of the wall over its width;
+    /// `id` is the stored opening it was, which may stay as far above as it is. The flat top of
+    /// any other wall is the business of [`Self::opening_fits`].
+    pub fn opening_under_top(&self, wall: i64, id: Option<i64>, o: &OpeningSpec) -> Result<(), Error> {
+        if !matches!(self.wall_top_profile(wall), Ok(Some(_))) {
+            return Ok(());
+        }
+        under_top(&self.db, wall, id, o)
+    }
+
+    /// Refuses `o` for opening `id` when it would cover an opening of its wall that the stored
+    /// one does not. `along_with`: openings changed the same way, left out.
+    pub fn opening_free(&self, id: i64, o: &OpeningSpec, along_with: &[i64]) -> Result<(), Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT o.id FROM opening m JOIN opening o ON o.wall=m.wall AND o.id<>m.id WHERE m.id=?1 \
+             AND o.along < ?3 AND o.along+o.width > ?2 AND o.sill < ?5 AND o.sill+o.height > ?4 \
+             AND NOT (o.along < m.along+m.width-1e-6 AND m.along < o.along+o.width-1e-6 \
+             AND o.sill < m.sill+m.height-1e-6 AND m.sill < o.sill+o.height-1e-6) ORDER BY o.id",
+        )?;
+        let (s, z) = (o.along + 1e-6, o.sill + 1e-6);
+        let q = params![id, s, o.along + o.width - 1e-6, z, o.sill + o.height - 1e-6];
+        for other in st.query_map(q, |r| r.get::<_, i64>(0))? {
+            let other = other?;
+            if !along_with.contains(&other) {
+                return Err(Error::Modify(ModifyError::OpeningOverlap(id, other)));
+            }
+        }
+        Ok(())
+    }
+
     /// Slides the opening along its wall so that distance `side` becomes `value` (the width
     /// stays): one operation, one undo step. Refused with a reason and nothing changed when
     /// the value is not a finite non-negative length, the opening would leave its wall or
@@ -142,13 +251,22 @@ impl Model {
         let mut spec = h.spec.clone();
         spec.along += if side == 0 { value - g.value } else { g.value - value };
         let n: i64 = self.db.query_row(
-            "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3",
-            params![h.wall, id, spec.along + 1e-6, spec.along + spec.width - 1e-6],
+            "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along < ?4 AND along + width > ?3 \
+             AND sill < ?6 AND sill + height > ?5",
+            params![
+                h.wall,
+                id,
+                spec.along + 1e-6,
+                spec.along + spec.width - 1e-6,
+                spec.sill + 1e-6,
+                spec.sill + spec.height - 1e-6
+            ],
             |r| r.get(0),
         )?;
         if n > 0 {
             return Err(Error::Invalid(format!("opening {id} would overlap another opening")));
         }
+        self.opening_under_top(h.wall, Some(id), &spec)?;
         self.update_opening(id, &spec)
     }
 }
@@ -241,6 +359,17 @@ mod tests {
             assert!(f.m.set_opening_gap(door, side, v).is_err(), "{side} {v}");
             close(f.along(door), 3.0);
         }
+    }
+
+    /// The door is 2.0 high, the transom over 3.2..4.1 starts at 2.0; 2.1 to the joined wall.
+    #[test]
+    fn a_door_takes_a_distance_under_a_transom() {
+        let (mut f, host, _, door) = house();
+        let o = OpeningSpec { along: 3.2, width: 0.9, sill: 2.0, height: 0.6, kind: "window".into() };
+        f.m.add_opening(host, &o).unwrap();
+        close(f.m.opening_gaps(door).unwrap()[1].value, 2.1);
+        f.m.set_opening_gap(door, 1, 2.0).unwrap();
+        close(f.along(door), 3.1);
     }
 
     #[test]
