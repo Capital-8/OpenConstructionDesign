@@ -59,6 +59,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The family parameters window says how many elements Apply changes and where the family is saved, shows unsaved changes and asks before dropping them, keeps a refusal in view, switches between families, and offers to load a library family into the project.
 - Replace type asks what to do with pinned elements: leave them or change them too. Pinned walls and floors used to be skipped but counted as replaced.
 - The type window of walls and floors says when it holds unsaved changes.
+- An AI agent connected without the editor window can now save the drawing sheets as a DWG file.
 
 ### What changes in existing projects
 
