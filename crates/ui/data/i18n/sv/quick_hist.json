@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Ingen föregående markering",
  "quick.sets.name": "Uppsättning",
  "quick.sets.empty": "Inget att spara: markeringen är tom",
+ "quick.sets.left": "{n} element i uppsättningen hittades inte och har utelämnats",
  "quick.sets.saved": "Sparad “{name}” ({n})",
  "quick.sets.none": "Inga sparade uppsättningar",
  "quick.clip.copied": "Parametrar kopierade",

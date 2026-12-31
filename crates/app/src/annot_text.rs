@@ -4,6 +4,7 @@
 //! text editing, the parameters panel, drawing on plan and section. Screen and sheet use the same
 //! model strokes (`Anno::strokes`), so label size depends only on the view scale.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -239,6 +240,7 @@ enum Shown {
 struct Cache {
     view: AnnoView,
     rev: (u64, u64),
+    veil: std::collections::BTreeSet<i64>,
     items: Rc<Items>,
 }
 
@@ -249,6 +251,8 @@ struct State {
     drag: Option<Drag>,
     edit: Option<TextEditing>,
     cache: Option<Cache>,
+    /// Annotations under the temporary Hide: off the screen, nothing stored.
+    veil: std::collections::BTreeSet<i64>,
     shown: Shown,
     /// Parameters-panel lists: read the model, live until the revision or language changes.
     lists: Option<((u64, u64), Lang, Rc<Lists>)>,
@@ -359,13 +363,19 @@ fn fill_cells(strokes: &[AnnoStroke]) -> Vec<Vec<[P; 4]>> {
         .collect()
 }
 
+/// The annotations the temporary Hide takes off the screen, set before the views are drawn.
+pub(crate) fn veil(ids: std::collections::BTreeSet<i64>) {
+    with(|s| s.veil = ids);
+}
+
 fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
     let rev = ed.cache_key();
     let feet = ed.tool.units == crate::units::Units::Imperial;
+    let veil = with(|s| s.veil.clone());
     let cached = with(|s| {
         s.cache
             .as_ref()
-            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet)
+            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet && c.veil == veil)
             .map(|c| c.items.clone())
     });
     if let Some(c) = cached {
@@ -384,11 +394,13 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         measure: &measure,
         feet: fmt.feet,
     };
+    let hidden = ed.model.hidden_annos(view).unwrap_or_default();
     let list = ed
         .model
         .annos(view)
         .unwrap_or_default()
         .into_iter()
+        .filter(|a| !hidden.contains(&a.id) && !veil.contains(&a.id))
         .map(|anno| {
             let strokes = anno.strokes(&ctx);
             let hit = hit_strokes(&anno, &strokes);
@@ -410,6 +422,7 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         s.cache = Some(Cache {
             view,
             rev,
+            veil,
             items: items.clone(),
         })
     });
@@ -650,7 +663,7 @@ fn op(
     f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
 ) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(cat().tf("annot_text.err", &[("e", &e.to_string())]));
+        ed.status = Some(cat().tf("annot_text.err", &[("e", &e.in_words())]));
     }
 }
 
@@ -2070,8 +2083,7 @@ fn labelled_combo<T: PartialEq + Copy>(
     bar_caption(ui, th, &label);
     let names: Vec<&str> = items.iter().map(|x| x.1.as_str()).collect();
     let mut sel = items.iter().position(|x| x.0 == *cur).unwrap_or(0);
-    let r = widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W));
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+    let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W)));
     match items.get(sel) {
         Some(it) if r.changed() && it.0 != *cur => {
             *cur = it.0;
@@ -2242,8 +2254,7 @@ fn draft_opts(
                 bar_caption(ui, th, &label);
                 let names: Vec<&str> = l.revs.iter().map(|x| x.1.as_str()).collect();
                 let mut sel = l.revs.iter().position(|x| x.0 == o.mark).unwrap_or(0);
-                let r = widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+                let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W)));
                 if r.changed() {
                     o.mark = l.revs[sel].0.clone();
                 }

@@ -3,6 +3,7 @@
 //! The rows of the workbook preview as a list the user can take away: copied as text for a
 //! spreadsheet, or saved as a .csv file next to the book, so refused and conflicting cells can
 //! be fixed in the book one by one. Both follow the filters of the change list.
+use crate::fault::Said as _;
 use super::xl_diff::{self, DiffState, Item, Kind};
 use crate::xl_text::{self, Lang};
 use ddc_io::xlsx::Report;
@@ -171,7 +172,7 @@ pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, bo
                     let file = p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                     crate::tr_lang(ru, "xlw.list_saved", &[("n", &n), ("file", &file)])
                 }
-                Err(e) => format!("{}: {e}", t("xlw.list_save_failed")),
+                Err(e) => format!("{}: {e}", t("xlw.list_save_failed"), e = e.in_words()),
             });
         }
     });

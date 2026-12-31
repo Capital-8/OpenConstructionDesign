@@ -137,5 +137,6 @@
  "sheets.std.iso.format": "Papel",
  "sheets.redline.hint": "Marca: haga clic en puntos de la hoja, Intro o doble clic la coloca, Esc cancela",
  "sheets.redline.few": "Esta marca necesita más puntos",
- "sheets.redline.need_text": "Escriba primero el texto de la marca en la ventana de incidencias"
+ "sheets.redline.need_text": "Escriba primero el texto de la marca en la ventana de incidencias",
+ "sheets.paper.warn_overlap": "«{title}»: las vistas se dibujan unas sobre otras"
 }

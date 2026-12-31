@@ -3,6 +3,7 @@
 //! "Model state" on top of the lists of errors and warnings: faults, checks, AI values nobody
 //! verified and, with the ERP link on, what blocks publishing. The checks run on a copy off the
 //! UI thread; their result belongs to one revision of one project and says so once it is old.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::faults::{self, Counts};
 use super::EditorApp;
@@ -201,7 +202,7 @@ fn start(ed: &Editor) -> Result<Job<Found>, String> {
 fn run(m: &Model) -> Result<Found, String> {
     ddc_model::checks::run_with_build(m, None, &CheckScope::All, usize::MAX).map_err(|e| match e {
         ddc_model::Error::Cancelled => crate::jobs::CANCELLED.into(),
-        e => e.to_string(),
+        e => e.in_words(),
     })
 }
 

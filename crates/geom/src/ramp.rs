@@ -391,9 +391,14 @@ pub fn axis_rings(path: &[V2], width: f64) -> Vec<Vec<V2>> {
 
 /// Flat slabs from `axis_rings` with the top at `top`.
 pub fn axis_meshes(path: &[V2], width: f64, top: f64, thickness: f64) -> Vec<Mesh> {
+    flat_meshes(axis_rings(path, width), top, thickness)
+}
+
+/// A flat slab per ring with the top at `top`: the stand-in of a body that cannot be built.
+pub fn flat_meshes(rings: Vec<Vec<V2>>, top: f64, thickness: f64) -> Vec<Mesh> {
     let tol = Tol::default();
     let t = if thickness > 0.0 { thickness } else { 0.1 };
-    axis_rings(path, width)
+    rings
         .into_iter()
         .filter_map(|r| {
             let p = Profile::new(r, vec![], tol).ok()?;

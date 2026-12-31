@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Aucune sélection précédente",
  "quick.sets.name": "Jeu",
  "quick.sets.empty": "Rien à enregistrer : la sélection est vide",
+ "quick.sets.left": "{n} éléments du jeu sont introuvables et ont été laissés de côté",
  "quick.sets.saved": "« {name} » enregistré ({n})",
  "quick.sets.none": "Aucun jeu enregistré",
  "quick.clip.copied": "Paramètres copiés",

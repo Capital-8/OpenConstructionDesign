@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "已复制但未附着到屋顶、楼板或标高的墙（高度保持不变）：{n}",
+ "modify_ops.loose_group": "组 {name} 的副本是零散构件，不是组：同时属于未复制构件的部分（例如跨越其他墙的线脚）没有复制",
  "modify_ops.op.done": "{op}：已完成",
  "modify_ops.op.failed": "未应用操作：{why}",
  "modify_ops.op.select_first": "请先选择图元",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "选择幕墙",
  "modify_ops.con.refused": "编辑已取消：{why}。请移除约束（点击其标记）或更改数值",
  "modify_ops.con.breaks": "编辑将破坏约束",
+ "modify_ops.con.needs_straight": "“{rule}”需要直线，但{line}会变成圆弧",
+ "modify_ops.con.would_collapse": "{line}将没有长度",
  "modify_ops.con.added": "{title}：已添加",
  "modify_ops.con.removed": "约束已移除",
  "modify_ops.con.lock_length": "长度锁定",

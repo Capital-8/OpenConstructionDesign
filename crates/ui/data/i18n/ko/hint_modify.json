@@ -49,6 +49,8 @@
  "iso.isolate": "임시 격리",
  "iso.hide": "임시 숨김",
  "iso.apply": "뷰에 적용",
+ "iso.hidden_count": "이 뷰에서 숨김: {n}",
+ "iso.show_all": "모두 표시",
  "flt.title": "필터",
  "flt.only": "이것만",
  "flt.all": "전체",

@@ -4,10 +4,12 @@
 //! painting is a palette color), the "Masses" tab commands (outline in plan, faces in 3D), push-pull
 //! with live preview and distance input; each commit is one undo step.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::tools::Rec;
+use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode};
 use ddc_geom::V2;
 use crate::edit3d::pick::Cat as Cat3;
@@ -404,7 +406,8 @@ pub struct MassTool {
     /// Camera ray of the last 3D click (scene coordinates).
     pub ray: Option<([f32; 3], [f32; 3])>,
     pub cat: Catalog,
-    pub units: crate::units::Units,
+    /// Project units the typed length is read in.
+    pub units: Units,
     pub mark: crate::units::DecimalMark,
 }
 
@@ -429,27 +432,41 @@ impl MassTool {
         }
     }
 
-    /// The typed value: degrees for a draft, metres for the rest.
-    fn read(&self) -> Result<f64, String> {
+    /// The typed value: degrees for a draft, metres for the rest. None: nothing typed.
+    fn typed(&self) -> Result<Option<f64>, String> {
+        if self.input.trim().is_empty() {
+            return Ok(None);
+        }
         if self.cmd == Cmd::Draft {
             let t = self.input.trim().trim_end_matches('\u{b0}');
             return crate::units::parse_locale_number(t, self.mark)
+                .map(Some)
                 .map_err(|_| crate::tr("modify_ops.op.not_angle", &[("text", self.input.as_str())]));
         }
-        crate::units::parse_typed_metres(&self.input, self.units, self.mark)
+        crate::units::parse_typed_signed(&self.input, self.units, self.mark)
+            .map(Some)
             .map_err(|e| crate::units::typed_error_text(&e, &self.input, crate::ui_is_ru()))
     }
 
     fn value(&self, default: f64) -> f64 {
-        self.read().unwrap_or(default)
+        self.typed().ok().flatten().unwrap_or(default)
     }
 
     /// Why the typed text cannot be read; nothing typed is no refusal.
     pub fn refusal(&self) -> Option<String> {
-        if self.input.trim().is_empty() {
+        self.typed().err()
+    }
+
+    /// The typed text and what it is read as, for the label at the cursor.
+    pub fn typed_label(&self) -> Option<String> {
+        if self.input.is_empty() {
             return None;
         }
-        self.read().err()
+        if self.cmd != Cmd::Draft {
+            return Some(crate::units::typed_reading(&self.input, self.units, self.mark));
+        }
+        let why = self.refusal().map(|e| format!("  {e}")).unwrap_or_default();
+        Some(format!("{}\u{258f}\u{b0}{why}", self.input.trim_end_matches('\u{b0}')))
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -499,7 +516,11 @@ fn say(ed: &mut Editor, key: &str) {
 
 /// A text that cannot be read never makes a form of another size: it stays, with the reason.
 fn refused(ed: &mut Editor) -> bool {
-    let why = ed.mass.as_ref().and_then(|t| t.refusal());
+    let why = ed.mass.as_ref().and_then(|t| match t.typed() {
+        Ok(Some(v)) if t.cmd != Cmd::Draft => crate::units::sized(&t.input, v, t.units).err(),
+        Ok(_) => None,
+        Err(e) => Some(e),
+    });
     let stop = why.is_some();
     if stop {
         ed.status = why;
@@ -549,7 +570,7 @@ fn commit(ed: &mut Editor, r: Rec) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }
@@ -746,7 +767,7 @@ fn run_geo(ed: &mut Editor, title: &str, op: GeoOp) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }
@@ -863,6 +884,9 @@ fn finish_surface(ed: &mut Editor) {
 }
 
 fn finish_plan(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     if t.cmd == Cmd::Freeform {
         finish_freeform(ed);
@@ -899,6 +923,38 @@ fn finish_plan(ed: &mut Editor) {
     }
 }
 
+/// The cursor of a form drawn in the plan, with the snaps and direction aids of a wall chain.
+fn track(ed: &mut Editor, p: V2) {
+    let Some(t) = ed.mass.as_ref() else { return };
+    // two corners of a rectangle are a size, not a direction
+    let chain = crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true).aimed(t.cmd != Cmd::Freeform);
+    ed.tool.track_chain(p, chain);
+}
+
+/// A click places the snapped point; on the first corner of an outline it closes and builds.
+fn point(ed: &mut Editor, p: V2) {
+    track(ed, p);
+    let (q, capture) = (ed.wall_snapped(), ed.tool.radius.max(1e-3));
+    let Some(t) = ed.mass.as_mut() else { return };
+    let ring = matches!(t.cmd, Cmd::Extrude | Cmd::Void | Cmd::Blend) && t.pts.len() >= 3;
+    if ring && (q - t.pts[0]).len() <= crate::snap_refine::closing_radius(t.pts[0], t.pts[1..].iter().copied(), capture) {
+        return finish_plan(ed);
+    }
+    let two = matches!(t.cmd, Cmd::Revolve | Cmd::Freeform);
+    if t.pts.last().is_some_and(|l| (q - *l).len() < crate::wall_tool::MIN_LEN) {
+        if two {
+            say(ed, "tool.err.short");
+        }
+        return;
+    }
+    t.pts.push(q);
+    let done = two && t.pts.len() == 2;
+    ed.tool.point_placed();
+    if done {
+        finish_plan(ed);
+    }
+}
+
 /// A plan event for a mass command; false means no command or it works in 3D.
 pub fn handle(ed: &mut Editor, e: Event) -> bool {
     if matches!(e, Event::Click(_) | Event::Key(Key::Enter | Key::Close)) && refused(ed) {
@@ -911,14 +967,14 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
         return keys(ed, e);
     }
     match e {
-        Event::Move(p) => ed.tool.aim(p, crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true)),
-        Event::Click(p) => {
-            t.pts.push(p);
-            if matches!(t.cmd, Cmd::Revolve | Cmd::Freeform) && t.pts.len() == 2 {
-                finish_plan(ed);
+        Event::Move(p) => track(ed, p),
+        Event::Click(p) => point(ed, p),
+        Event::Key(Key::Tab) => {
+            if !ed.tool.snaps.is_empty() {
+                ed.tool.snap_idx = (ed.tool.snap_idx + 1) % ed.tool.snaps.len();
             }
         }
-        Event::Press(_) | Event::Release(_) | Event::Key(Key::Tab) | Event::Key(Key::Arc) => {}
+        Event::Press(_) | Event::Release(_) | Event::Key(Key::Arc) => {}
         Event::Char(c) if crate::units::typed_char(&t.input, c) => t.input.push(c),
         Event::Char(_) => {}
         Event::Key(Key::Backspace) => {
@@ -985,6 +1041,9 @@ pub fn cancel(ed: &mut Editor) {
 }
 
 fn enter(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     let faces: Vec<(i64, u32)> = t
         .picks
@@ -1174,17 +1233,18 @@ fn face_of(ed: &Editor, mass: i64, tag: u32) -> Option<ddc_model::MassFace> {
         .and_then(|fs| fs.into_iter().find(|f| f.tag == tag))
 }
 
-/// Where the camera ray (scene coordinates, z from `elev`) meets the plane of a flat face, in
+/// Where the camera ray (scene coordinates: plan from `at`, z from `elev`) meets the plane of a flat face, in
 /// world coordinates; on an axis-aligned face the in-plane coordinates snap to millimetres.
 fn face_plane_hit(
     f: &ddc_model::MassFace,
     ray: ([f32; 3], [f32; 3]),
+    at: SceneOrigin,
     elev: f64,
 ) -> Option<(f64, f64, f64)> {
     let n = [f.normal.0, f.normal.1, f.normal.2];
     let p0 = f.outline.first()?.first()?;
     let p0 = [p0.0, p0.1, p0.2];
-    let o = [ray.0[0] as f64, ray.0[1] as f64, ray.0[2] as f64 + elev];
+    let o = [ray.0[0] as f64 + at.x, ray.0[1] as f64 + at.y, ray.0[2] as f64 + elev];
     let d = [ray.1[0] as f64, ray.1[1] as f64, ray.1[2] as f64];
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let dn = dot(d, n);
@@ -1229,7 +1289,7 @@ fn region_click(ed: &mut Editor, el: Option<u32>) {
         say(ed, "status.mass.curved");
         return;
     }
-    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.elevation)) else {
+    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.plan_origin, ed.elevation)) else {
         say(ed, "status.mass.outline_off_face");
         return;
     };
@@ -1271,7 +1331,7 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
         .iter()
         .filter_map(|p| {
             let z = (p.2 - ed.elevation) as f32;
-            view.screen_of(Vec3::new(p.0 as f32, p.1 as f32, z))
+            view.screen_of(ed.plan_origin.at(p.0, p.1, z))
         })
         .collect();
     let stroke = egui::Stroke::new(2.0, ink);
@@ -1307,7 +1367,14 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
         say(ed, "status.mass.pick_surface");
         return true;
     }
-    let Some(e) = el else { return true };
+    let Some(e) = el else {
+        // a click beside the forms while a face is being pulled asks for nothing
+        if t.pp.is_none() {
+            let face = matches!(t.cmd, Cmd::PushPull | Cmd::Shell | Cmd::Fillet | Cmd::Chamfer | Cmd::Draft);
+            say(ed, if face { "status.mass.pick_face" } else { "status.mass.pick_element" });
+        }
+        return true;
+    };
     let pick = match decode(&ed.model, e) {
         Some((mass, tag)) => Pick::Face { mass, tag, el: e },
         None => match ed.sel_of_element(e) {
@@ -1372,7 +1439,7 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 }
             }
             let c = centroid(f);
-            let anchor = Vec3::new(c.0 as f32, c.1 as f32, (c.2 - ed.elevation) as f32);
+            let anchor = ed.plan_origin.at(c.0, c.1, (c.2 - ed.elevation) as f32);
             let nv = Vec3::new(f.normal.0 as f32, f.normal.1 as f32, f.normal.2 as f32);
             let paint: Vec<(u32, u32)> = faces
                 .iter()
@@ -1621,15 +1688,18 @@ pub fn drive_3d(ed: &mut Editor, view: &mut crate::viewport::Viewport) {
             _ => None,
         };
         if let (Some(s), Some(pp)) = (s, t.pp.as_mut()) {
-            let (s0, d0) = *t.drag0.get_or_insert((s, pp.d));
-            let d = ((d0 + s - s0) / 0.05).round() * 0.05;
+            // from the press: the way that made it a drag counts too
+            let from = t.axis.zip(view.press).and_then(|((a, n), p)| drag_param(view, a, n, p));
+            let (s0, d0) = *t.drag0.get_or_insert((from.unwrap_or(s), pp.d));
+            let step = match t.units {
+                Units::Metric => 0.05,
+                Units::Imperial => 0.0508,
+            };
+            let d = ((d0 + s - s0) / step).round() * step;
             let d = d.clamp(pp.d - MAX_STEP, pp.d + MAX_STEP);
             if d.is_finite() && (pp.d - d).abs() > 1e-9 {
                 pp.d = d;
-                t.input = format!("{d:.2}");
-                if t.mark == crate::units::DecimalMark::Comma {
-                    t.input = t.input.replace('.', ",");
-                }
+                t.input = crate::units::edit_length_mark(d, t.units, t.mark);
                 preview(ed);
             }
         }
@@ -1704,7 +1774,7 @@ pub fn after_show_3d(
 /// Mass command keys in 3D (numbers, Enter, Esc, Backspace).
 pub fn keys_3d(ui: &mut egui::Ui, ed: &mut Editor) {
     let free = crate::ui_kit::canvas_owns_keys(ui.ctx());
-    if free && ed.mass.is_some() && !ui.ctx().wants_keyboard_input() {
+    if free && ed.mass.is_some() && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
         for e in ui.input(|i| i.events.clone()) {
             let ev = match e {
                 egui::Event::Text(s) => {
@@ -1781,12 +1851,13 @@ macro_rules! handlers {
     ($($f:ident => $c:expr),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) {
             let c = $c;
+            // read before the tool brings 3D up: a pick left in a hidden view is no choice
+            let sel = crate::view_cmds::sel_3d(app).iter().find(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM)).copied();
             app.show_tool_view(!c.in_plan());
             arm(&mut app.ed, c, app.sh.cat.lang);
             if c.on_surface() {
                 // a freeform already selected in 3D is the pick
-                let sel = app.view.e3.sel.iter().find(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM));
-                if let Some(g) = sel.copied() {
+                if let Some(g) = sel {
                     pick_surface(&mut app.ed, g.id);
                 }
             }
@@ -2001,7 +2072,7 @@ pub fn demo_preview(ed: &mut Editor, lang: Lang) -> Option<()> {
     let idx = tags.iter().position(|t| *t == ddc_geom::csg::ftag(1, 1))?;
     arm(ed, Cmd::PushPull, lang);
     click_3d(ed, Some(slot_base(0) + idx as u32));
-    handle(ed, Event::Char('3'));
+    "3000".chars().for_each(|c| _ = handle(ed, Event::Char(c)));
     Some(())
 }
 
@@ -2088,6 +2159,32 @@ mod tests {
         handle(ed, Event::Key(Key::Enter));
     }
 
+    #[test]
+    fn a_typed_height_takes_every_way_of_writing_and_refuses_the_rest() {
+        crate::set_ui_lang(Lang::En);
+        for (u, text, h) in [
+            (Units::Metric, "3 m", Some(3.0)),
+            (Units::Metric, "3000", Some(3.0)),
+            (Units::Metric, "5'", Some(1.524)),
+            (Units::Imperial, "10' 6\"", Some(3.2004)),
+            (Units::Imperial, "3 m", Some(3.0)),
+            (Units::Metric, "3..5", None),
+        ] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.set_units(u);
+            arm(&mut ed, Cmd::Extrude, Lang::En);
+            for p in [v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)] {
+                handle(&mut ed, Event::Click(p));
+            }
+            typed_enter(&mut ed, text);
+            let made: Vec<f64> = ed.model.masses().unwrap().into_iter().map(|id| ed.model.mass_body(id).unwrap().volume()).collect();
+            match h {
+                Some(h) => assert!(made.len() == 1 && (made[0] - 2.0 * h).abs() < 1e-6, "{text}: {made:?}"),
+                None => assert!(made.is_empty() && ed.mass.is_some() && ed.status.is_some(), "{text}: {made:?}"),
+            }
+        }
+    }
+
     /// Freeform over two corners at the typed rise, then thickness, roof and panels on it:
     /// each command is one undo step through the ops path.
     #[test]
@@ -2096,7 +2193,7 @@ mod tests {
         crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let mut ed = Editor::new_in_memory().unwrap();
         arm(&mut ed, Cmd::Freeform, Lang::En);
-        "4".chars().for_each(|c| {
+        "4000".chars().for_each(|c| {
             handle(&mut ed, Event::Char(c));
         });
         handle(&mut ed, Event::Click(v2(0.0, 0.0)));
@@ -2115,17 +2212,17 @@ mod tests {
         assert!(ed.mass.is_some() && ed.model.freeform(id).unwrap().thickness == 0.0);
         pick_surface(&mut ed, id);
         assert_eq!(ed.mass.as_ref().unwrap().step(), "value");
-        typed_enter(&mut ed, "0.3");
+        typed_enter(&mut ed, "300");
         assert!((ed.model.freeform(id).unwrap().thickness - 0.3).abs() < 1e-9, "{:?}", ed.status);
         ed.undo();
         assert_eq!(ed.model.freeform(id).unwrap().thickness, 0.0);
         arm(&mut ed, Cmd::SurfaceShell, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "0.25");
+        typed_enter(&mut ed, "250");
         assert_eq!(ed.model.shell_elems(None).unwrap().len(), 1, "{:?}", ed.status);
         arm(&mut ed, Cmd::Panelize, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "2");
+        typed_enter(&mut ed, "2000");
         assert_eq!(ed.model.panel_systems_on(id).unwrap().len(), 1, "{:?}", ed.status);
         ed.undo();
         assert!(ed.model.panel_systems_on(id).unwrap().is_empty());
@@ -2172,7 +2269,7 @@ mod tests {
             .element;
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        for c in "1.5".chars() {
+        for c in "1500".chars() {
             ed.handle(Event::Char(c));
         }
         let t = ed.mass.as_ref().unwrap();
@@ -2213,7 +2310,7 @@ mod tests {
             let want = if k % 2 == 0 { "next" } else { "first" };
             assert_eq!(ed.mass.as_ref().unwrap().step(), want);
         }
-        for c in "0.4".chars() {
+        for c in "400".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2226,6 +2323,86 @@ mod tests {
         assert!((v - want).abs() < 1e-2, "{v} {want}");
         ed.undo();
         assert!((ed.model.mass_body(id).unwrap().volume() - 8.0).abs() < 1e-9);
+    }
+
+    /// What the marker shows is what the click places, from the first corner on.
+    #[test]
+    fn the_corners_of_a_form_are_snapped_in_the_plan() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.tool.grid_on = true;
+        arm(&mut ed, Cmd::Extrude, Lang::En);
+        for (k, p) in [v2(1.05, 1.0), v2(4.04, 1.03), v2(3.98, 3.04)].into_iter().enumerate() {
+            handle(&mut ed, Event::Move(p));
+            let shown = ed.wall_snapped();
+            handle(&mut ed, Event::Click(p));
+            let pts = &ed.mass.as_ref().unwrap().pts;
+            assert_eq!(pts.len(), k + 1);
+            assert!((pts[k] - shown).len() < 1e-9 && (shown - p).len() > 1e-3, "{:?} for {shown:?}", pts[k]);
+        }
+        assert!((ed.mass.as_ref().unwrap().pts[0] - v2(1.0, 1.0)).len() < 1e-9);
+    }
+
+    #[test]
+    fn a_click_on_the_first_corner_closes_the_outline_of_a_form() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        (ed.tool.grid_on, ed.tool.radius) = (false, 0.1);
+        arm(&mut ed, Cmd::Extrude, Lang::En);
+        // the corner clicked twice stays one corner
+        for p in [v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)] {
+            handle(&mut ed, Event::Click(p));
+        }
+        assert_eq!(ed.mass.as_ref().unwrap().pts.len(), 4);
+        "3000".chars().for_each(|c| {
+            handle(&mut ed, Event::Char(c));
+        });
+        handle(&mut ed, Event::Click(v2(0.02, 0.01)));
+        assert!(ed.mass.is_none(), "{:?}", ed.status);
+        let ids = ed.model.masses().unwrap();
+        assert_eq!(ids.len(), 1);
+        let v = ed.model.mass_body(ids[0]).unwrap().volume();
+        assert!((v - 6.0).abs() < 1e-9, "2 x 1 x 3: {v}");
+    }
+
+    #[test]
+    fn a_dome_without_a_radius_is_refused_and_keeps_its_centre() {
+        crate::set_ui_lang(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.tool.grid_on = false;
+        arm(&mut ed, Cmd::Revolve, Lang::En);
+        handle(&mut ed, Event::Click(v2(1.0, 1.0)));
+        handle(&mut ed, Event::Click(v2(1.0, 1.0)));
+        assert!(ed.model.masses().unwrap().is_empty() && ed.status.is_some());
+        assert_eq!(ed.mass.as_ref().unwrap().pts, [v2(1.0, 1.0)]);
+    }
+
+    #[test]
+    fn a_click_beside_the_forms_says_what_to_click() {
+        crate::set_ui_lang(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        for (cmd, key) in [(Cmd::Fillet, "status.mass.pick_face"), (Cmd::WallByFace, "status.mass.pick_element")] {
+            arm(&mut ed, cmd, Lang::En);
+            assert!(click_3d(&mut ed, None));
+            assert_eq!(ed.status, Some(tr(&ed, key)));
+        }
+    }
+
+    /// The scene of a project far from zero has its own origin; the outline is on the face anyway.
+    #[test]
+    fn an_outline_on_a_face_is_in_the_model_when_the_scene_has_its_own_zero() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = boxed(&mut ed);
+        ed.plan_origin = SceneOrigin { x: 1000.0, y: 500.0, z: 0.0 };
+        arm(&mut ed, Cmd::PushRegion, Lang::En);
+        let top = face_el(&ed, id, ftag(1, 1));
+        let z = (10.0 - ed.elevation) as f32;
+        ed.mass.as_mut().unwrap().ray = Some(([-999.5, -498.5, z], [0.0, 0.0, -1.0]));
+        assert!(click_3d(&mut ed, Some(top)));
+        let p = ed.mass.as_ref().unwrap().pts3[0];
+        assert_eq!((p.0, p.1), (0.5, 1.5));
+        arm(&mut ed, Cmd::PushPull, Lang::En);
+        assert!(click_3d(&mut ed, Some(top)));
+        let (anchor, _) = ed.mass.as_ref().unwrap().axis.expect("the pull axis");
+        assert!((anchor.x + 999.0).abs() < 1e-3 && (anchor.y + 499.0).abs() < 1e-3, "{anchor}");
     }
 
     #[test]
@@ -2245,7 +2422,7 @@ mod tests {
             click(&mut ed, x, y);
         }
         assert_eq!(ed.mass.as_ref().unwrap().pts3.len(), 4);
-        for c in "0.5".chars() {
+        for c in "500".chars() {
             ed.handle(Event::Char(c));
         }
         // the first corner again closes the outline and applies
@@ -2310,7 +2487,7 @@ mod tests {
             assert!(face_click(&mut ed, id, ftag(1, tag)));
         }
         assert_eq!(ed.mass.as_ref().unwrap().picks.len(), 1);
-        for c in "0.2".chars() {
+        for c in "200".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2350,7 +2527,7 @@ mod tests {
             .unwrap();
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(face_click(&mut ed, id, ftag(1, 1)));
-        ed.handle(Event::Char('1'));
+        "1000".chars().for_each(|c| ed.handle(Event::Char(c)));
         assert!(face_click(&mut ed, id, ftag(2, 1)));
         assert!(ed.mass.is_none());
         assert!((ed.model.mass_body(id).unwrap().volume() - 32.0).abs() < 1e-9);
@@ -2365,7 +2542,7 @@ mod tests {
         for p in [v2(0., 0.), v2(6., 0.), v2(6., 4.), v2(0., 4.)] {
             ed.handle(Event::Click(p));
         }
-        ed.handle(Event::Char('9'));
+        "9000".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Enter));
         let ids = ed.model.masses().unwrap();
         assert_eq!(ids.len(), 1);
@@ -2442,14 +2619,13 @@ mod tests {
         let top = top_face(&ed);
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        ed.handle(Event::Char('1'));
-        ed.handle(Event::Char('5'));
+        "10005".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Backspace));
         let t = ed.mass.as_ref().unwrap();
         assert!((t.pp.as_ref().unwrap().d - 1.0).abs() < 1e-12);
         assert!((t.preview.as_ref().unwrap().1.volume() - 12.0).abs() < 1e-9);
         // everything erased: zero distance, no preview, Enter creates nothing
-        ed.handle(Event::Key(Key::Backspace));
+        (0..4).for_each(|_| ed.handle(Event::Key(Key::Backspace)));
         assert!(ed.mass.as_ref().unwrap().preview.is_none());
         ed.handle(Event::Key(Key::Enter));
         assert!(ed.mass.is_some());

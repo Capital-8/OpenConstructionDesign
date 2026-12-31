@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Мурунку тандоо жок",
  "quick.sets.name": "Топтом",
  "quick.sets.empty": "Сактоого эч нерсе жок: тандоо бош",
+ "quick.sets.left": "Топтомдун {n} элементи табылган жок, алар калтырылды",
  "quick.sets.saved": "“{name}” сакталды ({n})",
  "quick.sets.none": "Сакталган топтомдор жок",
  "quick.clip.copied": "Параметрлер көчүрүлдү",

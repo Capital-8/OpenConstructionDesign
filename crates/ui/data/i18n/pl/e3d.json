@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "wymaga poziomej płaszczyzny roboczej",
  "e3d.err.no_layers": "typ nie ma warstw",
  "e3d.err.noop": "nic się nie zmieniło",
+ "e3d.err.off_slope": "element opuściłby tę połać dachu: przesuń go mniej albo najpierw odsuń od krawędzi",
  "e3d.err.opening": "otwór musi mieć ponad 10 mm i mieścić się w swojej ścianie",
  "e3d.err.thickness": "grubość musi być większa niż 5 mm",
  "e3d.err.tilt": "pochylać można tylko belki i słupy",

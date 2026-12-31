@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Vægge kopieret uden tilknytning til tag, dæk eller niveau, højden bevaret: {n}",
+ "modify_ops.loose_group": "Kopien af gruppen {name} er løse elementer, ikke en gruppe: en del, der også hører til elementer, som ikke blev kopieret, f.eks. en liste over andre vægge, blev ikke kopieret",
  "modify_ops.op.done": "{op}: udført",
  "modify_ops.op.failed": "Handlingen blev ikke anvendt: {why}",
  "modify_ops.op.select_first": "Vælg elementer først",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Vælg en gardinvæg",
  "modify_ops.con.refused": "Redigering annulleret: {why}. Fjern låsen (klik på dens mærke) eller ændr værdien",
  "modify_ops.con.breaks": "redigering bryder begrænsningen",
+ "modify_ops.con.needs_straight": "“{rule}” kræver en ret linje, men {line} ville blive en bue",
+ "modify_ops.con.would_collapse": "{line} ville stå uden længde",
  "modify_ops.con.added": "{title}: tilføjet",
  "modify_ops.con.removed": "Begrænsning fjernet",
  "modify_ops.con.lock_length": "Låsning af længde",

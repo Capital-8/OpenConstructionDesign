@@ -82,7 +82,7 @@ impl Default for CatRule {
     }
 }
 
-/// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
+/// Temporary hiding, isolation or focus of categories (3D only; a saved view keeps the focus).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
@@ -305,6 +305,10 @@ pub struct Nav {
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
     pub loading: Option<Option<u8>>,
     pub walk: Option<Walk>,
+    /// A command of this view pressed from another one.
+    pub(crate) late: crate::shell::late_3d::Late,
+    /// The orthographic camera a walk was entered from, given back when it is left.
+    before_walk: Option<OrbitCamera>,
     /// Orbit drags turn around the model centre, not the point under the cursor. `None`: as the
     /// mouse scheme has it (`orbits_centre`).
     pub center_orbit: Option<bool>,
@@ -390,6 +394,7 @@ pub struct Nav {
 impl Default for Nav {
     fn default() -> Self {
         Self {
+            before_walk: None,
             hint_used: false,
             hint_waits: false,
             strip: None,
@@ -415,6 +420,7 @@ impl Default for Nav {
             empty_act: None,
             loading: None,
             walk: None,
+            late: Default::default(),
             center_orbit: None,
             picked: None,
             held: None,
@@ -508,6 +514,19 @@ impl Nav {
             Some(TempCats::Hide(h)) => !h.contains(cat),
             Some(TempCats::Isolate(k)) => k.contains(cat),
         }
+    }
+
+    /// Categories switched off in this view's graphics window, in the order of the list.
+    pub(crate) fn rule_hidden(&self) -> Vec<&'static str> {
+        CATS.iter().copied().filter(|c| self.rules.get(*c).is_some_and(|r| !r.visible)).collect()
+    }
+
+    /// They are on again; their transparency stays.
+    pub(crate) fn show_rule_cats(&mut self) {
+        self.rules.retain(|_, r| {
+            r.visible = true;
+            r.transparency > 0
+        });
     }
 
     pub fn cat_transparency(&self, cat: &str) -> u8 {
@@ -706,7 +725,7 @@ impl Nav {
 
     /// Home view: the saved or default angle with "zoom to fit".
     pub fn go_home(&mut self, cam: &mut OrbitCamera, b: Option<Aabb>, aspect: f32) {
-        self.walk = None;
+        self.end_walk(cam);
         match self.home {
             Some((p, ortho)) => {
                 cam.ortho = ortho;
@@ -757,8 +776,12 @@ impl Nav {
     pub fn toggle_walk(&mut self, cam: &mut OrbitCamera) {
         self.anim = None;
         self.walk = match self.walk {
-            Some(_) => None,
+            Some(_) => {
+                self.leave_walk(cam);
+                None
+            }
             None => {
+                self.before_walk = cam.ortho.then(|| cam.clone());
                 cam.ortho = false;
                 cam.to_first_person(1.0);
                 // scene z is measured from the current level
@@ -769,6 +792,21 @@ impl Nav {
                 })
             }
         };
+    }
+
+    /// Ends a walk, if there is one; `true`: the parallel view it began from is back.
+    pub(crate) fn end_walk(&mut self, cam: &mut OrbitCamera) -> bool {
+        let flat = self.walk.take().is_some() && self.before_walk.is_some();
+        if flat {
+            self.leave_walk(cam);
+        }
+        flat
+    }
+
+    fn leave_walk(&mut self, cam: &mut OrbitCamera) {
+        if let Some(c) = self.before_walk.take() {
+            *cam = c;
+        }
     }
 
     /// Walk mode: WASD/arrows — move, E/Q — up/down, Shift — ×4, [ ] — speed,
@@ -786,7 +824,7 @@ impl Nav {
         };
         use egui::Key;
         // the keyboard belongs to an input field (view name, box numbers): do not take focus and do not move
-        if ui.memory(|m| m.focused().is_some_and(|f| f != resp.id)) {
+        if crate::shell::pane_focus::focused(ui.ctx()).is_some_and(|f| f != resp.id) {
             return;
         }
         resp.request_focus();
@@ -823,6 +861,7 @@ impl Nav {
             ui.ctx()
                 .input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
             self.walk = None;
+            self.leave_walk(cam);
             resp.surrender_focus();
             return;
         }
@@ -941,7 +980,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
     if app.view.nav.north_rev != app.ed.revision {
         let settings = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
         if settings.focal_mm != app.view.settings.focal_mm {
-            crate::render_look::set_lens(&mut app.view.camera, &settings);
+            crate::render_look::lens_changed(&mut app.view.camera, app.view.settings.focal_mm, &settings);
         }
         app.view.settings = settings;
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
@@ -1029,7 +1068,18 @@ fn h_projection(a: &mut EditorApp) {
     overlay::set_ortho(&mut a.view, &a.scene, on);
     a.show_3d();
 }
+/// Pressed from another view, a mode already on here is shown, not switched off unseen.
+fn shown_only(a: &mut EditorApp, on: bool) -> bool {
+    let only = on && a.view.nav.late.away;
+    if only {
+        a.show_3d();
+    }
+    only
+}
 fn h_walk(a: &mut EditorApp) {
+    if shown_only(a, a.view.nav.walk.is_some()) {
+        return;
+    }
     a.view.nav.toggle_walk(&mut a.view.camera);
     a.show_3d();
 }
@@ -1040,6 +1090,9 @@ fn h_orbit_center(a: &mut EditorApp) {
     a.say_outcome("view.orbit_center", state);
 }
 fn h_orbit_auto(a: &mut EditorApp) {
+    if shown_only(a, a.view.nav.auto_orbit) {
+        return;
+    }
     let n = &mut a.view.nav;
     n.auto_orbit = !n.auto_orbit;
     if n.auto_orbit {
@@ -1062,7 +1115,7 @@ fn h_zoom_sel(a: &mut EditorApp) {
         return msg(a, "v3d.msg.no_sel");
     };
     let aspect = a.view.nav.aspect;
-    a.view.nav.walk = None;
+    a.view.nav.end_walk(&mut a.view.camera);
     // the picked bodies' own vertices when there are any: a diagonal body's box is much larger than it
     let mut pts = a.view.e3.sel_points(&a.scene);
     if pts.is_empty() {
@@ -1096,6 +1149,9 @@ fn h_box_fit(a: &mut EditorApp) {
 }
 /// Temporary section plane through the selection (else the model) facing the camera; again: off.
 fn h_section_plane(a: &mut EditorApp) {
+    if shown_only(a, section_plane::active(&a.view).is_some()) {
+        return;
+    }
     let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
     let sel = selection_box(a);
     if a.view.change_cut(|v| section_plane::toggle(v, bounds, sel)) {
@@ -1123,6 +1179,9 @@ fn h_section_flip(a: &mut EditorApp) {
 /// Section on a face: the next click in 3D lays the plane on the face under it. Again while
 /// waiting: not after all; with such a plane on the view: it goes.
 fn h_section_face(a: &mut EditorApp) {
+    if shown_only(a, a.view.face_pick || a.view.free.is_some()) {
+        return;
+    }
     free_plane::press(&mut a.view);
     a.show_3d();
 }
@@ -1153,9 +1212,9 @@ fn h_level(a: &mut EditorApp) {
         v.turn = 0.0;
         v.section_box = Some(bx);
         v.nav.level_view = Some((level, cut));
+        v.nav.caps = true;
     });
-    a.view.nav.caps = true;
-    a.view.nav.walk = None;
+    a.view.nav.end_walk(&mut a.view.camera);
     let aspect = a.view.nav.aspect;
     let d = OrbitCamera::default();
     let to = a.view.camera.fit_pose(&bx, aspect, d.yaw, 0.9);
@@ -1169,6 +1228,9 @@ fn h_save(a: &mut EditorApp) {
     a.show_3d();
 }
 fn h_vg(a: &mut EditorApp) {
+    if shown_only(a, a.view.nav.vg_open) {
+        return;
+    }
     a.view.nav.vg_open = !a.view.nav.vg_open;
     a.show_3d();
 }
@@ -1192,10 +1254,18 @@ fn same_kind(a: &EditorApp) -> Option<Vec<Sel>> {
         (Sel::Mass(..), Sel::Mass(..)) => true,
         _ => false,
     };
-    let drawn = a.view.e3.ext.iter().filter_map(|t| t.sel());
+    // every level, as walls and floors go
+    let drawn = a.view.e3.ext.iter().copied().chain(a.view.e3.cache.drawn()).filter_map(|t| t.sel());
     let mut all: Vec<Sel> = drawn.filter(|x| sel.iter().any(|y| alike(x, y))).collect();
     all.extend(sel.iter().copied());
     Some(all)
+}
+
+/// What a command changed in 3D alone is brought in sight.
+fn show_if_away(a: &mut EditorApp) {
+    if a.view.nav.late.away {
+        a.show_3d();
+    }
 }
 
 fn h_hide_cat(a: &mut EditorApp) {
@@ -1217,6 +1287,7 @@ fn h_hide_cat(a: &mut EditorApp) {
         _ => TempCats::Hide(c),
     });
     a.ed.selection.clear();
+    show_if_away(a);
 }
 fn h_isolate_cat(a: &mut EditorApp) {
     if let Some(all) = same_kind(a) {
@@ -1229,20 +1300,39 @@ fn h_isolate_cat(a: &mut EditorApp) {
     }
     focus::leave(&mut a.view);
     a.view.nav.temp = Some(TempCats::Isolate(c));
+    show_if_away(a);
 }
 /// The building services alone in colour; run again to go back.
 fn h_services(a: &mut EditorApp) {
+    if shown_only(a, focus::is_on(&a.view.nav)) {
+        return;
+    }
     if focus::is_on(&a.view.nav) {
         return focus::leave(&mut a.view);
     }
     focus::enter(&mut a.view, focus::services());
     a.show_3d();
 }
+/// Temporary hiding goes first; with none left, the elements this view keeps hidden come back.
+/// Categories switched off are settings without undo: they stay, and it says where they are.
 fn h_reveal(a: &mut EditorApp) {
+    let v = &a.plan.b.vis;
+    let temporary = a.view.nav.temp.is_some() || v.temp_on() || !v.parts.is_empty() || !v.links.is_empty();
     focus::leave(&mut a.view);
     a.view.nav.temp = None;
     a.view.nav.set_view_hidden(HashSet::new());
-    a.plan.b.vis.reset();
+    if temporary {
+        a.plan.b.vis.reset();
+    } else {
+        a.plan.b.vis.show_all(&mut a.ed, ddc_model::ViewKey::ThreeD);
+        let off = a.view.nav.rule_hidden();
+        if !off.is_empty() {
+            let names: Vec<_> = off.iter().map(|c| a.view.nav.t(&format!("v3d.cat.{c}")).to_owned()).collect();
+            let what = a.sh.cat.tf("iso.hidden_count", &[("n", names.join(", ").as_str())]);
+            let msg = format!("{what} ({})", a.sh.cat.t("cmd.view.vg_3d"));
+            a.ed.say(crate::status::Severity::Info, msg);
+        }
+    }
 }
 
 /// Commands of the 3D views (`commands.d/g8.json`).
@@ -1276,5 +1366,26 @@ pub fn register(a: &mut EditorApp) {
     ];
     for (id, h) in list {
         a.register_command(id, *h);
+    }
+}
+
+#[cfg(test)]
+mod walk_back_tests {
+    use super::*;
+
+    #[test]
+    fn leaving_a_walk_gives_the_orthographic_view_back() {
+        let (mut nav, mut cam) = (Nav::default(), OrbitCamera { ortho: true, ..OrbitCamera::default() });
+        let was = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert!(!cam.ortho);
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), was);
+        // a walk from a perspective view leaves the camera where it ended
+        cam.ortho = false;
+        nav.toggle_walk(&mut cam);
+        let walking = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), walking);
     }
 }

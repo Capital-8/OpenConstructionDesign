@@ -49,6 +49,8 @@
  "iso.isolate": "Privremena izolacija",
  "iso.hide": "Privremeno sakriveno",
  "iso.apply": "Primijeni na pogled",
+ "iso.hidden_count": "Skriveno u ovom pogledu: {n}",
+ "iso.show_all": "Prikaži sve",
  "flt.title": "Filtar",
  "flt.only": "Samo ovaj",
  "flt.all": "Sve",

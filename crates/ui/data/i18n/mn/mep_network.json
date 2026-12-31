@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Нийлүүлэх агаар",
  "mep.kind.return_air": "Буцах агаар",
  "mep.kind.exhaust_air": "Гаргах агаар",
+ "mep.kind.medical_gas": "Эмнэлгийн хий",
  "mep.kind.cold_water": "Хүйтэн ус",
  "mep.kind.hot_water": "Халуун ус",
  "mep.kind.sanitary": "Бохир ус",

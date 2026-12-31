@@ -68,6 +68,7 @@
  "dset.openings.sill": "Цонхны тавцан {v}",
  "dset.rooms_numbered": "Дугаарласан өрөө: {n}",
  "dset.axes_added": "Нэмсэн тэнхлэг: {n}",
+ "dset.kept_by_hand": "Таны байрлуулснаар үлдээв: {n}",
  "dset.axes_will": "Загварт тэнхлэг алга: үндсэн хананд нэмнэ",
  "dset.dlg.stage": "Шат",
  "dset.dlg.axes": "Тэнхлэг байхгүй бол нэмэх",

@@ -107,6 +107,16 @@ fn fit(ptype: &str, punit: &str, v: &PVal, unit: &str) -> Option<Value> {
     }
 }
 
+/// [`fit`] of the file's value. A parameter in a unit of its own keeps the file's number, as
+/// before the conversion: 300 of a file in l/s is no 0.3 for it.
+fn fit_to(ptype: &str, punit: &str, p: &PProp) -> Option<Value> {
+    let own = p.was.as_deref().filter(|w| !w.before_kg && scale(&p.unit).is_none() && p.unit != punit);
+    match own {
+        Some(w) => fit(ptype, punit, &w.value, w.unit),
+        None => fit(ptype, punit, &p.value, &p.unit),
+    }
+}
+
 /// Where a `DDC_Parameters` value of the file goes, before anything is written.
 pub(super) struct Target {
     /// Existing parameter; None: created on [`Target::write`].
@@ -272,7 +282,7 @@ pub(super) fn target(
         return Ok(None);
     }
     Ok(match found {
-        Some((pid, stored, t, pt, u)) => fit(&t, &u, &p.value, &p.unit).map(|value| Target {
+        Some((pid, stored, t, pt, u)) => fit_to(&t, &u, p).map(|value| Target {
             pid: Some(pid),
             name: stored,
             ptype: "",
@@ -373,4 +383,19 @@ pub(super) fn merge(
         t.write(db, snaps, kind, id)?;
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ifc::import::Was;
+
+    #[test]
+    fn a_parameter_in_a_unit_of_its_own_keeps_the_number_of_the_file() {
+        let was = Was { value: PVal::Real(300.0), unit: "", k: 1e-3, off: 0.0, before_kg: false };
+        let p = PProp { key: "Set.Flow".into(), value: PVal::Real(0.3), unit: "m3/s".into(), was: Some(Box::new(was)) };
+        assert_eq!(fit_to("number", "l/s", &p), Some(Value::Real(300.0)));
+        assert_eq!(fit_to("number", "", &p), Some(Value::Real(300.0)));
+        assert_eq!(fit_to("number", "m3/s", &p), Some(Value::Real(0.3)));
+    }
 }

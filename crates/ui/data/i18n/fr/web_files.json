@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} est dans votre dossier de téléchargements. Gardez-le : ce fichier est votre projet.",
+ "web_files.saved": "{name} a été remis au navigateur pour téléchargement. Gardez le fichier : c'est votre projet.",
  "web_files.opened": "Ouvert : {name}",
  "web_files.read_failed": "Impossible de lire {name} : {why}",
  "web_files.too_big": "{name} fait {size} Mo, le navigateur accepte {max} Mo au plus. Ouvrez-le dans le programme de bureau.",

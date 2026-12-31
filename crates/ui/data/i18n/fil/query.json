@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# kuwarto",
   "other": "# kuwarto"
- }
+ },
+ "query.err.no_material": "Walang materyal na \"{name}\": pinalitan ang pangalan o binura."
 }

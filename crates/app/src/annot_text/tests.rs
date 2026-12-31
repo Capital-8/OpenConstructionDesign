@@ -63,6 +63,21 @@ fn empty_new_text_is_not_placed_and_cancel_keeps_the_tool() {
 }
 
 #[test]
+fn a_note_opened_and_left_unchanged_adds_no_undo_step() {
+    let mut e = editor();
+    arm(&mut e, Kind::Text, Lang::En);
+    clicks(&mut e, &[(1.0, 1.0)]);
+    test_buffer("Old");
+    clicks(&mut e, &[(9.0, 9.0)]);
+    e.set_mode(Mode::Select);
+    let steps = e.undo_len();
+    clicks(&mut e, &[(1.0, 1.0), (1.0, 1.0)]);
+    assert_eq!(with(|s| s.edit.as_ref().unwrap().buf.clone()), "Old");
+    clicks(&mut e, &[(9.0, 9.0)]);
+    assert_eq!(e.undo_len(), steps);
+}
+
+#[test]
 fn second_click_edits_existing_text_and_clearing_deletes_it() {
     let mut e = editor();
     arm(&mut e, Kind::Text, Lang::En);

@@ -111,7 +111,7 @@ const SPECS: &[Spec] = &[
         ifc: "IfcOpeningElement",
         disc: "architecture",
         tkey: "opening",
-        sql: "SELECT o.id, w.level, o.kind, o.kind, NULL, o.width, o.width*o.height, NULL, NULL, NULL, \
+        sql: "SELECT o.id, w.level, o.kind, o.kind, NULL, o.width, COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height), NULL, NULL, NULL, \
               NULL,NULL,NULL,NULL,NULL,NULL, o.kind, o.width, o.height \
               FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
     },

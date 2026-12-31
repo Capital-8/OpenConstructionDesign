@@ -18,6 +18,8 @@
  "modify_ops.bind.pick_cw": "Selecione uma fachada-cortina",
  "modify_ops.con.refused": "Edição cancelada: {why}. Remova o travamento (clique no selo) ou altere o valor",
  "modify_ops.con.breaks": "editar quebra restrições",
+ "modify_ops.con.needs_straight": "“{rule}” precisa de uma linha reta, mas {line} viraria um arco",
+ "modify_ops.con.would_collapse": "{line} ficaria sem comprimento",
  "modify_ops.con.added": "{title}: adicionado",
  "modify_ops.con.removed": "Restrição removida",
  "modify_ops.con.lock_length": "Travamento de comprimento",

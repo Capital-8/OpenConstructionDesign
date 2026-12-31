@@ -13,6 +13,8 @@
  "clip.cut_done": "Tagliato",
  "clip.pasted": "Incollati: {n}, saltati: {skipped}",
  "clip.materials_differ": "{n} materiali con lo stesso nome qui sono diversi; sono stati mantenuti quelli esistenti",
+ "clip.phases_missing": "Fasi non presenti in questo progetto: {list}. I loro elementi sono stati incollati nella fase corrente, senza indicazione di demolizione",
+ "clip.demolition_dropped": "Con indicazione di demolizione nell'originale, incollati senza: {list}",
  "clip.clip_empty": "Gli appunti sono vuoti: prima copia degli elementi",
  "clip.paste_hint": "Fai clic sul punto di inserimento. Invio incolla al cursore, Esc annulla",
  "clip.levels_prompt": "Incolla su quali livelli",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Gruppo sciolto, gli elementi restano",
  "clip.edit_hint": "Modifica gli elementi dell'istanza, poi termina: ogni istanza si aggiorna",
  "clip.not_editing": "Nessun gruppo è in modifica",
+ "clip.already_editing": "Un gruppo è già in modifica: prima terminare o annullare la modifica",
  "clip.member_added": "Entra nel gruppo al termine della modifica",
  "clip.member_removed": "Esce dal gruppo al termine della modifica",
  "clip.group_updated": "Gruppo aggiornato in tutte le istanze",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Definizione del gruppo eliminata",
  "clip.group_cancelled": "Modifica del gruppo annullata",
  "clip.group_delete_prompt": "Quale definizione eliminare? Un gruppo con istanze non viene eliminato",
- "src.stat.pinned": "bloccati e saltati"
+ "src.stat.pinned": "bloccati e saltati",
+ "clip.lone_member": "L'elemento appartiene a un gruppo: modificare il gruppo o selezionare prima l'intero gruppo"
 }

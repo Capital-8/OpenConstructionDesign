@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet",
  "sheets.redline.hint": "Markup: click points on the sheet, Enter or a double click places it, Esc cancels",
  "sheets.redline.few": "This markup needs more points",
- "sheets.redline.need_text": "Type the markup text in the issues window first"
+ "sheets.redline.need_text": "Type the markup text in the issues window first",
+ "sheets.paper.warn_overlap": "\"{title}\": views draw over each other"
 }

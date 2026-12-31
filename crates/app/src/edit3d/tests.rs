@@ -373,6 +373,27 @@ fn opening_grips_along_sill_head() {
     assert!(near(s.sill, 0.0) && near(s.height, 1.6), "{s:?}");
 }
 
+/// Two windows 1.0..2.0 and 3.0..4.0: the first one drawn 2.5 wide would end at 3.5.
+#[test]
+fn an_opening_is_not_dragged_over_the_next_one() {
+    let mut t = base();
+    let w = wall(&mut t, (0.0, 0.0), (5.0, 0.0));
+    let spec = |along: f64| OpeningSpec { along, width: 1.0, sill: 0.9, height: 1.2, kind: "window".into() };
+    let o = t.ed.model.add_opening(w, &spec(1.0)).unwrap();
+    t.ed.model.add_opening(w, &spec(3.0)).unwrap();
+    let to = Target::new(Cat::Opening, o);
+    let m = &mut t.ed.model;
+    let mut drag = |role: Role3, v: f32| {
+        let g = grip(m, to, |r| *r == role);
+        let done = super::grips::apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, g.typed(v, g.pos)).is_ok();
+        let s = opening_row(m, o).unwrap().1;
+        (done, near(s.along, 1.0) && near(s.width, 1.0))
+    };
+    assert_eq!(drag(Role3::Width, 2.5), (false, true));
+    assert_eq!(drag(Role3::Along, 2.5), (false, true));
+    assert_eq!(drag(Role3::Width, 1.9), (true, false));
+}
+
 #[test]
 fn opening_drag_stays_in_its_wall_and_wall_keeps_openings() {
     let mut t = base();

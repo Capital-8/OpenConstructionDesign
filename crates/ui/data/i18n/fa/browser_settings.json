@@ -21,6 +21,10 @@
  "browser.level.new": "تراز جدید…",
  "browser.reset_search": "پاک کردن جستجو",
  "props.title": "ویژگی‌ها",
+ "props.find": "یافتن ویژگی",
+ "props.pins.title": "سنجاق‌شده",
+ "props.pins.pin": "سنجاق کردن در بالا",
+ "props.pins.unpin": "برداشتن سنجاق",
  "props.instance": "نمونه",
  "props.type": "نوع",
  "props.wall": "دیوار",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "ویژگی‌های سیستم",
  "browser.selected": "انتخاب‌شده: {what}",
  "browser.search_hint": "جستجو در پروژه…",
+ "browser.unused": "استفاده‌نشده",
+ "browser.type_unused": "استفاده نشده",
+ "browser.n_versions": "{n} نسخه",
+ "browser.n_in_project": "{n} در پروژه",
  "browser.import_types": "وارد کردن انواع از پروژه دیگر",
  "job.no_cancel": "این مرحله را نمی‌توان متوقف کرد: منتظر پایان آن بمانید",
  "recover.later": "بعداً",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "داخلی",
  "wall_ext.auto": "خودکار",
  "wall_ext.auto_is": "خودکار ({side})",
- "settings.density.touch": "لمسی"
+ "settings.density.touch": "لمسی",
+ "browser.highlight.count": "{name}: عناصر {n}، در این تراز {here}",
+ "browser.highlight.zoom": "بزرگ‌نمایی روی آنها"
 }

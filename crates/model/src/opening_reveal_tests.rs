@@ -272,6 +272,33 @@ fn a_wall_across_the_hole_counts_only_where_it_stands() {
 }
 
 #[test]
+fn a_wall_across_the_hole_counts_as_high_as_it_is_built_there() {
+    // (height, top line from the hole outwards, the hole stays square); the hole begins at 0.9 m
+    let cases = [
+        ("raised above its height", 0.8, [(0.0, 3.0), (5.0, 3.0)], true),
+        ("rises away from the hole", 0.8, [(0.0, 0.8), (5.0, 3.0)], false),
+        ("lowered below the hole", 3.0, [(0.0, 0.8), (5.0, 0.8)], false),
+    ];
+    for (name, height, line, square) in cases {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let s = WallSpec { a: (4.0, 0.0), b: (4.0, 5.0), level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
+        let other = m.add_walls_bound(&[s], &[0.0]).unwrap()[0];
+        let o = window(&mut m, w, 3.5);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        // the hole follows the other wall, which alone is changed here
+        m.set_wall_top_profile(other, Some(&line)).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), square.then_some(RevealRefusal::Joint), "{name}");
+        near(&body(&m, w), &rows(&m, w), name);
+        m.set_wall_top_profile(other, None).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), (height > 0.9).then_some(RevealRefusal::Joint), "{name}: level again");
+        near(&body(&m, w), &rows(&m, w), name);
+    }
+}
+
+#[test]
 fn a_joined_column_does_not_take_the_added_volume() {
     let (mut m, lv, _, w, o) = one();
     let t = m.add_member_type("C300", &Shape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
@@ -531,4 +558,58 @@ fn an_earlier_file_gets_an_empty_column() {
     super::migrate(&db).unwrap();
     let t: Option<String> = db.query_row("SELECT reveal FROM opening", [], |r| r.get(0)).unwrap();
     assert_eq!(t, None);
+}
+
+/// The question every edit asks takes the same work however many openings have no rule.
+#[cfg(feature = "sql-count")]
+#[test]
+fn asking_for_a_rule_does_not_read_every_opening() {
+    let steps = |n: usize| {
+        let (mut m, _, _, w, _) = one();
+        for k in 1..n {
+            let o = OpeningSpec { along: 3.2 + 0.25 * k as f64, width: 0.2, sill: 0.9, height: 0.5, kind: "window".into() };
+            m.add_opening(w, &o).unwrap();
+        }
+        m.count_sql().unwrap();
+        crate::sql_count::take();
+        assert!(!super::any(&m.db).unwrap());
+        crate::sql_count::take().steps
+    };
+    let few = steps(2);
+    assert!(few > 0);
+    assert_eq!(steps(16), few);
+}
+
+/// A file written without the index gets it on open, once; the format number, the rules and the
+/// quantities stay.
+#[test]
+fn a_file_without_the_reveal_index_gets_it_on_open() {
+    let dir = std::env::temp_dir().join(format!("reveal_index_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.ocd").to_string_lossy().into_owned();
+    let count = |m: &Model, what: &str| -> i64 {
+        m.sql().query_row(&format!("SELECT count(*) FROM {what}"), [], |r| r.get(0)).unwrap()
+    };
+    let index = "sqlite_master WHERE type='index' AND name='opening_reveal'";
+    let (w, want, format) = {
+        let mut m = Model::open(&path).unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let o = window(&mut m, w, 2.0);
+        window(&mut m, w, 5.0);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(count(&m, index), 1);
+        m.sql().execute_batch("DROP INDEX opening_reveal").unwrap();
+        (w, rows(&m, w), m.schema_version().unwrap())
+    };
+    for _ in 0..2 {
+        let m = Model::open(&path).unwrap();
+        assert_eq!(count(&m, index), 1);
+        assert_eq!(count(&m, "opening INDEXED BY opening_reveal WHERE reveal IS NOT NULL"), 1);
+        assert_eq!(m.schema_version().unwrap(), format);
+        near(&rows(&m, w), &want, "quantities");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "A(z) {name} a letöltések mappában van. Őrizze meg: ez a fájl a projektje.",
+ "web_files.saved": "A(z) {name} fájlt átadtuk a böngészőnek letöltésre. Őrizze meg a fájlt: ez a projektje.",
  "web_files.opened": "Megnyitva: {name}",
  "web_files.read_failed": "A(z) {name} nem olvasható: {why}",
  "web_files.too_big": "A(z) {name} mérete {size} MB, a böngésző legfeljebb {max} MB-ot fogad. Nyissa meg az asztali programban.",

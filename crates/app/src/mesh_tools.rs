@@ -8,6 +8,7 @@
 //! the mesh revision signature: the UI frame does not wait, and editing one mesh does not recompute others.
 //! The window state lives here (thread_local); the shell only registers and calls the window.
 
+use crate::fault::Said as _;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -268,8 +269,8 @@ pub enum PlanCls {
 
 /// Level mesh outlines for the plan layer: section fill, its outlines and holes (lines),
 /// edges below. Sections come from the cache by each mesh revision.
-pub fn plan_polys(m: &Model, level: i64) -> Vec<(PlanCls, Vec<V2>, bool)> {
-    let plans = PLAN.with(|c| m.mesh_plan_cached(level, PLAN_CUT, &mut c.borrow_mut()));
+pub fn plan_polys(m: &Model, level: i64, cut: f64) -> Vec<(PlanCls, Vec<V2>, bool)> {
+    let plans = PLAN.with(|c| m.mesh_plan_cached(level, cut, &mut c.borrow_mut()));
     let mut out = vec![];
     let ring = |mut r: Vec<V2>| {
         if let Some(&f) = r.first() {
@@ -644,7 +645,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                     .as_ref()
                     .and_then(|c| st.categories.iter().position(|(k, _)| k == c))
                     .map_or(0, |i| i + 1);
-                if widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None).changed() {
+                if ddc_ui::widgets::field::in_row_named(&tr("mesh_tools.col.category"), || widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None)).changed() {
                     let next = sel
                         .checked_sub(1)
                         .and_then(|i| st.categories.get(i))
@@ -867,7 +868,7 @@ fn rows_table(ui: &mut egui::Ui, th: &Theme, tr: &dyn Fn(&str) -> String, st: &m
     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
     ui.horizontal(|ui| {
         ui.label(RichText::new(tr("mesh_recognize.kind_for").replace("{name}", &r.name)).color(sec));
-        widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None);
+        ddc_ui::widgets::field::in_row_named(&tr("mesh_recognize.kind_for").replace("{name}", &r.name), || widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None));
     });
 }
 
@@ -1253,7 +1254,7 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             st.stats.clear();
         }
         Err(e) => {
-            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"));
+            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"), e = e.in_words());
             app.sh.toasts.push(Level::Warning, msg, None);
         }
     }

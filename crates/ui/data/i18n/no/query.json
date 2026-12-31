@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# rom",
   "other": "# rom"
- }
+ },
+ "query.err.no_material": "Ingen materialer heter «{name}»: det er omdøpt eller slettet."
 }

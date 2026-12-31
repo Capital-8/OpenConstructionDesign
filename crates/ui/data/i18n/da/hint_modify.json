@@ -49,6 +49,8 @@
  "iso.isolate": "Midlertidig isolering",
  "iso.hide": "Midlertidigt skjult",
  "iso.apply": "Anvend på visning",
+ "iso.hidden_count": "Skjult i denne visning: {n}",
+ "iso.show_all": "Vis alle",
  "flt.title": "Filter",
  "flt.only": "Kun denne",
  "flt.all": "Alle",

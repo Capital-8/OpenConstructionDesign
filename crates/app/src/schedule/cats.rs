@@ -19,10 +19,13 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("len", tl(lang, "sched.col.length"), K::Len, E::No),
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
+                col("limits_rooms", tl(lang, "sched.col.limits_rooms"), K::Text, E::No),
             ],
             concat!(
                 "SELECT c.id, t.name, CASE WHEN c.structural THEN 'yes' ELSE 'no' END, ",
-                "q.length, q.volume, q.surface FROM col c JOIN member_type t ON t.id=c.mtype ",
+                "q.length, q.volume, q.surface, CASE WHEN EXISTS(SELECT 1 FROM prop p WHERE p.kind='col' ",
+                "AND p.ref=c.id AND p.key='DDC_Column.LimitsRooms' AND p.value=1) THEN 'yes' ELSE 'no' END ",
+                "FROM col c JOIN member_type t ON t.id=c.mtype ",
                 "LEFT JOIN member_qty q ON q.kind='",
                 ddc_model::kind_column!(),
                 "' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id"
@@ -275,7 +278,7 @@ pub fn points_len(s: &str) -> f64 {
 }
 
 /// Columns whose SQL value is a stable code, shown through the catalog (`sch.val.<code>`).
-const CODED: [&str; 4] = ["structural", "kind", "domain", "shape"];
+const CODED: [&str; 5] = ["structural", "kind", "domain", "shape", "limits_rooms"];
 
 /// Key of the components' IFC class column.
 pub const IFC_COL: &str = "ifc";

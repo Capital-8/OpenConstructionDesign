@@ -10,15 +10,25 @@ use serde_json::{json, Value as J};
 pub enum SunSetting {
     /// The sky chosen in the view bar (morning, noon, evening, overcast).
     Sky,
-    /// A place and a moment: latitude and longitude in degrees, local date and hour.
+    /// A place and a moment: latitude and longitude in degrees, local date and clock hour, the
+    /// time zone in hours from UTC and whether summer time (one hour ahead) is on.
     Place {
         lat: f64,
         lon: f64,
         date: String,
         hour: f64,
+        tz: f64,
+        dst: bool,
     },
     /// Compass direction (0 north, clockwise) and height above the horizon, degrees.
     Angle { azimuth: f64, altitude: f64 },
+}
+
+impl SunSetting {
+    /// The time zone a longitude suggests, hours from UTC.
+    pub fn zone_of(lon: f64) -> f64 {
+        (lon / 15.0).round()
+    }
 }
 
 /// Quality of a still picture.
@@ -203,11 +213,15 @@ impl ViewRender {
                 lon,
                 date,
                 hour,
+                tz,
+                dst,
             } => SunSetting::Place {
                 lat: fit(lat, -90.0, 90.0, 0.0),
                 lon: fit(lon, -180.0, 180.0, 0.0),
                 date,
                 hour: fit(hour, 0.0, 24.0, 12.0),
+                tz: fit(tz, -12.0, 14.0, SunSetting::zone_of(fit(lon, -180.0, 180.0, 0.0))),
+                dst,
             },
             SunSetting::Angle { azimuth, altitude } => SunSetting::Angle {
                 azimuth: fit(azimuth, 0.0, 360.0, 180.0),
@@ -242,7 +256,9 @@ impl ViewRender {
                 lon,
                 date,
                 hour,
-            } => json!({"from": "place", "lat": lat, "lon": lon, "date": date, "hour": hour}),
+                tz,
+                dst,
+            } => json!({"from": "place", "lat": lat, "lon": lon, "date": date, "hour": hour, "tz": tz, "dst": dst}),
             SunSetting::Angle { azimuth, altitude } => {
                 json!({"from": "angle", "azimuth": azimuth, "altitude": altitude})
             }
@@ -308,6 +324,9 @@ impl ViewRender {
                     lon: s("lon", 0.0),
                     date: sun["date"].as_str().unwrap_or("").to_string(),
                     hour: s("hour", 12.0),
+                    // a view saved before time zones takes the one of its longitude
+                    tz: s("tz", SunSetting::zone_of(s("lon", 0.0))),
+                    dst: sun["dst"].as_bool().unwrap_or(false),
                 },
                 Some("angle") => SunSetting::Angle {
                     azimuth: s("azimuth", 180.0),
@@ -371,6 +390,8 @@ mod tests {
                 lon: 13.4,
                 date: "2026-06-21".into(),
                 hour: 18.5,
+                tz: 1.0,
+                dst: true,
             },
             dof: Some((7.0, 2.8)),
             focal_mm: Some(24.0),

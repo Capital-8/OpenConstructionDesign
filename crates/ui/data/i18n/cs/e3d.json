@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "vyžaduje vodorovnou pracovní rovinu",
  "e3d.err.no_layers": "typ nemá vrstvy",
  "e3d.err.noop": "nic se nezměnilo",
+ "e3d.err.off_slope": "prvek by opustil tuto střešní plochu: posuňte ho méně, nebo ho nejdřív dejte dál od hrany",
  "e3d.err.opening": "otvor musí být větší než 10 mm a zůstat uvnitř své stěny",
  "e3d.err.thickness": "tloušťka musí být větší než 5 mm",
  "e3d.err.tilt": "naklonit lze jen trámy a sloupy",

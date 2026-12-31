@@ -395,10 +395,15 @@ impl ShapeMesh {
     }
     /// True area of the top.
     pub fn top_area(&self) -> f64 {
+        self.top_area_on(&|_| 0.0)
+    }
+    /// True area of the top lifted by `rise` (the slope of the slab under the shape).
+    pub fn top_area_on(&self, rise: &dyn Fn(V2) -> f64) -> f64 {
         self.tris
             .iter()
             .map(|t| {
-                let (a, b, c) = (self.v3(t[0], 0.0), self.v3(t[1], 0.0), self.v3(t[2], 0.0));
+                let at = |i: usize| self.v3(i, rise(self.pts[i]));
+                let (a, b, c) = (at(t[0]), at(t[1]), at(t[2]));
                 (b - a).cross(c - a).len() / 2.0
             })
             .sum()

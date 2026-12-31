@@ -94,7 +94,7 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor) -> bool {
             });
             if let Some(f) = frame_pick {
                 if let Err(e) = ed.set_frame_material(vec![id], f) {
-                    ed.status = Some(e.to_string());
+                    ed.status = Some(crate::said(&e));
                 }
             }
             crate::geom_props::show(ui, ed, "curtain_wall", id);

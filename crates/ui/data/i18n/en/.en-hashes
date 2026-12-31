@@ -1,5 +1,11 @@
 {
-"pe.rename_refused": "813224fc",
+"sched.col.walls_net": "bb3c53af",
+"sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_perimeter": "51569ce8",
+"sched.col.walls_gross": "8acd763b",
+"dset.finish.col.wall_net": "6e37f9b4",
+"dset.finish.col.openings": "bb1c8c6e",
+"dset.finish.col.wall_area": "5d8a2a9a",
 "ai.tool.plan_rooms": "bd3156a9",
 "api.cmd.plan_rooms": "3775afd5",
 "cmd_noeffect.hidden": "40992de2",
@@ -71,5 +77,13 @@
 "warn.panel_no_room": "bb3aae76",
 "warn.stringer_narrow": "a7e48536",
 "warn.stringer_out": "f57b1d24",
-"star.title_again": "0bc9772c"
+"star.title_again": "0bc9772c",
+"pe.rename_refused": "813224fc",
+"edit_status.corner.pinned_beam": "0a831fb3",
+"clip.already_editing": "4c793278",
+"clip.phases_missing": "d0d6d0d2",
+"clip.demolition_dropped": "c7e15e18",
+"modify_ops.loose_group": "353594bb",
+"modify_ops.con.needs_straight": "aa0ba9eb",
+"modify_ops.con.would_collapse": "71aefe36"
 }

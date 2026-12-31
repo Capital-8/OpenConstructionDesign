@@ -275,7 +275,8 @@ pub(super) fn level_items(
         .rev()
         .map(|(id, n, z)| {
             let mark = crate::editor::levels::elevation_mark(*z, units, ru);
-            (*id, format!("{n}   {mark}"))
+            // the sign stays before the number after a right-to-left name
+            (*id, format!("{n}   {}", ddc_ui::rtl::isolate_ltr_if(&mark, ddc_ui::rtl::contains_rtl(n))))
         })
         .collect()
 }
@@ -344,7 +345,7 @@ fn num(
             .width(field_w() + unit_w(ui, th, &unit))
             .show(ui, th);
         widgets::rich_tooltip(out.response.clone(), th, &tip, "", "");
-        if out.committed && !out.cancelled {
+        if out.committed && !out.cancelled && text.trim() != format_value(*value, u) {
             if let Some(x) = parse_value(&text, u, f) {
                 if x != *value {
                     *value = x;
@@ -450,7 +451,7 @@ pub(super) fn level(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "opt.level"));
-        let r = widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None);
+        let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.level"), || widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None));
         r.clone().on_hover_text(tr(ru, "type_dialog.panels.level_tip"));
         if r.changed() {
             if let Some(row) = rows.get(sel) {
@@ -493,7 +494,7 @@ fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let names: Vec<String> = crate::editor::WallLine::ALL.iter().map(|l| tr(ru, l.short_key())).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = crate::editor::WallLine::ALL.iter().position(|l| *l == ed.wall_line).unwrap_or(1);
-    let r = widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None);
+    let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.wall_line"), || widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None));
     let full = format!(
         "{}: {}
 {}",
@@ -766,6 +767,14 @@ mod tests {
         assert_eq!(unit_text(Units::Metric, false), "mm");
         assert_ne!(unit_text(Units::Metric, true), "mm");
         assert_eq!(unit_text(Units::Imperial, false), "");
+    }
+
+    #[test]
+    fn a_level_with_an_arabic_name_keeps_the_sign_before_its_height() {
+        let lv = vec![(1, "المستوى 1".to_string(), 0.0)];
+        let row = &level_items(&lv, Units::Metric, false)[0].1;
+        let shown = ddc_ui::rtl::display_for(row, true);
+        assert!(shown.contains("\u{b1}0.000"), "{shown}");
     }
 
     #[test]

@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "vízszintes munkasíkot igényel",
  "e3d.err.no_layers": "a típusnak nincsenek rétegei",
  "e3d.err.noop": "nem változott semmi",
+ "e3d.err.off_slope": "az elem elhagyná ezt a tetősíkot: mozgassa kevesebbel, vagy előbb vigye távolabb az éltől",
  "e3d.err.opening": "a nyílásnak 10 mm-nél nagyobbnak kell lennie, és a falon belül kell maradnia",
  "e3d.err.thickness": "a vastagságnak 5 mm-nél nagyobbnak kell lennie",
  "e3d.err.tilt": "csak gerendák és pillérek dönthetők meg",

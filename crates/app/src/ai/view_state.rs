@@ -8,7 +8,7 @@
 use super::sets::Key;
 use super::view_tools::{CutAsk, Legend, Look, ViewCmd};
 use crate::editor::Sel;
-use crate::isolate::{Part, Temp};
+use crate::isolate::{Part, TempMode};
 use crate::shell::EditorApp;
 use crate::view_gfx_ui::GfxLayer;
 use ddc_geom::{v2, V2};
@@ -26,8 +26,7 @@ const TINT_CACHE: usize = 8;
 
 /// The view before the assistant changed it.
 struct Saved {
-    temp: Temp,
-    parts: HashSet<Part>,
+    temp: TempMode,
     selection: Vec<Sel>,
     level: i64,
     center: V2,
@@ -115,10 +114,8 @@ fn split(keys: &[Key]) -> (Vec<Sel>, Vec<Part>) {
 fn remember(app: &EditorApp) {
     with(|s| {
         if s.saved.is_none() {
-            let vis = &app.plan.b.vis;
             s.saved = Some(Saved {
-                temp: vis.temp.clone(),
-                parts: vis.parts.clone(),
+                temp: app.plan.b.vis.temp_mode(),
                 selection: app.ed.selection.clone(),
                 level: app.ed.level,
                 center: app.plan.center,
@@ -390,8 +387,7 @@ pub fn reset(app: &mut EditorApp) {
     let Some(v) = saved else {
         return;
     };
-    app.plan.b.vis.temp = v.temp;
-    app.plan.b.vis.parts = v.parts;
+    app.plan.b.vis.set_temp_mode(v.temp);
     if app.ed.level != v.level {
         app.ed.set_level(v.level);
         // the kept camera and cuts are measured from that level
@@ -497,6 +493,7 @@ mod tests {
     use super::*;
     use crate::ai::view_tools::{self, Bucket, Found, FoundBy};
     use crate::editor::Editor;
+    use crate::isolate::Temp;
 
     fn app_of(ed: Editor) -> EditorApp {
         forget();
@@ -612,6 +609,18 @@ mod tests {
         // a second reset has nothing to bring back and changes nothing
         apply(&mut app, &ViewCmd::Reset);
         assert_eq!(snapshot(&app), before);
+    }
+
+    #[test]
+    fn reset_brings_an_isolated_linked_element_back() {
+        let (ed, ids) = view_tools::tests::windows(4, &[]);
+        let mut app = app_of(ed);
+        app.plan.b.vis.isolate_link((7, 3));
+        let keys = Arc::new(vec![Key { cat: "window", id: ids[0] }]);
+        apply(&mut app, &ViewCmd::Isolate { keys, hide: false });
+        assert!(!app.plan.b.vis.link_visible((7, 3)));
+        apply(&mut app, &ViewCmd::Reset);
+        assert!(app.plan.b.vis.link_visible((7, 3)), "nothing at all would be drawn");
     }
 
     #[test]

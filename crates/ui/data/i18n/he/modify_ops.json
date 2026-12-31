@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "קירות שהועתקו ללא חיבור לגג, לרצפה או למפלס, הגובה נשמר: {n}",
+ "modify_ops.loose_group": "ההעתק של הקבוצה {name} הוא רכיבים נפרדים ולא קבוצה: חלק ששייך גם לרכיבים שלא הועתקו, כמו פרופיל על קירות אחרים, לא הועתק",
  "modify_ops.op.done": "{op}: בוצע",
  "modify_ops.op.failed": "הפעולה לא הוחלה: {why}",
  "modify_ops.op.select_first": "בחר אלמנטים קודם",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "בחר קיר מסך",
  "modify_ops.con.refused": "העריכה בוטלה: {why}. הסר את הנעילה (לחץ על התג שלה) או שנה את הערך",
  "modify_ops.con.breaks": "העריכה שוברת אילוץ",
+ "modify_ops.con.needs_straight": "„{rule}” דורש קו ישר, אך {line} יהפוך לקשת",
+ "modify_ops.con.would_collapse": "{line} יישאר ללא אורך",
  "modify_ops.con.added": "{title}: נוסף",
  "modify_ops.con.removed": "האילוץ הוסר",
  "modify_ops.con.lock_length": "נעילת אורך",

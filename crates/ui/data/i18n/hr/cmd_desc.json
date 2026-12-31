@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Stvara novu obitelj: upišite njezin naziv.",
  "cmd.mgr.family_flex.desc": "Otvara uređivač obitelji na stranici za isprobavanje vrijednosti parametara.",
  "cmd.props.verify_ai.desc": "Označava da ste provjerili vrijednosti koje je AI upisao na odabranim elementima.",
- "cmd.ai.mcp_settings.desc": "Otvara pristup za AI agente: dopustite drugim AI programima da se povežu s ovim modelom i kopirajte njihove postavke.",
+ "cmd.ai.mcp_settings.desc": "Otvara „Poveži AI agenta“: dopustite drugim AI programima da se povežu s ovim modelom i kopirajte njihove postavke.",
  "cmd.ai.receipt_undo.desc": "Poništava posljednji primijenjeni AI plan u jednom koraku.",
  "cmd.data.merge_file.desc": "Odaberite kolegin primjerak projekta da biste njegove promjene spojili sa svojima.",
  "cmd.data.compare_version.desc": "Odaberite drugu verziju projekta da vidite što je dodano, promijenjeno i uklonjeno.",

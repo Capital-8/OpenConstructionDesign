@@ -68,6 +68,7 @@
  "dset.openings.sill": "Denizlik {v}",
  "dset.rooms_numbered": "Numaralanan odalar: {n}",
  "dset.axes_added": "Eklenen akslar: {n}",
+ "dset.kept_by_hand": "Yerleştirdiğiniz gibi korundu: {n}",
  "dset.axes_will": "Modelde aks yok: ana duvarlara eklenecek",
  "dset.dlg.stage": "Aşama",
  "dset.dlg.axes": "Yoksa aksları ekle",

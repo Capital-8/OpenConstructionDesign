@@ -49,6 +49,8 @@
  "iso.isolate": "अस्थायी आइसोलेट",
  "iso.hide": "अस्थायी रूप से छिपा",
  "iso.apply": "दृश्य पर लागू करें",
+ "iso.hidden_count": "इस दृश्य में छिपे: {n}",
+ "iso.show_all": "सब दिखाएँ",
  "flt.title": "फ़िल्टर",
  "flt.only": "केवल यह",
  "flt.all": "सभी",

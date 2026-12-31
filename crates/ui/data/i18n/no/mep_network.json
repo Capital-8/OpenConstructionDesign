@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Tilluft",
  "mep.kind.return_air": "Returluft",
  "mep.kind.exhaust_air": "Avtrekksluft",
+ "mep.kind.medical_gas": "Medisinske gasser",
  "mep.kind.cold_water": "Kaldtvann",
  "mep.kind.hot_water": "Varmtvann",
  "mep.kind.sanitary": "Sanitær",

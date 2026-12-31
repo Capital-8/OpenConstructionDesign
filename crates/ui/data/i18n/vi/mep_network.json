@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Gió cấp",
  "mep.kind.return_air": "Gió hồi",
  "mep.kind.exhaust_air": "Gió thải",
+ "mep.kind.medical_gas": "Khí y tế",
  "mep.kind.cold_water": "Nước lạnh",
  "mep.kind.hot_water": "Nước nóng",
  "mep.kind.sanitary": "Thoát nước",

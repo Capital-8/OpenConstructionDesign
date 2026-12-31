@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Așteaptă terminarea răspunsului sau oprește-l.",
  "ai.err.needs_confirm": "Această modificare necesită confirmarea ta",
  "ai.err.needs_confirm.hint": "Deschide cartela planului și aplic-o tu.",
+ "ai.err.cut": "Răspunsul s-a oprit la jumătate",
+ "ai.err.cut.hint": "Nimic din el nu a fost aplicat modelului. Pașii deja terminați așteaptă în cardul planului: verificați-i acolo sau întrebați din nou.",
  "ai.err.context": "Cererea este prea lungă pentru modelul AI",
  "ai.err.context.hint": "Redu selecția sau începe o conversație nouă.",
  "ai.err.disk": "Spațiu pe disc epuizat",

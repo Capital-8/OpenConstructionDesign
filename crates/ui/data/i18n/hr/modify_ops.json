@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Zidovi kopirani bez vezivanja na krov, ploču ili razinu, visina je zadržana: {n}",
+ "modify_ops.loose_group": "Kopija grupe {name} zasebni su elementi, a ne grupa: dio koji pripada i nekopiranim elementima, npr. profil preko drugih zidova, nije kopiran",
  "modify_ops.op.done": "{op}: gotovo",
  "modify_ops.op.failed": "Operacija nije primijenjena: {why}",
  "modify_ops.op.select_first": "Najprije odaberite elemente",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Odaberite zavjesni zid",
  "modify_ops.con.refused": "Uređivanje otkazano: {why}. Uklonite zaključavanje (kliknite njegovu oznaku) ili promijenite vrijednost",
  "modify_ops.con.breaks": "uređivanje krši ograničenje",
+ "modify_ops.con.needs_straight": "„{rule}“ traži ravnu liniju, a {line} bi postala luk",
+ "modify_ops.con.would_collapse": "{line} bi ostala bez duljine",
  "modify_ops.con.added": "{title}: dodano",
  "modify_ops.con.removed": "Ograničenje uklonjeno",
  "modify_ops.con.lock_length": "Zaključavanje duljine",

@@ -4,6 +4,7 @@
 //! with a stable code, an i18n message and fixes that name a command; one click on a fix runs
 //! that command with the fix arguments. The type is shared with the AI tool catalogue; this
 //! module only builds refusals for the interactive tools and runs their fixes.
+use crate::fault::Said as _;
 use crate::editor::Editor;
 use crate::opening_tool::PlaceError;
 use crate::shell::EditorApp;
@@ -62,7 +63,7 @@ pub fn place_refusal(e: &PlaceError, wall: Option<i64>) -> Refusal {
         PlaceError::Hosts { opening, err } => {
             let mut r = place_refusal(err, None);
             r.msg_key = "xlval.pe_hosts";
-            r.args = vec![("id", opening.to_string()), ("e", err.to_string())];
+            r.args = vec![("id", opening.to_string()), ("e", err.in_words())];
             r
         }
     }

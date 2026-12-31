@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Új családot hoz létre: írd be a nevét.",
  "cmd.mgr.family_flex.desc": "Megnyitja a családszerkesztőt a paraméterértékek kipróbálására szolgáló oldalon.",
  "cmd.props.verify_ai.desc": "Ellenőrzöttnek jelöli az MI által a kijelölt elemekbe beírt értékeket.",
- "cmd.ai.mcp_settings.desc": "Megnyitja az MI-ügynökök hozzáférését: engedd, hogy más MI-programok csatlakozzanak ehhez a modellhez, és másold ki a beállításukat.",
+ "cmd.ai.mcp_settings.desc": "Megnyitja a(z) „MI-ügynök csatlakoztatása” ablakot: engedje, hogy más AI programok csatlakozzanak ehhez a modellhez, és másolja a beállításukat.",
  "cmd.ai.receipt_undo.desc": "Egy lépésben visszavonja az utoljára alkalmazott MI-tervet.",
  "cmd.data.merge_file.desc": "Válaszd ki egy kolléga projektmásolatát, hogy a változtatásait egyesítsd a tieddel.",
  "cmd.data.compare_version.desc": "Válassz egy másik projektverziót, hogy lásd, mi került be, mi változott és mi törlődött.",

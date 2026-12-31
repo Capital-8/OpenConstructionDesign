@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على الورقة",
  "sheets.redline.hint": "علامة: انقر نقاطًا على الورقة، Enter أو النقر المزدوج يضعها، Esc يلغي",
  "sheets.redline.few": "تحتاج هذه العلامة إلى نقاط أكثر",
- "sheets.redline.need_text": "اكتب نص العلامة في نافذة الملاحظات أولًا"
+ "sheets.redline.need_text": "اكتب نص العلامة في نافذة الملاحظات أولًا",
+ "sheets.paper.warn_overlap": "\"{title}\": المناظر مرسومة بعضها فوق بعض"
 }

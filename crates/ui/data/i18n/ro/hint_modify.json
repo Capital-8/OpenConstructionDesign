@@ -49,6 +49,8 @@
  "iso.isolate": "Izolare temporară",
  "iso.hide": "Ascuns temporar",
  "iso.apply": "Aplică la vedere",
+ "iso.hidden_count": "Ascunse în această vedere: {n}",
+ "iso.show_all": "Afișează tot",
  "flt.title": "Filtru",
  "flt.only": "Doar acesta",
  "flt.all": "Toate",

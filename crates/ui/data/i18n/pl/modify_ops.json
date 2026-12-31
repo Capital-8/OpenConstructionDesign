@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Ściany skopiowane bez dołączenia do dachu, stropu lub poziomu, wysokość zachowana: {n}",
+ "modify_ops.loose_group": "Kopia grupy {name} to luźne elementy, a nie grupa: część należąca także do elementów nieskopiowanych, na przykład profil na innych ścianach, nie została skopiowana",
  "modify_ops.op.done": "{op}: wykonano",
  "modify_ops.op.failed": "Operacja nie zastosowana: {why}",
  "modify_ops.op.select_first": "Najpierw zaznacz elementy",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Zaznacz ścianę osłonową",
  "modify_ops.con.refused": "Edycja anulowana: {why}. Usuń blokadę (kliknij jej znacznik) lub zmień wartość",
  "modify_ops.con.breaks": "edycja narusza ograniczenie",
+ "modify_ops.con.needs_straight": "„{rule}” wymaga linii prostej, a {line} stałaby się łukiem",
+ "modify_ops.con.would_collapse": "{line} nie miałaby długości",
  "modify_ops.con.added": "{title}: dodano",
  "modify_ops.con.removed": "Ograniczenie usunięte",
  "modify_ops.con.lock_length": "Blokada długości",

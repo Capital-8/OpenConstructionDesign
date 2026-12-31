@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” 已在另一个 OpenConstructionDesign 窗口中打开,无法写入。请在该窗口中关闭它,或选择其他名称。",
  "project.newer.title": "文件来自更新版本",
  "project.newer.body": "此项目由更新版本的 OpenConstructionDesign 保存(格式 {found},当前版本最高支持 {supported})。请更新程序后再打开。文件未作更改。",
+ "project.newer.page": "此文件由更新的版本保存。请重新加载页面以打开它。文件未被更改。",
  "project.damaged.title": "文件已损坏",
  "project.damaged.body": "无法读取项目:{detail}。文件未作更改。",
  "project.damaged.prev": "先前副本:{name},保存于 {date}。以只读方式打开;保存时将要求输入新名称。",
