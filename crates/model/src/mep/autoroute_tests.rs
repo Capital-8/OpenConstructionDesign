@@ -1379,3 +1379,53 @@ fn a_second_step_from_the_same_board_connection_reaches_its_devices() {
     }
     assert_eq!(m.panel_schedule(panel).unwrap().rows.iter().filter(|r| r.length <= 0.0).count(), 0);
 }
+
+/// Probe: why a second step that needs a wider tray reaches none of its devices.
+#[test]
+#[ignore = "probe, prints reasons"]
+fn probe_second_step_wider_tray() {
+    let mut out = Vec::new();
+    for told in [false, true] {
+        let (mut m, l, panel, mut sockets) = office();
+        for k in 1..10 {
+            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (2.0 * k as f64, 9.9, 0.3), PI));
+        }
+        for x in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0] {
+            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (x, 0.1, 0.3), 0.0));
+        }
+        let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+        for (c, port) in &devs {
+            m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
+        }
+        let (first, second) = devs.split_at(2);
+        for (step, d) in [(1, first), (2, second)] {
+            let later = if told && step == 1 { second.to_vec() } else { Vec::new() };
+            let part = LayoutPart {
+                layer: 2.7,
+                ceiling: 3.0,
+                soffit: 3.0,
+                riser: (0.0, 1_000.0, 2),
+                lowest: true,
+                later,
+                ..LayoutPart::default()
+            };
+            let feeder = Some(("Power", (8.0, 1.0), step == 1));
+            let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part), feeder).unwrap();
+            let x = &plan.metrics;
+            let reasons: std::collections::BTreeSet<&str> = x.failed.iter().map(|f| f.1.as_str()).collect();
+            out.push(format!(
+                "PROBE told {told} step {step}: failed {} of {} reasons {reasons:?} why {:?} shut {:?} tried {:?} runs {}",
+                x.failed.len(),
+                d.len(),
+                x.why.first(),
+                x.shut.first(),
+                x.tried,
+                plan.build.runs.len()
+            ));
+            m.mep_build(&plan.build).unwrap();
+            let sizes: Vec<_> = m.mep_runs(None).unwrap().into_iter().map(|id| m.mep_run(id).unwrap().section.envelope()).collect();
+            out.push(format!("PROBE told {told} step {step}: run sizes {sizes:?}"));
+        }
+    }
+    panic!("\n{}", out.join("\n"));
+}
