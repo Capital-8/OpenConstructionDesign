@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "näten är inte slutna tillsammans: volymen är 0",
  "io.w.compImpFewCorners": "{n} ytor med färre än 3 hörn",
  "io.w.compImpNotTessellated": "{n} × {type} inte tessellerade",
- "io.w.u_typical": "Innehåller typiska värden, kontrollera: {materials}"
+ "io.w.u_typical": "Innehåller typiska värden, kontrollera: {materials}",
+ "io.w.ifcImpSurveyOff": "Mätpunkt {name} i filen togs inte med: enligt projektets georeferens ligger den {dist} m från platsen i filen",
+ "io.w.ifcImpSurveyOwn": "Mätpunkt {name} i filen togs inte med: projektet har egna mätpunkter",
+ "io.w.ifcImpSurveyNoSystem": "Mätpunkt {name} i filen togs inte med: inget koordinatsystem är angivet"
 }

@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "to'rlar birgalikda yopiq emas: hajmi 0",
  "io.w.compImpFewCorners": "3 tadan kam burchakli {n} ta yoq",
  "io.w.compImpNotTessellated": "{n} × {type} tesselyatsiya qilinmadi",
- "io.w.u_typical": "Odatiy qiymatlar bor, tekshiring: {materials}"
+ "io.w.u_typical": "Odatiy qiymatlar bor, tekshiring: {materials}",
+ "io.w.ifcImpSurveyOff": "Fayldagi {name} geodezik nuqtasi olinmadi: loyiha geobog'lashiga ko'ra u fayldagi joyidan {dist} m uzoqda",
+ "io.w.ifcImpSurveyOwn": "Fayldagi {name} geodezik nuqtasi olinmadi: loyihaning o'z geodezik nuqtalari bor",
+ "io.w.ifcImpSurveyNoSystem": "Fayldagi {name} geodezik nuqtasi olinmadi: koordinatalar tizimi ko'rsatilmagan"
 }

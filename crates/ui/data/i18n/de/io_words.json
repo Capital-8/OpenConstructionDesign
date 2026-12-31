@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "die Netze sind zusammen nicht geschlossen: das Volumen ist 0",
  "io.w.compImpFewCorners": "{n} Flächen mit weniger als 3 Ecken",
  "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert",
- "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}"
+ "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}",
+ "io.w.ifcImpSurveyOff": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Nach der Georeferenz des Projekts liegt er {dist} m neben der Lage in der Datei",
+ "io.w.ifcImpSurveyOwn": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Das Projekt hat eigene Vermessungspunkte",
+ "io.w.ifcImpSurveyNoSystem": "Vermessungspunkt {name} der Datei wurde nicht übernommen: Es ist kein Koordinatensystem genannt"
 }

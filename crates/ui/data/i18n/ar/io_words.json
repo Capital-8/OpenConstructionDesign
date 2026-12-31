@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "الشبكات غير مغلقة معًا: الحجم 0",
  "io.w.compImpFewCorners": "{n} أوجه تحتوي على أقل من 3 أركان",
  "io.w.compImpNotTessellated": "{n} × {type} لم تُقسَّم إلى مثلثات",
- "io.w.u_typical": "يحتوي على قيم نموذجية، يرجى التحقق منها: {materials}"
+ "io.w.u_typical": "يحتوي على قيم نموذجية، يرجى التحقق منها: {materials}",
+ "io.w.ifcImpSurveyOff": "لم تُؤخذ النقطة المساحية {name} من الملف: يضعها الإسناد الجغرافي للمشروع على بعد {dist} م من موضعها في الملف",
+ "io.w.ifcImpSurveyOwn": "لم تُؤخذ النقطة المساحية {name} من الملف: للمشروع نقاطه المساحية الخاصة",
+ "io.w.ifcImpSurveyNoSystem": "لم تُؤخذ النقطة المساحية {name} من الملف: لم يُذكر نظام إحداثيات"
 }

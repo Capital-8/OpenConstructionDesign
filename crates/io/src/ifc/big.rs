@@ -283,9 +283,9 @@ fn commit_batch(
     let mut run = |model: &mut Model| {
         model.batch_walls_edit_bulk("wall_import_ifc", |db, snaps| {
             let sync = super::import::commit_with_ctl(db, snaps, pl, policy, ctl.map(|c| &**c))?;
-            super::import::apply_project_info(db, snaps, pl)?;
+            let left = super::import::apply_project_info(db, snaps, pl)?;
             *north = super::import::apply_true_north(db, snaps, pl, drawn)?;
-            Ok(sync)
+            Ok((sync, left))
         })
     };
     // after the last element the model derives its tables (component bodies and more): that
@@ -309,9 +309,10 @@ fn commit_batch(
         }
         None => run(model),
     });
-    let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
+    let (sync, notes) = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
+    rep.warnings.extend(notes);
     sync.fill(&mut rep);
     Ok(rep)
 }

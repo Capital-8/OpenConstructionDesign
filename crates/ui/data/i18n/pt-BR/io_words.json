@@ -23,5 +23,8 @@
  "io.w.ifcImpOwnAgain": "{n} elementos deste arquivo foram exportados deste projeto e agora estão em duplicidade: o arquivo não tem vínculo com eles. Desfaça a importação ou exclua um dos dois conjuntos",
  "io.w.ifcImpNorthNotTaken": "O arquivo indica o norte geográfico a {deg} graus da direção para cima da planta; o projeto mantém o próprio norte",
  "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}",
- "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}",
+ "io.w.ifcImpSurveyOff": "O ponto topográfico {name} do arquivo não foi importado: a georreferência do projeto o coloca a {dist} m do lugar indicado no arquivo",
+ "io.w.ifcImpSurveyOwn": "O ponto topográfico {name} do arquivo não foi importado: o projeto tem seus próprios pontos topográficos",
+ "io.w.ifcImpSurveyNoSystem": "O ponto topográfico {name} do arquivo não foi importado: nenhum sistema de coordenadas está indicado"
 }

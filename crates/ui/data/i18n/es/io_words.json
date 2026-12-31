@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "las mallas no forman un conjunto cerrado: el volumen es 0",
  "io.w.compImpFewCorners": "{n} caras con menos de 3 esquinas",
  "io.w.compImpNotTessellated": "{n} × {type} sin teselar",
- "io.w.u_typical": "Contiene valores típicos, compruébelos: {materials}"
+ "io.w.u_typical": "Contiene valores típicos, compruébelos: {materials}",
+ "io.w.ifcImpSurveyOff": "El punto topográfico {name} del archivo no se ha tomado: la georreferencia del proyecto lo sitúa a {dist} m de su lugar en el archivo",
+ "io.w.ifcImpSurveyOwn": "El punto topográfico {name} del archivo no se ha tomado: el proyecto tiene sus propios puntos topográficos",
+ "io.w.ifcImpSurveyNoSystem": "El punto topográfico {name} del archivo no se ha tomado: no se indica ningún sistema de coordenadas"
 }

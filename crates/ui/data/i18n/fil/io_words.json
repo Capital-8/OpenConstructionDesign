@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "hindi sarado nang magkakasama ang mga mesh: 0 ang volume",
  "io.w.compImpFewCorners": "{n} face na may kulang sa 3 sulok",
  "io.w.compImpNotTessellated": "{n} × {type} hindi na-tessellate",
- "io.w.u_typical": "May mga karaniwang halaga, pakisuri: {materials}"
+ "io.w.u_typical": "May mga karaniwang halaga, pakisuri: {materials}",
+ "io.w.ifcImpSurveyOff": "Hindi kinuha ang punto ng survey {name} ng file: ayon sa georeference ng proyekto, {dist} m ang layo nito sa lugar nito sa file",
+ "io.w.ifcImpSurveyOwn": "Hindi kinuha ang punto ng survey {name} ng file: may sariling mga punto ng survey ang proyekto",
+ "io.w.ifcImpSurveyNoSystem": "Hindi kinuha ang punto ng survey {name} ng file: walang pinangalanang sistema ng coordinates"
 }

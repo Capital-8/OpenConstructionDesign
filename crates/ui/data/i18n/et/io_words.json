@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "võrgud pole koos suletud: ruumala on 0",
  "io.w.compImpFewCorners": "{n} tahku vähem kui 3 nurgaga",
  "io.w.compImpNotTessellated": "{n} × {type} tesselleerimata",
- "io.w.u_typical": "Sisaldab tüüpilisi väärtusi, palun kontrollige: {materials}"
+ "io.w.u_typical": "Sisaldab tüüpilisi väärtusi, palun kontrollige: {materials}",
+ "io.w.ifcImpSurveyOff": "Faili mõõdistuspunkti {name} ei võetud üle: projekti georeferentsi järgi on see {dist} m kaugusel faili kohast",
+ "io.w.ifcImpSurveyOwn": "Faili mõõdistuspunkti {name} ei võetud üle: projektil on oma mõõdistuspunktid",
+ "io.w.ifcImpSurveyNoSystem": "Faili mõõdistuspunkti {name} ei võetud üle: koordinaatsüsteemi pole nimetatud"
 }

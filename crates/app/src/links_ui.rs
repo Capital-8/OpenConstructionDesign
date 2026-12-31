@@ -85,6 +85,8 @@ fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f
 }
 
 struct Loaded {
+    /// Number of this load, never given twice: a memory address can come back.
+    serial: u64,
     data: load::LinkData,
     /// The placement and cut elevation `plan` and `snaps` were built with.
     key: Option<(Transform, f64)>,
@@ -100,7 +102,9 @@ struct Loaded {
 
 impl Loaded {
     fn new(data: load::LinkData) -> Self {
+        static LOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         Self {
+            serial: LOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             data,
             key: None,
             plan: vec![],
@@ -204,12 +208,12 @@ impl State {
 }
 
 /// Site of the project, placement of the link and the load its fit was worked out for.
-type FitKey = (ddc_model::SiteProps, Transform, usize);
+type FitKey = (ddc_model::SiteProps, Transform, u64);
 
 /// The fit of a loaded link; worked out again only when one of its inputs changed.
 fn fit_of<'a>(st: &'a mut State, host: &ddc_model::SiteProps, id: i64, xf: &Transform) -> Option<&'a georef::Fit> {
-    let d = &st.loaded.get(&id)?.data;
-    let key = (host.clone(), *xf, Arc::as_ptr(&d.elems) as usize);
+    let l = st.loaded.get(&id)?;
+    let (d, key) = (&l.data, (host.clone(), *xf, l.serial));
     if st.fits.get(&id).is_none_or(|f| f.0 != key) {
         let fit = d.extent.and_then(|e| georef::compare(host, &d.site, xf, e));
         st.fits.insert(id, (key, fit));

@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "các lưới gộp lại không khép kín: thể tích bằng 0",
  "io.w.compImpFewCorners": "{n} mặt có ít hơn 3 góc",
  "io.w.compImpNotTessellated": "{n} × {type} chưa được chia lưới tam giác",
- "io.w.u_typical": "Có giá trị điển hình, vui lòng kiểm tra: {materials}"
+ "io.w.u_typical": "Có giá trị điển hình, vui lòng kiểm tra: {materials}",
+ "io.w.ifcImpSurveyOff": "Không lấy điểm trắc địa {name} của tệp: theo tham chiếu địa lý của dự án, điểm này cách vị trí trong tệp {dist} m",
+ "io.w.ifcImpSurveyOwn": "Không lấy điểm trắc địa {name} của tệp: dự án có điểm trắc địa riêng",
+ "io.w.ifcImpSurveyNoSystem": "Không lấy điểm trắc địa {name} của tệp: chưa nêu tên hệ tọa độ"
 }

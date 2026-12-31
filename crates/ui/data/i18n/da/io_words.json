@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "maskerne er ikke lukkede tilsammen: volumenet er 0",
  "io.w.compImpFewCorners": "{n} flader med færre end 3 hjørner",
  "io.w.compImpNotTessellated": "{n} × {type} ikke tesselleret",
- "io.w.u_typical": "Indeholder typiske værdier, kontrollér venligst: {materials}"
+ "io.w.u_typical": "Indeholder typiske værdier, kontrollér venligst: {materials}",
+ "io.w.ifcImpSurveyOff": "Målepunkt {name} i filen blev ikke overtaget: ifølge projektets georeference ligger det {dist} m fra stedet i filen",
+ "io.w.ifcImpSurveyOwn": "Målepunkt {name} i filen blev ikke overtaget: projektet har egne målepunkter",
+ "io.w.ifcImpSurveyNoSystem": "Målepunkt {name} i filen blev ikke overtaget: intet koordinatsystem er angivet"
 }

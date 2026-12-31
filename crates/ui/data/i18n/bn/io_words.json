@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "মেশগুলো একত্রে বদ্ধ নয়: আয়তন 0",
  "io.w.compImpFewCorners": "3টির কম কোণযুক্ত {n}টি ফেস",
  "io.w.compImpNotTessellated": "{n} × {type} টেসেলেট করা হয়নি",
- "io.w.u_typical": "সাধারণ মান রয়েছে, যাচাই করুন: {materials}"
+ "io.w.u_typical": "সাধারণ মান রয়েছে, যাচাই করুন: {materials}",
+ "io.w.ifcImpSurveyOff": "ফাইলের জরিপ বিন্দু {name} নেওয়া হয়নি: প্রকল্পের জিওরেফারেন্স এটিকে ফাইলের জায়গা থেকে {dist} মি. দূরে রাখে",
+ "io.w.ifcImpSurveyOwn": "ফাইলের জরিপ বিন্দু {name} নেওয়া হয়নি: প্রকল্পের নিজস্ব জরিপ বিন্দু আছে",
+ "io.w.ifcImpSurveyNoSystem": "ফাইলের জরিপ বিন্দু {name} নেওয়া হয়নি: কোনো স্থানাঙ্ক ব্যবস্থার নাম নেই"
 }

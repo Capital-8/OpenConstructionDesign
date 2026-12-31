@@ -172,22 +172,57 @@ impl Model {
     }
 }
 
+/// Why the survey points of an imported file stay out of the project.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SurveyLeft {
+    /// Neither the file nor the project says in which system they are given.
+    NoSystem,
+    /// The georeference of the project puts the point so many metres from where the file has it.
+    Off(f64),
+    /// The project has survey points of its own.
+    Own,
+}
+
 /// Takes the points of an imported file into a project without any, inside a running batch, and
 /// only when they fit the site as it is now: points of another georeference would be wrong here.
+/// Returns the points left out, each with the reason.
 pub fn fill_survey_in_batch(
     db: &Connection,
     snaps: &mut crate::Snapshots,
     found: &[SurveyPoint],
-) -> Result<bool, Error> {
+) -> Result<Vec<(SurveyPoint, SurveyLeft)>, Error> {
+    if found.is_empty() {
+        return Ok(vec![]);
+    }
     let site = read_site(db)?;
-    if found.is_empty() || !site.is_georeferenced() || !read_points(db)?.is_empty() {
-        return Ok(false);
+    let own = read_points(db)?;
+    let same = |a: &SurveyPoint, b: &SurveyPoint| gap(a.at, b.at).max(gap(a.real, b.real)) < 1e-4;
+    if own.len() == found.len() && own.iter().zip(found).all(|(a, b)| same(a, b)) {
+        return Ok(vec![]);
+    }
+    let why = |p: &SurveyPoint, fit: Option<&SiteProps>| {
+        let there = fit.map_or(p.real, |f| f.to_map(p.at));
+        SurveyLeft::Off(gap(site.to_map(p.at), there))
+    };
+    let left = |f: &dyn Fn(&SurveyPoint) -> SurveyLeft| -> Vec<_> {
+        found.iter().map(|p| (p.clone(), f(p))).collect()
+    };
+    if !site.is_georeferenced() {
+        return Ok(left(&|_| SurveyLeft::NoSystem));
     }
     if !site.fits_survey(found) {
-        return Ok(false);
+        let fit = site.fitted(found).ok().map(|f| f.0);
+        return Ok(left(&|p| why(p, fit.as_ref())));
+    }
+    if !own.is_empty() {
+        return Ok(left(&|_| SurveyLeft::Own));
     }
     snaps.push(write_points(db, found)?);
-    Ok(true)
+    Ok(vec![])
+}
+
+fn gap(a: (f64, f64, f64), b: (f64, f64, f64)) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1).hypot(a.2 - b.2)
 }
 
 /// The site stored in a project file opened by the caller, such as the cache of a linked file.

@@ -549,6 +549,11 @@ fn a_link_with_other_coordinates_moves_only_when_aligned() {
     let xf = st.list[0].xf;
     assert!((xf.dx - 40.0).abs() < 1e-6 && (xf.dy - 30.0).abs() < 1e-6);
     assert_eq!(fit_of(&mut st, &host, id, &xf), Some(&georef::Fit::Aligned));
+    // a new load of the same link is compared afresh
+    let mut d = link_model(&[((0.0, 0.0), (5.0, 0.0))]);
+    d.site = host.clone();
+    st.loaded.insert(id, Loaded::new(d));
+    assert!(matches!(fit_of(&mut st, &host, id, &xf), Some(georef::Fit::Off(o)) if (o.dist - 50.0).abs() < 1e-6));
     a.ed.undo();
     sync(&mut st, &mut a, &ctx);
     assert_eq!(st.list[0].xf, still);

@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "메시들이 함께 닫혀 있지 않음: 체적은 0",
  "io.w.compImpFewCorners": "꼭짓점이 3개 미만인 면 {n}개",
  "io.w.compImpNotTessellated": "{n} × {type} 테셀레이션되지 않음",
- "io.w.u_typical": "일반값이 포함되어 있으니 확인하세요: {materials}"
+ "io.w.u_typical": "일반값이 포함되어 있으니 확인하세요: {materials}",
+ "io.w.ifcImpSurveyOff": "파일의 측량점 {name}을(를) 가져오지 않았습니다: 프로젝트의 지리 참조로는 파일의 위치에서 {dist} m 떨어져 있습니다",
+ "io.w.ifcImpSurveyOwn": "파일의 측량점 {name}을(를) 가져오지 않았습니다: 프로젝트에 자체 측량점이 있습니다",
+ "io.w.ifcImpSurveyNoSystem": "파일의 측량점 {name}을(를) 가져오지 않았습니다: 좌표계가 지정되지 않았습니다"
 }

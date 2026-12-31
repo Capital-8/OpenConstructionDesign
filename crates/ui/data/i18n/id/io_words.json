@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "mesh secara bersama tidak tertutup: volumenya 0",
  "io.w.compImpFewCorners": "{n} muka dengan kurang dari 3 sudut",
  "io.w.compImpNotTessellated": "{n} × {type} tidak ditesselasi",
- "io.w.u_typical": "Berisi nilai umum, harap periksa: {materials}"
+ "io.w.u_typical": "Berisi nilai umum, harap periksa: {materials}",
+ "io.w.ifcImpSurveyOff": "Titik survei {name} dari berkas tidak diambil: georeferensi proyek menempatkannya {dist} m dari tempatnya di berkas",
+ "io.w.ifcImpSurveyOwn": "Titik survei {name} dari berkas tidak diambil: proyek memiliki titik survei sendiri",
+ "io.w.ifcImpSurveyNoSystem": "Titik survei {name} dari berkas tidak diambil: sistem koordinat tidak disebutkan"
 }

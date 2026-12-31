@@ -1980,10 +1980,25 @@ fn survey_points_of_a_file_need_its_georeference_and_undo_with_the_import() {
     // a project with a site of its own keeps it, and points of another site do not join it
     let mut own = Model::open(":memory:").unwrap();
     own.set_site(&SiteProps { crs_code: "EPSG:2056".into(), base: (2_600_000.0, 1_200_000.0, 500.0), ..Default::default() }).unwrap();
-    import_ifc(&mut own, t.as_bytes()).unwrap();
+    let said = |r: &ddc_io::ifc::ImportReport| -> Vec<String> {
+        r.warnings.iter().filter(|w| w.starts_with("Survey point")).cloned().collect()
+    };
+    let q = own.site().unwrap().to_map((0.0, 0.0, 0.0));
+    let p = m.site().unwrap().to_map((0.0, 0.0, 0.0));
+    let dist = (q.0 - p.0).hypot(q.1 - p.1).hypot(q.2 - p.2);
+    let notes = said(&import_ifc(&mut own, t.as_bytes()).unwrap());
     assert!(own.survey_points().unwrap().is_empty());
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].contains("SP 1") && notes[0].contains(&format!("{:.0}", dist.trunc())), "{notes:?} {dist}");
+    // the same georeference with points of its own: they stay and that is said
+    let mut kept = Model::open(":memory:").unwrap();
+    kept.set_site(&m.site().unwrap()).unwrap();
+    let one = ddc_model::SurveyPoint { name: "Mine".into(), at: (1.0, 1.0, 0.0), real: m.site().unwrap().to_map((1.0, 1.0, 0.0)) };
+    kept.set_survey(std::slice::from_ref(&one), &ddc_model::GeoEdit::default()).unwrap();
+    assert_eq!(said(&import_ifc(&mut kept, t.as_bytes()).unwrap()).len(), 2);
+    assert_eq!(kept.survey_points().unwrap(), [one]);
     let mut fresh = Model::open(":memory:").unwrap();
-    import_ifc(&mut fresh, t.as_bytes()).unwrap();
+    assert!(said(&import_ifc(&mut fresh, t.as_bytes()).unwrap()).is_empty());
     assert_eq!(fresh.survey_points().unwrap().len(), 2);
     fresh.undo().unwrap();
     assert!(fresh.survey_points().unwrap().is_empty());

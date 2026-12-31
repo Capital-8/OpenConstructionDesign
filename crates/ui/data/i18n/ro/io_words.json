@@ -90,5 +90,8 @@
  "io.w.compImpNotClosed": "plasele nu sunt închise împreună: volumul este 0",
  "io.w.compImpFewCorners": "{n} fețe cu mai puțin de 3 colțuri",
  "io.w.compImpNotTessellated": "{n} × {type} netesselate",
- "io.w.u_typical": "Conține valori tipice, verificați: {materials}"
+ "io.w.u_typical": "Conține valori tipice, verificați: {materials}",
+ "io.w.ifcImpSurveyOff": "Punctul topografic {name} din fișier nu a fost preluat: georeferința proiectului îl așază la {dist} m de locul din fișier",
+ "io.w.ifcImpSurveyOwn": "Punctul topografic {name} din fișier nu a fost preluat: proiectul are propriile puncte topografice",
+ "io.w.ifcImpSurveyNoSystem": "Punctul topografic {name} din fișier nu a fost preluat: nu este indicat niciun sistem de coordonate"
 }
