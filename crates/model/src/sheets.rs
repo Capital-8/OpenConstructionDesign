@@ -684,6 +684,8 @@ impl Model {
         def.name = name;
         if def.fields.contains_key(DSET_FIELD) {
             def.fields.insert(dset::DSET_COPY.into(), "1".into());
+            // the set's stage and disciplines are read from the first sheet that says them
+            def.fields.remove(DSET_SCOPE);
         }
         self.op("sheet_duplicate", |db| {
             check_sheet(db, &def, None)?;
