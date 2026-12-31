@@ -64,6 +64,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A copy of a sheet from a ready drawing set, or a new sheet made from one, is no longer deleted when the set is made again.
 - Tags in a drawing set and on sheets keep clear of a tag you placed by hand; before, another tag could be printed over it.
 - A frame without walls on a turned grid gets its axis dimensions, on the plan and from Auto dimensions; before, it had none.
+- Project schedules: typed cells and unsaved schedule settings stay when you create, delete or switch schedules or import a workbook.
+- A conduit or tray too full is now named in the panel schedule. Devices hung from a ceiling move to its level with it. A second wiring step no longer stands a second riser beside one that was moved.
 
 ### What changes in existing projects
 
