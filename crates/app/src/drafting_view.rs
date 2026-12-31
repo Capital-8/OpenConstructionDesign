@@ -1019,6 +1019,43 @@ mod tests {
         }
     }
 
+    /// The drawings mode was left with its side panels folded: they fold while the view opens,
+    /// and the view fills the pane that is there when they have.
+    #[test]
+    fn a_view_opened_while_the_panels_fold_fills_the_pane() {
+        use crate::shell::mode_layout::{Layout, WorkMode};
+        let mut a = crate::shell::EditorApp::new(editor(), None, "t".into());
+        a.prefs = crate::prefs::Prefs { path: None, ..Default::default() };
+        (a.prefs.browser_open, a.prefs.props_open) = (true, true);
+        a.sh.theme.reduced_motion = false;
+        let folded = Layout { browser_open: false, props_open: false, ..Layout::capture(&a.prefs) };
+        a.prefs.mode_layouts.modes.insert(WorkMode::Drawings, folded);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut t = 0.0;
+        // tall enough for the width of the pane to give the scale
+        let size = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1800.0));
+        let mut frame = |a: &mut crate::shell::EditorApp| {
+            t += 0.04;
+            let raw = egui::RawInput { screen_rect: Some(size), time: Some(t), ..Default::default() };
+            let _ = ctx.run(raw, |c| a.ui(c, None));
+            with(|s| (s.center, s.px))
+        };
+        for _ in 0..5 {
+            frame(&mut a);
+        }
+        create(&mut a.ed).unwrap();
+        let first = frame(&mut a);
+        let mut shown = first;
+        for _ in 0..15 {
+            shown = frame(&mut a);
+        }
+        assert!(!a.prefs.browser_open && !a.prefs.props_open, "the drawings mode did not fold its panels");
+        assert!(a.run("view.zoom_fit"));
+        let fitted = frame(&mut a);
+        assert!(fitted.1 > first.1, "the panels did not move after the first frame: {first:?} {fitted:?}");
+        assert_eq!(shown, fitted, "the view just opened does not fill its pane");
+    }
+
     #[test]
     fn new_view_opens_and_one_undo_removes_it() {
         let mut e = editor();
