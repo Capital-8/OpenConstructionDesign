@@ -185,6 +185,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
             Mark::Line {
                 pts, closed, layer, ..
             } => {
+                let layer = &super::dwg_layers::part_of(*layer);
                 let small = b[2] - b[0] < SMALL && b[3] - b[1] < SMALL;
                 if (*layer == GRID || *layer == TAGS) && *closed && small {
                     sh.boxes.push(b);

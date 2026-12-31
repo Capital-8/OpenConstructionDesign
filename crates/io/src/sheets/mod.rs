@@ -127,7 +127,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
-pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+pub use dwg_layers::{dwg_layers, layer_cat, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_CATS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
@@ -1905,6 +1905,7 @@ pub fn compose_stamped(
             if let Some(w) = window.filter(|_| ends) {
                 line_roles::trim(pen.out, first_mark, k, w);
             }
+            dwg_layers::sort_out(&mut pen.out[first_mark..], p);
         }
         line_roles::tones_first(pen.out, front);
         line_roles::stitch(pen.out, front);
@@ -2097,7 +2098,7 @@ impl SheetDrawing {
                 return vec![solid_hatch(
                     rings,
                     rgb.unwrap_or([*gray; 3]),
-                    LAYERS[*layer],
+                    &dwg_layers::layer_key(*layer),
                     f,
                 )];
             }
@@ -2109,7 +2110,7 @@ impl SheetDrawing {
                     rgb,
                     layer,
                 } => {
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.lineweight = Some(lw(*weight));
                     common.true_color = rgb.map(true_color);
                     // grey hatch as a colour index: the DWG version keeps indices, not true colours
@@ -2148,7 +2149,7 @@ impl SheetDrawing {
                     layer,
                 } => {
                     let q = f(*pos);
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.true_color = rgb.map(true_color);
                     dxf::Entity::Text(dxf::Text {
                         common,
@@ -2160,7 +2161,7 @@ impl SheetDrawing {
                     })
                 }
                 Mark::Arc { c, r, a0, a1, weight, rgb, layer } => {
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.lineweight = Some(lw(*weight));
                     common.true_color = rgb.map(true_color);
                     common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
@@ -2186,7 +2187,7 @@ impl SheetDrawing {
             let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&marks[r.start].1, &marks[r.end - 1].1) else {
                 return vec![];
             };
-            let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+            let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
             common.lineweight = Some(lw(*weight));
             common.true_color = rgb.map(true_color);
             common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);

@@ -224,7 +224,7 @@ pub(super) fn core_step(scale: f64, pattern: Option<&str>) -> Option<f64> {
 /// Puts the tones of cut parts before the lines of `marks` from `first` on, so the tone of one
 /// part never covers half the line it shares with the next.
 pub(super) fn tones_first(marks: &mut [(Option<usize>, Mark)], first: usize) {
-    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY, rgb: None, layer, .. } if *layer == super::CUT);
+    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY, rgb: None, layer, .. } if super::dwg_layers::part_of(*layer) == super::CUT);
     marks[first..].sort_by_key(|m| !tone(&m.1));
 }
 

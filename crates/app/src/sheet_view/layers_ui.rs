@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The project's layer table for the DWG export, opened from the sheet sets window: a layer
-//! name, colour and line weight for each part of a drawing, saved in the project or as a file.
+//! name, colour and line weight for each part of a drawing and each element category, saved in
+//! the project or as a file.
 
 use crate::fault::Said as _;
 use super::*;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
-use ddc_io::sheets::{LayerFileError, LayerIssue, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+use ddc_io::sheets::{LayerFileError, LayerIssue, LayerRow, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 use ddc_ui::widgets;
 
 const NAME_W: f32 = 160.0;
 const CELL_W: f32 = 72.0;
-const TABLE_MAX_H: f32 = 420.0;
+const TABLE_MAX_H: f32 = 390.0;
 
 pub struct LayersWin {
     pub table: LayerTable,
@@ -84,16 +85,22 @@ impl LayersWin {
     }
 }
 
-fn part(ru: bool, row: usize) -> String {
-    msg(ru, &format!("dwg_layers.part.{}", LAYERS[row].to_lowercase()), &[])
+/// Name of a table row, counted as in [`LayerIssue`]: the drawing parts, then the categories.
+pub fn row_label(ru: bool, row: usize) -> String {
+    if let Some(l) = LAYERS.get(row) {
+        return msg(ru, &format!("dwg_layers.part.{}", l.to_lowercase()), &[]);
+    }
+    let Some((cat, cut)) = io::layer_cat(row - LAYERS.len()) else { return String::new() };
+    let name = msg(ru, &format!("view_gfx.cat.{cat}"), &[]);
+    msg(ru, if cut { "dwg_layers.band.cut" } else { "dwg_layers.band.view" }, &[("category", &name)])
 }
 
 pub fn issue_text(ru: bool, i: &LayerIssue) -> String {
-    let at = part(ru, i.row());
+    let at = row_label(ru, i.row());
     match i {
         LayerIssue::Name(_) => msg(ru, "dwg_layers.err.name", &[("part", &at), ("max", &LAYER_NAME_MAX.to_string())]),
         LayerIssue::Weight(_) => msg(ru, "dwg_layers.err.weight", &[("part", &at), ("max", &LAYER_WEIGHT_MAX.to_string())]),
-        LayerIssue::Same(_, o) => msg(ru, "dwg_layers.err.same", &[("part", &at), ("other", &part(ru, *o))]),
+        LayerIssue::Same(_, o) => msg(ru, "dwg_layers.err.same", &[("part", &at), ("other", &row_label(ru, *o))]),
     }
 }
 
@@ -103,7 +110,7 @@ pub fn file_error_text(ru: bool, e: &LayerFileError) -> String {
         LayerFileError::Format => msg(ru, "dwg_layers.err.format", &[]),
         LayerFileError::Version(v) => msg(ru, "dwg_layers.err.version", &[("version", v)]),
         LayerFileError::Part(row, name) => msg(ru, "dwg_layers.err.part", &[("row", &row.to_string()), ("part", name)]),
-        LayerFileError::Value(k) => msg(ru, "dwg_layers.err.value", &[("part", &part(ru, *k))]),
+        LayerFileError::Value(k) => msg(ru, "dwg_layers.err.value", &[("part", &row_label(ru, *k))]),
         LayerFileError::Row(i) => issue_text(ru, i),
         LayerFileError::Project(e) => e.clone(),
     }
@@ -149,9 +156,11 @@ fn import(app: &mut EditorApp, ru: bool) {
     });
 }
 
-fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[usize]) {
+/// The rows from number `from` on: the drawing parts from 0, else the categories.
+fn rows_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, from: usize, rows: &mut [LayerRow], bad: &[usize]) {
     let fmt = widgets::NumberFormat::for_lang(crate::flag_lang(ru));
     let cols = ["name", "color", "weight"].map(|c| msg(ru, &format!("dwg_layers.col.{c}"), &[]));
+    let (id, first) = if from == 0 { ("dwg_layers.grid", "dwg_layers.col.part") } else { ("dwg_layers.cats", "dwg_layers.col.category") };
     let head = |ui: &egui::Ui, s: &str| {
         let bold = egui::WidgetText::from(RichText::new(s).strong());
         bold.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x
@@ -168,10 +177,10 @@ fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[
         });
     };
     // a form: from right to left the names stand on the right and the fields follow them
-    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_form(ui, "dwg_layers.grid", |ui| {
+    egui::Grid::new(id).striped(true).spacing([space::SM, space::XS]).show_form(ui, id, |ui| {
         kit::form_row(ui, |ui, name| {
             if name {
-                ui.strong(msg(ru, "dwg_layers.col.part", &[]));
+                ui.strong(msg(ru, first, &[]));
                 return;
             }
             ui.horizontal(|ui| {
@@ -182,8 +191,8 @@ fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[
                 }
             });
         });
-        for (i, r) in t.rows.iter_mut().enumerate() {
-            let at = part(ru, i);
+        for (i, r) in rows.iter_mut().enumerate().map(|(k, r)| (from + k, r)) {
+            let at = row_label(ru, i);
             let lid = egui::Id::new(("dwg_layers.part", i));
             kit::form_row(ui, |ui, name| {
                 if name {
@@ -227,6 +236,15 @@ fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[
     });
 }
 
+fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[usize]) {
+    rows_ui(ui, th, ru, 0, &mut t.rows, bad);
+    ui.add_space(space::MD);
+    ui.strong(msg(ru, "dwg_layers.by_category", &[]));
+    ui.label(RichText::new(msg(ru, "dwg_layers.by_category_note", &[])).color(th.sem().text_secondary));
+    ui.add_space(space::XS);
+    rows_ui(ui, th, ru, LAYERS.len(), &mut t.cats, bad);
+}
+
 /// False when it closes.
 pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut LayersWin) -> bool {
     let (mut keep, mut open) = (true, true);
@@ -237,6 +255,15 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut
         for k in ["dwg_layers.note", "dwg_layers.note_colors"] {
             ui.label(RichText::new(msg(ru, k, &[])).color(th.sem().text_secondary));
         }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(msg(ru, "dwg_layers.presets", &[]));
+            let ready: [(&str, fn() -> LayerTable); 2] = [("category", LayerTable::by_category), ("weight", LayerTable::by_weight)];
+            for (k, table) in ready {
+                if kit::secondary_button(ui, msg(ru, &format!("dwg_layers.preset.{k}"), &[])).clicked() {
+                    w.table = table();
+                }
+            }
+        });
         ui.add_space(space::SM);
         let bad: Vec<usize> = w.table.issues().iter().map(LayerIssue::row).collect();
         egui::ScrollArea::both().id_salt("dwg_layers.table").max_height(TABLE_MAX_H).show(ui, |ui| table_ui(ui, &th, ru, &mut w.table, &bad));
