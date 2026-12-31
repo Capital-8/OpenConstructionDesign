@@ -575,6 +575,8 @@ pub enum Outcome {
     Load,
     /// Show another project family.
     Switch(String),
+    /// Keep the project's family in My library.
+    Keep,
 }
 
 fn t(key: &'static str) -> &'static str {
@@ -693,6 +695,10 @@ pub fn window(
                     } else {
                         out = Some(Outcome::Cancel);
                     }
+                }
+                // what is kept is what the project holds, so not over unsaved values
+                if st.in_project && !st.dirty && kit::secondary_button(ui, t("family_keep.keep")).clicked() {
+                    out = Some(Outcome::Keep);
                 }
                 if ui.button(t("pe.parameter")).clicked() {
                     let k = d.rows.len() + 1;
