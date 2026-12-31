@@ -25,6 +25,8 @@ pub const DSET_CONTENT: &str = "dset_content";
 /// Field of the cover holding the stage and disciplines the set was made for, so a later run
 /// that names none makes the same set.
 pub const DSET_SCOPE: &str = "dset_scope";
+/// Set on a copy of a generated sheet: it draws as its source, and a later run leaves it alone.
+pub(crate) const DSET_COPY: &str = "dset_copy";
 /// Token in a schedule key, replaced by the id of the drawing set's sheet set.
 pub const DSET_SET: &str = "{set}";
 
@@ -108,6 +110,7 @@ impl Model {
         Ok(self
             .sheets()?
             .into_iter()
+            .filter(|(_, s)| !s.fields.contains_key(DSET_COPY))
             .filter_map(|(id, s)| s.fields.get(DSET_FIELD).map(|k| (id, k.clone())))
             .collect())
     }
@@ -174,7 +177,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     let old: Vec<(i64, SheetDef)> = m
         .sheets()?
         .into_iter()
-        .filter(|(_, s)| s.fields.contains_key(DSET_FIELD))
+        .filter(|(_, s)| s.fields.contains_key(DSET_FIELD) && !s.fields.contains_key(DSET_COPY))
         .collect();
     // numbers may move between sheets of the set: park them first
     for (id, s) in &old {
