@@ -5,6 +5,7 @@ the contract schema, and it behaves as the host expects (python -m unittest tool
 Needs node; the wasm module and the page are stand-ins (tools/web/entry_harness.mjs)."""
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -653,6 +654,20 @@ class WebDemo(unittest.TestCase):
             run = json.loads(out)
             self.assertIn("shown", run["log"])
             self.assertEqual(run["view"], bool(touch))
+
+    def demo(self, *args):
+        return json.loads(subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html"), *args],
+                                         capture_output=True, encoding="utf-8", timeout=120, check=True).stdout)
+
+    def test_the_bar_waits_for_the_program_when_the_sample_is_in_first(self):
+        run = self.demo("late")
+        self.assertLess(run["waiting"], 5)
+        self.assertIn("shown", run["log"])
+
+    def test_a_cut_download_is_not_blamed_on_the_browser(self):
+        texts = json.loads(re.search(r'^    ar: (\{.*\}),$', (WEB / "demo.html").read_text(encoding="utf-8"), re.M)[1])
+        self.assertEqual(self.demo("cut")["said"], texts["broke"])
+        self.assertEqual(self.demo("no-start")["said"], texts["fail"])
 
 
 if __name__ == "__main__":
