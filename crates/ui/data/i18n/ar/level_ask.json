@@ -4,7 +4,7 @@
  "level_ask.level.created": "تم إنشاء المستوى «{name}»",
  "level_ask.level.edited": "تم تغيير المستوى «{name}»",
  "level_ask.level.edited_stale": "تم تغيير المستوى «{name}»، لم يُحدَّث العرض: {err}",
- "level_ask.level.last": "لا يمكن حذف المستوى الأخير",
+ "level_ask.level.last": "لا يمكن حذف المستوى الأخير. أضف مستوى آخر أولاً.",
  "level_ask.level.deleted": "تم حذف المستوى",
  "level_ask.level.has": "{n} عناصر على هذا المستوى ({kinds}). لم يُحذف شيء.",
  "level_ask.level.title": "حذف المستوى «{name}»",

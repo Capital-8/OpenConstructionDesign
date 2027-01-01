@@ -44,6 +44,7 @@
  "topo.err.pick": "Jelöljön ki egy pontot",
  "topo.err.few": "Legalább három pont szükséges",
  "topo.err.loop": "A körvonalhoz legalább három pont kell",
+ "topo.err.cross": "A körvonal önmagát metszi",
  "topo.err.import": "A felmérési fájl nem olvasható",
  "topo.done.moved": "Pont áthelyezve",
  "topo.done.z": "Pont magassága módosítva",

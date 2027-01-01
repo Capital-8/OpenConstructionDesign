@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Gelijke verdeling",
  "curtain_edit.cwe.line_v": "Verticale lijn toevoegen",
  "curtain_edit.cwe.line_h": "Horizontale lijn toevoegen",
+ "curtain_edit.cwe.locked": "De lijn is vergrendeld, ontgrendel haar om te verplaatsen",
  "curtain_edit.cwe.line_hint": "Klik op een paneel om een lijn toe te voegen, op een lijn om die te verwijderen",
  "curtain_edit.cwe.segment": "Segment: {dir} lijn {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Een deurpaneel moet tot de onderkant van de wand reiken",
  "curtain_edit.cw.frame_default": "Standaard (aluminium)",
  "curtain_edit.cw.frame_material": "Kozijnmateriaal",
- "curtain_edit.cw.frame_material_hint": "Materiaal van de stijlen en het kozijn; Standaard toont aluminium"
+ "curtain_edit.cw.frame_material_hint": "Materiaal van de stijlen en het kozijn; Standaard toont aluminium",
+ "curtain_edit.cw.regrid": "Handmatig bewerkte rasterlijnen vervangen ({what}); vervallen handmatige wijzigingen: {n}"
 }

@@ -158,5 +158,7 @@
  "sch.f.no_function": "não existe a função {f}",
  "sch.f.not_finite": "o resultado não é finito",
  "sch.f.default_name": "Fórmula {n}",
- "sch.f.bad": "#erro de fórmula"
+ "sch.f.bad": "#erro de fórmula",
+ "sch.f.empty_zero": "Contado como zero, sem valor em: {cols}",
+ "sch.f.empty_note": "Células que contam um valor vazio como zero: {n}"
 }

@@ -13,6 +13,8 @@
  "clip.cut_done": "Kesildi",
  "clip.pasted": "Yapıştırılan: {n}, atlanan: {skipped}",
  "clip.materials_differ": "{n} malzeme burada aynı adlılarla farklı; mevcut olanlar korundu",
+ "clip.phases_missing": "Bu projede olmayan fazlar: {list}. Öğeleri, yıkım işareti olmadan geçerli faza yapıştırıldı",
+ "clip.demolition_dropped": "Özgününde yıkım işaretli, işaret olmadan yapıştırıldı: {list}",
  "clip.clip_empty": "Pano boş: önce öğeleri kopyalayın",
  "clip.paste_hint": "Ekleme noktasına tıklayın. Enter imleçte yapıştırır, Esc iptal eder",
  "clip.levels_prompt": "Hangi katlara yapıştırılsın",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Grup dağıtıldı, öğeler kalır",
  "clip.edit_hint": "Örnek öğeleri düzenleyin, sonra bitirin: her örnek güncellenir",
  "clip.not_editing": "Hiçbir grup düzenlenmiyor",
+ "clip.already_editing": "Bir grup zaten düzenleniyor: önce onu bitirin veya iptal edin",
  "clip.member_added": "Düzenleme bittiğinde gruba katılır",
  "clip.member_removed": "Düzenleme bittiğinde gruptan ayrılır",
  "clip.group_updated": "Grup her örnekte güncellendi",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "Bu kopya pano için çok büyük: kopyalandığı pencerede yapıştırın",
  "clip.copied_partial": "Kopyalanan: {n}. Kopyalanmayan: {skipped}",
  "clip.cut_panel": "Panel kesilemez: giydirme cephenin tamamını seçin",
- "clip.pin_none": "Bu öğeler sabitlenemez",
+ "clip.pin_none": "Bu öğeler sabitlenemez. Yalnızca duvar, döşeme veya kolon gibi model öğeleri sabitlenebilir.",
  "clip.pinned_partial": "Sabitlendi. Sabitlenemedi: {skipped}",
  "clip.group_deleted": "Grup tanımı silindi",
  "clip.group_cancelled": "Grup düzenleme iptal edildi",
  "clip.group_delete_prompt": "Hangi tanım silinsin? Örnekleri olan bir grup silinmez",
- "src.stat.pinned": "sabitlendi ve atlandı"
+ "src.stat.pinned": "sabitlendi ve atlandı",
+ "clip.lone_member": "Öğe bir gruba ait: grubu düzenleyin veya önce grubun tamamını seçin"
 }

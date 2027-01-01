@@ -13,6 +13,8 @@
  "clip.cut_done": "Ausgeschnitten",
  "clip.pasted": "Eingefügt: {n}, übersprungen: {skipped}",
  "clip.materials_differ": "{n} Materialien unterscheiden sich von gleichnamigen hier; die vorhandenen wurden beibehalten",
+ "clip.phases_missing": "Phasen, die es in diesem Projekt nicht gibt: {list}. Ihre Elemente wurden in die aktuelle Phase eingefügt, ohne Abbruchkennzeichnung",
+ "clip.demolition_dropped": "Im Original als Abbruch gekennzeichnet, ohne die Kennzeichnung eingefügt: {list}",
  "clip.clip_empty": "Die Zwischenablage ist leer: zuerst Elemente kopieren",
  "clip.paste_hint": "Einfügepunkt anklicken. Enter fügt am Cursor ein, Esc bricht ab",
  "clip.levels_prompt": "In welche Geschosse einfügen",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Gruppe aufgelöst, Elemente bleiben",
  "clip.edit_hint": "Die Exemplarelemente bearbeiten, dann beenden: jedes Exemplar wird aktualisiert",
  "clip.not_editing": "Es wird keine Gruppe bearbeitet",
+ "clip.already_editing": "Eine Gruppe wird bereits bearbeitet: Erst abschließen oder abbrechen",
  "clip.member_added": "Tritt der Gruppe bei, wenn die Bearbeitung endet",
  "clip.member_removed": "Verlässt die Gruppe, wenn die Bearbeitung endet",
  "clip.group_updated": "Gruppe in jedem Exemplar aktualisiert",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "Diese Kopie ist zu groß für die Zwischenablage: im Fenster einfügen, aus dem kopiert wurde",
  "clip.copied_partial": "Kopiert: {n}. Nicht kopiert: {skipped}",
  "clip.cut_panel": "Ein Paneel kann nicht ausgeschnitten werden: die ganze Vorhangfassade wählen",
- "clip.pin_none": "Diese Elemente können nicht fixiert werden",
+ "clip.pin_none": "Diese Elemente können nicht fixiert werden. Fixieren lassen sich nur Modellelemente wie Wände, Decken oder Stützen.",
  "clip.pinned_partial": "Fixiert. Nicht fixiert werden konnten: {skipped}",
  "clip.group_deleted": "Gruppendefinition gelöscht",
  "clip.group_cancelled": "Gruppenbearbeitung abgebrochen",
  "clip.group_delete_prompt": "Welche Definition löschen? Eine Gruppe mit Exemplaren wird nicht gelöscht",
- "src.stat.pinned": "fixiert und übersprungen"
+ "src.stat.pinned": "fixiert und übersprungen",
+ "clip.lone_member": "Das Element gehört zu einer Gruppe: die Gruppe bearbeiten oder zuerst die ganze Gruppe wählen"
 }

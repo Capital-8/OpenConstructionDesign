@@ -7,5 +7,14 @@
  "sheets.dup.none": "Abra uma folha para duplicá-la",
  "sheets.dup.copy": "cópia",
  "cmd.view.sheet_duplicate.short": "Duplicar com vistas",
- "cmd.view.sheet_duplicate_title.short": "Duplicar bloco de título"
+ "cmd.view.sheet_duplicate_title.short": "Duplicar bloco de título",
+ "sheets.move.to": "Mover para prancha",
+ "sheets.move.done": "Movido para a prancha {number}",
+ "sheets.overlap": "Folha {number}: sem espaço livre, sobrepõe o que já está nela",
+ "sheets.split.sheets": "Mover para novas folhas",
+ "sheets.rev.also": "Outras folhas com esta revisão que também são renomeadas: {n}",
+ "sheets.rev.renamed": "Revisão renomeada em {n} folhas. Desfaça se ela já foi enviada.",
+ "sheets.rev.left": "Sem alteração, há uma revisão posterior nelas: {sheets}.",
+ "sheets.print.markups": "Marcações abertas",
+ "sheets.print.levels_missing": "Nenhuma folha tem a planta de: {levels}"
 }

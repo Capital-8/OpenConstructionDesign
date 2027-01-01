@@ -4,5 +4,9 @@
  "room_place.placed": "Geplaatste ruimten: {n}. Gebieden die al een ruimte hadden: {m}. Open lussen overgeslagen: {k}",
  "room_place.all_had": "Niets geplaatst: alle {m} gesloten gebieden hebben al een ruimte. Open lussen overgeslagen: {k}",
  "room_place.none": "Niets geplaatst: de verdieping heeft geen gesloten wandgebieden",
- "room_place.none_open": "Niets geplaatst: de verdieping heeft geen gesloten wandgebieden. Open lussen overgeslagen: {k}"
+ "room_place.none_open": "Niets geplaatst: de verdieping heeft geen gesloten wandgebieden. Open lussen overgeslagen: {k}",
+ "room_number.along": "Langs een pad nummeren",
+ "room_number.hint": "Klik de ruimten op volgorde aan en druk op Enter",
+ "room_number.done": "Genummerde ruimten: {n}",
+ "room_number.none": "Het pad komt in geen enkele ruimte"
 }

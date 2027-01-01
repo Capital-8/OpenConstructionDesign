@@ -36,7 +36,7 @@
  "query.pal.levels_short": "nivo",
  "query.pal.query": "Query",
  "query.pal.plan": "Plattegrond",
- "query.pal.level": "niveau",
+ "query.pal.level": "verdieping",
  "query.pal.view": "weergave",
  "query.pal.save_filter": "Query opslaan als projectfilter",
  "query.pal.head": "Elementen, aanzichten, filters",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruimte",
   "other": "# ruimten"
- }
+ },
+ "query.err.no_material": "Geen materiaal \"{name}\": het is hernoemd of verwijderd."
 }

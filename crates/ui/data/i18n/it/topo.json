@@ -44,6 +44,7 @@
  "topo.err.pick": "Seleziona un punto",
  "topo.err.few": "Servono almeno tre punti",
  "topo.err.loop": "Un contorno richiede almeno tre punti",
+ "topo.err.cross": "Il contorno si interseca con se stesso",
  "topo.err.import": "File di rilievo non letto",
  "topo.done.moved": "Punto spostato",
  "topo.done.z": "Quota del punto modificata",

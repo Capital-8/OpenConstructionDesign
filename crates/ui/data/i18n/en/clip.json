@@ -13,6 +13,8 @@
  "clip.cut_done": "Cut",
  "clip.pasted": "Pasted: {n}, skipped: {skipped}",
  "clip.materials_differ": "{n} materials differ from the same names here; kept the existing ones",
+ "clip.phases_missing": "Phases not in this project: {list}. Their elements were pasted into the current phase, not marked as demolished",
+ "clip.demolition_dropped": "Marked as demolished in the original, pasted without the mark: {list}",
  "clip.clip_empty": "Clipboard is empty: copy elements first",
  "clip.paste_hint": "Click the insertion point. Enter pastes at the cursor, Esc cancels",
  "clip.levels_prompt": "Paste to which levels",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Group dissolved, elements stay",
  "clip.edit_hint": "Edit the instance elements, then finish: every instance updates",
  "clip.not_editing": "No group is being edited",
+ "clip.already_editing": "A group is already being edited: finish or cancel it first",
  "clip.member_added": "Joins the group when the edit finishes",
  "clip.member_removed": "Leaves the group when the edit finishes",
  "clip.group_updated": "Group updated in every instance",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "This copy is too large for the clipboard: paste it in the window it was copied from",
  "clip.copied_partial": "Copied: {n}. Not copied: {skipped}",
  "clip.cut_panel": "A panel cannot be cut: select the whole curtain wall",
- "clip.pin_none": "These elements cannot be pinned",
+ "clip.pin_none": "These elements cannot be pinned. Only model elements such as walls, floors or columns can be pinned.",
  "clip.pinned_partial": "Pinned. Could not pin: {skipped}",
  "clip.group_deleted": "Group definition deleted",
  "clip.group_cancelled": "Group edit cancelled",
  "clip.group_delete_prompt": "Which definition to delete? A group with instances is not deleted",
- "src.stat.pinned": "pinned and skipped"
+ "src.stat.pinned": "pinned and skipped",
+ "clip.lone_member": "This element belongs to a group: edit the group, or select the whole group first"
 }

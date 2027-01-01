@@ -1,6 +1,8 @@
 {
- "modify_ops.let_go": "جدران نُسخت دون ربطها بسقف أو أرضية أو منسوب، مع الحفاظ على الارتفاع: {n}",
+ "modify_ops.let_go": "جدران نُسخت دون ربطها بسقف أو أرضية أو مستوى، مع الحفاظ على الارتفاع: {n}",
+ "modify_ops.loose_group": "نسخة المجموعة {name} عناصر منفصلة وليست مجموعة: لم يُنسخ جزء ينتمي أيضًا إلى عناصر لم تُنسخ، مثل حلية تمتد على جدران أخرى",
  "modify_ops.op.done": "{op}: تم",
+ "modify_ops.loose_copies": "المجموعة {name}: الأبواب والنوافذ الجديدة عناصر منفصلة. حرّر المجموعة لإضافتها",
  "modify_ops.op.failed": "لم تُطبَّق العملية: {why}",
  "modify_ops.op.select_first": "حدد العناصر أولاً",
  "modify_ops.op.nothing_selected": "لا يوجد تحديد",
@@ -41,6 +43,8 @@
  "modify_ops.bind.pick_cw": "حدد جداراً ستائرياً",
  "modify_ops.con.refused": "أُلغي التعديل: {why}. أزل القفل (انقر على شارته) أو غيّر القيمة",
  "modify_ops.con.breaks": "التعديل يكسر القيد",
+ "modify_ops.con.needs_straight": "يتطلب «{rule}» خطًا مستقيمًا، لكن {line} سيصبح قوسًا",
+ "modify_ops.con.would_collapse": "سيبقى {line} بلا طول",
  "modify_ops.con.added": "{title}: أُضيف",
  "modify_ops.con.removed": "أُزيل القيد",
  "modify_ops.con.lock_length": "قفل الطول",
@@ -52,5 +56,6 @@
  "modify_ops.con.align_grid": "محاذاة إلى المحور",
  "modify_ops.con.lock_dist_grid": "قفل المسافة إلى المحور",
  "modify_ops.con.level_gap": "قفل تباعد المستويات",
- "modify_ops.con.top_to_level": "الأعلى إلى المستوى"
+ "modify_ops.con.top_to_level": "الأعلى إلى المستوى",
+ "modify_ops.level_ended": "انتهى الأمر لأن مستوى آخر أصبح نشطًا الآن"
 }

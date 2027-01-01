@@ -13,6 +13,8 @@
  "clip.cut_done": "Recortado",
  "clip.pasted": "Colados: {n}, ignorados: {skipped}",
  "clip.materials_differ": "{n} materiais diferem dos de mesmo nome aqui; mantiveram-se os existentes",
+ "clip.phases_missing": "Fases que não existem neste projeto: {list}. Os seus elementos foram colados na fase atual, sem marca de demolição",
+ "clip.demolition_dropped": "Com marca de demolição no original, colados sem ela: {list}",
  "clip.clip_empty": "A área de transferência está vazia: copie primeiro os elementos",
  "clip.paste_hint": "Clique no ponto de inserção. Enter cola no cursor, Esc cancela",
  "clip.levels_prompt": "Colar em que níveis",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Grupo dissolvido; os elementos mantêm-se",
  "clip.edit_hint": "Edite os elementos da instância e conclua: todas as instâncias são atualizadas",
  "clip.not_editing": "Nenhum grupo está em edição",
+ "clip.already_editing": "Já há um grupo em edição: conclua ou cancele essa edição primeiro",
  "clip.member_added": "Entra no grupo quando a edição terminar",
  "clip.member_removed": "Sai do grupo quando a edição terminar",
  "clip.group_updated": "Grupo atualizado em todas as instâncias",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "Esta cópia é demasiado grande para a área de transferência: cole-a na janela de onde foi copiada",
  "clip.copied_partial": "Copiados: {n}. Não copiados: {skipped}",
  "clip.cut_panel": "Um painel não pode ser recortado: selecione a parede-cortina inteira",
- "clip.pin_none": "Estes elementos não podem ser fixados",
+ "clip.pin_none": "Estes elementos não podem ser fixados. Somente elementos do modelo, como paredes, pisos ou pilares, podem ser fixados.",
  "clip.pinned_partial": "Fixado. Não foi possível fixar: {skipped}",
  "clip.group_deleted": "Definição do grupo eliminada",
  "clip.group_cancelled": "Edição do grupo cancelada",
  "clip.group_delete_prompt": "Que definição eliminar? Um grupo com instâncias não é eliminado",
- "src.stat.pinned": "fixos e ignorados"
+ "src.stat.pinned": "fixos e ignorados",
+ "clip.lone_member": "O elemento pertence a um grupo: edite o grupo ou selecione primeiro o grupo completo"
 }

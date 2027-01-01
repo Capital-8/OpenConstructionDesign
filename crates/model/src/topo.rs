@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS site_info(id INTEGER PRIMARY KEY CHECK(id = 1), name 
 /// system `crs_*` (files from steps 25-46 get empty values).
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
+    db.execute_batch(crate::survey_point::DDL)?;
     for col in ["crs_code", "crs_name", "crs_vertical"] {
         let have: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('site_info') WHERE name=?1",
@@ -461,11 +462,42 @@ fn fin(v: f64) -> bool {
     v.is_finite() && v.abs() < 1e9
 }
 
+/// Where two edges of the outline pass through each other, so it bounds no single region.
+pub fn outline_crossing(r: &[(f64, f64)]) -> Option<(f64, f64)> {
+    let n = r.len();
+    // distance of `p` from the line a-b; nothing within the rounding of coordinates this large
+    let side = |a: (f64, f64), b: (f64, f64), p: (f64, f64)| {
+        let v = (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+        let d = v / (b.0 - a.0).hypot(b.1 - a.1).max(f64::MIN_POSITIVE);
+        let size = [a.0, a.1, b.0, b.1].iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+        if d.abs() <= 1e-6 + 1e-12 * size { 0.0 } else { d }
+    };
+    (0..n).find_map(|i| {
+        (i + 2..n).find_map(|j| {
+            let (a, b, c, d) = (r[i], r[(i + 1) % n], r[j], r[(j + 1) % n]);
+            let (u, v) = (side(c, d, a), side(c, d, b));
+            (side(a, b, c) * side(a, b, d) < 0.0 && u * v < 0.0).then(|| {
+                let t = u / (u - v);
+                (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
+            })
+        })
+    })
+}
+
 fn check_ring(r: &[(f64, f64)], what: &str) -> Result<(), Error> {
     if r.len() < 3 || r.iter().any(|p| !fin(p.0) || !fin(p.1)) || area(r) < 1e-9 {
         return invalid(format!(
             "{what}: need a closed outline of at least 3 points"
         ));
+    }
+    Ok(())
+}
+
+/// An outline drawn or changed now; one the project already holds stays usable as it is.
+fn check_new_ring(r: &[(f64, f64)], what: &str) -> Result<(), Error> {
+    check_ring(r, what)?;
+    if outline_crossing(r).is_some() {
+        return invalid(format!("{what}: the outline crosses itself"));
     }
     Ok(())
 }
@@ -682,6 +714,14 @@ fn changes(
 
 impl Model {
     pub fn add_toposolid(&mut self, s: &TopoSpec) -> Result<i64, Error> {
+        if !s.boundary.is_empty() {
+            check_new_ring(&s.boundary, "terrain boundary")?;
+        }
+        self.import_toposolid(s)
+    }
+
+    /// A terrain as a file holds it: a boundary that crosses itself is taken as it is.
+    pub fn import_toposolid(&mut self, s: &TopoSpec) -> Result<i64, Error> {
         check_spec(s)?;
         self.op("topo_add", |db| {
             db.execute(
@@ -708,6 +748,9 @@ impl Model {
     /// remain.
     pub fn update_toposolid(&mut self, id: i64, s: &TopoSpec) -> Result<(), Error> {
         check_spec(s)?;
+        if !s.boundary.is_empty() && s.boundary != self.toposolid(id)?.boundary {
+            check_new_ring(&s.boundary, "terrain boundary")?;
+        }
         self.op("topo_edit", |db| {
             exists(db, id)?;
             let inv = Inv::default()
@@ -933,7 +976,7 @@ impl Model {
     /// Terrain boundary; an empty outline means the convex hull.
     pub fn set_topo_boundary(&mut self, id: i64, ring: &[(f64, f64)]) -> Result<(), Error> {
         if !ring.is_empty() {
-            check_ring(ring, "terrain boundary")?;
+            check_new_ring(ring, "terrain boundary")?;
         }
         self.op("topo_boundary", |db| {
             exists(db, id)?;
@@ -953,7 +996,7 @@ impl Model {
         ring: &[(f64, f64)],
         passes: u32,
     ) -> Result<usize, Error> {
-        check_ring(ring, "smooth region")?;
+        check_new_ring(ring, "smooth region")?;
         let spec = self.toposolid(id)?;
         let tin = surface(&spec)?;
         let z = smooth(&tin, &ring2(ring), passes.clamp(1, 100));
@@ -968,7 +1011,7 @@ impl Model {
 
     /// Levelling: points inside the outline (and on it) get elevation `z`.
     pub fn flatten_topo(&mut self, id: i64, ring: &[(f64, f64)], z: f64) -> Result<usize, Error> {
-        check_ring(ring, "flatten region")?;
+        check_new_ring(ring, "flatten region")?;
         if !fin(z) {
             return invalid("elevation is not finite");
         }
@@ -1011,7 +1054,7 @@ impl Model {
         material: &str,
         ring: &[(f64, f64)],
     ) -> Result<i64, Error> {
-        check_ring(ring, "terrain region")?;
+        check_new_ring(ring, "terrain region")?;
         self.op("topo_region_add", |db| {
             exists(db, topo)?;
             db.execute(
@@ -1057,6 +1100,7 @@ impl Model {
 
     pub fn add_pad(&mut self, p: &PadSpec) -> Result<i64, Error> {
         check_pad(p)?;
+        check_new_ring(&p.outline, "pad")?;
         self.op("topo_pad_add", |db| {
             exists(db, p.topo)?;
             db.execute(
@@ -1079,6 +1123,13 @@ impl Model {
 
     pub fn update_pad(&mut self, id: i64, p: &PadSpec) -> Result<(), Error> {
         check_pad(p)?;
+        let old: Option<String> = self
+            .db
+            .query_row("SELECT outline FROM topo_pad WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        if old.is_some_and(|o| parse_ring(&o) != p.outline) {
+            check_new_ring(&p.outline, "pad")?;
+        }
         self.op("topo_pad_edit", |db| {
             exists(db, p.topo)?;
             let inv = Inv::default().restore(db, "topo_pad", "id", id)?;
@@ -1401,6 +1452,24 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
     }
 }
 
+/// Sets the project's true north from a file that states no more of its place, only where the
+/// project has no north or base point of its own; the north the project has afterwards.
+pub fn take_north_in_batch(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    north_deg: f64,
+    may_set: bool,
+) -> Result<f64, Error> {
+    let cur = read_site(db)?;
+    if !may_set || cur.north_deg != 0.0 || cur.base != (0.0, 0.0, 0.0) {
+        return Ok(cur.north_deg);
+    }
+    let new = SiteProps { north_deg, ..cur };
+    check_site(&new)?;
+    snaps.push(write_site(db, &new)?);
+    Ok(north_deg)
+}
+
 /// Fills the empty coordinate system of the site (and, for a site still at the origin, its
 /// base point and north) from an imported file, inside a running batch. `false`: no change.
 pub fn fill_site_in_batch(
@@ -1519,6 +1588,36 @@ mod tests {
 
     fn square(x0: f64, y0: f64, w: f64) -> Vec<(f64, f64)> {
         vec![(x0, y0), (x0 + w, y0), (x0 + w, y0 + w), (x0, y0 + w)]
+    }
+
+    #[test]
+    fn a_crossing_outline_is_refused_only_when_drawn_or_changed() {
+        let bow = vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 6.0)];
+        let mut m = model();
+        let pts = grid(9, 1.0, |_, _| 0.0);
+        assert!(m.add_toposolid(&TopoSpec { boundary: bow.clone(), ..spec(pts.clone()) }).is_err());
+        // as a file or an older project holds them
+        let old = TopoSpec { boundary: bow.clone(), ..spec(pts) };
+        let id = m.import_toposolid(&old).unwrap();
+        m.update_toposolid(id, &TopoSpec { thickness: 3.0, ..old.clone() }).unwrap();
+        let moved = vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 7.0)];
+        assert!(m.update_toposolid(id, &TopoSpec { boundary: moved.clone(), ..old }).is_err());
+        let mut p = PadSpec { topo: id, name: "p".into(), elevation: 1.0, slope: 1.0, thickness: 0.2, material: "earth".into(), outline: square(2.0, 2.0, 2.0) };
+        let pad = m.add_pad(&p).unwrap();
+        m.db.execute("UPDATE topo_pad SET outline=?1 WHERE id=?2", params![ring_text(&bow), pad]).unwrap();
+        p.outline = bow.clone();
+        p.elevation = 2.0;
+        m.update_pad(pad, &p).unwrap();
+        p.outline = moved;
+        assert!(m.update_pad(pad, &p).is_err());
+    }
+
+    #[test]
+    fn a_corner_on_a_long_edge_far_out_does_not_cross_it() {
+        let o = 9_999.3;
+        let ring = [(o, o), (o + 3000.7, o + 1000.3), (o + 3000.7, o), (o + 1500.35, o + 500.15), (o, o + 2000.0)];
+        assert_eq!(outline_crossing(&ring), None);
+        assert!(outline_crossing(&[(o, o), (o + 8.0, o + 8.0), (o + 8.0, o), (o, o + 6.0)]).is_some());
     }
 
     #[test]

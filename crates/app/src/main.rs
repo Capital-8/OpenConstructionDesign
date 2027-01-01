@@ -404,6 +404,7 @@ fn bench_scene(
 }
 
 fn main() -> Result<(), String> {
+    ddc_model::guard_all_groups();
     ddc_app::perf_bench::mark_start();
     std::hint::black_box(&ddc_app::build_record::BUILD_RECORD);
     // file associations are set only by an explicit request, never at start
@@ -611,6 +612,8 @@ fn main() -> Result<(), String> {
                     let Some(Window(app, ..)) = w else { return };
                     app.prefs = ddc_app::prefs::Prefs::load();
                     app.ed.thin_pref = app.prefs.thin_lines;
+                    ddc_app::host_units::detect();
+                    app.start_new_units();
                     if let Some(d) = ddc_app::gfx::data_dir() {
                         ddc_app::ui_kit::load_dialog_geometry(d.join("dialogs.txt"));
                     }

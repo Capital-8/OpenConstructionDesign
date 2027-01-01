@@ -9,6 +9,7 @@ pub(crate) mod diff_report;
 pub mod diff_view;
 mod job;
 mod merge_win;
+mod merge_words;
 pub(crate) mod options_win;
 pub(crate) mod versions_win;
 mod workdir;
@@ -17,7 +18,6 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use ddc_model::HiddenByOption;
-use ddc_ui::i18n::Lang;
 
 use crate::grips::Kind;
 use crate::isolate::Part;
@@ -64,9 +64,17 @@ pub fn merge_picks(a: &EditorApp) -> Vec<(String, i64, ddc_model::source::Pick)>
 /// Presses Apply on the merge review, as the button does; true when it applied and closed.
 pub fn press_merge_apply(a: &mut EditorApp) -> bool {
     let mut st = std::mem::take(&mut a.collab);
-    let done = merge_win::press_apply(&mut st.merge, a);
+    let mut done = merge_win::press_apply(&mut st.merge, a);
+    // the caller goes on with the merged model: the write is waited for
+    crate::ai::apply_job::settle(a);
+    done |= merge_win::finish(&mut st.merge, a);
     a.collab = st;
     done
+}
+
+/// Opens the merge window on `path` at the next frame.
+pub(crate) fn merge_with(a: &mut EditorApp, path: PathBuf) {
+    merge_win::with(&mut a.collab.merge, path);
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
@@ -94,8 +102,8 @@ fn file_label(p: &std::path::Path) -> String {
 }
 
 fn kind_label(a: &EditorApp, table: &str) -> String {
-    let ru = a.sh.cat.lang == Lang::Ru;
-    crate::phase_ui::kind_name(table, ru).to_string()
+    let cat = &a.sh.cat;
+    crate::phase_ui::kind_key(table).map_or_else(|| crate::export_job::kind_word(cat, table), |k| cat.t(k))
 }
 
 /// A number in a table column: right-aligned.
@@ -143,4 +151,18 @@ fn select(a: &mut EditorApp, table: &str, id: i64) -> bool {
         a.ed.selection = vec![s];
     }
     found.is_some()
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+    use ddc_ui::i18n::Lang;
+
+    #[test]
+    fn element_kinds_are_named_in_the_interface_language() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.sh.cat = ddc_ui::i18n::Catalog::new(Lang::De);
+        assert_eq!(kind_label(&a, "wall"), "W\u{e4}nde");
+    }
 }

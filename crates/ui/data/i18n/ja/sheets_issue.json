@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "シートに配置したビューの上で雲マークを始めてください",
  "sheets.redline.hint": "マークアップ：シート上の点をクリック、Enter またはダブルクリックで配置、Esc で取り消し",
  "sheets.redline.few": "このマークアップには点がもっと必要です",
- "sheets.redline.need_text": "先に課題ウィンドウでマークアップの文字を入力してください"
+ "sheets.redline.need_text": "先に課題ウィンドウでマークアップの文字を入力してください",
+ "sheets.paper.warn_overlap": "「{title}」：ビュー同士が重なって描かれています"
 }

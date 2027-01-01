@@ -4,5 +4,9 @@
  "room_place.placed": "Joylashtirilgan xonalar: {n}. Allaqachon xonasi bo'lgan hududlar: {m}. Ochiq konturlar o'tkazib yuborildi: {k}",
  "room_place.all_had": "Hech narsa joylashtirilmadi: barcha {m} ta yopiq hudud allaqachon xonaga ega. Ochiq konturlar o'tkazib yuborildi: {k}",
  "room_place.none": "Hech narsa joylashtirilmadi: qavatda yopiq devor hududlari yo'q",
- "room_place.none_open": "Hech narsa joylashtirilmadi: qavatda yopiq devor hududlari yo'q. Ochiq konturlar o'tkazib yuborildi: {k}"
+ "room_place.none_open": "Hech narsa joylashtirilmadi: qavatda yopiq devor hududlari yo'q. Ochiq konturlar o'tkazib yuborildi: {k}",
+ "room_number.along": "Yo'l bo'ylab raqamlash",
+ "room_number.hint": "Xonalarni tartib bilan bosing, so'ng Enter tugmasini bosing",
+ "room_number.done": "Raqamlangan xonalar: {n}",
+ "room_number.none": "Yo'l birorta xonaga kirmaydi"
 }

@@ -44,6 +44,7 @@
  "topo.err.pick": "Select a point",
  "topo.err.few": "At least three points are needed",
  "topo.err.loop": "An outline needs at least three points",
+ "topo.err.cross": "The outline crosses itself",
  "topo.err.import": "Survey file not read",
  "topo.done.moved": "Point moved",
  "topo.done.z": "Point elevation changed",

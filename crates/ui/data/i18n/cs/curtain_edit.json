@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Rovnoměrné rozestupy",
  "curtain_edit.cwe.line_v": "Přidat svislou linii",
  "curtain_edit.cwe.line_h": "Přidat vodorovnou linii",
+ "curtain_edit.cwe.locked": "Čára je zamčená, pro přesun ji odemkněte",
  "curtain_edit.cwe.line_hint": "Klepnutím na panel přidáte linii, klepnutím na linii ji odeberete",
  "curtain_edit.cwe.segment": "Úsek: {dir} čára {line} · {idx}",
  "curtain_edit.cwe.dir.v": "svisl.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Dveřní panel musí dosahovat ke spodní hraně stěny",
  "curtain_edit.cw.frame_default": "Výchozí (hliník)",
  "curtain_edit.cw.frame_material": "Materiál rámu",
- "curtain_edit.cw.frame_material_hint": "Materiál sloupků, příček a rámu; výchozí zobrazí hliník"
+ "curtain_edit.cw.frame_material_hint": "Materiál sloupků, příček a rámu; výchozí zobrazí hliník",
+ "curtain_edit.cw.regrid": "Ručně upravené čáry rastru byly nahrazeny ({what}); odstraněné ruční úpravy: {n}"
 }

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Ровный шаг",
  "curtain_edit.cwe.line_v": "Добавить вертикальную линию",
  "curtain_edit.cwe.line_h": "Добавить горизонтальную линию",
+ "curtain_edit.cwe.locked": "Линия закреплена, снимите замок, чтобы переместить её",
  "curtain_edit.cwe.line_hint": "Щелчок по панели добавляет линию, щелчок по линии удаляет её",
  "curtain_edit.cwe.segment": "Отрезок: {dir} линия {line} · {idx}",
  "curtain_edit.cwe.dir.v": "верт.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Панель двери должна доходить до низа стены",
  "curtain_edit.cw.frame_material": "Материал рам",
  "curtain_edit.cw.frame_default": "По умолчанию (алюминий)",
- "curtain_edit.cw.frame_material_hint": "Материал импостов и рамы; по умолчанию алюминий"
+ "curtain_edit.cw.frame_material_hint": "Материал импостов и рамы; по умолчанию алюминий",
+ "curtain_edit.cw.regrid": "Линии сетки, правленные вручную, заменены ({what}); отброшено ручных правок: {n}"
 }

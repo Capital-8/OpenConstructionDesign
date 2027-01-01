@@ -185,5 +185,7 @@
  "sch.group_fold": "Топту жыйноо",
  "sch.group_unfold": "Топту жайуу",
  "sch.partial_tip": "Жарым-жартылай жыйынтык: {m} саптын {n} даанасында гана маани бар. Маанисиз: {rows}",
- "sch.partial_total": "{total} ({n} / {m})"
+ "sch.partial_total": "{total} ({n} / {m})",
+ "sch.f.empty_zero": "Нөл деп эсептелди, мааниси жок: {cols}",
+ "sch.f.empty_note": "Бош маанини нөл деп эсептеген уячалар: {n}"
 }

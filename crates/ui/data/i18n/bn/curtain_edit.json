@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "সমান ব্যবধান",
  "curtain_edit.cwe.line_v": "উল্লম্ব রেখা যোগ করুন",
  "curtain_edit.cwe.line_h": "অনুভূমিক রেখা যোগ করুন",
+ "curtain_edit.cwe.locked": "রেখাটি লক করা, সরাতে হলে আনলক করুন",
  "curtain_edit.cwe.line_hint": "রেখা যোগ করতে প্যানেলে ক্লিক করুন, সরাতে রেখায় ক্লিক করুন",
  "curtain_edit.cwe.segment": "সেগমেন্ট: {dir} লাইন {line} · {idx}",
  "curtain_edit.cwe.dir.v": "উল্লম্ব",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "একটি দরজার প্যানেল দেয়ালের নিচ পর্যন্ত পৌঁছাতে হবে",
  "curtain_edit.cw.frame_default": "ডিফল্ট (অ্যালুমিনিয়াম)",
  "curtain_edit.cw.frame_material": "ফ্রেমের উপকরণ",
- "curtain_edit.cw.frame_material_hint": "মিউলিয়ন ও ফ্রেমের উপকরণ; ডিফল্টে অ্যালুমিনিয়াম দেখায়"
+ "curtain_edit.cw.frame_material_hint": "মিউলিয়ন ও ফ্রেমের উপকরণ; ডিফল্টে অ্যালুমিনিয়াম দেখায়",
+ "curtain_edit.cw.regrid": "হাতে সম্পাদিত গ্রিড লাইন বদলানো হয়েছে ({what}); বাদ পড়া হাতের পরিবর্তন: {n}"
 }

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Jævn afstand",
  "curtain_edit.cwe.line_v": "Tilføj lodret linje",
  "curtain_edit.cwe.line_h": "Tilføj vandret linje",
+ "curtain_edit.cwe.locked": "Linjen er låst, lås den op for at flytte den",
  "curtain_edit.cwe.line_hint": "Klik på et panel for at tilføje en linje, klik på en linje for at fjerne den",
  "curtain_edit.cwe.segment": "Segment: {dir} linje {line} · {idx}",
  "curtain_edit.cwe.dir.v": "lodr.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Et dørpanel skal nå bunden af væggen",
  "curtain_edit.cw.frame_default": "Standard (aluminium)",
  "curtain_edit.cw.frame_material": "Rammemateriale",
- "curtain_edit.cw.frame_material_hint": "Materiale for poster og ramme; Standard viser aluminium"
+ "curtain_edit.cw.frame_material_hint": "Materiale for poster og ramme; Standard viser aluminium",
+ "curtain_edit.cw.regrid": "Manuelt redigerede gitterlinjer er erstattet ({what}); fjernede manuelle ændringer: {n}"
 }

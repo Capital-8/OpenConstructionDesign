@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "מרווח שווה",
  "curtain_edit.cwe.line_v": "הוסף קו אנכי",
  "curtain_edit.cwe.line_h": "הוסף קו אופקי",
+ "curtain_edit.cwe.locked": "הקו נעול, שחררו את הנעילה כדי להזיז אותו",
  "curtain_edit.cwe.line_hint": "לחץ על לוח כדי להוסיף קו, לחץ על קו כדי להסיר אותו",
  "curtain_edit.cwe.segment": "קטע: {dir} קו {line} · {idx}",
  "curtain_edit.cwe.dir.v": "אנכי",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "פאנל דלת חייב להגיע לתחתית הקיר",
  "curtain_edit.cw.frame_default": "ברירת מחדל (אלומיניום)",
  "curtain_edit.cw.frame_material": "חומר המסגרת",
- "curtain_edit.cw.frame_material_hint": "חומר ההפרדות והמסגרת; ברירת המחדל מציגה אלומיניום"
+ "curtain_edit.cw.frame_material_hint": "חומר ההפרדות והמסגרת; ברירת המחדל מציגה אלומיניום",
+ "curtain_edit.cw.regrid": "קווי הרשת שנערכו ידנית הוחלפו ({what}); עריכות ידניות שהוסרו: {n}"
 }

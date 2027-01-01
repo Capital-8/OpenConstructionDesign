@@ -4,5 +4,9 @@
  "room_place.placed": "Umieszczone pomieszczenia: {n}. Obszary, które już miały pomieszczenie: {m}. Pominięte otwarte obiegi: {k}",
  "room_place.all_had": "Nic nie umieszczono: wszystkie {m} zamknięte obszary już mają pomieszczenie. Pominięte otwarte obiegi: {k}",
  "room_place.none": "Nic nie umieszczono: poziom nie ma zamkniętych obszarów ścian",
- "room_place.none_open": "Nic nie umieszczono: poziom nie ma zamkniętych obszarów ścian. Pominięte otwarte obiegi: {k}"
+ "room_place.none_open": "Nic nie umieszczono: poziom nie ma zamkniętych obszarów ścian. Pominięte otwarte obiegi: {k}",
+ "room_number.along": "Numeruj wzdłuż ścieżki",
+ "room_number.hint": "Klikaj pomieszczenia po kolei, potem naciśnij Enter",
+ "room_number.done": "Ponumerowane pomieszczenia: {n}",
+ "room_number.none": "Ścieżka nie wchodzi do żadnego pomieszczenia"
 }

@@ -68,6 +68,7 @@
  "dset.openings.sill": "Терезе қыры {v}",
  "dset.rooms_numbered": "Нөмірленген бөлмелер: {n}",
  "dset.axes_added": "Қосылған осьтер: {n}",
+ "dset.kept_by_hand": "Өзіңіз орналастырғандай қалды: {n}",
  "dset.axes_will": "Модельде осьтер жоқ: олар негізгі қабырғаларға қосылады",
  "dset.dlg.stage": "Кезең",
  "dset.dlg.axes": "Осьтер болмаса, қосу",

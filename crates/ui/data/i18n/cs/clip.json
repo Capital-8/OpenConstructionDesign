@@ -13,6 +13,8 @@
  "clip.cut_done": "Vyjmuto",
  "clip.pasted": "Vloženo: {n}, přeskočeno: {skipped}",
  "clip.materials_differ": "{n} materiálů se zde liší od stejnojmenných; ponechány stávající",
+ "clip.phases_missing": "Fáze, které v tomto projektu nejsou: {list}. Jejich prvky byly vloženy do aktuální fáze, bez označení demolice",
+ "clip.demolition_dropped": "V originálu označeno k demolici, vloženo bez označení: {list}",
  "clip.clip_empty": "Schránka je prázdná: nejprve zkopírujte prvky",
  "clip.paste_hint": "Klikněte na místo vložení. Enter vloží na kurzor, Esc zruší",
  "clip.levels_prompt": "Vložit do kterých podlaží",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Skupina rozpuštěna, prvky zůstávají",
  "clip.edit_hint": "Upravte prvky instance a dokončete: každá instance se aktualizuje",
  "clip.not_editing": "Žádná skupina se neupravuje",
+ "clip.already_editing": "Jedna skupina se už upravuje: nejprve úpravu dokončete nebo zrušte",
  "clip.member_added": "Připojí se ke skupině po dokončení úpravy",
  "clip.member_removed": "Opustí skupinu po dokončení úpravy",
  "clip.group_updated": "Skupina aktualizována ve všech instancích",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "Tato kopie je pro schránku příliš velká: vložte ji v okně, odkud byla zkopírována",
  "clip.copied_partial": "Zkopírováno: {n}. Nezkopírováno: {skipped}",
  "clip.cut_panel": "Panel nelze vyjmout: vyberte celou fasádní stěnu",
- "clip.pin_none": "Tyto prvky nelze připnout",
+ "clip.pin_none": "Tyto prvky nelze připnout. Připnout lze jen prvky modelu, například stěny, podlahy nebo sloupy.",
  "clip.pinned_partial": "Připnuto. Nepodařilo se připnout: {skipped}",
  "clip.group_deleted": "Definice skupiny smazána",
  "clip.group_cancelled": "Úprava skupiny zrušena",
  "clip.group_delete_prompt": "Kterou definici smazat? Skupina s instancemi se nemaže",
- "src.stat.pinned": "připnuté, přeskočeno"
+ "src.stat.pinned": "připnuté, přeskočeno",
+ "clip.lone_member": "Prvek patří do skupiny: upravte skupinu, nebo nejprve vyberte celou skupinu"
 }

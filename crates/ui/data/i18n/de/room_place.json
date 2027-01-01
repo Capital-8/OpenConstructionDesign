@@ -4,5 +4,9 @@
  "room_place.placed": "Platzierte Räume: {n}. Bereiche, die bereits einen Raum hatten: {m}. Übersprungene offene Schleifen: {k}",
  "room_place.all_had": "Nichts platziert: Alle {m} geschlossenen Bereiche haben bereits einen Raum. Übersprungene offene Schleifen: {k}",
  "room_place.none": "Nichts platziert: Das Geschoss hat keine geschlossenen Wandbereiche",
- "room_place.none_open": "Nichts platziert: Das Geschoss hat keine geschlossenen Wandbereiche. Übersprungene offene Schleifen: {k}"
+ "room_place.none_open": "Nichts platziert: Das Geschoss hat keine geschlossenen Wandbereiche. Übersprungene offene Schleifen: {k}",
+ "room_number.along": "Entlang eines Pfads nummerieren",
+ "room_number.hint": "Räume der Reihe nach anklicken, dann Enter drücken",
+ "room_number.done": "Nummerierte Räume: {n}",
+ "room_number.none": "Der Pfad führt durch keinen Raum"
 }

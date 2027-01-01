@@ -44,6 +44,7 @@
  "topo.err.pick": "Velg et punkt",
  "topo.err.few": "Minst tre punkter kreves",
  "topo.err.loop": "Et omriss krever minst tre punkter",
+ "topo.err.cross": "Omrisset krysser seg selv",
  "topo.err.import": "Måleunderlaget ble ikke lest",
  "topo.done.moved": "Punkt flyttet",
  "topo.done.z": "Punktkote endret",

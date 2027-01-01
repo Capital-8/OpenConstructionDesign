@@ -554,7 +554,7 @@ pub(crate) fn mpart(
     let mut p = Part::new(kind, id, level, role, mat);
     p.part = k;
     p.length = q.length;
-    p.volume = q.volume;
+    p.volume = q.volume * ddc_geom::steel::rolled::fillet_factor(&m.shape);
     p.area = q.surface;
     p.size = [q.length, w, h];
     p.prisms.extend(bar_prism(m, &mesh, &plan));

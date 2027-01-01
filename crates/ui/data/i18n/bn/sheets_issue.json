@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন",
  "sheets.redline.few": "এই মার্কআপে আরও বিন্দু লাগবে",
  "sheets.redline.hint": "মার্কআপ: শিটে বিন্দু ক্লিক করুন, Enter বা ডাবল ক্লিকে বসান, Esc-এ বাতিল",
- "sheets.redline.need_text": "আগে ইস্যু উইন্ডোতে মার্কআপের টেক্সট লিখুন"
+ "sheets.redline.need_text": "আগে ইস্যু উইন্ডোতে মার্কআপের টেক্সট লিখুন",
+ "sheets.paper.warn_overlap": "\"{title}\": ভিউগুলো একটির উপর আরেকটি আঁকা হয়েছে"
 }

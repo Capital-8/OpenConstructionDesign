@@ -44,6 +44,7 @@
  "topo.err.pick": "Bir nokta seçin",
  "topo.err.few": "En az üç nokta gerekli",
  "topo.err.loop": "Bir dış hat en az üç noktadan oluşmalı",
+ "topo.err.cross": "Dış hat kendisiyle kesişiyor",
  "topo.err.import": "Ölçü dosyası okunamadı",
  "topo.done.moved": "Nokta taşındı",
  "topo.done.z": "Nokta kotu değiştirildi",

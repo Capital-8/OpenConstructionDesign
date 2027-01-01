@@ -68,6 +68,7 @@
  "dset.openings.sill": "सिल {v}",
  "dset.rooms_numbered": "क्रमांकित कमरे: {n}",
  "dset.axes_added": "जोड़ी गई ग्रिड रेखाएँ: {n}",
+ "dset.kept_by_hand": "आपके रखे अनुसार बने रहे: {n}",
  "dset.axes_will": "मॉडल में ग्रिड रेखाएँ नहीं हैं: वे मुख्य दीवारों पर जोड़ी जाएँगी",
  "dset.dlg.stage": "चरण",
  "dset.dlg.axes": "ग्रिड रेखाएँ न हों तो जोड़ें",

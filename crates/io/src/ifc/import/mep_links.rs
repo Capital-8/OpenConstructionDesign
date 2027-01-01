@@ -80,6 +80,30 @@ pub(super) fn pset_num(
     set: &str,
     key: &str,
 ) -> Option<f64> {
+    pset_val(f, props, id, set, key).map(|v| v.0)
+}
+
+/// Length of `key` in metres: in its own unit when it names one, else in the project's (`scale`).
+pub(super) fn pset_len(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    id: u32,
+    (set, key): (&str, &str),
+    scale: f64,
+) -> Option<f64> {
+    let (v, own) = pset_val(f, props, id, set, key)?;
+    let own = own.and_then(|u| super::props::own_unit(f, u)).filter(|u| u.label == "m");
+    Some(v * own.map_or(scale, |u| u.k))
+}
+
+/// A number and the unit it names.
+fn pset_val(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    id: u32,
+    set: &str,
+    key: &str,
+) -> Option<(f64, Option<u32>)> {
     for ps in props.get(&id).into_iter().flatten() {
         let Some(pe) = f.leaf(*ps) else { continue };
         if f.type_of(*ps) != Some("IFCPROPERTYSET") || Rd::at(&pe, 2).as_str() != Some(set) {
@@ -90,7 +114,8 @@ pub(super) fn pset_num(
             if Rd::at(&pv, 0).as_str() == Some(key) {
                 // the value text is also accepted: `IFCLABEL('2.5')`
                 let v = Rd::at(&pv, 2);
-                return v.as_f64().or_else(|| v.as_str()?.trim().parse().ok());
+                let n = v.as_f64().or_else(|| v.as_str()?.trim().parse().ok())?;
+                return Some((n, Rd::at(&pv, 3).as_ref()));
             }
         }
     }
@@ -887,5 +912,20 @@ mod tests {
             })
             .unwrap();
         assert!(stored);
+    }
+
+    #[test]
+    fn a_connector_size_is_read_in_the_unit_it_names() {
+        // 6 in in a file in millimetres; 150 without a unit
+        let src = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#2=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n\
+#3=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(0.0254),#1);\n#4=IFCCONVERSIONBASEDUNIT(#2,.LENGTHUNIT.,'INCH',#3);\n\
+#5=IFCPROPERTYSINGLEVALUE('In',$,IFCPOSITIVELENGTHMEASURE(6.),#4);\n#6=IFCPROPERTYSINGLEVALUE('Mm',$,IFCPOSITIVELENGTHMEASURE(150.),$);\n\
+#7=IFCPROPERTYSET('0000000000000000000Q01',$,'S',$,(#5,#6));\nENDSEC;\nEND-ISO-10303-21;\n";
+        let f = StepFile::parse(src.as_bytes()).unwrap();
+        let props = HashMap::from([(9, vec![7])]);
+        let len = |key| pset_len(&f, &props, 9, ("S", key), 1e-3).unwrap();
+        assert!((len("In") - 0.1524).abs() < 1e-12, "{}", len("In"));
+        assert!((len("Mm") - 0.15).abs() < 1e-12, "{}", len("Mm"));
     }
 }

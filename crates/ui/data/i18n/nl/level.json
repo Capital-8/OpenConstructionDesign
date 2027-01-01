@@ -6,7 +6,7 @@
  "level.err_edit": "Verdieping niet gewijzigd: {e}",
  "level.edited": "Verdieping \"{name}\" gewijzigd",
  "level.edited_stale": "Verdieping \"{name}\" gewijzigd, weergave niet ververst: {e}",
- "level.last": "De laatste verdieping kan niet worden verwijderd",
+ "level.last": "De laatste verdieping kan niet worden verwijderd. Voeg eerst een ander niveau toe.",
  "level.deleted": "Verdieping verwijderd",
  "level.not_empty": "Verdieping is niet leeg: verwijder eerst de elementen",
  "level.err_delete": "Verdieping niet verwijderd: {e}",

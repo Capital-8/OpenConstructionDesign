@@ -10,6 +10,7 @@
 //! No UI toolkit here: the module is driven by `Input` and read through `Interaction::scope`.
 
 pub mod adapter;
+mod hint_steps;
 pub mod hints;
 pub mod host;
 pub mod hotset;
@@ -25,6 +26,7 @@ pub mod sessions;
 #[cfg(test)]
 mod tests;
 
+use crate::fault::Said as _;
 pub use adapter::{PlanAdapter, SectionAdapter, View3dAdapter, ViewAdapter};
 pub use hotset::{HotSet, SCOPE_TABLE};
 pub use input::{Btn, Input, Key, Mods, P};
@@ -247,11 +249,12 @@ impl Interaction {
         let i = match i {
             Input::Click(_, Btn::Right) if !ed.chain().is_empty() => Input::Key(Key::Enter, Mods::NONE),
             // Space with nothing typed ends the chain too; typed values keep their spaces, and a
-            // tool that flips or marks edges with Space keeps it
+            // tool that flips or marks edges with Space (a wall, a beam, a roof) keeps it
             Input::Char(' ')
                 if !ed.chain().is_empty()
                     && ed.typed_text().is_none()
-                    && !ed.model_tool().is_some_and(crate::tools::space_is_own) =>
+                    && !ed.model_tool().is_some_and(crate::tools::space_is_own)
+                    && !(sessions::arch::wall_kind(ed).is_some() && !ed.tool.curtain) =>
             {
                 Input::Key(Key::Enter, Mods::NONE)
             }
@@ -345,7 +348,7 @@ impl Interaction {
                 match s.commit(&Cx { ed: &*ed, now_ms }) {
                     Ok(rec) => {
                         if let Err(e) = ed.apply_ext(rec) {
-                            ed.say(Severity::Error, e.to_string());
+                            ed.say(Severity::Error, e.in_words());
                         }
                     }
                     Err(r) => refuse(ed, &r),
@@ -376,6 +379,9 @@ impl Interaction {
         if let Some(s) = &ed.ix.session {
             s.preview(&Cx { ed, now_ms: ed.ix.now_ms }, &mut out);
         }
+        // what an open type window would change
+        out.0.extend(crate::shell::panels::live_preview::prims());
+        out.0.extend(crate::shell::panels::layer_draft::prims());
         out
     }
 }

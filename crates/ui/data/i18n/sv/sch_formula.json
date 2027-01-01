@@ -185,5 +185,7 @@
  "sch.group_fold": "Fäll ihop gruppen",
  "sch.group_unfold": "Fäll ut gruppen",
  "sch.partial_tip": "Delsumma: bara {n} av {m} rader har ett värde. Inget värde: {rows}",
- "sch.partial_total": "{total} ({n} av {m})"
+ "sch.partial_total": "{total} ({n} av {m})",
+ "sch.f.empty_zero": "Räknat som noll, inget värde i: {cols}",
+ "sch.f.empty_note": "Celler som räknar ett tomt värde som noll: {n}"
 }

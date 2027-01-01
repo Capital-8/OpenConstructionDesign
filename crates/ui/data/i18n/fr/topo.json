@@ -44,6 +44,7 @@
  "topo.err.pick": "Sélectionnez un point",
  "topo.err.few": "Au moins trois points sont nécessaires",
  "topo.err.loop": "Un contour nécessite au moins trois points",
+ "topo.err.cross": "Le contour se croise lui-même",
  "topo.err.import": "Fichier de relevé non lu",
  "topo.done.moved": "Point déplacé",
  "topo.done.z": "Cote du point modifiée",

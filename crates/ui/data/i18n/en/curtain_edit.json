@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Even spacing",
  "curtain_edit.cwe.line_v": "Add vertical line",
  "curtain_edit.cwe.line_h": "Add horizontal line",
+ "curtain_edit.cwe.locked": "The line is locked, unlock it to move it",
  "curtain_edit.cwe.line_hint": "Click a panel to add a line, click a line to remove it",
  "curtain_edit.cwe.segment": "Segment: {dir} line {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "A door panel must reach the bottom of the wall",
  "curtain_edit.cw.frame_material": "Frame material",
  "curtain_edit.cw.frame_default": "Default (aluminium)",
- "curtain_edit.cw.frame_material_hint": "Material of the mullions and frame; Default shows aluminium"
+ "curtain_edit.cw.frame_material_hint": "Material of the mullions and frame; Default shows aluminium",
+ "curtain_edit.cw.regrid": "Grid lines edited by hand were replaced ({what}); hand edits dropped: {n}"
 }

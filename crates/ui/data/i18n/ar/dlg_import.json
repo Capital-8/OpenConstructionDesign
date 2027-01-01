@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "مسار الملف",
- "dlg.imp.unsupported": "لا يمكن استيراد ملفات .{ext}",
+ "dlg.imp.unsupported": "لا يمكن استيراد ملفات .{ext}. المدعوم: {list}. احفظ الملف بأحد هذه التنسيقات.",
  "dlg.imp.module_missing": "لفتح ملفات {label} ثبّت وحدتها",
  "dlg.imp.module_untrusted": "وحدة {label} مثبتة، لكن توقيعها غير مؤكد",
  "dlg.imp.ready": "جاهز",

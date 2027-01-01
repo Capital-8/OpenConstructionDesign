@@ -47,6 +47,12 @@ pub fn items(
         if has_clip {
             push("edit.paste_params");
         }
+        // copied elements are pasted where the menu was asked for
+        if crate::clip_tools::has_elements() {
+            push(SEP);
+            push("edit.paste");
+            push("edit.paste_aligned");
+        }
         return v;
     };
     let cat = crate::selection::category(ed, first);
@@ -89,7 +95,10 @@ pub fn items(
     push("mod.hide");
     push("mod.isolate");
     push("mod.reveal");
-    push("view.zoom_sel_3d");
+    // notes and rooms have no body to frame in 3D
+    if ed.selection.iter().any(|s| !matches!(s, crate::editor::Sel::Anno(_) | crate::editor::Sel::Room(_))) {
+        push("view.zoom_sel_3d");
+    }
     let shown: Vec<String> = v.clone();
     let extra: Vec<String> = reg
         .contextual(cat)
@@ -333,7 +342,12 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
                 }
             }
             let sel = app.quick.sets.recall(i, &app.ed);
+            let left = app.quick.sets.left_out(i, sel.len());
             app.ed.selection = sel;
+            if left > 0 {
+                let n = left.to_string();
+                super::toast(app, ddc_ui::notify::Level::Info, "quick.sets.left", &[("n", &n)]);
+            }
         } else if id != "ai.ask" || app.ed.selection.is_empty() || !crate::ai::ui::edit_words_open(app, rect.left_top()) {
             // on selected elements the assistant is asked in one small field, else as usual
             fire.push(id);
@@ -350,6 +364,20 @@ mod tests {
     use crate::editor::Sel;
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
+
+    #[test]
+    fn a_note_is_not_offered_a_3d_zoom() {
+        let reg = ddc_ui::Registry::builtin();
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0))]);
+        let zooms = |ed: &Editor| items(ed, &reg, None, false, 0, &|_| true).iter().any(|i| i == "view.zoom_sel_3d");
+        let shape = ddc_model::AnnoShape::Line { pts: vec![(0.0, 1.0), (1.0, 1.0)], closed: false };
+        let note = ed.model.add_anno(ddc_model::AnnoView::Plan(ed.level), &shape, None, None).unwrap();
+        ed.selection = vec![Sel::Anno(note)];
+        assert!(!zooms(&ed));
+        ed.selection.push(Sel::Wall(ed.walls[0].id));
+        assert!(zooms(&ed));
+    }
 
     #[test]
     fn the_menu_of_a_selection_offers_the_ai_once() {
@@ -408,6 +436,24 @@ mod tests {
         assert!(!r.contains(&"sel.connected".to_string()));
         assert!(!r.contains(&"edit.copy_params".to_string()));
         assert!(r.contains(&"mod.isolate".to_string()));
+    }
+
+    #[test]
+    fn the_empty_menu_offers_paste_once_elements_are_copied() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        let reg = ddc_ui::Registry::builtin();
+        let rows = |a: &EditorApp| items(&a.ed, &reg, None, false, 0, &|_| true);
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        a.ed.set_mode(Mode::Select);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("edit.copy");
+        a.ed.selection.clear();
+        let v = rows(&a);
+        for id in ["edit.paste", "edit.paste_aligned"] {
+            assert!(v.iter().any(|x| x == id), "{id}: {v:?}");
+        }
     }
 
     #[test]

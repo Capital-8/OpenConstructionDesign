@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Jarak merata",
  "curtain_edit.cwe.line_v": "Tambah garis vertikal",
  "curtain_edit.cwe.line_h": "Tambah garis horizontal",
+ "curtain_edit.cwe.locked": "Garis terkunci, buka kuncinya untuk memindahkan",
  "curtain_edit.cwe.line_hint": "Klik panel untuk menambah garis, klik garis untuk menghapusnya",
  "curtain_edit.cwe.segment": "Segmen: {dir} garis {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Panel pintu harus mencapai bagian bawah dinding",
  "curtain_edit.cw.frame_default": "Bawaan (aluminium)",
  "curtain_edit.cw.frame_material": "Material kusen",
- "curtain_edit.cw.frame_material_hint": "Material mullion dan rangka; Bawaan menampilkan aluminium"
+ "curtain_edit.cw.frame_material_hint": "Material mullion dan rangka; Bawaan menampilkan aluminium",
+ "curtain_edit.cw.regrid": "Garis grid yang diedit manual telah diganti ({what}); perubahan manual yang dibuang: {n}"
 }

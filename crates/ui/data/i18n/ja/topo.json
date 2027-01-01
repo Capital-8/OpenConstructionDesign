@@ -44,6 +44,7 @@
  "topo.err.pick": "点を選択してください",
  "topo.err.few": "少なくとも 3 点が必要です",
  "topo.err.loop": "輪郭には少なくとも 3 点が必要です",
+ "topo.err.cross": "輪郭が自己交差しています",
  "topo.err.import": "測量ファイルを読み取れませんでした",
  "topo.done.moved": "点を移動しました",
  "topo.done.z": "点の標高を変更しました",

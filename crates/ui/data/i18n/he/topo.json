@@ -44,6 +44,7 @@
  "topo.err.pick": "בחרו נקודה",
  "topo.err.few": "נדרשות לפחות שלוש נקודות",
  "topo.err.loop": "מתאר דורש לפחות שלוש נקודות",
+ "topo.err.cross": "קו המתאר חוצה את עצמו",
  "topo.err.import": "קובץ המדידה לא נקרא",
  "topo.done.moved": "הנקודה הוזזה",
  "topo.done.z": "מפלס הנקודה השתנה",

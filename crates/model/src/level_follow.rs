@@ -112,6 +112,13 @@ impl Model {
                     let (id, h) = row?;
                     out.push(("wall", id, h, new));
                 }
+                let sql = "SELECT id, base_offset+height FROM curtain_wall WHERE level=?1 AND abs(base_offset+height-?2)<?3 \
+                           AND top_profile IS NULL ORDER BY id";
+                let mut st = self.db.prepare(sql)?;
+                for row in st.query_map(params![level, old, SAME], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))? {
+                    let (id, h) = row?;
+                    out.push(("curtain_wall", id, h, new));
+                }
             }
             // an old room as high as the storey was: typed or not, so it is left and named
             let sql = format!("SELECT id, height FROM room WHERE level=?1 AND abs(height-?2)<?3 AND id<={UNMARKED} AND id NOT IN ({TYPED}) ORDER BY id");
@@ -130,6 +137,8 @@ impl Model {
                 out.push(("opening", id, top, new));
             }
             for (table, sql) in [
+                ("curtain_wall", "SELECT id, base_offset+height FROM curtain_wall WHERE level=?1 AND base_offset+height>?2 AND top_profile IS NULL ORDER BY id"),
+                ("ceiling", "SELECT id, height FROM ceiling WHERE level=?1 AND height>?2 ORDER BY id"),
                 ("room", "SELECT id, height FROM room WHERE level=?1 AND height>?2 ORDER BY id"),
                 ("wall", "SELECT id, base_offset+height FROM wall WHERE level=?1 AND base_offset+height>?2 AND top_roof IS NULL AND top_profile IS NULL ORDER BY id"),
                 ("wall", "SELECT id, base_offset+height FROM wall WHERE level=?1 AND ?2>0 AND top_roof IS NOT NULL AND top_profile IS NULL ORDER BY id"),

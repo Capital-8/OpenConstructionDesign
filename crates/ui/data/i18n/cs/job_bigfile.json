@@ -38,6 +38,8 @@
  "job.dxf.reused": "znovu použito bloků: {n}",
  "job.dxf.paper": "{n} objektů z papírových rozvržení neimportováno",
  "job.dxf.array_limit": "{n} kopií polí bloků neimportováno: příliš mnoho v jednom výkresu",
+ "job.dxf.layers_off": "vrstvy v souboru vypnuté, importované i s objekty: {n} ({list})",
+ "job.dxf.attrs_hidden": "skryté atributy ponechané jako data: {n}",
  "job.dxf.dropped": "neimportováno: {list}",
  "job.dxf.kind.spline": "splajny",
  "job.dxf.kind.ellipse": "elipsy",

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "تباعد متساوٍ",
  "curtain_edit.cwe.line_v": "إضافة خط رأسي",
  "curtain_edit.cwe.line_h": "إضافة خط أفقي",
+ "curtain_edit.cwe.locked": "الخط مقفل، افتح القفل لتحريكه",
  "curtain_edit.cwe.line_hint": "انقر لوحًا لإضافة خط، وانقر خطًا لحذفه",
  "curtain_edit.cwe.segment": "القطعة: {dir} الخط {line} · {idx}",
  "curtain_edit.cwe.dir.v": "رأسي",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "يجب أن يصل لوح الباب إلى أسفل الجدار",
  "curtain_edit.cw.frame_material": "مادة الإطار",
  "curtain_edit.cw.frame_default": "الافتراضي (ألومنيوم)",
- "curtain_edit.cw.frame_material_hint": "مادة القوائم والإطار؛ الافتراضي ألومنيوم"
+ "curtain_edit.cw.frame_material_hint": "مادة القوائم والإطار؛ الافتراضي ألومنيوم",
+ "curtain_edit.cw.regrid": "استُبدلت خطوط الشبكة المعدلة يدويًا ({what})؛ التعديلات اليدوية المحذوفة: {n}"
 }

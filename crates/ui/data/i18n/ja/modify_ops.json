@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "屋根・床・レベルにアタッチせずにコピーした壁（高さは維持）: {n}",
+ "modify_ops.loose_group": "グループ {name} のコピーはグループではなく個別の要素です: 他の壁にもまたがるモールディングなど、コピーされなかった要素にも属する部分はコピーされませんでした",
  "modify_ops.op.done": "{op}: 完了",
+ "modify_ops.loose_copies": "グループ {name}: 新しいドアと窓はグループ外の要素です。追加するにはグループを編集してください",
  "modify_ops.op.failed": "操作を適用できませんでした: {why}",
  "modify_ops.op.select_first": "先に要素を選択してください",
  "modify_ops.op.nothing_selected": "何も選択されていません",
@@ -41,6 +43,8 @@
  "modify_ops.bind.pick_cw": "カーテンウォールを選択してください",
  "modify_ops.con.refused": "編集をキャンセルしました: {why}。固定（バッジをクリック）を解除するか、値を変更してください",
  "modify_ops.con.breaks": "この編集は拘束に違反します",
+ "modify_ops.con.needs_straight": "「{rule}」には直線が必要ですが、{line} が円弧になります",
+ "modify_ops.con.would_collapse": "{line} の長さがなくなります",
  "modify_ops.con.added": "{title}: 追加しました",
  "modify_ops.con.removed": "拘束を削除しました",
  "modify_ops.con.lock_length": "長さの固定",
@@ -52,5 +56,6 @@
  "modify_ops.con.align_grid": "通り芯線に揃える",
  "modify_ops.con.lock_dist_grid": "通り芯線までの距離を固定",
  "modify_ops.con.level_gap": "レベル間隔の固定",
- "modify_ops.con.top_to_level": "上端をレベルに合わせる"
+ "modify_ops.con.top_to_level": "上端をレベルに合わせる",
+ "modify_ops.level_ended": "別のレベルがアクティブになったため、コマンドを終了しました"
 }

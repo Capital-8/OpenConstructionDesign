@@ -44,6 +44,7 @@
  "topo.err.pick": "Pilih titik",
  "topo.err.few": "Dibutuhkan minimal tiga titik",
  "topo.err.loop": "Garis tepi membutuhkan minimal tiga titik",
+ "topo.err.cross": "Garis luar memotong dirinya sendiri",
  "topo.err.import": "File survei tidak terbaca",
  "topo.done.moved": "Titik dipindahkan",
  "topo.done.z": "Elevasi titik diubah",

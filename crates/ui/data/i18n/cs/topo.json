@@ -44,6 +44,7 @@
  "topo.err.pick": "Vyberte bod",
  "topo.err.few": "Jsou potřeba alespoň tři body",
  "topo.err.loop": "Obrys potřebuje alespoň tři body",
+ "topo.err.cross": "Obrys protíná sám sebe",
  "topo.err.import": "Soubor zaměření nebyl načten",
  "topo.done.moved": "Bod přesunut",
  "topo.done.z": "Kóta bodu změněna",

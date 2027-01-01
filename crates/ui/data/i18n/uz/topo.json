@@ -44,6 +44,7 @@
  "topo.err.pick": "Nuqtani tanlang",
  "topo.err.few": "Kamida uchta nuqta kerak",
  "topo.err.loop": "Kontur uchun kamida uchta nuqta kerak",
+ "topo.err.cross": "Kontur o‘zini o‘zi kesib o‘tadi",
  "topo.err.import": "So'rov fayli o'qilmadi",
  "topo.done.moved": "Nuqta ko'chirildi",
  "topo.done.z": "Nuqta belgisi o'zgartirildi",

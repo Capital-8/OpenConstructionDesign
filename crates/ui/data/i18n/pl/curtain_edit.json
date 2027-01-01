@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Równe odstępy",
  "curtain_edit.cwe.line_v": "Dodaj linię pionową",
  "curtain_edit.cwe.line_h": "Dodaj linię poziomą",
+ "curtain_edit.cwe.locked": "Linia jest zablokowana, odblokuj ją, aby ją przesunąć",
  "curtain_edit.cwe.line_hint": "Kliknij panel, aby dodać linię, kliknij linię, aby ją usunąć",
  "curtain_edit.cwe.segment": "Segment: {dir} linia {line} · {idx}",
  "curtain_edit.cwe.dir.v": "pion.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Panel drzwi musi sięgać dołu ściany",
  "curtain_edit.cw.frame_default": "Domyślny (aluminium)",
  "curtain_edit.cw.frame_material": "Materiał ramy",
- "curtain_edit.cw.frame_material_hint": "Materiał słupków, rygli i ramy; domyślny pokazuje aluminium"
+ "curtain_edit.cw.frame_material_hint": "Materiał słupków, rygli i ramy; domyślny pokazuje aluminium",
+ "curtain_edit.cw.regrid": "Zastąpiono ręcznie edytowane linie siatki ({what}); usunięte zmiany ręczne: {n}"
 }

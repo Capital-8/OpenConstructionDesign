@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} blokken hergebruikt",
  "job.dxf.paper": "{n} objecten op papierlay-outs niet geïmporteerd",
  "job.dxf.array_limit": "{n} kopieën van blokreeksen niet geïmporteerd: te veel in één tekening",
+ "job.dxf.layers_off": "{n} in het bestand uitgeschakelde lagen met hun objecten geïmporteerd: {list}",
+ "job.dxf.attrs_hidden": "{n} verborgen attributen als gegevens bewaard",
  "job.dxf.dropped": "niet geïmporteerd: {list}",
  "job.dxf.kind.spline": "spline's",
  "job.dxf.kind.ellipse": "ellipsen",

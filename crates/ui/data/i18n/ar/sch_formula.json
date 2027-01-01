@@ -185,5 +185,7 @@
  "sch.partial_total": "{total} ({n} من {m})",
  "sch.partial_tip": "مجموع جزئي: {n} فقط من {m} صفوف لها قيمة. بدون قيمة: {rows}",
  "sch.group_fold": "طي المجموعة",
- "sch.group_unfold": "فتح المجموعة"
+ "sch.group_unfold": "فتح المجموعة",
+ "sch.f.empty_zero": "حُسبت صفرًا، لا توجد قيمة في: {cols}",
+ "sch.f.empty_note": "خلايا تَعدّ القيمة الفارغة صفرًا: {n}"
 }

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Jevn avstand",
  "curtain_edit.cwe.line_v": "Legg til loddrett linje",
  "curtain_edit.cwe.line_h": "Legg til vannrett linje",
+ "curtain_edit.cwe.locked": "Linjen er låst, lås den opp for å flytte den",
  "curtain_edit.cwe.line_hint": "Klikk på et panel for å legge til en linje, klikk på en linje for å fjerne den",
  "curtain_edit.cwe.segment": "Segment: {dir} linje {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Et dørpanel må nå bunnen av veggen",
  "curtain_edit.cw.frame_default": "Standard (aluminium)",
  "curtain_edit.cw.frame_material": "Karmmateriale",
- "curtain_edit.cw.frame_material_hint": "Materiale for sprosser og karm; Standard viser aluminium"
+ "curtain_edit.cw.frame_material_hint": "Materiale for sprosser og karm; Standard viser aluminium",
+ "curtain_edit.cw.regrid": "Manuelt redigerte rutenettlinjer er erstattet ({what}); fjernede manuelle endringer: {n}"
 }

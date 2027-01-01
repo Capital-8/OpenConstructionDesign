@@ -24,6 +24,7 @@
  "selcat.room_sep": "Rumsavskiljare",
  "selcat.zone": "Zoner",
  "tool.err.zone_taken": "Rummet ingår redan i en zon",
+ "tool.err.has_railing": "Det finns redan ett räcke där",
  "tool.err.level_taken": "En nivå finns redan på denna höjd",
  "core_tools.mode.contour": "Omriss med klick",
  "core_tools.mode.pick": "Inuti en väggslinga",

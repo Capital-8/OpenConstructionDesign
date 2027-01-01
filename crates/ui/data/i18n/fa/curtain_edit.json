@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "فاصله‌ی یکنواخت",
  "curtain_edit.cwe.line_v": "افزودن خط عمودی",
  "curtain_edit.cwe.line_h": "افزودن خط افقی",
+ "curtain_edit.cwe.locked": "خط قفل است، برای جابه‌جایی قفل آن را باز کنید",
  "curtain_edit.cwe.line_hint": "برای افزودن خط روی پنل و برای حذف آن روی خط کلیک کنید",
  "curtain_edit.cwe.segment": "قطعه: {dir} خط {line} · {idx}",
  "curtain_edit.cwe.dir.v": "قائم",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "پانل در باید به کف دیوار برسد",
  "curtain_edit.cw.frame_default": "پیش‌فرض (آلومینیوم)",
  "curtain_edit.cw.frame_material": "مصالح قاب",
- "curtain_edit.cw.frame_material_hint": "مصالح شاخک‌ها و قاب؛ پیش‌فرض آلومینیوم نشان می‌دهد"
+ "curtain_edit.cw.frame_material_hint": "مصالح شاخک‌ها و قاب؛ پیش‌فرض آلومینیوم نشان می‌دهد",
+ "curtain_edit.cw.regrid": "خطوط شبکه ویرایش‌شده دستی جایگزین شد ({what})؛ ویرایش‌های دستی حذف‌شده: {n}"
 }

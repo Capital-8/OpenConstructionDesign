@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Distanță egală",
  "curtain_edit.cwe.line_v": "Adaugă linie verticală",
  "curtain_edit.cwe.line_h": "Adaugă linie orizontală",
+ "curtain_edit.cwe.locked": "Linia este blocată, deblocați-o pentru a o muta",
  "curtain_edit.cwe.line_hint": "Faceți clic pe un panou pentru a adăuga o linie, pe o linie pentru a o elimina",
  "curtain_edit.cwe.segment": "Segment: {dir} linia {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Un panou de ușă trebuie să ajungă la baza peretelui",
  "curtain_edit.cw.frame_default": "Implicit (aluminiu)",
  "curtain_edit.cw.frame_material": "Materialul tâmplăriei",
- "curtain_edit.cw.frame_material_hint": "Materialul montanților și al ramei; Implicit arată aluminiu"
+ "curtain_edit.cw.frame_material_hint": "Materialul montanților și al ramei; Implicit arată aluminiu",
+ "curtain_edit.cw.regrid": "Liniile de grilă editate manual au fost înlocuite ({what}); modificări manuale eliminate: {n}"
 }

@@ -68,6 +68,7 @@
  "dset.openings.sill": "Brüstung {v}",
  "dset.rooms_numbered": "Räume nummeriert: {n}",
  "dset.axes_added": "Achsen ergänzt: {n}",
+ "dset.kept_by_hand": "Wie von Ihnen platziert belassen: {n}",
  "dset.axes_will": "Das Modell hat keine Achsen: sie werden auf den Hauptwänden ergänzt",
  "dset.dlg.stage": "Phase",
  "dset.dlg.axes": "Achsen ergänzen, falls keine vorhanden",

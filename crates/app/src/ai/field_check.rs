@@ -26,7 +26,7 @@ pub(super) fn create_keys(cat: &str) -> Option<&'static [&'static str]> {
             "top_level", "origin", "angle", "shape", "left", "first", "gap", "radius", "core", "turn", "top_offset", "width",
             "max_riser", "landing",
         ],
-        "mep" => &["points", "domain", "diameter", "width", "height", "system", "material", "dn"],
+        "mep" => &["points", "domain", "diameter", "width", "height", "system", "material", "dn", "insulation", "slope"],
         "curtain" => &["name", "a", "b", "base_offset", "height", "spacing", "mullion", "spandrel", "bulge"],
         _ => return None,
     })

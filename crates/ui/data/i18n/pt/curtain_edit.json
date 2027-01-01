@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Espaçamento uniforme",
  "curtain_edit.cwe.line_v": "Adicionar linha vertical",
  "curtain_edit.cwe.line_h": "Adicionar linha horizontal",
+ "curtain_edit.cwe.locked": "A linha está bloqueada, desbloqueie-a para a mover",
  "curtain_edit.cwe.line_hint": "Clique num painel para adicionar uma linha, numa linha para a remover",
  "curtain_edit.cwe.segment": "Segmento: {dir} linha {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Um painel de porta deve chegar à base da parede",
  "curtain_edit.cw.frame_default": "Predefinição (alumínio)",
  "curtain_edit.cw.frame_material": "Material do caixilho",
- "curtain_edit.cw.frame_material_hint": "Material dos montantes e do caixilho; Predefinição mostra alumínio"
+ "curtain_edit.cw.frame_material_hint": "Material dos montantes e do caixilho; Predefinição mostra alumínio",
+ "curtain_edit.cw.regrid": "Linhas de grelha editadas à mão substituídas ({what}); alterações manuais descartadas: {n}"
 }

@@ -525,8 +525,7 @@ fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) ->
     // the scan is searched in project coordinates, the snaps go back to the scene's
     let o = crate::pointcloud::scene_to_abs(ray.origin.to_array().map(f64::from));
     let dd = d.to_array().map(f64::from);
-    let z0 = crate::pointcloud::scene_z0();
-    let v3 = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - z0) as f32);
+    let v3 = |p: [f64; 3]| Vec3::from_array(crate::pointcloud::abs_to_scene(p).map(|v| v as f32));
     let keep = |p: [f64; 3]| visible(v3(p));
     let Some(p) = crate::pointcloud::ray_pick(o, dd, reach, &keep) else {
         return;

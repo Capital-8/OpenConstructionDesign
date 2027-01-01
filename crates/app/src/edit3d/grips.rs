@@ -139,6 +139,10 @@ pub trait Provider: Send + Sync {
     fn preview(&self, _m: &Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         Ok(vec![vec![g.pos, to]])
     }
+    /// A pointer drag of `g` at `to` pulled onto what the element itself offers within `r`, m.
+    fn snapped(&self, _m: &Model, _o: SceneOrigin, _g: &Grip3, to: Vec3, _r: f32) -> Vec3 {
+        to
+    }
     /// Pick bodies for its categories (if they are not in the scene).
     fn bodies(&self, _ed: &Editor) -> Vec<Body> {
         vec![]
@@ -202,6 +206,10 @@ pub fn apply(m: &mut Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), E
         Some(p) => p.apply(m, o, g, to),
         None => Err(Error::Invalid(format!("no grips for {:?}", g.target.cat))),
     }
+}
+
+pub fn snapped(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3, r: f32) -> Vec3 {
+    provider_for(g.target).map_or(to, |p| p.snapped(m, o, g, to, r))
 }
 
 pub fn preview(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
@@ -425,7 +433,18 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
         }
         Kind::Stair => {
             let s = m.stair(id)?;
-            elev(m, s.level)? + s.base_offset
+            // on the step or the landing it is the grip of; what stands in for a stair lies on its base
+            let up = m.stair_layout(id).ok().and_then(|l| {
+                let f = l.flights.first()?;
+                Some(match g.role {
+                    Role::Run => l.riser * f.treads() as f64,
+                    Role::Landing | Role::LandingDepth => l.riser * f.risers as f64,
+                    Role::Width => l.riser,
+                    _ => 0.0,
+                })
+            });
+            let up = up.unwrap_or(0.0);
+            elev(m, s.level)? + s.base_offset + up
         }
         Kind::Railing => {
             let lv: i64 =
@@ -434,6 +453,8 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
             let p = m.railing_path(id)?;
             let k = match g.role {
                 Role::Vertex(i) => i,
+                // on a stair: at the top of the first flight
+                Role::Width => 1,
                 _ => 0,
             };
             elev(m, lv)? + p.get(k).map_or(0.0, |q| q.2)
@@ -480,6 +501,43 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
     })
 }
 
+/// 2.7 m in 15 risers leave one after a first flight of 14: the grips lie on the base.
+#[cfg(test)]
+#[test]
+fn a_stair_that_cannot_be_built_has_its_grips_in_3d() {
+    let mut m = Model::open(":memory:").unwrap();
+    let (a, b) = (m.add_level("L1", 1.0).unwrap(), m.add_level("L2", 4.0).unwrap());
+    let mut s = ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0);
+    s.shape = ddc_geom::stair::Shape::L { left: true, first: Some(14) };
+    let id = m.add_stair(&s).unwrap();
+    m.update_level(b, "L2", 3.7).unwrap();
+    assert!(m.stair_layout(id).is_err());
+    let gs = crate::grips::grips(&m, crate::grips::Kind::Stair, id).unwrap();
+    assert_eq!(gs.len(), 5, "move, turn, run, width, landing: {gs:?}");
+    assert!(gs.iter().all(|g| (plan_z(&m, g).unwrap() - 1.0).abs() < 1e-9));
+}
+
+/// 0.5 m at 1:12 take the 6 m of the run: the draft starts at the base and ends 0.5 m over it,
+/// 1.6 m wide once the edge is pulled out by 0.4 m.
+#[cfg(test)]
+#[test]
+fn the_draft_of_a_ramp_climbs_in_3d() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let mut s = ddc_model::RampSpec::new(a, None, vec![(0.0, 0.0), (6.0, 0.0)]);
+    (s.top_offset, s.slope) = (0.5, 1.0 / 12.0);
+    let id = m.add_ramp(&s).unwrap();
+    let o = SceneOrigin::level(0.0);
+    let t = Target::from_grip_kind(crate::grips::Kind::Ramp, id).unwrap();
+    let gs = grips_of(&m, o, t);
+    let g = gs.iter().find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::Width)).unwrap();
+    let ps = preview(&m, o, g, g.pos + Vec3::new(0.0, -0.4, 0.0)).unwrap().concat();
+    let of = |f: fn(&Vec3) -> f32| (ps.iter().map(f).fold(f32::MAX, f32::min), ps.iter().map(f).fold(f32::MIN, f32::max));
+    let near = |a: (f32, f32), b: (f32, f32)| assert!((a.0 - b.0).abs() < 1e-4 && (a.1 - b.1).abs() < 1e-4, "{a:?}, not {b:?}");
+    near(of(|p| p.z), (0.0, 0.5));
+    near(of(|p| p.y), (-1.0, 0.6));
+}
+
 /// Zero-angle direction of a plan rotation grip (a stair faces backward).
 fn rot_zero(k: crate::grips::Kind) -> Vec3 {
     if k == crate::grips::Kind::Stair {
@@ -498,7 +556,7 @@ pub(crate) fn lifted(m: &Model, org: SceneOrigin, t: Target, out: &mut Vec<Grip3
     let gs = crate::grips::grips(m, kind, t.id)?;
     let center = gs.iter().find(|g| g.role == Role::Move).map(|g| g.pos);
     for g in gs {
-        if matches!(g.role, Role::Flip | Role::Elevation)
+        if matches!(g.role, Role::Flip | Role::Elevation | Role::GridLine(_))
             || matches!(kind, Kind::Grid | Kind::RefPlane | Kind::Level)
         {
             continue;
@@ -824,6 +882,9 @@ impl Provider for Builtin {
                 if !(o.width > 0.01 && o.height > 0.01) {
                     return Err(bad("e3d.err.opening"));
                 }
+                m.opening_free(id, &o, &[])?;
+                m.opening_under_top(wall, Some(id), &o)?;
+                crate::grips_opening::butts_anew(m, wall, &opening_row(m, id)?.1, &o)?;
                 m.update_opening(id, &o)
             }
             Role3::Elevation => {
@@ -852,7 +913,18 @@ impl Provider for Builtin {
             Role3::Plan(p) => {
                 let d = g.delta(to);
                 let c = crate::grips::compute(m, p, v2(p.pos.x + d.0, p.pos.y + d.1))?;
-                let mut out = lift(crate::grips::preview_of(m, &c), g.pos.z);
+                crate::grips::pull_refused(m, &c)?;
+                let wire = match &c {
+                    crate::grips::Change::Stair(_, s) => m.stair_layout_as(s).ok().map(|l| l.wire()),
+                    crate::grips::Change::Struct(crate::elem::struct_grips::StructChange::Ramp(_, s)) => {
+                        m.ramp_preview(s).ok().map(|l| l.wire())
+                    }
+                    _ => None,
+                };
+                let mut out: Vec<Vec<Vec3>> = match wire {
+                    Some(l) => l.iter().map(|w| w.iter().map(|p| org.to_scene([p.x, p.y, p.z])).collect()).collect(),
+                    None => lift(crate::grips::preview_of(m, &c), g.pos.z),
+                };
                 match &c {
                     crate::grips::Change::Comp(cid, s) => {
                         out.extend(crate::mep_follow::device_ghosts(m, *cid, s, org)?)
@@ -998,7 +1070,14 @@ pub fn clamp_opening(
 ) -> Result<OpeningSpec, Error> {
     let len = m.wall_length(wall)?;
     let w = wall_spec(m, wall)?;
-    let top = wall_top(m, wall, w.height);
+    // a line drawn by hand is the limit where the opening stands; a roof may still make way
+    let top = match m.wall_top_profile(wall)?.filter(|_| !m.wall_top_auto(wall)) {
+        Some(p) => {
+            let e = m.opening_margin(wall, o.width)?;
+            ddc_geom::top::min_height(&p, o.along - e, o.along + o.width + e).max(o.sill + o.height)
+        }
+        None => wall_top(m, wall, w.height),
+    };
     let mut o = o.clone();
     match role {
         Role3::Along => {

@@ -86,5 +86,6 @@
   "few": "# pomieszczenia",
   "many": "# pomieszczeń",
   "other": "# pomieszczeń"
- }
+ },
+ "query.err.no_material": "Brak materiału „{name}”: zmieniono nazwę lub usunięto."
 }

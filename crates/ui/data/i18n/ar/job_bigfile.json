@@ -38,6 +38,8 @@
  "job.dxf.reused": "أُعيد استخدام {n} كتل",
  "job.dxf.paper": "{n} من عناصر مخططات الورق لم تُستورد",
  "job.dxf.array_limit": "{n} من نسخ مصفوفات الكتل لم تُستورد: عددها كبير جدًا في رسم واحد",
+ "job.dxf.layers_off": "{n} من الطبقات المطفأة في الملف استُوردت مع عناصرها: {list}",
+ "job.dxf.attrs_hidden": "{n} من السمات المخفية حُفظت كبيانات",
  "job.dxf.dropped": "لم يُستورد: {list}",
  "job.dxf.kind.spline": "منحنيات سبلاين",
  "job.dxf.kind.ellipse": "أشكال بيضاوية",

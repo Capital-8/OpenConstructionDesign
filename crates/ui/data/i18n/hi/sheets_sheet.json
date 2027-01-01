@@ -7,5 +7,14 @@
  "sheets.dup.none": "प्रतिलिपि के लिए शीट खोलें",
  "sheets.dup.copy": "कॉपी",
  "cmd.view.sheet_duplicate.short": "दृश्यों सहित प्रतिलिपि",
- "cmd.view.sheet_duplicate_title.short": "टाइटल ब्लॉक की प्रतिलिपि"
+ "cmd.view.sheet_duplicate_title.short": "टाइटल ब्लॉक की प्रतिलिपि",
+ "sheets.move.to": "शीट पर ले जाएँ",
+ "sheets.move.done": "शीट {number} पर ले जाया गया",
+ "sheets.overlap": "शीट {number}: खाली जगह नहीं है, यह मौजूद सामग्री पर चढ़ता है",
+ "sheets.split.sheets": "नई शीटों पर ले जाएँ",
+ "sheets.rev.also": "इस रिवीज़न वाली अन्य शीटें जिनमें भी नाम बदलेगा: {n}",
+ "sheets.rev.renamed": "{n} शीटों पर रिवीज़न का नाम बदला गया। यदि यह पहले ही भेजा जा चुका है तो पूर्ववत करें।",
+ "sheets.rev.left": "बिना बदलाव, वहाँ बाद का रिवीज़न है: {sheets}।",
+ "sheets.print.markups": "खुले मार्कअप",
+ "sheets.print.levels_missing": "किसी शीट पर इनका प्लान नहीं है: {levels}"
 }

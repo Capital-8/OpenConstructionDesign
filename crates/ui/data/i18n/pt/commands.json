@@ -11,7 +11,7 @@
  "cmd.ann.region": "Região preenchida",
  "cmd.ann.spot_elev": "Cota de nível",
  "cmd.ann.tag": "Etiqueta",
- "cmd.ann.tag_all": "Etiquetar todos os não etiquetados…",
+ "cmd.ann.tag_all": "Etiquetar os restantes…",
  "cmd.ann.text": "Texto",
  "cmd.app.find": "Localizar texto",
  "cmd.app.help": "Ajuda do comando",

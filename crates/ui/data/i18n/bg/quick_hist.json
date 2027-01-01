@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Няма предишен избор",
  "quick.sets.name": "Набор",
  "quick.sets.empty": "Нищо за запазване: изборът е празен",
+ "quick.sets.left": "{n} елемента от набора не са намерени и са пропуснати",
  "quick.sets.saved": "Запазен „{name}“ ({n})",
  "quick.sets.none": "Няма запазени набори",
  "quick.clip.copied": "Параметрите са копирани",

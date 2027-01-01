@@ -44,6 +44,7 @@
  "topo.err.pick": "请选择一个点",
  "topo.err.few": "至少需要三个点",
  "topo.err.loop": "轮廓至少需要三个点",
+ "topo.err.cross": "轮廓与自身相交",
  "topo.err.import": "未能读取测量文件",
  "topo.done.moved": "点已移动",
  "topo.done.z": "点标高已更改",

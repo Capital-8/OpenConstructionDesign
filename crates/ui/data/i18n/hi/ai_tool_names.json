@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "नियम बदलने की तैयारी",
  "ai.tool.set_value_source": "मान का स्रोत तय हो रहा है",
  "ai.tool.set_view_crop": "दृश्य क्रॉप तय हो रहा है",
+ "ai.tool.list_hidden": "देखा जा रहा है कि दृश्य क्या छिपाता है",
+ "ai.tool.set_view_hidden": "दृश्य में तत्व छिपाए जा रहे हैं",
  "ai.tool.set_view_visibility": "दृश्य दृश्यता तय हो रही है",
  "ai.tool.site_context": "साइट संदर्भ देखा जा रहा है",
  "ai.tool.size_foundations": "नींव का आकार तय हो रहा है",

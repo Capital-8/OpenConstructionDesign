@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Separación uniforme",
  "curtain_edit.cwe.line_v": "Añadir línea vertical",
  "curtain_edit.cwe.line_h": "Añadir línea horizontal",
+ "curtain_edit.cwe.locked": "La línea está bloqueada, desbloquéela para moverla",
  "curtain_edit.cwe.line_hint": "Haga clic en un panel para añadir una línea y en una línea para quitarla",
  "curtain_edit.cwe.segment": "Segmento: {dir} línea {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Un panel de puerta debe llegar a la base del muro",
  "curtain_edit.cw.frame_material": "Material del marco",
  "curtain_edit.cw.frame_default": "Predeterminado (aluminio)",
- "curtain_edit.cw.frame_material_hint": "Material de los montantes y el marco; por defecto, aluminio"
+ "curtain_edit.cw.frame_material_hint": "Material de los montantes y el marco; por defecto, aluminio",
+ "curtain_edit.cw.regrid": "Se sustituyeron las líneas de rejilla editadas a mano ({what}); cambios manuales descartados: {n}"
 }

@@ -44,6 +44,7 @@
  "topo.err.pick": "Selecteer een punt",
  "topo.err.few": "Er zijn minstens drie punten nodig",
  "topo.err.loop": "Een omtrek heeft minstens drie punten nodig",
+ "topo.err.cross": "De omtrek kruist zichzelf",
  "topo.err.import": "Opmeetbestand niet gelezen",
  "topo.done.moved": "Punt verplaatst",
  "topo.done.z": "Peil van punt gewijzigd",

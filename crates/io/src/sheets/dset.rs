@@ -170,11 +170,15 @@ pub struct Region {
 
 impl Region {
     pub fn of(standard: &str, paper: &str) -> Result<Region, SheetError> {
+        Self::turned(standard, paper, true)
+    }
+    /// [`Region::of`] for paper turned either way.
+    pub fn turned(standard: &str, paper: &str, landscape: bool) -> Result<Region, SheetError> {
         let st = &data()["standards"][standard];
         if st.is_null() {
             return Err(SheetError(format!("unknown standard '{standard}'")));
         }
-        let (w, h) = paper_size(paper, true)?;
+        let (w, h) = paper_size(paper, landscape)?;
         let fr = &st["frame"];
         let f = [
             num(fr, "left"),
@@ -1129,6 +1133,42 @@ fn own_lines(m: &Model, mut made: Vec<SectionSpec>, bb: [f64; 4]) -> Result<Vec<
     Ok(made)
 }
 
+/// The elevations of a set with those the model already has for them: one moved by hand stays.
+/// A set of an earlier version has no record of its lines; its elevation stays while it still
+/// sees the whole building.
+fn own_elevations(m: &Model, mut made: Vec<SectionSpec>, bb: [f64; 4]) -> Result<Vec<SectionSpec>, SheetError> {
+    let have = m.view_defs().map_err(me)?;
+    let sheets = m.sheets().map_err(me)?;
+    for s in &mut made {
+        let Some((_, old)) = have.iter().find(|(_, d)| d.kind == s.kind && d.name == s.name) else { continue };
+        let (key, line) = ddc_model::dset_line(old);
+        let record = sheets
+            .iter()
+            .filter(|(_, d)| !d.fields.contains_key(ddc_model::DSET_COPY))
+            .find_map(|(_, d)| d.fields.get(&key));
+        if record.map_or_else(|| sees_all(old, s, bb), |r| *r != line) {
+            s.clone_from(old);
+        }
+    }
+    Ok(made)
+}
+
+/// Whether the whole box `bb` lies before elevation `old` as it does before `fresh`.
+fn sees_all(old: &SectionSpec, fresh: &SectionSpec, bb: [f64; 4]) -> bool {
+    let corners = [(bb[0], bb[1]), (bb[2], bb[1]), (bb[2], bb[3]), (bb[0], bb[3])];
+    let off = |s: &SectionSpec, p: (f64, f64)| {
+        let u = unit((s.b.0 - s.a.0, s.b.1 - s.a.1));
+        let q = (p.0 - s.a.0, p.1 - s.a.1);
+        (dot(q, u), u.0 * q.1 - u.1 * q.0)
+    };
+    let len = (old.b.0 - old.a.0).hypot(old.b.1 - old.a.1);
+    let side = off(fresh, corners[0]).1.signum();
+    corners.iter().all(|&p| {
+        let (along, away) = off(old, p);
+        along >= -1e-6 && along <= len + 1e-6 && away * side > 0.0 && (!old.far_clip || away.abs() <= old.depth)
+    })
+}
+
 /// Elevation title by its end axes («1-5») when grid axes cross it, else by compass side.
 fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> String) -> String {
     let u = unit((s.b.0 - s.a.0, s.b.1 - s.a.1));
@@ -1439,7 +1479,7 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
         vec![]
     };
     let elevs = if opt.elevations && scope.architecture() {
-        Stand::of(m, body)?.elevations()
+        own_elevations(m, Stand::of(m, body)?.elevations(), body)?
     } else {
         vec![]
     };

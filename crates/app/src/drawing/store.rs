@@ -181,6 +181,14 @@ impl Drawings {
         &self.store.unloaded
     }
 
+    /// Put `hash` in place of the known source hash of drawing `id` and return that one.
+    pub(super) fn source_hash(&mut self, id: u64, hash: Option<Option<String>>) -> Option<Option<String>> {
+        match hash {
+            Some(h) => self.store.hashes.insert(id, h),
+            None => self.store.hashes.remove(&id),
+        }
+    }
+
     fn row(&mut self, k: usize) -> UnderlayRow {
         let version = self.version;
         let d = &self.list[k];

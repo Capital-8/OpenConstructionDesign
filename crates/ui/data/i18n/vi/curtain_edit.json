@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Khoảng cách đều",
  "curtain_edit.cwe.line_v": "Thêm đường dọc",
  "curtain_edit.cwe.line_h": "Thêm đường ngang",
+ "curtain_edit.cwe.locked": "Đường đang khóa, hãy mở khóa để di chuyển",
  "curtain_edit.cwe.line_hint": "Nhấp vào tấm để thêm đường, nhấp vào đường để xóa",
  "curtain_edit.cwe.segment": "Đoạn: {dir} đường {line} · {idx}",
  "curtain_edit.cwe.dir.v": "đứng",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Tấm cửa đi phải chạm đáy tường",
  "curtain_edit.cw.frame_default": "Mặc định (nhôm)",
  "curtain_edit.cw.frame_material": "Vật liệu khung",
- "curtain_edit.cw.frame_material_hint": "Vật liệu của thanh đố và khung; Mặc định hiển thị là nhôm"
+ "curtain_edit.cw.frame_material_hint": "Vật liệu của thanh đố và khung; Mặc định hiển thị là nhôm",
+ "curtain_edit.cw.regrid": "Đã thay các đường lưới sửa tay ({what}); số chỉnh sửa tay bị bỏ: {n}"
 }

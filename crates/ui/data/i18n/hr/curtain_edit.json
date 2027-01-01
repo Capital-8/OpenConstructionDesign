@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Ravnomjeran razmak",
  "curtain_edit.cwe.line_v": "Dodaj okomitu liniju",
  "curtain_edit.cwe.line_h": "Dodaj vodoravnu liniju",
+ "curtain_edit.cwe.locked": "Linija je zaključana, otključajte je da biste je pomaknuli",
  "curtain_edit.cwe.line_hint": "Kliknite panel za dodavanje linije, kliknite liniju za uklanjanje",
  "curtain_edit.cwe.segment": "Segment: {dir} linija {line} · {idx}",
  "curtain_edit.cwe.dir.v": "okom.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Panel vrata mora doseći dno zida",
  "curtain_edit.cw.frame_default": "Zadano (aluminij)",
  "curtain_edit.cw.frame_material": "Materijal okvira",
- "curtain_edit.cw.frame_material_hint": "Materijal stupića, prečki i okvira; zadano prikazuje aluminij"
+ "curtain_edit.cw.frame_material_hint": "Materijal stupića, prečki i okvira; zadano prikazuje aluminij",
+ "curtain_edit.cw.regrid": "Ručno uređene linije rastera zamijenjene su ({what}); uklonjene ručne izmjene: {n}"
 }

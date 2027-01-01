@@ -116,16 +116,11 @@ impl Editor {
 impl Editor {
     /// Commit the walls of a gesture; with a pin armed on the tool, the last wall and the rule of
     /// the pinned hit are written in one operation (one undo step).
-    pub fn commit_walls_or_pinned(&mut self, segs: Vec<(ddc_geom::V2, ddc_geom::V2)>) {
-        let (Some(mut hit), Some(t)) = (self.tool.pin_armed.take(), self.current_type()) else {
-            return self.commit_walls(segs);
+    pub(crate) fn commit_walls_or_pinned(&mut self, segs: Vec<(ddc_geom::V2, ddc_geom::V2)>, looks: &[crate::wall_tool::Look]) {
+        let (Some(mut hit), Some(specs)) = (self.tool.pin_armed.take(), self.drawn_specs(&segs, looks)) else {
+            return self.commit_walls_as(&segs, looks);
         };
         hit.refs = self.snap_refs(&Snap { p: hit.xy(), kind: hit.kind }, None);
-        let (level, height, wall_type) = (self.level, self.height, t.id);
-        let specs: Vec<ddc_model::WallSpec> = segs
-            .iter()
-            .map(|(a, b)| ddc_model::WallSpec { a: (a.x, a.y), b: (b.x, b.y), level, base_offset: 0.0, height, wall_type, offset0: None })
-            .collect();
         let make = move |m: &mut ddc_model::Model| {
             let ids = m.add_walls(&specs)?;
             ids.last().copied().ok_or_else(|| Error::Invalid("no walls".into()))

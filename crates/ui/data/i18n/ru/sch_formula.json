@@ -185,5 +185,7 @@
  "sch.fmt.yellow": "Жёлтый",
  "sch.fmt.green": "Зелёный",
  "sch.fmt.blue": "Синий",
- "sch.fmt.gray": "Серый"
+ "sch.fmt.gray": "Серый",
+ "sch.f.empty_zero": "Принято за ноль, нет значения в: {cols}",
+ "sch.f.empty_note": "Ячеек, принявших пустое значение за ноль: {n}"
 }

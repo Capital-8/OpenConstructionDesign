@@ -4,7 +4,7 @@
  "level_ask.level.created": "Ниво „{name}“ е създадено",
  "level_ask.level.edited": "Ниво „{name}“ е променено",
  "level_ask.level.edited_stale": "Ниво „{name}“ е променено, изгледът не е обновен: {err}",
- "level_ask.level.last": "Последното ниво не може да се изтрие",
+ "level_ask.level.last": "Последното ниво не може да се изтрие. Първо добавете друго ниво.",
  "level_ask.level.deleted": "Нивото е изтрито",
  "level_ask.level.has": "На това ниво има {n} елемента ({kinds}). Нищо не е изтрито.",
  "level_ask.level.title": "Изтриване на ниво „{name}“",

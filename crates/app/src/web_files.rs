@@ -22,7 +22,10 @@ pub fn ai_links(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog) {
 
 /// Commands that write or read a file by its path and have no in-memory form.
 // the ERP link waits for a file from a system dialog and works on threads
-const OFF: [&str; 6] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share", "erp.connect"];
+const OFF: [&str; 8] = [
+    "data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share", "erp.connect",
+    "file.own_copy", "file.bring_changes",
+];
 
 #[cfg(test)]
 thread_local! {
@@ -123,7 +126,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let draft = Rc::new(RefCell::new(None));
     let (d1, d2, o1, o2) = (draft.clone(), draft, opts.clone(), opts);
     let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
-    let lost = Rc::new(std::cell::Cell::new(0));
+    let lost = Rc::new(RefCell::new(Vec::new()));
     let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
@@ -133,7 +136,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let d = d2.borrow_mut().take().ok_or("no draft")?;
             let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
-            lost2.set(warnings.iter().filter(|w| w.contains("left out")).count());
+            *lost2.borrow_mut() = crate::export_job::left_out(&warnings);
             for x in &warnings {
                 eprintln!("IFC: {x}");
             }
@@ -145,13 +148,21 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
             crate::star::succeeded(a);
         }
+        let lost = lost.borrow();
+        let ok = done.is_ok();
         a.ed.status = Some(match done {
-            Ok(()) if lost.get() > 0 => {
-                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.get().to_string()), ("path", &n3)])
+            Ok(()) if !lost.is_empty() => {
+                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.len().to_string()), ("path", &n3)])
             }
             Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
             Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
         });
+        if ok {
+            crate::export_job::say_named(&mut a.ed.status, &a.sh.cat, &lost);
+            if let Some(note) = crate::export_job::links_note(&a.sh.cat, &a.ed.model) {
+                crate::export_job::say_also(&mut a.ed.status, &note);
+            }
+        }
     });
     run_steps(a, "job.title.export", SAVE_STAGES, name, steps, done);
 }
@@ -736,10 +747,13 @@ mod tests {
         });
         page(|a| {
             let ids: Vec<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
-            for id in ids.into_iter().filter(|id| off(id).is_none()) {
+            for (id, picked) in ids.iter().filter(|id| off(id).is_none()).flat_map(|id| [(id.clone(), false), (id.clone(), true)]) {
                 let mut ed = crate::editor::Editor::start_project().unwrap();
                 ed.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
                 let mut a = EditorApp::new(ed, None, "test".into());
+                if picked {
+                    a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+                }
                 crate::file_pick::refused();
                 crate::jobs::threads_asked();
                 let _ = now.send(id.clone());
@@ -847,5 +861,18 @@ mod tests {
     fn the_desktop_greys_nothing() {
         assert!(!in_browser());
         assert!(EXPORT_ROWS.iter().all(|r| off(r.0).is_none()));
+    }
+
+    /// An entry of `OFF` that names no command would leave the renamed one running in the page.
+    #[test]
+    fn every_off_command_exists_and_says_why() {
+        page(|a| {
+            for id in OFF {
+                assert!(a.sh.reg.get(id).is_some(), "{id}: not a command");
+                a.ed.status = None;
+                a.run(id);
+                assert_eq!(a.ed.status, Some(a.sh.cat.t(DESKTOP)), "{id}");
+            }
+        });
     }
 }

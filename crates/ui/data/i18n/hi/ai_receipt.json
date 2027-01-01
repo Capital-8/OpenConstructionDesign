@@ -24,9 +24,9 @@
  "cmd.ai.receipt_undo": "अंतिम AI योजना वापस लें",
  "ai.receipt.play": "निर्माण चलाएँ",
  "ai.receipt.play.tip": "देखें यह बदलाव कैसे बन रहा है, कैमरा साथ चलता है",
- "ai.receipt.keep_family": "नया परिवार: {name}",
+ "ai.receipt.keep_family": "नई फ़ैमिली: {name}",
  "ai.receipt.keep": "मेरी लाइब्रेरी में रखें",
- "ai.receipt.keep.tip": "यह परिवार आपके लाइब्रेरी फ़ोल्डर में सहेजें, ताकि अगला प्रोजेक्ट केवल इसकी संख्याएँ सेट करे",
- "ai.receipt.kept": "परिवार आपकी लाइब्रेरी में है",
- "ai.receipt.keep_failed": "परिवार नहीं रखा गया: {why}"
+ "ai.receipt.keep.tip": "यह फ़ैमिली आपके लाइब्रेरी फ़ोल्डर में सहेजें, ताकि अगला प्रोजेक्ट केवल इसकी संख्याएँ सेट करे",
+ "ai.receipt.kept": "फ़ैमिली आपकी लाइब्रेरी में है",
+ "ai.receipt.keep_failed": "फ़ैमिली नहीं रखी गई: {why}"
 }

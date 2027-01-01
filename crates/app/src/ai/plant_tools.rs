@@ -92,6 +92,13 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 "valves_in_reach": r.valves_in_reach, "min_margin_m": r.min_margin}),
     );
     o.list_capped("issues", &issues, 1500);
+    // the design counts nozzles given a line; whether the drawn pipes meet them is the model's check
+    let (errors, systems) = network_errors(&c.ed.model)?;
+    o.put("network_errors", &json!(errors));
+    if errors > 0 {
+        o.put_own("network", &json!(systems));
+        o.put("network_note", &json!("the drawn network is not complete: do not report the nozzles as connected; see elem_describe of each system and repair or say what stays open"));
+    }
     o.put_own("totals", &all["schedules"]["totals"]);
     let units: Vec<J> = all["equipment"]
         .as_array()
@@ -134,6 +141,14 @@ fn design_plant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
+/// Errors the network check finds in the model, and the systems that have them.
+fn network_errors(m: &ddc_model::Model) -> Result<(usize, Vec<String>), String> {
+    let all = m.mep_check_all().map_err(|e| e.to_string())?;
+    let systems = all.iter().filter(|s| s.errors() > 0).take(12);
+    let systems = systems.map(|s| format!("mep_system:{} {}: {} errors", s.system, fmt::text(&s.name), s.errors())).collect();
+    Ok((all.iter().map(|s| s.errors()).sum(), systems))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +158,16 @@ mod tests {
         let p = plant::design(&json!({"text": "boiler house 1 MW"})).unwrap();
         assert!(p.report.ok, "{:?}", p.report.issues);
         assert!(plant::design(&json!({"text": "a shed"})).is_err());
+    }
+
+    #[test]
+    fn the_reply_of_a_plant_carries_what_the_network_check_finds() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "plant_net");
+        let out = run.call("design_plant", &json!({"brief": {"kind": "boiler_house", "duty_kw": 250, "units": 2}}));
+        assert!(!out.is_error, "{}", out.text);
+        let said: J = serde_json::from_str(&out.text).unwrap();
+        let found = network_errors(&run.core_mut().ed.model).unwrap().0;
+        assert_eq!(said["network_errors"].as_u64(), Some(found as u64), "{}", out.text);
     }
 }

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Ühtlane samm",
  "curtain_edit.cwe.line_v": "Lisa vertikaalne joon",
  "curtain_edit.cwe.line_h": "Lisa horisontaalne joon",
+ "curtain_edit.cwe.locked": "Joon on lukus, liigutamiseks avage lukk",
  "curtain_edit.cwe.line_hint": "Klõpsake paneelil joone lisamiseks, joonel selle eemaldamiseks",
  "curtain_edit.cwe.segment": "Lõik: {dir} joon {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Uksepaneel peab ulatuma seina alumise servani",
  "curtain_edit.cw.frame_default": "Vaikimisi (alumiinium)",
  "curtain_edit.cw.frame_material": "Raami materjal",
- "curtain_edit.cw.frame_material_hint": "Prosside ja raami materjal; Vaikimisi näitab alumiiniumi"
+ "curtain_edit.cw.frame_material_hint": "Prosside ja raami materjal; Vaikimisi näitab alumiiniumi",
+ "curtain_edit.cw.regrid": "Käsitsi muudetud rastrijooned asendati ({what}); eemaldatud käsitsi muudatusi: {n}"
 }

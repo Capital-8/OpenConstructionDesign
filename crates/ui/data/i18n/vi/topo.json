@@ -44,6 +44,7 @@
  "topo.err.pick": "Chọn một điểm",
  "topo.err.few": "Cần ít nhất ba điểm",
  "topo.err.loop": "Đường bao cần ít nhất ba điểm",
+ "topo.err.cross": "Đường bao tự cắt nhau",
  "topo.err.import": "Chưa đọc được tệp khảo sát",
  "topo.done.moved": "Đã di chuyển điểm",
  "topo.done.z": "Đã đổi cao độ điểm",

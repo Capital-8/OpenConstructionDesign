@@ -4,7 +4,7 @@
  "level_ask.level.created": "Razina \"{name}\" izrađena",
  "level_ask.level.edited": "Razina \"{name}\" promijenjena",
  "level_ask.level.edited_stale": "Razina \"{name}\" promijenjena, prikaz nije osvježen: {err}",
- "level_ask.level.last": "Posljednja razina ne može se obrisati",
+ "level_ask.level.last": "Posljednja razina ne može se obrisati. Najprije dodajte još jednu razinu.",
  "level_ask.level.deleted": "Razina obrisana",
  "level_ask.level.has": "Na ovoj razini je {n} elemenata ({kinds}). Ništa nije obrisano.",
  "level_ask.level.title": "Obriši razinu \"{name}\"",

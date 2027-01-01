@@ -121,7 +121,7 @@ fn map_table(db: &Connection, t: &Table) -> Result<(), Error> {
             [],
         )?;
     }
-    if n == "site_info" {
+    if n == "site_info" || n == "survey_point" {
         db.execute(
             &format!(
                 "INSERT OR IGNORE INTO temp.mg_map(tbl,their,mine) SELECT '{n}', t.id, t.id \
@@ -617,6 +617,7 @@ fn by_fields(db: &Connection, s: &Schema, plan: &mut MergePlan) -> Result<Vec<Ta
     let mut row_st: HashMap<(usize, usize), Statement> = HashMap::new();
     let mut kid_st: HashMap<(usize, usize), Statement> = HashMap::new();
     for (tn, b, mine, nb) in rows {
+        super::stop()?;
         let Some(ti) = s.index(&tn) else { continue };
         let t = &s.tables[ti];
         let width = t.cols.len().max(1);
@@ -815,11 +816,14 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     // without an earlier merge base ids are shared; otherwise `mg_map` translates them
     let identity = p.peer.is_none() && !p.by_key;
     load_maps(db, p)?;
-    for t in &schema.tables {
+    let n = schema.tables.len();
+    for (i, t) in schema.tables.iter().enumerate() {
+        super::step(0, i, n)?;
         map_table(db, t)?;
     }
     let schedules = settings::number_schedules(db, p)?;
-    for t in &schema.tables {
+    for (i, t) in schema.tables.iter().enumerate() {
+        super::step(1, i, n)?;
         diff_table(db, t, identity)?;
     }
     diff_children(db, &schema, identity)?;

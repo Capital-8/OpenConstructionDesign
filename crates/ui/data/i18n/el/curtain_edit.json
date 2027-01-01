@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Ίση απόσταση",
  "curtain_edit.cwe.line_v": "Προσθήκη κατακόρυφης γραμμής",
  "curtain_edit.cwe.line_h": "Προσθήκη οριζόντιας γραμμής",
+ "curtain_edit.cwe.locked": "Η γραμμή είναι κλειδωμένη, ξεκλειδώστε την για να τη μετακινήσετε",
  "curtain_edit.cwe.line_hint": "Κάντε κλικ σε πάνελ για προσθήκη γραμμής, σε γραμμή για αφαίρεσή της",
  "curtain_edit.cwe.segment": "Τμήμα: {dir} γραμμή {line} · {idx}",
  "curtain_edit.cwe.dir.v": "κατακ.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Ένα πάνελ πόρτας πρέπει να φτάνει στο κάτω μέρος του τοίχου",
  "curtain_edit.cw.frame_default": "Προεπιλογή (αλουμίνιο)",
  "curtain_edit.cw.frame_material": "Υλικό πλαισίου",
- "curtain_edit.cw.frame_material_hint": "Υλικό των ορθοστατών, τραβερσών και του πλαισίου· η προεπιλογή δείχνει αλουμίνιο"
+ "curtain_edit.cw.frame_material_hint": "Υλικό των ορθοστατών, τραβερσών και του πλαισίου· η προεπιλογή δείχνει αλουμίνιο",
+ "curtain_edit.cw.regrid": "Οι γραμμές καννάβου με χειροκίνητη επεξεργασία αντικαταστάθηκαν ({what}). Χειροκίνητες αλλαγές που αφαιρέθηκαν: {n}"
 }

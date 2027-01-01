@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Egyenletes osztás",
  "curtain_edit.cwe.line_v": "Függőleges vonal hozzáadása",
  "curtain_edit.cwe.line_h": "Vízszintes vonal hozzáadása",
+ "curtain_edit.cwe.locked": "A vonal zárolva van, az áthelyezéshez oldja fel",
  "curtain_edit.cwe.line_hint": "Kattintson egy panelre vonal hozzáadásához, egy vonalra az eltávolításához",
  "curtain_edit.cwe.segment": "Szakasz: {dir} vonal {line} · {idx}",
  "curtain_edit.cwe.dir.v": "függ.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Az ajtópanelnek a fal aljáig kell érnie",
  "curtain_edit.cw.frame_default": "Alapértelmezett (alumínium)",
  "curtain_edit.cw.frame_material": "Keret anyaga",
- "curtain_edit.cw.frame_material_hint": "A bordák, osztók és a keret anyaga; az alapértelmezett alumíniumot mutat"
+ "curtain_edit.cw.frame_material_hint": "A bordák, osztók és a keret anyaga; az alapértelmezett alumíniumot mutat",
+ "curtain_edit.cw.regrid": "A kézzel szerkesztett rácsvonalak lecserélve ({what}); elvetett kézi módosítások: {n}"
 }

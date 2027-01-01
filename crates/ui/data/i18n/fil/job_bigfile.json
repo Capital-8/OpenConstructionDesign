@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} block ang muling ginamit",
  "job.dxf.paper": "{n} bagay sa mga paper layout ang hindi na-import",
  "job.dxf.array_limit": "{n} kopya ng mga block array ang hindi na-import: masyadong marami sa isang drawing",
+ "job.dxf.layers_off": "{n} layer na nakapatay sa file ang na-import kasama ang mga bagay nito: {list}",
+ "job.dxf.attrs_hidden": "{n} nakatagong attribute ang itinabi bilang data",
  "job.dxf.dropped": "hindi na-import: {list}",
  "job.dxf.kind.spline": "mga spline",
  "job.dxf.kind.ellipse": "mga ellipse",

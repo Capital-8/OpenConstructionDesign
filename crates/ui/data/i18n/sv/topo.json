@@ -44,6 +44,7 @@
  "topo.err.pick": "Välj en punkt",
  "topo.err.few": "Minst tre punkter behövs",
  "topo.err.loop": "En kontur behöver minst tre punkter",
+ "topo.err.cross": "Konturen korsar sig själv",
  "topo.err.import": "Mätfilen lästes inte",
  "topo.done.moved": "Punkt flyttad",
  "topo.done.z": "Punktens höjd ändrad",

@@ -4,7 +4,7 @@
  "level_ask.level.created": "Рівень «{name}» створено",
  "level_ask.level.edited": "Рівень «{name}» змінено",
  "level_ask.level.edited_stale": "Рівень «{name}» змінено, вид не оновлено: {err}",
- "level_ask.level.last": "Останній рівень не можна видалити",
+ "level_ask.level.last": "Останній рівень не можна видалити. Спочатку додайте інший рівень.",
  "level_ask.level.deleted": "Рівень видалено",
  "level_ask.level.has": "На цьому рівні є елементи: {n} ({kinds}). Нічого не видалено.",
  "level_ask.level.title": "Видалити рівень «{name}»",

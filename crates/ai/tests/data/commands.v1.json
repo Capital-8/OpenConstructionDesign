@@ -626,7 +626,7 @@
           }
         ]
       },
-      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
+      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. One side of the building: cat=window facade=north. Large model: find by place with query_spatial near or inside, not paging ids.",
       "surface": "all",
       "text": "api.cmd.query_elements",
       "version": 3
@@ -5920,7 +5920,7 @@
           }
         ]
       },
-      "summary": "Plan: create elements of one category. Call describe_category first.",
+      "summary": "Plan: create elements of one category, all of them in one call. Call describe_category once per category first.",
       "surface": "all",
       "text": "api.cmd.create_elements",
       "version": 3
@@ -6434,7 +6434,7 @@
             "type": "object"
           },
           "px_per_m": {
-            "description": "Picture pixels per metre of the building",
+            "description": "Picture pixels (DXF, DWG: drawing units) per metre of the building",
             "type": "number"
           },
           "rooms": {
@@ -23846,6 +23846,209 @@
     },
     {
       "destructive": false,
+      "id": "list_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.",
+      "surface": "all",
+      "text": "api.cmd.list_unused",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "purge_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "What to remove, each as list_unused gives it: wall_type:3, comp_family:7",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.",
+      "surface": "all",
+      "text": "api.cmd.purge_unused",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "list_groups",
       "input": {
         "additionalProperties": false,
@@ -24901,7 +25104,7 @@
             "type": "string"
           },
           "view": {
-            "description": "A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d",
+            "description": "A level name or level:ID for its plan, or a section or elevation name or view:ID; the 3D view has no crop",
             "maxLength": 120,
             "type": "string"
           },
@@ -32970,7 +33173,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "changeset_abort",
       "input": {
         "additionalProperties": false,
@@ -32986,7 +33189,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33051,7 +33254,14 @@
       "id": "draft_status",
       "input": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "resume": {
+            "description": "Number of an unfinished draft of an earlier connection of yours, as other_drafts lists it: this connection goes on with it",
+            "maximum": 1000000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -33114,10 +33324,10 @@
       "summary": "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.",
       "surface": "agent",
       "text": "api.cmd.draft_status",
-      "version": 1
+      "version": 2
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "discard_draft",
       "input": {
         "additionalProperties": false,
@@ -33126,7 +33336,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33196,7 +33406,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {

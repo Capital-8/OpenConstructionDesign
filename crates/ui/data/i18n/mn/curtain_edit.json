@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Жигд зай",
  "curtain_edit.cwe.line_v": "Босоо шугам нэмэх",
  "curtain_edit.cwe.line_h": "Хэвтээ шугам нэмэх",
+ "curtain_edit.cwe.locked": "Шугам түгжигдсэн, зөөхийн тулд түгжээг тайлна уу",
  "curtain_edit.cwe.line_hint": "Шугам нэмэхийн тулд хавтан дээр, устгахын тулд шугам дээр дарна уу",
  "curtain_edit.cwe.segment": "Сегмент: {dir} шугам {line} · {idx}",
  "curtain_edit.cwe.dir.v": "босоо",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Хаалганы хавтан ханын доод хэсэгт хүрэх ёстой",
  "curtain_edit.cw.frame_default": "Анхдагч (хөнгөн цагаан)",
  "curtain_edit.cw.frame_material": "Хүрээний материал",
- "curtain_edit.cw.frame_material_hint": "Хаалт ба хүрээний материал; Анхдагч нь хөнгөн цагаан харуулна"
+ "curtain_edit.cw.frame_material_hint": "Хаалт ба хүрээний материал; Анхдагч нь хөнгөн цагаан харуулна",
+ "curtain_edit.cw.regrid": "Гараар зассан торны шугамуудыг солилоо ({what}); хасагдсан гар засвар: {n}"
 }

@@ -11,7 +11,7 @@
  "cmd.ann.region": "Gefüllter Bereich",
  "cmd.ann.spot_elev": "Punkthöhe",
  "cmd.ann.tag": "Kennzeichnung",
- "cmd.ann.tag_all": "Alle nicht gekennzeichneten kennzeichnen…",
+ "cmd.ann.tag_all": "Fehlende kennzeichnen…",
  "cmd.ann.text": "Text",
  "cmd.app.find": "Text suchen",
  "cmd.app.help": "Hilfe zum Befehl",

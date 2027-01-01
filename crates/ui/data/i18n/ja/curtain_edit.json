@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "等間隔",
  "curtain_edit.cwe.line_v": "縦線を追加",
  "curtain_edit.cwe.line_h": "横線を追加",
+ "curtain_edit.cwe.locked": "線はロックされています。移動するにはロックを解除してください",
  "curtain_edit.cwe.line_hint": "パネルをクリックで線を追加、線をクリックで削除",
  "curtain_edit.cwe.segment": "セグメント: {dir} 線 {line} · {idx}",
  "curtain_edit.cwe.dir.v": "垂直",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "ドアパネルは壁の下端まで届く必要があります",
  "curtain_edit.cw.frame_material": "フレーム材料",
  "curtain_edit.cw.frame_default": "既定（アルミニウム）",
- "curtain_edit.cw.frame_material_hint": "方立とフレームの材料。既定はアルミニウム"
+ "curtain_edit.cw.frame_material_hint": "方立とフレームの材料。既定はアルミニウム",
+ "curtain_edit.cw.regrid": "手動で編集した割付線を置き換えました（{what}）。破棄した手動編集: {n}"
 }

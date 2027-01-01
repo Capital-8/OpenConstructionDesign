@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Nincs előző kijelölés",
  "quick.sets.name": "Készlet",
  "quick.sets.empty": "Nincs mit menteni: a kijelölés üres",
+ "quick.sets.left": "A készlet {n} eleme nem található, ezek kimaradtak",
  "quick.sets.saved": "Mentve: „{name}” ({n})",
  "quick.sets.none": "Nincs mentett készlet",
  "quick.clip.copied": "Paraméterek másolva",

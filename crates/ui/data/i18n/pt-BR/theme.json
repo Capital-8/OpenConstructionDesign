@@ -169,7 +169,7 @@
  "cmd.ui.ribbon.full.desc": "Abas e a faixa de botões",
  "cmd.ui.ribbon.tabs": "Faixa somente com abas",
  "cmd.ui.ribbon.tabs.desc": "Clicar em uma aba abre a faixa sobre a área de desenho",
- "cmd.ui.ribbon.toolbar": "Faixa de uma barra de ferramentas",
+ "cmd.ui.ribbon.toolbar": "Faixa de uma barra",
  "cmd.ui.ribbon.toolbar.desc": "Botões pequenos sem títulos de grupo",
  "cmd.ui.layout.mode.reset": "Redefinir layout do modo",
  "cmd.ui.layout.mode.reset.desc": "Painéis padrão do modo de trabalho atual",

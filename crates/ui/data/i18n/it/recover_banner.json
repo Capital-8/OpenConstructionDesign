@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "Queste modifiche sono più vecchie del file: è stato salvato dopo. Con il ripristino si aprono come copia separata e il file resta com'è.",
  "recover.untitled_note": "Questo progetto non è mai stato salvato",
  "recover.file_missing": "File di progetto non trovato",
  "recover.banner": "Lavoro non salvato trovato da una sessione precedente per {name}",

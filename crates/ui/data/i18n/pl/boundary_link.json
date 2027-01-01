@@ -1,7 +1,7 @@
 {
  "cmd.sketch.link_loop": "Wskaż cały obieg ścian",
  "cmd.sketch.link_unlink": "Odepnij krawędź od ściany",
- "cmd.sketch.link_repick": "Wskaż ponownie ścianę krawędzi",
+ "cmd.sketch.link_repick": "Zmień ścianę krawędzi",
  "cmd.ctx.floor.link_unlink": "Odepnij krawędzie od ścian",
  "cmd.ctx.floor.link_accept": "Przyjmij krawędzie usuniętych ścian",
  "boundary_link.hint.loop": "Kliknij ścianę: zamknięty ciąg ścian stanie się połączonymi krawędziami",

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Стены скопированы без привязки к крыше, перекрытию или уровню, высота сохранена: {n}",
+ "modify_ops.loose_group": "Копия группы {name} — отдельные элементы, а не группа: часть, которая относится и к нескопированным элементам, например профиль по другим стенам, не скопирована",
  "modify_ops.op.done": "{op}: готово",
+ "modify_ops.loose_copies": "Группа {name}: новые двери и окна остались отдельными элементами. Чтобы добавить их, измените группу",
  "modify_ops.op.failed": "операция не применена: {why}",
  "modify_ops.op.select_first": "Сначала выделите элементы",
  "modify_ops.op.nothing_selected": "ничего не выбрано",
@@ -41,6 +43,8 @@
  "modify_ops.bind.pick_cw": "выберите витраж",
  "modify_ops.con.refused": "правка отменена — {why}. Снимите замок (клик по значку) или измените значение",
  "modify_ops.con.breaks": "нарушены ограничения",
+ "modify_ops.con.needs_straight": "«{rule}»: нужна прямая линия, а {line} стала бы дугой",
+ "modify_ops.con.would_collapse": "{line}: линия осталась бы без длины",
  "modify_ops.con.added": "{title}: добавлено",
  "modify_ops.con.removed": "ограничение снято",
  "modify_ops.con.lock_length": "Замок длины",
@@ -52,5 +56,6 @@
  "modify_ops.con.align_grid": "Выровнять по оси",
  "modify_ops.con.lock_dist_grid": "Замок до оси",
  "modify_ops.con.level_gap": "Замок шага уровней",
- "modify_ops.con.top_to_level": "Верх к уровню"
+ "modify_ops.con.top_to_level": "Верх к уровню",
+ "modify_ops.level_ended": "Команда завершена: теперь активен другой уровень"
 }

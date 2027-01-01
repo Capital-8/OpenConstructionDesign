@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "समान अंतराल",
  "curtain_edit.cwe.line_v": "ऊर्ध्वाधर रेखा जोड़ें",
  "curtain_edit.cwe.line_h": "क्षैतिज रेखा जोड़ें",
+ "curtain_edit.cwe.locked": "रेखा लॉक है, खिसकाने के लिए अनलॉक करें",
  "curtain_edit.cwe.line_hint": "रेखा जोड़ने के लिए पैनल पर, हटाने के लिए रेखा पर क्लिक करें",
  "curtain_edit.cwe.segment": "खंड: {dir} रेखा {line} · {idx}",
  "curtain_edit.cwe.dir.v": "ऊर्ध्वाधर",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "दरवाज़े का पैनल दीवार के निचले सिरे तक पहुँचना चाहिए",
  "curtain_edit.cw.frame_default": "डिफ़ॉल्ट (एल्युमिनियम)",
  "curtain_edit.cw.frame_material": "फ़्रेम सामग्री",
- "curtain_edit.cw.frame_material_hint": "मलियन और फ़्रेम की सामग्री; डिफ़ॉल्ट एल्युमिनियम दिखाता है"
+ "curtain_edit.cw.frame_material_hint": "मलियन और फ़्रेम की सामग्री; डिफ़ॉल्ट एल्युमिनियम दिखाता है",
+ "curtain_edit.cw.regrid": "हाथ से संपादित ग्रिड रेखाएँ नई रेखाओं से बदल दी गईं ({what}); हटाए गए हाथ के बदलाव: {n}"
 }

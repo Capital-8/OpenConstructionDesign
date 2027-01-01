@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Megszámozott helyiségek: {n}",
  "dset.axes_added": "Hozzáadott tengelyek: {n}",
+ "dset.kept_by_hand": "Az Ön elhelyezése szerint megtartva: {n}",
  "dset.axes_will": "A modellben nincs tengely: a fő falakra kerülnek",
  "dset.dlg.stage": "Fázis",
  "dset.dlg.axes": "Tengelyek hozzáadása, ha nincsenek",

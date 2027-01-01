@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Равномерно разстояние",
  "curtain_edit.cwe.line_v": "Добави вертикална линия",
  "curtain_edit.cwe.line_h": "Добави хоризонтална линия",
+ "curtain_edit.cwe.locked": "Линията е заключена, отключете я, за да я преместите",
  "curtain_edit.cwe.line_hint": "Щракнете върху панел, за да добавите линия, или върху линия, за да я премахнете",
  "curtain_edit.cwe.segment": "Сегмент: {dir} линия {line} · {idx}",
  "curtain_edit.cwe.dir.v": "верт.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Панелът на врата трябва да стига до долния край на стената",
  "curtain_edit.cw.frame_default": "По подразбиране (алуминий)",
  "curtain_edit.cw.frame_material": "Материал на рамката",
- "curtain_edit.cw.frame_material_hint": "Материал на стойките, ригелите и рамката; по подразбиране се показва алуминий"
+ "curtain_edit.cw.frame_material_hint": "Материал на стойките, ригелите и рамката; по подразбиране се показва алуминий",
+ "curtain_edit.cw.regrid": "Ръчно редактираните линии на растера са заменени ({what}); премахнати ръчни промени: {n}"
 }

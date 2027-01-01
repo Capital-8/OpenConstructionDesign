@@ -110,6 +110,12 @@ impl OrbitCamera {
         self.target = Vec3::new(e.x, e.y, floor + EYE_HEIGHT) - self.back() * self.distance;
     }
 
+    /// Puts the eye of a walker over the point `floor`, with a level view in the same direction.
+    pub fn stand_on(&mut self, floor: Vec3) {
+        self.pitch = 0.0;
+        self.target = floor + Vec3::Z * EYE_HEIGHT - self.back() * self.distance;
+    }
+
     /// Walk/fly step: `m` — input axes (−1…1), speed in m/s, `dt` in s. When walking,
     /// forward motion is horizontal (eye level does not change except for "up/down").
     pub fn walk(&mut self, m: Move, speed: f32, dt: f32, fly: bool) {

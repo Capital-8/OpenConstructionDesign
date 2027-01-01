@@ -1800,7 +1800,6 @@
    "R"
   ],
   "stage": "M1",
-  "alias": "view.snap_toggle",
   "group": "settings",
   "priority": 4
  },
@@ -2213,7 +2212,7 @@
  {
   "id": "data.export_render_scene_instanced",
   "dialog": true,
-  "icon": "",
+  "icon": "scene-out",
   "mnemonic": "XU",
   "shortcuts": [],
   "tab": "data",
@@ -2279,7 +2278,7 @@
  {
   "id": "data.export_documents",
   "dialog": true,
-  "icon": "",
+  "icon": "documents-out",
   "mnemonic": "XQ",
   "shortcuts": [],
   "tab": "data",

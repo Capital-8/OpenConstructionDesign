@@ -44,6 +44,7 @@
  "topo.err.pick": "Odaberite točku",
  "topo.err.few": "Potrebne su najmanje tri točke",
  "topo.err.loop": "Obris treba najmanje tri točke",
+ "topo.err.cross": "Obris siječe sam sebe",
  "topo.err.import": "Geodetska datoteka nije pročitana",
  "topo.done.moved": "Točka pomaknuta",
  "topo.done.z": "Kota točke promijenjena",

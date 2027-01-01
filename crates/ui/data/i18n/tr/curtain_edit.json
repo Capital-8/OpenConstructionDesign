@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Eşit aralık",
  "curtain_edit.cwe.line_v": "Dikey çizgi ekle",
  "curtain_edit.cwe.line_h": "Yatay çizgi ekle",
+ "curtain_edit.cwe.locked": "Çizgi kilitli, taşımak için kilidini açın",
  "curtain_edit.cwe.line_hint": "Çizgi eklemek için panele, kaldırmak için çizgiye tıklayın",
  "curtain_edit.cwe.segment": "Segment: {dir} çizgisi {line} · {idx}",
  "curtain_edit.cwe.dir.v": "düşey",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Kapı paneli duvarın altına kadar inmelidir",
  "curtain_edit.cw.frame_default": "Varsayılan (alüminyum)",
  "curtain_edit.cw.frame_material": "Çerçeve malzemesi",
- "curtain_edit.cw.frame_material_hint": "Dikme, kayıt ve çerçevenin malzemesi; Varsayılan alüminyum gösterir"
+ "curtain_edit.cw.frame_material_hint": "Dikme, kayıt ve çerçevenin malzemesi; Varsayılan alüminyum gösterir",
+ "curtain_edit.cw.regrid": "Elle düzenlenen ızgara çizgileri değiştirildi ({what}); atılan elle düzenlemeler: {n}"
 }

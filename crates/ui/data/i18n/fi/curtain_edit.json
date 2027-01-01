@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Tasainen väli",
  "curtain_edit.cwe.line_v": "Lisää pystyviiva",
  "curtain_edit.cwe.line_h": "Lisää vaakaviiva",
+ "curtain_edit.cwe.locked": "Viiva on lukittu, avaa lukitus siirtääksesi sitä",
  "curtain_edit.cwe.line_hint": "Lisää viiva napsauttamalla paneelia, poista viiva napsauttamalla sitä",
  "curtain_edit.cwe.segment": "Osuus: {dir} viiva {line} · {idx}",
  "curtain_edit.cwe.dir.v": "pysty",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Ovipaneelin on ulottuttava seinän alareunaan",
  "curtain_edit.cw.frame_default": "Oletus (alumiini)",
  "curtain_edit.cw.frame_material": "Karmin materiaali",
- "curtain_edit.cw.frame_material_hint": "Puitteiden ja karmin materiaali; Oletus näyttää alumiinin"
+ "curtain_edit.cw.frame_material_hint": "Puitteiden ja karmin materiaali; Oletus näyttää alumiinin",
+ "curtain_edit.cw.regrid": "Käsin muokatut ruudukkoviivat korvattiin ({what}); poistettuja käsin tehtyjä muutoksia: {n}"
 }

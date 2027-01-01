@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "ระยะห่างเท่ากัน",
  "curtain_edit.cwe.line_v": "เพิ่มเส้นแนวตั้ง",
  "curtain_edit.cwe.line_h": "เพิ่มเส้นแนวนอน",
+ "curtain_edit.cwe.locked": "เส้นถูกล็อกอยู่ ปลดล็อกก่อนจึงจะย้ายได้",
  "curtain_edit.cwe.line_hint": "คลิกแผงเพื่อเพิ่มเส้น คลิกเส้นเพื่อลบออก",
  "curtain_edit.cwe.segment": "ส่วน: {dir} เส้น {line} · {idx}",
  "curtain_edit.cwe.dir.v": "แนวตั้ง",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "แผงประตูต้องลงไปถึงด้านล่างของผนัง",
  "curtain_edit.cw.frame_default": "ค่าเริ่มต้น (อะลูมิเนียม)",
  "curtain_edit.cw.frame_material": "วัสดุวงกบ",
- "curtain_edit.cw.frame_material_hint": "วัสดุของแนวกรอบและวงกบ ค่าเริ่มต้นแสดงเป็นอะลูมิเนียม"
+ "curtain_edit.cw.frame_material_hint": "วัสดุของแนวกรอบและวงกบ ค่าเริ่มต้นแสดงเป็นอะลูมิเนียม",
+ "curtain_edit.cw.regrid": "แทนที่เส้นกริดที่แก้ไขด้วยมือแล้ว ({what}); การแก้ไขด้วยมือที่ถูกตัดออก: {n}"
 }

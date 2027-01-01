@@ -33,9 +33,33 @@ impl Model {
         let v = ViewDir::orbit(spec.camera.yaw, spec.camera.pitch)
             .ok_or_else(|| Error::Invalid(format!("3D view {id}: camera angles are not numbers")))?;
         let stock = self.view_stock()?;
-        let off = |table: &str, el: i64| {
-            spec.hidden.iter().any(|(t, i)| t == table && *i == el)
-                || spec.categories.iter().any(|c| !c.visible && c.category == table)
+        let mut hidden: BTreeSet<(&str, i64)> = spec
+            .hidden
+            .iter()
+            // a panel by itself has no body of its own here
+            .filter(|(t, _)| !t.starts_with("panel."))
+            .filter_map(|(t, i)| crate::view3d_hidden_row(t, *i))
+            .collect();
+        let mut kinds = std::collections::HashMap::new();
+        let mut st = self.db.prepare("SELECT id, wall, kind FROM opening")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?;
+        for row in rows {
+            let (o, wall, kind) = row?;
+            if hidden.contains(&("wall", wall)) {
+                hidden.insert(("opening", o));
+            }
+            kinds.insert(o, kind);
+        }
+        let shows = |cat: &str| {
+            let rule = |c: &str| spec.categories.iter().find(|r| r.category == c).map(|r| r.visible);
+            // roofs, stairs and structure without a rule follow "other", as in the view itself
+            rule(cat).or_else(|| matches!(cat, "roof" | "stair" | "structure").then(|| rule("other")).flatten()).unwrap_or(true)
+        };
+        let fills = self.opening_fills()?;
+        let off = |table: &'static str, el: i64| {
+            let row = if table == "footing" { "iso_footing" } else { table };
+            let by_opening = table == "comp" && fills.contains_key(&el);
+            hidden.contains(&(row, el)) || !(by_opening || shows(view_category(&stock, table, kinds.get(&el).map(String::as_str))))
         };
         let clip = spec.section_box.map(|(a, b)| {
             // turned about the vertical through the box centre
@@ -43,21 +67,25 @@ impl Model {
             let (mx, my) = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
             let at = |x: f64, y: f64| v2(mx + c * (x - mx) - s * (y - my), my + s * (x - mx) + c * (y - my));
             let ring = vec![at(a[0], a[1]), at(b[0], a[1]), at(b[0], b[1]), at(a[0], b[1])];
-            ddc_geom::mass::extrude(&ring, a[2], b[2] - a[2])
+            let body = ddc_geom::mass::extrude(&ring, a[2], b[2] - a[2]);
+            let (x, y, z) = (v3(c, s, 0.0), v3(-s, c, 0.0), v3(0.0, 0.0, 1.0));
+            let corners = [v3(ring[0].x, ring[0].y, a[2]), v3(ring[2].x, ring[2].y, b[2])];
+            let sides = [x, y, z].map(|n| [(n * -1.0, -n.dot(corners[0])), (n, n.dot(corners[1]))]);
+            Solid { body, sides: sides.concat() }
         });
         let kept = spec.cut.and_then(kept_side);
         let mut items: Vec<(&'static str, i64, Body)> = vec![];
-        for (table, el, b) in bodies(&stock) {
-            if off(table, el) || only.is_some_and(|o| !o.contains(&(table.to_string(), el))) {
+        let left_out = |table: &str, el: i64| only.is_some_and(|o| !o.contains(&(table.to_string(), el)));
+        let comps = self.view_comps(&stock, self.view_lod(crate::phases::ViewKey::ThreeD)?);
+        // a door or a window shows and hides as its opening does
+        let comp_off = |id: i64| left_out("comp", id) || off("comp", id) || fills.get(&id).is_some_and(|o| off("opening", *o));
+        // the family stands in its opening instead of the plain frame
+        let framed: BTreeSet<i64> = fills.iter().filter(|(c, o)| comps.filled.contains(*o) && !left_out("comp", **c)).map(|(_, o)| *o).collect();
+        let own = bodies(&stock).into_iter().filter(|(t, el, _)| !(off(*t, *el) || left_out(*t, *el) || (*t == "opening" && framed.contains(el))));
+        let placed = comps.bodies.placed(&comp_off).map(|(id, m)| ("comp", id, Body::from_mesh(&m, 0)));
+        for (table, el, b) in own.chain(placed) {
+            let Some(b) = clip.iter().chain(&kept).try_fold(b, |b, c| c.keep(b)) else {
                 continue;
-            }
-            let b = match &clip {
-                Some(c) => b.intersect(c, Tol::default()),
-                None => b,
-            };
-            let b = match &kept {
-                Some(c) => b.intersect(c, Tol::default()),
-                None => b,
             };
             if !b.is_empty() {
                 items.push((table, el, b));
@@ -90,8 +118,47 @@ impl Model {
     }
 }
 
+/// A convex solid that bounds the picture, and its sides: outward normal n with n·p on them.
+struct Solid {
+    body: Body,
+    sides: Vec<(ddc_geom::V3, f64)>,
+}
+
+impl Solid {
+    /// What of `b` lies in the solid. Only a body across a side is cut.
+    fn keep(&self, b: Body) -> Option<Body> {
+        let mut whole = true;
+        for (n, at) in &self.sides {
+            let along = b.polys.iter().flat_map(|p| &p.pts).map(|p| n.dot(*p));
+            let (lo, hi) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+            if lo >= at - 1e-9 {
+                return None;
+            }
+            whole &= hi <= at + 1e-9;
+        }
+        Some(if whole { b } else { b.intersect(&self.body, Tol::default()) })
+    }
+}
+
+/// The category the 3D view has for a body of `table`; `kind` is that of an opening.
+fn view_category<'a>(s: &Stock, table: &str, kind: Option<&'a str>) -> &'a str {
+    match table {
+        "wall" => "wall",
+        "slab" => "floor",
+        "curtain_wall" => "curtain",
+        "stair" => "stair",
+        // a family that fills no opening; one that does goes by its opening
+        "comp" => "other",
+        "opening" => kind.filter(|k| matches!(*k, "door" | "window")).unwrap_or("other"),
+        "roof" | "sweep" | "skylight" | "soffit" | "roof_taper" => "roof",
+        "mass" => "other",
+        t if s.bodies.structural.iter().any(|b| b.0 == t) => "structure",
+        _ => "other",
+    }
+}
+
 /// What a section plane at any angle keeps, as a solid far larger than a building.
-fn kept_side(cut: View3dCut) -> Option<Body> {
+fn kept_side(cut: View3dCut) -> Option<Solid> {
     const FAR: f64 = 1.0e4;
     let n = v3(cut.normal[0], cut.normal[1], cut.normal[2]);
     let len = n.dot(n).sqrt();
@@ -105,7 +172,7 @@ fn kept_side(cut: View3dCut) -> Option<Body> {
     let u = u * (FAR / u.dot(u).sqrt());
     let w = n.cross(u);
     let ring = [p + u + w, p + u * -1.0 + w, p + u * -1.0 + w * -1.0, p + u + w * -1.0];
-    Some(ddc_geom::mass::prism(&ring, n * (-2.0 * FAR)))
+    Some(Solid { body: ddc_geom::mass::prism(&ring, n * (-2.0 * FAR)), sides: vec![(n, n.dot(p))] })
 }
 
 /// Every body of the model once: walls and slabs cut by their joints where that cut exists,
@@ -168,6 +235,59 @@ mod tests {
         let boxed = View3dSpec { section_box: Some(([-1.0, -1.0, -1.0], [3.0, 3.0, 9.0])), ..plain };
         let turned = View3dSpec { turn: 0.5, ..boxed.clone() };
         assert_ne!(draw(&boxed), draw(&turned));
+    }
+
+    /// The categories of the 3D view by their names, and elements by the keys the view keeps.
+    #[test]
+    fn a_drawing_of_a_view_leaves_out_what_the_view_hides() {
+        let (mut m, walls) = crate::sections::tests::house();
+        let member_type = m.add_catalog_member_type("R 400x400").unwrap();
+        let level = m.sql().query_row("SELECT min(id) FROM level", [], |r| r.get(0)).unwrap();
+        let col = crate::ColumnSpec {
+            level,
+            top_level: None,
+            member_type,
+            structural: true,
+            at: (-2.0, -2.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        m.add_column(&col).unwrap();
+        let one = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+        let (door, curtain) = (one("SELECT id FROM opening WHERE kind='door'"), one("SELECT id FROM curtain_wall"));
+        let drawn = |hidden: &[(&str, i64)], cats: &[(&str, bool)]| {
+            let spec = View3dSpec {
+                name: "Axon".into(),
+                style: "hidden_line".into(),
+                hidden: hidden.iter().map(|(t, i)| (t.to_string(), *i)).collect(),
+                categories: cats.iter().map(|(c, visible)| crate::CategoryRule { category: c.to_string(), visible: *visible, transparency: 0 }).collect(),
+                ..Default::default()
+            };
+            let v = m.draw_view3d_spec(&spec, None).unwrap();
+            move |t: &str, id: Option<i64>| v.count(|p| matches!(p, ViewPrim::Edge { table, element, .. } if *table == t && id.is_none_or(|i| i == *element)))
+        };
+        let all = drawn(&[], &[]);
+        for t in ["wall", "slab", "opening", "col"] {
+            assert!(all(t, None) > 0, "{t} is drawn");
+        }
+        assert_eq!(drawn(&[], &[("floor", false)])("slab", None), 0);
+        assert_eq!(drawn(&[], &[("structure", false)])("col", None), 0);
+        // a view kept before the structure had its own name
+        assert_eq!(drawn(&[], &[("other", false)])("col", None), 0);
+        assert!(drawn(&[], &[("other", false), ("structure", true)])("col", None) > 0);
+        let no_doors = drawn(&[], &[("door", false)]);
+        assert!(all("opening", Some(door)) > 0 && no_doors("opening", Some(door)) == 0 && no_doors("wall", None) > 0);
+        assert_eq!(drawn(&[("opening", door)], &[])("opening", Some(door)), 0);
+        assert_eq!(drawn(&[("wall", walls[0])], &[])("opening", Some(door)), 0, "a door goes with its wall");
+        let inside = |hidden: &[(&str, i64)], more: bool| {
+            let cats = [("wall", false), ("floor", false), ("curtain", more)];
+            drawn(hidden, &cats)("curtain_wall", None)
+        };
+        assert!(inside(&[], true) > 0);
+        assert_eq!(inside(&[("curtain", curtain)], true), 0);
+        assert_eq!(inside(&[], false), 0);
     }
 
     #[test]

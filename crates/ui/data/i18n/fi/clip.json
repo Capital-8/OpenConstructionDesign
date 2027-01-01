@@ -13,6 +13,8 @@
  "clip.cut_done": "Leikattu",
  "clip.pasted": "Liitetty: {n}, ohitettu: {skipped}",
  "clip.materials_differ": "{n} materiaalia eroaa samannimisistä tässä; säilytettiin nykyiset",
+ "clip.phases_missing": "Vaiheet, joita tässä projektissa ei ole: {list}. Niiden elementit liitettiin nykyiseen vaiheeseen ilman purkumerkintää",
+ "clip.demolition_dropped": "Alkuperäisessä merkitty purettavaksi, liitetty ilman merkintää: {list}",
  "clip.clip_empty": "Leikepöytä on tyhjä: kopioi ensin elementtejä",
  "clip.paste_hint": "Napsauta lisäyskohtaa. Enter liittää kohdistimen kohtaan, Esc peruuttaa",
  "clip.levels_prompt": "Mihin kerroksiin liitetään",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Ryhmä purettu, elementit säilyvät",
  "clip.edit_hint": "Muokkaa ilmentymän elementtejä ja lopeta: jokainen ilmentymä päivittyy",
  "clip.not_editing": "Mitään ryhmää ei muokata",
+ "clip.already_editing": "Ryhmää muokataan jo: viimeistele tai peru se ensin",
  "clip.member_added": "Liittyy ryhmään muokkauksen päätyttyä",
  "clip.member_removed": "Poistuu ryhmästä muokkauksen päätyttyä",
  "clip.group_updated": "Ryhmä päivitetty jokaisessa ilmentymässä",
@@ -52,10 +55,11 @@
  "clip.clip_too_big": "Tämä kopio on liian suuri leikepöydälle: liitä se ikkunassa, josta se kopioitiin",
  "clip.copied_partial": "Kopioitu: {n}. Ei kopioitu: {skipped}",
  "clip.cut_panel": "Paneelia ei voi leikata: valitse koko verhoseinä",
- "clip.pin_none": "Näitä elementtejä ei voi kiinnittää",
+ "clip.pin_none": "Näitä elementtejä ei voi kiinnittää. Vain mallin elementit, kuten seinät, lattiat tai pilarit, voi kiinnittää.",
  "clip.pinned_partial": "Kiinnitetty. Ei voitu kiinnittää: {skipped}",
  "clip.group_deleted": "Ryhmämääritys poistettu",
  "clip.group_cancelled": "Ryhmän muokkaus peruttu",
  "clip.group_delete_prompt": "Mikä määritys poistetaan? Ilmentymiä sisältävää ryhmää ei poisteta",
- "src.stat.pinned": "kiinnitetty ja ohitettu"
+ "src.stat.pinned": "kiinnitetty ja ohitettu",
+ "clip.lone_member": "Elementti kuuluu ryhmään: muokkaa ryhmää tai valitse ensin koko ryhmä"
 }

@@ -9,13 +9,15 @@ use std::path::{Path, PathBuf};
 
 /// `file function` of the writes that are right as they are.
 const ALLOWED: &[&str] = &[
+    // the units of a new project: stored, and no edit
+    "project.rs start_units",
     // the assistant's scratch copy; the person's Save is the undo step
     "ai/tools_write.rs define_rule",
     "ai/tools_write.rs load_requirements",
     // the step's own command: written here, pushed or replayed by the editor
     "editor.rs apply_add",
     "editor.rs apply_add_opening",
-    "editor.rs redo",
+    "editor.rs redo_step",
     "editor.rs set_opening_type",
     "editor.rs undo",
     "editor/cw.rs apply_add_curtains",

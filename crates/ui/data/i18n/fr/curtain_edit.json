@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Espacement régulier",
  "curtain_edit.cwe.line_v": "Ajouter une ligne verticale",
  "curtain_edit.cwe.line_h": "Ajouter une ligne horizontale",
+ "curtain_edit.cwe.locked": "La ligne est verrouillée, déverrouillez-la pour la déplacer",
  "curtain_edit.cwe.line_hint": "Cliquez sur un panneau pour ajouter une ligne, sur une ligne pour la supprimer",
  "curtain_edit.cwe.segment": "Segment : {dir} ligne {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Un panneau de porte doit atteindre le bas du mur",
  "curtain_edit.cw.frame_default": "Par défaut (aluminium)",
  "curtain_edit.cw.frame_material": "Matériau de l'ossature",
- "curtain_edit.cw.frame_material_hint": "Matériau des meneaux et du cadre ; Par défaut affiche l'aluminium"
+ "curtain_edit.cw.frame_material_hint": "Matériau des meneaux et du cadre ; Par défaut affiche l'aluminium",
+ "curtain_edit.cw.regrid": "Lignes de grille modifiées à la main remplacées ({what}) ; modifications manuelles supprimées : {n}"
 }

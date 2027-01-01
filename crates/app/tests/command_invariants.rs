@@ -16,6 +16,8 @@
 //! `DDC_CMDINV_ONLY=mod.,edit.copy` limits the sweep to id prefixes (local debugging).
 
 mod e2e_common;
+#[path = "command_invariants/press_matrix.rs"]
+mod press_matrix;
 #[path = "command_invariants/view_sweep.rs"]
 mod view_sweep;
 
@@ -66,6 +68,12 @@ const CAPS_OPS: [Op; 6] = [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::Mirro
 const PAR: usize = 2;
 const STACK: usize = 16 << 20;
 const SCREEN: (f32, f32) = (1600.0, 1000.0);
+/// 1366x768 at 150 %, in points.
+const SMALL: (f32, f32) = (911.0, 512.0);
+
+thread_local! {
+    static AT: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new(SCREEN) };
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Scenario {
@@ -358,7 +366,7 @@ fn frame_text(
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
             egui::Pos2::ZERO,
-            egui::vec2(SCREEN.0, SCREEN.1),
+            AT.get().into(),
         )),
         time: Some(*t),
         events,
@@ -578,6 +586,44 @@ fn sweep(sc: Scenario) {
     assert!(bad.is_empty(), "{} broken invariants:\n{}", bad.len(), bad.join("\n"));
 }
 
+/// The footer of the window `id` opens stands inside a small screen.
+fn off_screen(id: &str, sc: Scenario) -> Option<String> {
+    AT.set(SMALL);
+    let mut a = app_for(sc);
+    let ctx = new_ctx();
+    let mut t = 0.0;
+    frame(&mut a, &ctx, &mut t);
+    a.run(id);
+    for _ in 0..6 {
+        frame(&mut a, &ctx, &mut t);
+    }
+    let r = ddc_app::ui_kit::footer_rect(&ctx)?;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, SMALL.into());
+    let fault = || format!("{}[{id}]: footer {r:?} is off the screen", sc.name());
+    (!screen.expand(1.0).contains_rect(r)).then(fault)
+}
+
+#[test]
+fn every_window_keeps_its_buttons_on_a_small_screen() {
+    isolate();
+    let mut bad = vec![];
+    for sc in [Scenario::Project, Scenario::Wall] {
+        for chunk in swept().chunks(PAR) {
+            let runs: Vec<_> = chunk
+                .iter()
+                .map(|id| {
+                    let id = id.clone();
+                    on_thread(format!("small:{id}"), move || off_screen(&id, sc))
+                })
+                .collect();
+            bad.extend(runs.into_iter().filter_map(|h| {
+                h.join().unwrap_or_else(|p| Some(format!("{}: panicked: {}", sc.name(), panic_text(&*p))))
+            }));
+        }
+    }
+    assert!(bad.is_empty(), "{} windows:\n{}", bad.len(), bad.join("\n"));
+}
+
 #[test]
 fn every_command_on_an_empty_project() {
     sweep(Scenario::Empty);
@@ -596,6 +642,55 @@ fn every_command_on_the_project_with_a_wall_selected() {
 #[test]
 fn every_command_on_the_project_with_a_mixed_selection() {
     sweep(Scenario::Mixed);
+}
+
+// ---------------------------------------------------------------- the hint card
+
+/// Commands that light a tool and show no card, each with the reason.
+const NO_CARD: [(&str, &str); 0] = [];
+
+/// `id` left the app in a tool that shows no card and opened no window to explain itself.
+fn card_fault(id: &str, sc: Scenario) -> Option<String> {
+    let mut a = app_for(sc);
+    let ctx = new_ctx();
+    let mut t = 0.0;
+    frame(&mut a, &ctx, &mut t);
+    let wins0 = frame(&mut a, &ctx, &mut t);
+    a.run(id);
+    frame(&mut a, &ctx, &mut t);
+    let wins1 = frame(&mut a, &ctx, &mut t);
+    if wins1.difference(&wins0).next().is_some() || NO_CARD.iter().any(|(k, _)| *k == id) {
+        return None;
+    }
+    let tool = a.active_command()?;
+    a.card_keys().is_empty().then(|| format!("{}[{id}]: {tool} runs without a card", sc.name()))
+}
+
+/// Every command of the registry: one that leaves a tool running says what the next click is,
+/// or opens a window.
+#[test]
+fn every_running_tool_has_its_card() {
+    isolate();
+    let ids = swept();
+    let mut bad = vec![];
+    for sc in [Scenario::Project, Scenario::Wall] {
+        for chunk in ids.chunks(PAR) {
+            let runs: Vec<_> = chunk
+                .iter()
+                .map(|id| {
+                    let id2 = id.clone();
+                    (id, on_thread(format!("card:{id}"), move || card_fault(&id2, sc)))
+                })
+                .collect();
+            for (id, h) in runs {
+                match h.join() {
+                    Ok(v) => bad.extend(v),
+                    Err(p) => bad.push(format!("{}[{id}]: panicked: {}", sc.name(), panic_text(&*p))),
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} commands without a card:\n{}", bad.len(), bad.join("\n"));
 }
 
 // ---------------------------------------------------------------- a visible answer

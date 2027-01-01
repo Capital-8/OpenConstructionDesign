@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน",
  "sheets.redline.few": "มาร์กอัปนี้ต้องการจุดเพิ่ม",
  "sheets.redline.hint": "มาร์กอัป: คลิกจุดบนแผ่นแบบ กด Enter หรือดับเบิลคลิกเพื่อวาง กด Esc เพื่อยกเลิก",
- "sheets.redline.need_text": "พิมพ์ข้อความมาร์กอัปในหน้าต่างปัญหาก่อน"
+ "sheets.redline.need_text": "พิมพ์ข้อความมาร์กอัปในหน้าต่างปัญหาก่อน",
+ "sheets.paper.warn_overlap": "\"{title}\": มุมมองวาดทับกัน"
 }

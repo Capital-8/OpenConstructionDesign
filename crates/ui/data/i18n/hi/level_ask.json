@@ -4,7 +4,7 @@
  "level_ask.level.created": "लेवल “{name}” बनाया गया",
  "level_ask.level.edited": "लेवल “{name}” बदला गया",
  "level_ask.level.edited_stale": "लेवल “{name}” बदला गया, व्यू रीफ़्रेश नहीं हुआ: {err}",
- "level_ask.level.last": "आखिरी लेवल नहीं हटाया जा सकता",
+ "level_ask.level.last": "आखिरी लेवल नहीं हटाया जा सकता। पहले एक और लेवल जोड़ें।",
  "level_ask.level.deleted": "लेवल हटाया गया",
  "level_ask.level.has": "इस लेवल पर {n} तत्व हैं ({kinds})। कुछ नहीं हटाया गया।",
  "level_ask.level.title": "लेवल “{name}” हटाएँ",

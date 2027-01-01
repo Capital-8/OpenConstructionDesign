@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Ingen tidligere utvalg",
  "quick.sets.name": "Sett",
  "quick.sets.empty": "Ingenting å lagre: utvalget er tomt",
+ "quick.sets.left": "{n} elementer i settet ble ikke funnet og er utelatt",
  "quick.sets.saved": "Lagret “{name}” ({n})",
  "quick.sets.none": "Ingen lagrede sett",
  "quick.clip.copied": "Parametere kopiert",

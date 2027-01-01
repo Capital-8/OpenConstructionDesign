@@ -28,7 +28,8 @@ pub fn screen_openings(ed: &Editor, edits: Vec<Edit>) -> (Vec<Edit>, Vec<(i64, P
         return (edits, vec![]);
     }
     let fit = crate::fit_check::Fit::load(&ed.model)
-        .unwrap_or_else(|_| crate::fit_check::Fit::of_editor(ed));
+        .unwrap_or_else(|_| crate::fit_check::Fit::of_editor(ed))
+        .ask(&ed.model, &edits);
     let refused = crate::fit_check::screen(&fit, &edits);
     let out: std::collections::HashSet<usize> = refused.iter().map(|r| r.index).collect();
     let kept = edits

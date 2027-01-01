@@ -8,6 +8,7 @@
 //! not by list position), in the upper range; unchanged meshes are the same `Arc`s, so GPU chunks
 //! and the scene index recompute only what was touched.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
@@ -330,6 +331,20 @@ impl Big {
         built.or_else(|| self.cached.get(&e).copied())
     }
 
+    /// Bounds of the runs `ids` that stand on other levels, in the scene's frame.
+    pub(crate) fn far_run_boxes(&self, ids: &HashSet<i64>) -> Vec<Aabb> {
+        let mut by: HashMap<i64, Aabb> = HashMap::new();
+        for (sys, (bodies, _, of)) in self.mep_src.iter().filter(|_| !ids.is_empty()) {
+            let Some((meshes, boxes)) = self.mep.get(sys) else { continue };
+            for ((m, b), i) in meshes.iter().zip(boxes).zip(of) {
+                if m.element == OTHER_LEVEL && !b.is_empty() && ids.contains(&bodies[*i].run) {
+                    by.entry(bodies[*i].run).or_insert(Aabb::EMPTY).union(b);
+                }
+            }
+        }
+        by.into_values().collect()
+    }
+
     /// Plan outlines: a run is strips along axis segments, a component is a 0.3 m square.
     pub fn outlines(&self, s: Sel) -> Vec<Vec<V2>> {
         match s {
@@ -631,7 +646,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
         // texture frames of the walls follow the stable numbers just given
         let _span = ddc_model::perf::span("compose.anchor");
         let slots = &big.aslots;
-        crate::mat_anchor::publish(ed, |id| {
+        crate::mat_anchor::publish(ed, big.storeys.anchors(), |id| {
             slots
                 .of
                 .get(&Sel::Wall(id))
@@ -946,6 +961,34 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
     Some(CompSrc { head, plants, insts, groups, simplified: cs.simplified.clone() })
 }
 
+fn comp_matrix(r: &[f64; 12], origin: SceneOrigin) -> Mat4 {
+    let f = |k: usize| r[k] as f32;
+    Mat4::from_cols(
+        Vec4::new(f(0), f(4), f(8), 0.0),
+        Vec4::new(f(1), f(5), f(9), 0.0),
+        Vec4::new(f(2), f(6), f(10), 0.0),
+        origin.to_scene([r[3], r[7], r[11]]).extend(1.0),
+    )
+}
+
+/// Bodies of the last scene that carry [`OTHER_LEVEL`] and so do not say what they are.
+impl Big {
+    /// Network bodies of other levels: address and run.
+    pub(crate) fn runs_away(&self) -> impl Iterator<Item = (usize, Sel)> + '_ {
+        let all = self.mep.iter().filter_map(move |(s, (m, _))| Some((m, self.mep_src.get(s)?)));
+        all.flat_map(|(m, (bodies, _, of))| {
+            let off = m.iter().zip(of).filter(|(m, _)| m.element == OTHER_LEVEL);
+            off.filter_map(move |(m, i)| Some((Arc::as_ptr(m) as usize, Sel::Mep(bodies.get(*i)?.run))))
+        })
+    }
+
+    /// Places of the components of other levels that pass `want`.
+    pub(crate) fn comps_away<'a>(&'a self, origin: SceneOrigin, want: impl Fn(i64) -> bool + 'a) -> impl Iterator<Item = Mat4> + 'a {
+        let all = self.comp_src.iter().flat_map(|s| &s.insts);
+        all.filter(move |(id, ..)| !self.comp_at.contains_key(id) && want(*id)).map(move |(_, _, r)| comp_matrix(r, origin))
+    }
+}
+
 /// Components placed for `level`: a group per shared mesh, placements are matrices with
 /// elevation from the level; only this level's components carry their own numbers, and with
 /// `one` (a one-level scene) only they are placed.
@@ -968,13 +1011,7 @@ fn comp_place(
         if one && !here.contains(id) {
             continue;
         }
-        let f = |k: usize| r[k] as f32;
-        let mtx = Mat4::from_cols(
-            Vec4::new(f(0), f(4), f(8), 0.0),
-            Vec4::new(f(1), f(5), f(9), 0.0),
-            Vec4::new(f(2), f(6), f(10), 0.0),
-            origin.to_scene([r[3], r[7], r[11]]).extend(1.0),
-        );
+        let mtx = comp_matrix(r, origin);
         let element = if here.contains(id) {
             at.insert(*id, v2(r[3], r[7]));
             COMP_BASE + slots.get(*id)
@@ -1299,13 +1336,14 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         crate::elem::mep::run_rows(ui, ed, id);
         crate::mep_panel::joined(ui, ed, id);
         crate::mep_panel::sizing(ui, ed, id, &spec);
+        crate::mep_panel::whole_line(ui, ed, id, &spec);
     }
     if let Some(sid) = to_system.filter(|s| *s != spec.system) {
         ed.big.edit = None;
         ed.status = Some(crate::mep_panel::set_system(ed, id, sid));
     }
     if let Some(e) = refused {
-        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e));
+        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e.in_words()));
     }
     if let Some(s) = commit {
         ed.big.edit = None;
@@ -2001,6 +2039,56 @@ mod tests {
             assert!(own(&one, &ed.big) == full_own, "level {lv}: the one-level scene differs from the full one");
         }
         ed.big = live;
+    }
+
+    /// Runs, equipment and the family in a door hide and isolate while another level is active.
+    #[test]
+    fn services_and_families_of_another_level_hide_and_isolate() {
+        use crate::edit3d::scene3d::{compose_with, filter_all, Cache};
+        use crate::isolate::{Temp, Vis};
+        let mut ed = Editor::new_in_memory().unwrap();
+        demo(&mut ed).unwrap();
+        let low = ed.level;
+        let mut put = |name: &str, x: f64| {
+            let fam = ed.model.load_library_family(name).unwrap();
+            let t = ed.model.comp_types(fam).unwrap()[0].0;
+            ed.model.add_component(&ddc_model::CompSpec::at(low, t, x, 4.0)).unwrap()
+        };
+        let table = put("Table", 3.0);
+        ed.reload().unwrap();
+        let run = Sel::Mep(*ed.model.mep_run_info().unwrap().keys().min().unwrap());
+        let wall = ed.walls[0].id;
+        let fam = ed.model.load_family(&ddc_geom::component::gen::window(ddc_geom::component::gen::WindowKind::Fixed)).unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let (door, leaf) = ed.model.add_opening_component(wall, ctype, 3.0, ddc_model::Swing::default()).unwrap();
+        ed.level = ed.model.add_level("Up", 6.0).unwrap();
+        ed.reload().unwrap();
+        let mut c = Cache::default();
+        // network bodies and placed families of the level below
+        let mut left = |vis: &Vis| {
+            let (sc, ts) = compose_with(&mut ed, &mut c);
+            let f = filter_all(vis, &ed, sc, &ts, &c);
+            let mep = cat_index("mep");
+            let cats = crate::view3d::scene::categories(&ed, &f);
+            let runs = f.meshes.iter().zip(&cats).filter(|(m, c)| m.element == OTHER_LEVEL && **c == mep).count();
+            let places: HashSet<[u32; 16]> = f.instanced.iter().flat_map(|g| g.inst.iter()).map(|i| crate::isolate::Apart::place(&i.m)).collect();
+            (runs, places.len())
+        };
+        let mut vis = Vis::default();
+        let (runs, places) = left(&vis);
+        assert!(runs > 1 && places >= 2, "{runs} runs, {places} places");
+        vis.hide(&[run]);
+        let (r, p) = left(&vis);
+        assert!(r < runs && p == places, "a hidden run stays hidden: {r} of {runs}, {p} of {places}");
+        for (what, s) in [("the equipment", Sel::Comp(table)), ("the family itself", Sel::Comp(leaf)), ("its door", Sel::Opening(door)), ("its wall", Sel::Wall(wall))] {
+            let mut vis = Vis::default();
+            vis.hide(&[s]);
+            assert_eq!(left(&vis), (runs, places - 1), "{what} is hidden");
+            vis.temp = Temp::Isolate([s].into());
+            assert_eq!(left(&vis), (0, 1), "{what} is isolated");
+        }
+        vis.temp = Temp::Isolate([run].into());
+        assert_eq!(left(&vis), (runs - r, 0), "the run is isolated");
     }
 
     #[test]

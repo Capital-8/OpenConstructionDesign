@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Gleichmäßige Teilung",
  "curtain_edit.cwe.line_v": "Vertikale Linie hinzufügen",
  "curtain_edit.cwe.line_h": "Horizontale Linie hinzufügen",
+ "curtain_edit.cwe.locked": "Die Linie ist gesperrt, zum Verschieben entsperren",
  "curtain_edit.cwe.line_hint": "Paneel anklicken fügt eine Linie hinzu, Linie anklicken entfernt sie",
  "curtain_edit.cwe.segment": "Segment: {dir} Linie {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Ein Türfeld muss bis zur Unterkante der Wand reichen",
  "curtain_edit.cw.frame_material": "Rahmenmaterial",
  "curtain_edit.cw.frame_default": "Standard (Aluminium)",
- "curtain_edit.cw.frame_material_hint": "Material der Pfosten und Rahmen; Standard ist Aluminium"
+ "curtain_edit.cw.frame_material_hint": "Material der Pfosten und Rahmen; Standard ist Aluminium",
+ "curtain_edit.cw.regrid": "Von Hand bearbeitete Rasterlinien ersetzt ({what}); entfallene Handänderungen: {n}"
 }

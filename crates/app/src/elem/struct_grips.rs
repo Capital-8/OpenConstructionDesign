@@ -14,7 +14,7 @@ use ddc_model::{
 
 /// A smaller change is a degenerate element; the grip springs back.
 const MIN: f64 = 1e-3;
-/// Reach of the rotate grip of a footing, m.
+/// Reach of the rotate grip of a footing or a ramp, m.
 const ARM: f64 = 0.8;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +65,23 @@ fn degenerate(what: &str) -> Error {
 
 fn shift(ring: &[(f64, f64)], d: V2) -> Vec<(f64, f64)> {
     ring.iter().map(|&p| (p.0 + d.x, p.1 + d.y)).collect()
+}
+
+/// The path `by` to the right: every run moves across itself, corners go to where the runs meet.
+fn beside(path: &[(f64, f64)], by: f64) -> Vec<(f64, f64)> {
+    let side = |i: usize| {
+        let d = pv(path[i + 1]) - pv(path[i]);
+        (d.len() > MIN).then(|| v2(d.y, -d.x) * (1.0 / d.len()))
+    };
+    let at = |i: usize| {
+        let (before, after) = ((0..i).rev().find_map(side), (i..path.len() - 1).find_map(side));
+        let by = match (before, after) {
+            (Some(a), Some(b)) => (a + b) * (by / (1.0 + a.dot(b)).max(0.1)),
+            (a, b) => a.or(b).map_or(v2(0.0, 0.0), |n| n * by),
+        };
+        xy(pv(path[i]) + by)
+    };
+    (0..path.len()).map(at).collect()
 }
 
 /// Insert grips at a quarter of each edge: dragging one adds a point after vertex `i`.
@@ -262,6 +279,10 @@ pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(
             for (i, p) in path.iter().enumerate() {
                 put(out, kind, id, Role::Vertex(i), *p);
             }
+            if let Some((c, n)) = ramp_side(&s) {
+                put(out, kind, id, Role::Rotate, centroid(&path) + v2(-n.y, n.x) * ARM);
+                put(out, kind, id, Role::Width, c + n * (s.width / 2.0));
+            }
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::grips_of(m, kind, id, out),
         Kind::Room | Kind::RoomSep => return super::room_fam::grips_of(m, kind, id, out),
@@ -376,6 +397,27 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<StructChange, Error> {
             match g.role {
                 Role::Move => s.path = shift(&s.path, d),
                 Role::Vertex(i) if i < s.path.len() => s.path[i] = xy(to),
+                // about the move grip, the first run towards the cursor
+                Role::Rotate => {
+                    let path: Vec<V2> = s.path.iter().map(|&p| pv(p)).collect();
+                    let (c, n) = (centroid(&path), ramp_side(&s).ok_or_else(bad)?.1);
+                    let r = to - c;
+                    if r.len() < MIN {
+                        return Err(degenerate("ramp turn"));
+                    }
+                    let (cos, sin) = (r.dot(v2(-n.y, n.x)) / r.len(), -r.dot(n) / r.len());
+                    s.path = path.iter().map(|p| *p - c).map(|q| xy(c + v2(q.x * cos - q.y * sin, q.x * sin + q.y * cos))).collect();
+                }
+                // as on a stair the other edge stays, on every run, so the axis moves half as far
+                Role::Width => {
+                    let n = ramp_side(&s).ok_or_else(bad)?.1;
+                    let by = d.dot(n);
+                    s.width += by;
+                    if s.width < 0.3 {
+                        return Err(Error::Invalid("ramp width must be >= 0.3 m".into()));
+                    }
+                    s.path = beside(&s.path, by / 2.0);
+                }
                 _ => return Err(bad()),
             }
             StructChange::Ramp(id, s)
@@ -424,12 +466,37 @@ impl StructChange {
             StructChange::Brace(_, s) => vec![vec![v2(s.a.0, s.a.1), v2(s.b.0, s.b.1)]],
             StructChange::Truss(_, s) => vec![vec![v2(s.a.0, s.a.1), v2(s.b.0, s.b.1)]],
             StructChange::BeamSystem(_, s) => vec![closed(&s.ring)],
-            StructChange::Ramp(_, s) => vec![s.path.iter().map(|&p| pv(p)).collect()],
+            StructChange::Ramp(_, s) => {
+                let path: Vec<V2> = s.path.iter().map(|&p| pv(p)).collect();
+                let edges = ddc_geom::ramp::axis_rings(&path, s.width);
+                std::iter::once(path)
+                    .chain(edges.into_iter().map(|r| r.iter().chain(r.first()).copied().collect()))
+                    .collect()
+            }
             StructChange::ZoneShaft(c) => c.outline(),
             StructChange::RoomFam(c) => c.outline(),
             StructChange::Anno(c) => c.outline(),
         }
     }
+}
+
+/// Middle of the first run of a ramp's axis and the direction to its right edge.
+pub(crate) fn ramp_side(s: &RampSpec) -> Option<(V2, V2)> {
+    let w = s.path.windows(2).find(|w| (pv(w[1]) - pv(w[0])).len() > MIN)?;
+    let (a, b) = (pv(w[0]), pv(w[1]));
+    let u = (b - a) * (1.0 / (b - a).len());
+    Some((mid(a, b), v2(u.y, -u.x)))
+}
+
+/// Height of the walking surface at a point of the path; past the last run it is the top.
+fn ramp_top(l: &ddc_geom::ramp::Ramp, p: V2) -> f64 {
+    let run = l.flights.iter().find_map(|f| {
+        let (d, w) = (p - f.start, v2(-f.dir.y, f.dir.x));
+        let t = d.dot(f.dir);
+        (d.dot(w).abs() < MIN && t > -MIN && t < f.len + MIN).then(|| f.z0 + (f.z1 - f.z0) * (t / f.len).clamp(0.0, 1.0))
+    });
+    let flat = || l.landings.iter().find(|g| point_in_ring(p, &g.ring) >= 0).map(|g| g.top);
+    run.or_else(flat).unwrap_or_else(|| l.top_z())
 }
 
 /// Absolute height of a plan grip for its 3D copy; `elev` is the elevation of a level.
@@ -467,7 +534,12 @@ pub fn plan_z(
         }
         Kind::Ramp => {
             let s = m.ramp(id)?;
-            elev(s.level)? + s.base_offset
+            let up = match (&g.role, m.ramp_layout(id)) {
+                (Role::Vertex(i), Ok(l)) if *i > 0 => ramp_top(&l, g.pos) - l.def.base_z,
+                (Role::Width, Ok(l)) => ramp_side(&s).map_or(0.0, |(c, _)| ramp_top(&l, c) - l.def.base_z),
+                _ => 0.0,
+            };
+            elev(s.level)? + s.base_offset + up
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::plan_z(m, g, elev),
         Kind::Room | Kind::RoomSep => return super::room_fam::plan_z(m, g, elev),
@@ -513,6 +585,32 @@ mod tests {
 
     fn five() -> Vec<(f64, f64)> {
         vec![(200.0, 0.0), (206.0, 0.0), (206.0, 6.0), (203.0, 9.0), (200.0, 6.0)]
+    }
+
+    /// 0.5 m at 1:12 is a run of 6 m. Round a corner after 4 m the first run ends half a width before
+    /// it, at 3.4 / 12 m, and the landing keeps that height; the last point lies at the top.
+    #[test]
+    fn ramp_grips_stand_on_the_ramp_in_3d() {
+        let mut fx = fixture();
+        let id = fx.ids["ramp"];
+        let mut s = fx.ed.model.ramp(id).unwrap();
+        let at = |fx: &Fx, i: usize| plan_z(&fx.ed.model, &vertex_grip(fx, Kind::Ramp, id, i), &|_| Ok(10.0)).unwrap();
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} is not {b}");
+        for path in [vec![(360.0, 0.0), (366.0, 0.0)], vec![(360.0, 0.0), (372.0, 0.0)]] {
+            s.path = path;
+            fx.ed.model.update_ramp(id, &s).unwrap();
+            near(at(&fx, 0), 10.0);
+            near(at(&fx, 1), 10.5);
+        }
+        s.path = vec![(360.0, 0.0), (364.0, 0.0), (364.0, 6.0)];
+        fx.ed.model.update_ramp(id, &s).unwrap();
+        near(at(&fx, 0), 10.0);
+        near(at(&fx, 1), 10.0 + 3.4 / 12.0);
+        near(at(&fx, 2), 10.5);
+        // one that cannot be built has no surface: its grips lie on the base with its stand-in
+        let top = s.top_level.unwrap();
+        fx.ed.model.sql().execute("UPDATE level SET elevation=-9 WHERE id=?1", [top]).unwrap();
+        near(at(&fx, 2), 10.0);
     }
 
     #[test]

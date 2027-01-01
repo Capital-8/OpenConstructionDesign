@@ -684,7 +684,8 @@ fn broken_ramp_stays_selectable_and_names_itself_when_blocking_a_level() {
     assert!(e.struct_fp.contains(code, id), "footprint from the axis");
     let mut l = Layer::default();
     l.sync(&e.model, e.level, 99, e.hosted);
-    assert!(l.polys.iter().any(|p| p.0 == Cls::Stair && p.2));
+    assert_eq!(l.polys.iter().filter(|p| p.0 == Cls::Unbuilt).count(), 6, "four sides and a cross");
+    assert!(!l.polys.iter().any(|p| p.0 == Cls::Stair));
     assert_eq!(l.labels.len(), 1, "marked in the plan");
     assert_eq!(l.labels[0].1, crate::tr("core_tools.ramp.broken_mark", &[]));
     // visible in warnings and in the human-readable text
@@ -1219,6 +1220,27 @@ fn roof_edges_all_sloped_space_toggles() {
     let (p, q) = (ring[flat[0]], ring[(flat[0] + 1) % ring.len()]);
     let h = e.current_type().unwrap().thickness() / 2.0;
     assert!((p.1 + h).abs() < 1e-6 && (q.1 + h).abs() < 1e-6, "the hovered bottom edge");
+}
+
+#[test]
+fn a_new_roof_is_selected_and_the_next_roof_command_acts_on_it() {
+    use crate::roof_edge_tools::{exec, Cmd, Params};
+    let mut e = ed();
+    walls(&mut e);
+    arm(&mut e, Kind::Roof, Lang::En);
+    opts(&mut e).pick = true;
+    for _ in 0..2 {
+        click(&mut e, 3.0, 2.0);
+    }
+    let ids: Vec<i64> = {
+        let mut st = e.model.sql().prepare("SELECT id FROM roof ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(ids.len(), 2);
+    assert_eq!(e.selection, vec![crate::editor::Sel::Ext(crate::editor::structx::ROOF_CODE, ids[1])]);
+    assert!(exec(&mut e, Cmd::Soffit, &Params::default()), "{:?}", e.status);
+    assert_eq!(e.model.soffits(ids[1]).unwrap().len(), 1);
+    assert!(e.model.soffits(ids[0]).unwrap().is_empty());
 }
 
 #[test]

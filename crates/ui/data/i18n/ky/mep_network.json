@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Берүүчү аба",
  "mep.kind.return_air": "Кайтуучу аба",
  "mep.kind.exhaust_air": "Соруучу аба",
+ "mep.kind.medical_gas": "Медициналык газдар",
  "mep.kind.cold_water": "Муздак суу",
  "mep.kind.hot_water": "Ысык суу",
  "mep.kind.sanitary": "Санитардык",

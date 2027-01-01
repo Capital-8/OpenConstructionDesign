@@ -143,7 +143,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     }
     if let Some(cat) = give {
         if let Err(e) = ed.set_area_category(cat) {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
         }
     }
 }
@@ -185,7 +185,7 @@ pub fn room_category(ui: &mut egui::Ui, ed: &mut Editor, room: i64) {
         let cat = sel.checked_sub(1).and_then(|i| Din277::ALL.get(i).copied());
         if cat != cur {
             if let Err(e) = ed.set_rooms_category(&[room], cat) {
-                ed.status = Some(e.to_string());
+                ed.status = Some(crate::said(&e));
             }
         }
     }

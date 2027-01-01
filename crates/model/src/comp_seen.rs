@@ -40,6 +40,8 @@ pub(crate) struct CompBodies {
     /// Indices in `scene.instances` of all but the plants.
     pub shown: Vec<usize>,
     kept: Mutex<HashMap<Key, Arc<Outline>>>,
+    /// Farthest point of each mesh from its insertion point.
+    reach: std::sync::OnceLock<Vec<f64>>,
 }
 
 /// An instance seen whole behind the view line.
@@ -170,6 +172,7 @@ impl CompBodies {
             scene: self.scene.clone(),
             shown: self.shown.iter().copied().filter(|&k| keep(self.scene.instances[k].id)).collect(),
             kept: Mutex::new(self.kept.lock().unwrap_or_else(|e| e.into_inner()).clone()),
+            reach: self.reach.clone(),
         }
     }
 
@@ -232,6 +235,39 @@ impl CompBodies {
             }
         }
         (crossed, behind)
+    }
+
+    /// The components shown but for those `off` names, each as one body where it stands.
+    pub fn placed<'a>(&'a self, off: &'a dyn Fn(i64) -> bool) -> impl Iterator<Item = (i64, Mesh)> + 'a {
+        let all = self.shown.iter().map(move |&k| &self.scene.instances[k]);
+        all.filter(move |i| !off(i.id)).map(move |i| (i.id, self.body_of(i)))
+    }
+
+    /// Bodies of the components shown whose ball (insertion point, radius) `meets` lets through,
+    /// but for those `off` names.
+    pub fn near<'a>(&'a self, meets: &'a dyn Fn(V3, f64) -> bool, off: &'a dyn Fn(i64) -> bool) -> impl Iterator<Item = Mesh> + 'a {
+        let reach = self.reach.get_or_init(|| {
+            let far = |m: &Arc<Mesh>| m.positions.iter().map(|p| p.len()).fold(0.0, f64::max);
+            self.scene.meshes.iter().map(far).collect()
+        });
+        let all = self.shown.iter().map(move |&k| &self.scene.instances[k]);
+        all.filter(move |i| {
+            let o = i.placement.origin;
+            meets(v3(o.0, o.1, o.2), reach[i.mesh] * i.scale.abs()) && !off(i.id)
+        })
+        .map(move |i| self.body_of(i))
+    }
+
+    fn body_of(&self, i: &CompInstance) -> Mesh {
+        let mut m = (*self.scene.meshes[i.mesh]).clone();
+        for p in &mut m.positions {
+            let q = i.apply((p.x, p.y, p.z));
+            *p = v3(q.0, q.1, q.2);
+        }
+        if mirrored(&i.matrix()) {
+            m.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        m
     }
 
     /// World triangles of the instances seen whole, `budget` at most: they hide what is behind.

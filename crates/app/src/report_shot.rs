@@ -230,8 +230,9 @@ pub struct Look {
 }
 
 /// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
-/// other`). The networks `pipe duct tray conduit` all fall in `mep`; `col beam roof comp room`
-/// in `other`, which holds everything the view has no finer category for.
+/// other`, with `roof stair structure`). The networks `pipe duct tray conduit` all fall in `mep`,
+/// `col beam` in `structure`, `comp room` in `other`. `other` by its own name takes roofs, stairs
+/// and structure along: scripts from before these had a category count on it.
 pub fn hide_cats(list: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = vec![];
     for raw in list.split(',') {
@@ -241,19 +242,23 @@ pub fn hide_cats(list: &str) -> Result<Vec<String>, String> {
         }
         let c = c.strip_suffix('s').unwrap_or(&c).to_string();
         let cat = match c.as_str() {
-            "wall" | "door" | "window" | "curtain" | "mep" | "other" => c.as_str(),
+            "wall" | "door" | "window" | "curtain" | "roof" | "stair" | "structure" | "mep" | "other" => c.as_str(),
             "curtain_wall" => "curtain",
             "floor" | "slab" => "floor",
             "pipe" | "duct" | "tray" | "conduit" | "mep_run" => "mep",
-            "col" | "column" | "beam" | "roof" | "comp" | "component" | "room" => "other",
+            "col" | "column" | "beam" => "structure",
+            "comp" | "component" | "room" => "other",
             _ => {
                 return Err(format!(
-                    "--hide-cat {raw}: expected wall, door, window, curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp or other"
+                    "--hide-cat {raw}: expected wall, door, window, curtain, slab, pipe, duct, tray, conduit, mep, col, beam, structure, roof, stair, comp or other"
                 ))
             }
         };
-        if !out.iter().any(|o| o == cat) {
-            out.push(cat.to_string());
+        let along: &[&str] = if c == "other" { &crate::view3d::ONCE_OTHER } else { &[] };
+        for cat in std::iter::once(cat).chain(along.iter().copied()) {
+            if !out.iter().any(|o| o == cat) {
+                out.push(cat.to_string());
+            }
         }
     }
     if out.is_empty() {
@@ -1145,7 +1150,8 @@ mod tests {
         assert_eq!(shots("Front"), &[Shot::View3d]);
         assert_eq!(shots("3d:Front"), &[Shot::View3d]);
         assert_eq!(hide_cats("pipe, Duct,ducts,walls").unwrap(), ["mep", "wall"]);
-        assert_eq!(hide_cats("slab,roof,column").unwrap(), ["floor", "other"]);
+        assert_eq!(hide_cats("slab,roof,column,stairs,comp").unwrap(), ["floor", "roof", "structure", "stair", "other"]);
+        assert_eq!(hide_cats("roof,other").unwrap(), ["roof", "other", "stair", "structure"]);
         assert!(hide_cats("pipe,teapot").unwrap_err().contains("--hide-cat teapot"));
         assert!(hide_cats(" , ").unwrap_err().contains("comma list"));
 

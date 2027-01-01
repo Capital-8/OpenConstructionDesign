@@ -53,6 +53,20 @@ pub fn take(ctx: &egui::Context) -> Option<&'static str> {
     ctx.data_mut(|d| d.remove_temp::<&'static str>(dbl_id()))
 }
 
+fn view_id() -> egui::Id {
+    egui::Id::new("ddc.plan.dbl_view")
+}
+
+/// Plan: a double click on the mark of a section or elevation asks the shell for that view.
+pub fn request_view(ctx: &egui::Context, id: i64) {
+    ctx.data_mut(|d| d.insert_temp(view_id(), id));
+}
+
+/// Shell frame: the view a double click asked for.
+pub fn take_view(ctx: &egui::Context) -> Option<i64> {
+    ctx.data_mut(|d| d.remove_temp::<i64>(view_id()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

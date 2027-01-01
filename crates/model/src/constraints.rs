@@ -213,6 +213,11 @@ pub(crate) fn propagate(db: &Connection, edited: &[i64]) -> Result<Inv, Error> {
 
 /// Same for any lines (walls, grid axes): `edited` are pinned.
 pub(crate) fn propagate_refs(db: &Connection, edited: &[Ref]) -> Result<Inv, Error> {
+    resolve(db, edited, &[])
+}
+
+/// [`propagate_refs`] with the walls of `moved` on the given axes instead of the stored ones.
+fn resolve(db: &Connection, edited: &[Ref], moved: &[(i64, (f64, f64), (f64, f64))]) -> Result<Inv, Error> {
     let rules = load(db)?;
     if rules.is_empty() {
         return Ok(Inv::default());
@@ -244,7 +249,8 @@ pub(crate) fn propagate_refs(db: &Connection, edited: &[Ref]) -> Result<Inv, Err
             }
             match line(db, r)? {
                 Some(a) => {
-                    axes.insert(r, a);
+                    let new = moved.iter().find(|m| r == Ref::Wall(m.0)).map(|m| (m.1, m.2));
+                    axes.insert(r, new.unwrap_or(a));
                 }
                 None => ok = false,
             }
@@ -575,6 +581,11 @@ pub(crate) fn retop_walls(db: &Connection, mut inv: Inv, walls: &[i64]) -> Resul
 /// Check without solving: all walls are pinned. "Modify" edits (move, rotate, mirror,
 /// array, trim) do not move neighbours; a violated rule rejects the whole edit.
 pub(crate) fn verify(db: &Connection) -> Result<(), Error> {
+    verify_with(db, &[])
+}
+
+/// [`verify`] as if the walls of `moved` had these axes. With every line held nothing is written.
+pub(crate) fn verify_with(db: &Connection, moved: &[(i64, (f64, f64), (f64, f64))]) -> Result<(), Error> {
     let refs: BTreeSet<Ref> = load(db)?
         .into_iter()
         .filter(|(_, s)| !s.on_levels())
@@ -584,7 +595,7 @@ pub(crate) fn verify(db: &Connection) -> Result<(), Error> {
         return Ok(());
     }
     let w: Vec<Ref> = refs.into_iter().collect();
-    propagate_refs(db, &w).map(|_| ())
+    resolve(db, &w, moved).map(|_| ())
 }
 
 /// Removes rules that reference a wall (wall deletion); undo restores them.
@@ -653,6 +664,16 @@ impl Model {
     /// Adds a constraint. The first wall is the reference (pinned): a non-matching ∥/⊥/alignment
     /// immediately brings the others into line. Unsatisfiable together with existing ones: `Error::Conflict`.
     pub fn add_constraint(&mut self, s: &ConstraintSpec) -> Result<i64, Error> {
+        self.add_rule(s, false)
+    }
+
+    /// Equal steps between `walls`, given in their order: the first and the last stay where they
+    /// are and the ones between are spread out. Another rule in the way: `Error::Conflict` names it.
+    pub fn add_equal_steps(&mut self, walls: &[i64]) -> Result<i64, Error> {
+        self.add_rule(&ConstraintSpec { kind: ConstraintKind::Equal, walls: walls.to_vec(), value: None }, true)
+    }
+
+    fn add_rule(&mut self, s: &ConstraintSpec, hold_ends: bool) -> Result<i64, Error> {
         let (lo, hi) = s.kind.arity();
         if s.walls.len() < lo || s.walls.len() > hi {
             return Err(Error::Invalid(format!(
@@ -703,7 +724,12 @@ impl Model {
             } else if s.on_levels() {
                 propagate_levels(db, &s.walls[..1])?
             } else {
-                propagate_refs(db, &s.refs()[..1])?
+                let refs = s.refs();
+                if hold_ends {
+                    propagate_refs(db, &[refs[0], refs[refs.len() - 1]])?
+                } else {
+                    propagate_refs(db, &refs[..1])?
+                }
             };
             let inv = inv.delete("constraint_rule", "id", id);
             Ok((id, id, inv))
@@ -800,6 +826,36 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(ax(&m, ws[1]).0 .0, 3.0);
         assert_eq!(ax(&m, ws[2]).0 .0, 6.0);
+    }
+
+    #[test]
+    fn equal_steps_spread_the_walls_between_the_outer_ones() {
+        let (mut m, lv, t) = model();
+        let ws: Vec<i64> = [0.0, 2.0, 6.0].iter().map(|&x| wall(&mut m, lv, t, (x, 0.0), (x, 5.0))).collect();
+        m.add_equal_steps(&ws).unwrap();
+        let x: Vec<f64> = ws.iter().map(|&w| ax(&m, w).0 .0).collect();
+        assert_eq!((x[0], x[2]), (0.0, 6.0));
+        assert!((x[1] - 3.0).abs() < 1e-6, "{x:?}");
+        m.undo().unwrap();
+        assert_eq!(ax(&m, ws[1]).0 .0, 2.0);
+        assert!(m.constraints().unwrap().is_empty());
+    }
+
+    /// A lock between the first two walls leaves no even step: no outer wall moves, the lock is named.
+    #[test]
+    fn equal_steps_are_refused_where_a_lock_holds_a_wall() {
+        let (mut m, lv, t) = model();
+        let ws: Vec<i64> = [0.0, 2.0, 6.0].iter().map(|&x| wall(&mut m, lv, t, (x, 0.0), (x, 5.0))).collect();
+        let lock = ConstraintSpec { kind: ConstraintKind::LockDist, walls: ws[..2].to_vec(), value: None };
+        let id = m.add_constraint(&lock).unwrap();
+        let e = m.add_equal_steps(&ws).unwrap_err();
+        assert!(matches!(e, Error::Conflict(_)) && e.to_string().contains("lock_dist"), "{e}");
+        let at = |m: &Model| ws.iter().map(|&w| ax(m, w).0 .0).collect::<Vec<f64>>();
+        assert_eq!(at(&m), [0.0, 2.0, 6.0]);
+        assert_eq!(m.constraints().unwrap().len(), 1, "only the lock");
+        m.delete_constraint(id).unwrap();
+        m.add_equal_steps(&ws).unwrap();
+        assert!((at(&m)[1] - 3.0).abs() < 1e-6 && at(&m)[2] == 6.0);
     }
 
     #[test]

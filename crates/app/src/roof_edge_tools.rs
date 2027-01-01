@@ -7,6 +7,7 @@
 //! drains go through `handle`; a pending command is cleared by a tool/level change, undo, opening a
 //! file, and any command of this module (`reset`).
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -273,6 +274,14 @@ pub fn armed() -> bool {
     PENDING.with(|s| s.borrow().is_some())
 }
 
+/// For the hint card: points of the vault taken so far.
+pub fn points_taken() -> usize {
+    PENDING.with(|s| match s.borrow().as_ref().map(|st| &st.p) {
+        Some(Pending::Barrel(pts)) => pts.len(),
+        _ => 0,
+    })
+}
+
 /// Command of the pending pick, while `handle` would take it (`interact::Scope`).
 pub fn armed_command(ed: &Editor) -> Option<&'static str> {
     PENDING.with(|s| {
@@ -308,7 +317,7 @@ pub(crate) fn run(
             true
         }
         Err(e) => {
-            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed")));
+            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed"), e = e.in_words()));
             false
         }
     }
@@ -343,14 +352,28 @@ fn slab_type(m: &Model, pref: Option<i64>) -> Option<i64> {
         .or_else(|| ts.first().map(|t| t.0))
 }
 
-/// Roof of the action: the one in handle focus, otherwise the last on the level.
+/// Roof of the action: the selected one, then the one in handle focus, then the only roof of the
+/// level. Several to choose from: none, so the caller asks for one.
 fn target_roof(ed: &Editor) -> Option<i64> {
-    ed.grip
-        .focus
+    let only = |mut ids: Vec<i64>| {
+        ids.sort_unstable();
+        ids.dedup();
+        <[i64; 1]>::try_from(ids).ok().map(|[id]| id)
+    };
+    let selected: Vec<i64> = ed
+        .selection
         .iter()
-        .find(|f| f.0 == crate::grips::Kind::Roof)
-        .map(|f| f.1)
-        .or_else(|| level_roofs(ed).into_iter().max())
+        .filter_map(|s| match s {
+            Sel::Ext(crate::editor::structx::ROOF_CODE, id) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    if !selected.is_empty() {
+        return only(selected);
+    }
+    let focus: Vec<i64> =
+        ed.grip.focus.iter().filter(|f| f.0 == crate::grips::Kind::Roof).map(|f| f.1).collect();
+    only(if focus.is_empty() { level_roofs(ed) } else { focus })
 }
 
 /// Topmost roof of the level above a point (except `skip`).
@@ -381,6 +404,14 @@ fn selected_slab(ed: &Editor) -> Option<i64> {
         Sel::Slab(id) => Some(*id),
         _ => None,
     })
+}
+
+/// Selects the roof made last: the next roof command acts on it.
+pub(crate) fn select_newest(ed: &mut Editor) {
+    let newest = ed.model.sql().query_row("SELECT MAX(id) FROM roof", [], |r| r.get::<_, Option<i64>>(0));
+    if let Ok(Some(id)) = newest {
+        ed.selection = vec![Sel::Ext(crate::editor::structx::ROOF_CODE, id)];
+    }
 }
 
 fn need_roof(ed: &mut Editor) -> Option<i64> {
@@ -601,7 +632,7 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
             true
         }
         Err(e) => {
-            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed")));
+            ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed"), e = e.in_words()));
             false
         }
     }
@@ -609,7 +640,7 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
 
 // ---------------------------------------------------------------- registration
 
-/// A roof form tool on the selected roof; `elem_set` roof.form makes the same call.
+/// A roof form tool on the selected roof; `elem_set` roof.form without a number stores the same.
 pub fn apply_preset(ed: &mut Editor, p: Preset) -> bool {
     let Some(roof) = need_roof(ed) else {
         return false;
@@ -731,10 +762,14 @@ fn click(ed: &mut Editor, st: &mut State, p: V2) -> bool {
             };
             let (level, rise, off) = (ed.level, span * prm.barrel_rise, prm.barrel_offset);
             let (a, b) = ((a.x, a.y), (b.x, b.y));
-            !run(ed, "roof_edge.done", move |m| {
+            let made = run(ed, "roof_edge.done", move |m| {
                 m.add_barrel_roof(level, stype, off, a, b, rise, depth)
                     .map(|_| ())
-            })
+            });
+            if made {
+                select_newest(ed);
+            }
+            !made
         }
         Pending::Join(roof) => {
             let roof = *roof;
@@ -814,7 +849,7 @@ pub fn scene_meshes(ed: &Editor, out: &mut Vec<SceneMesh>, issues: &mut Vec<Stri
                     push(out, tag_of(kind), mesh, ed.scene_origin());
                 }
             }
-            Err(e) => issues.push(format!("{}: {e}", t("roof_edge.failed"))),
+            Err(e) => issues.push(format!("{}: {e}", t("roof_edge.failed"), e = e.in_words())),
         }
     }
     issues.extend(
@@ -982,12 +1017,98 @@ pub(crate) mod tests {
         }
         assert!(!armed(), "vault created");
         let id = level_roofs(&ed).into_iter().max().unwrap();
+        assert_eq!(target_roof(&ed), Some(id), "the new vault is selected");
         assert_eq!(ed.model.roof(id).unwrap().offset, 2.5);
         let (bulges, ..) = ed.model.roof_ext(id).unwrap().unwrap();
         assert!(
             (bulges[0].abs() - 0.5).abs() < 1e-9,
             "rise = span/4 → |bulge| 0.5"
         );
+    }
+
+    /// `with_roof` and a second roof of the same size 20 m to the right, created last.
+    fn with_two_roofs() -> (Editor, i64, i64) {
+        let (mut ed, _, first) = with_roof();
+        let mut s = ed.model.roof(first).unwrap();
+        if let RoofKind::Footprint { ring, .. } = &mut s.kind {
+            ring.iter_mut().for_each(|p| p.0 += 20.0);
+        }
+        let second = ed.model.add_roof(&s).unwrap();
+        ed.reload().unwrap();
+        (ed, first, second)
+    }
+
+    fn pick_roofs(ed: &mut Editor, ids: &[i64]) {
+        ed.selection = ids.iter().map(|id| Sel::Ext(crate::editor::structx::ROOF_CODE, *id)).collect();
+    }
+
+    #[test]
+    fn roof_commands_act_on_the_selected_roof_not_on_the_last_one() {
+        let (mut ed, first, second) = with_two_roofs();
+        let untouched = ed.model.roof(second).unwrap();
+        pick_roofs(&mut ed, &[first]);
+        assert!(precheck(&mut ed, Cmd::Soffit));
+        assert!(exec(&mut ed, Cmd::Soffit, &Params::default()));
+        assert_eq!(ed.model.soffits(first).unwrap().len(), 1);
+        assert!(ed.model.soffits(second).unwrap().is_empty());
+        pick_roofs(&mut ed, &[first]);
+        assert!(exec(&mut ed, Cmd::Gutter, &Params::default()));
+        let sweep = ed.model.sweeps(Some(ed.level)).unwrap()[0];
+        assert!(matches!(ed.model.sweep(sweep).unwrap().host, ddc_model::SweepHost::Roof { roof, .. } if roof == first));
+        pick_roofs(&mut ed, &[first]);
+        assert!(apply_preset(&mut ed, Preset::Gable));
+        let RoofKind::Footprint { slopes, .. } = ed.model.roof(first).unwrap().kind else { panic!() };
+        assert!(slopes.iter().any(Option::is_none), "{slopes:?}");
+        assert_eq!(ed.model.roof(second).unwrap(), untouched);
+        pick_roofs(&mut ed, &[first]);
+        assert!(begin_join(&mut ed));
+        assert!(PENDING.with(|s| matches!(s.borrow().as_ref().map(|s| &s.p), Some(Pending::Join(r)) if *r == first)));
+        reset();
+    }
+
+    #[test]
+    fn a_roof_command_asks_for_a_roof_when_several_could_be_meant() {
+        let (mut ed, first, second) = with_two_roofs();
+        for picked in [vec![], vec![first, second]] {
+            pick_roofs(&mut ed, &picked);
+            ed.status = None;
+            assert!(!precheck(&mut ed, Cmd::Gutter), "{picked:?}");
+            assert!(!exec(&mut ed, Cmd::Soffit, &Params::default()), "{picked:?}");
+            assert!(!apply_preset(&mut ed, Preset::Gable), "{picked:?}");
+            assert_eq!(ed.status.as_deref(), Some(t("roof_edge.need_roof").as_str()));
+        }
+        assert!(ed.model.soffits(second).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_roof_selected_on_another_level_is_the_one_changed() {
+        let (mut ed, _, first) = with_roof();
+        let l2 = ed.model.add_level("L2", 6.0).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(l2);
+        pick_roofs(&mut ed, &[first]);
+        assert!(exec(&mut ed, Cmd::Soffit, &Params::default()));
+        assert_eq!(ed.model.soffits(first).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_form_button_keeps_the_slope_of_the_roof() {
+        let (mut ed, _, roof) = with_roof();
+        let mut s = ed.model.roof(roof).unwrap();
+        if let RoofKind::Footprint { slopes, .. } = &mut s.kind {
+            *slopes = vec![Some(45.0); 4];
+        }
+        ed.model.update_roof(roof, &s).unwrap();
+        let slopes = |ed: &Editor| match ed.model.roof(roof).unwrap().kind {
+            RoofKind::Footprint { slopes, .. } => slopes,
+            _ => vec![],
+        };
+        assert!(!apply_preset(&mut ed, Preset::Hip), "a hip roof of 45 degrees is one already");
+        assert!(apply_preset(&mut ed, Preset::Gable));
+        assert_eq!(slopes(&ed), vec![Some(45.0), None, Some(45.0), None]);
+        assert!(apply_preset(&mut ed, Preset::Mansard));
+        assert!(apply_preset(&mut ed, Preset::Hip));
+        assert_eq!(slopes(&ed), vec![Some(30.0); 4], "the steep lower part of a mansard is no roof slope");
     }
 
     #[test]

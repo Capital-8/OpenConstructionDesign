@@ -185,5 +185,7 @@
  "sch.group_fold": "Guruhni yig'ish",
  "sch.group_unfold": "Guruhni yoyish",
  "sch.partial_tip": "Qisman jami: {m} qatordan faqat {n} tasida qiymat bor. Qiymatsiz: {rows}",
- "sch.partial_total": "{total} ({n} / {m})"
+ "sch.partial_total": "{total} ({n} / {m})",
+ "sch.f.empty_zero": "Nol deb hisoblandi, qiymat yo‘q: {cols}",
+ "sch.f.empty_note": "Bo‘sh qiymatni nol deb hisoblagan kataklar: {n}"
 }

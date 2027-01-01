@@ -78,7 +78,10 @@ impl Model {
         if inst.is_empty() {
             return bad("the type has no instances");
         }
-        self.step(|m| {
+        // every instance of the type changes alike, in groups or not
+        self.group_guard.all_alike();
+        self.group_guard.depth += 1;
+        let out = self.step(|m| {
             let mut moved = 0;
             for (table, _) in kind.instance_tables() {
                 let ids: Vec<i64> = inst.iter().filter(|r| r.0 == table).map(|r| r.1).collect();
@@ -88,8 +91,9 @@ impl Model {
                 }
             }
             Ok(moved)
-        })
-        .map(|(n, _)| n)
+        });
+        self.group_guard.depth -= 1;
+        out.map(|(n, _)| n)
     }
 }
 

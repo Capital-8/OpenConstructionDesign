@@ -4,7 +4,7 @@
 //! sketch. Writing — type by name, slab, slope: all in one undo step.
 
 use super::opt_field;
-use super::{ccw, ensure_slab_type, tup, Active, Kind, Opts, Rec};
+use super::{ccw, tup, Active, Kind, Opts, Rec};
 use crate::editor::Editor;
 use crate::units::Units;
 use crate::sketch_mode::{begin_slab, walls_error, NewSlab};
@@ -71,14 +71,14 @@ fn slab_rec(a: &Active, mut outer: Vec<V2>, holes: Vec<Vec<V2>>) -> Rec {
         .iter()
         .map(|h| h.iter().map(|p| tup(*p)).collect())
         .collect();
-    let (level, offset, name) = (a.level, a.opts.base_off, a.type_name().to_string());
+    let (level, offset, ty) = (a.level, a.opts.base_off, a.pick());
     let label = if a.kind == Kind::StructSlab {
         "struct_slab"
     } else {
         "floor"
     };
     Rec::new(label, move |m| {
-        let (slab_type, n) = ensure_slab_type(m, &name)?;
+        let (slab_type, n) = ty.slab(m)?;
         let spec = SlabSpec {
             level,
             slab_type,
@@ -132,17 +132,36 @@ pub fn pick(ed: &Editor, a: &Active, q: V2) -> Result<Rec, String> {
     Ok(slab_rec(a, r.outer, r.holes))
 }
 
-/// Nearest straight wall within snap radius: add to the outline or remove.
+/// Distance from `q` to the wall's body in plan (0 inside it) and to the middle of the body.
+fn body_gap(w: &crate::editor::Wall, total: f64, q: V2) -> (f64, f64) {
+    let (len, d) = ((w.b - w.a).len(), q - w.a);
+    if len < 1e-9 {
+        return (d.len(), d.len());
+    }
+    let u = (w.b - w.a) * (1.0 / len);
+    let (along, side) = (d.x * u.x + d.y * u.y, d.y * u.x - d.x * u.y);
+    let off0 = ddc_model::wall_offset0_or_centred(w.offset0, total);
+    let past = (-along).max(along - len).max(0.0);
+    let beside = (off0 - side).max(side - off0 - total).max(0.0);
+    (past.hypot(beside), past.hypot(side - off0 - total / 2.0))
+}
+
+/// The straight wall whose body is under the point, else the nearest one within the snap radius:
+/// add to the outline or remove.
 pub fn toggle_wall(ed: &mut Editor, a: &mut Active, q: V2) {
     let radius = ed.tool.radius.max(1e-3);
     let hit = ed
         .walls
         .iter()
         .filter(|w| w.bulge == 0.0)
-        .map(|w| ((closest_on_segment(q, w.a, w.b).0 - q).len(), w.id))
-        .filter(|h| h.0 <= radius)
-        .min_by(|x, y| x.0.total_cmp(&y.0))
-        .map(|h| h.1);
+        .filter_map(|w| {
+            let total = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness());
+            let (gap, mid) = body_gap(w, total, q);
+            let axis = (closest_on_segment(q, w.a, w.b).0 - q).len();
+            (gap <= 1e-9 || axis <= radius.max(total / 2.0)).then_some((gap, mid, w.id))
+        })
+        .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)))
+        .map(|h| h.2);
     let Some(id) = hit else {
         let arc = crate::modify_tools::wall_at(ed, q, radius)
             .is_some_and(|id| ed.walls.iter().any(|w| w.id == id && w.bulge != 0.0));
@@ -225,7 +244,7 @@ pub fn mode(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
     };
     let mut next = mode;
     let names: Vec<String> = MODES.iter().map(|k| cat.t(k)).collect();
-    opt_field::pick(ui, "floor_mode", &mut next, &names, false);
+    ddc_ui::widgets::field::in_row_named(&cat.t("clash.mode"), || opt_field::pick(ui, "floor_mode", &mut next, &names, false));
     if next != mode {
         o.pick = next == 1;
         o.walls = next == 2;
@@ -250,7 +269,7 @@ pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, u: Units) -> bool
 pub fn open_sketch(ed: &mut Editor, a: &Active) {
     let slab = NewSlab {
         level: a.level,
-        type_name: a.type_name().to_string(),
+        type_name: a.pick(),
         offset: a.opts.base_off,
         slope: gradient(&a.opts),
     };

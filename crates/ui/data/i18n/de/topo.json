@@ -44,6 +44,7 @@
  "topo.err.pick": "Einen Punkt wählen",
  "topo.err.few": "Mindestens drei Punkte sind nötig",
  "topo.err.loop": "Ein Umriss braucht mindestens drei Punkte",
+ "topo.err.cross": "Der Umriss schneidet sich selbst",
  "topo.err.import": "Vermessungsdatei nicht gelesen",
  "topo.done.moved": "Punkt verschoben",
  "topo.done.z": "Höhe des Punkts geändert",

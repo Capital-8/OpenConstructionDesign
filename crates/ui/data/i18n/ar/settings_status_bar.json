@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "إظهار الغرف في 3D",
  "plan.hud.axes_tip": "اضغط مع الاستمرار على {key} لإظهار المحاور الكاملة",
  "status.axes_full.on": "المحاور الكاملة مفعلة",
- "status.axes_full.off": "المحاور الكاملة متوقفة"
+ "status.axes_full.off": "المحاور الكاملة متوقفة",
+ "status.snaps.on": "التقاط الكائنات مفعّل",
+ "status.snaps.off": "التقاط الكائنات متوقف"
 }

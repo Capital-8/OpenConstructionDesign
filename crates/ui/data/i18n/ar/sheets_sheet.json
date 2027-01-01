@@ -7,5 +7,14 @@
  "sheets.dup.none": "افتح ورقة لنسخها",
  "sheets.dup.copy": "نسخة",
  "cmd.view.sheet_duplicate.short": "نسخ مع العروض",
- "cmd.view.sheet_duplicate_title.short": "نسخ إطار العنوان"
+ "cmd.view.sheet_duplicate_title.short": "نسخ إطار العنوان",
+ "sheets.move.to": "نقل إلى ورقة",
+ "sheets.move.done": "تم النقل إلى الورقة {number}",
+ "sheets.overlap": "اللوحة {number}: لا توجد مساحة خالية، فوقع العنصر فوق ما عليها",
+ "sheets.split.sheets": "النقل إلى لوحات جديدة",
+ "sheets.rev.also": "لوحات بهذا الإصدار يُعاد تسميتها أيضًا: {n}",
+ "sheets.rev.renamed": "أُعيدت تسمية الإصدار في {n} لوحات. تراجع إن كان هذا الإصدار قد أُرسل بالفعل.",
+ "sheets.rev.left": "لم تتغير لأن إصدارًا لاحقًا يليه فيها: {sheets}.",
+ "sheets.print.markups": "الملاحظات المفتوحة",
+ "sheets.print.levels_missing": "لا توجد لوحة تعرض مسقط: {levels}"
 }

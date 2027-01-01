@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Nicio selecție anterioară",
  "quick.sets.name": "Set",
  "quick.sets.empty": "Nimic de salvat: selecția este goală",
+ "quick.sets.left": "{n} elemente din set nu au fost găsite și sunt omise",
  "quick.sets.saved": "Salvat „{name}” ({n})",
  "quick.sets.none": "Niciun set salvat",
  "quick.clip.copied": "Parametri copiați",

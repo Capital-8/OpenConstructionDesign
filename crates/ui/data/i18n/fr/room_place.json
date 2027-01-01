@@ -4,5 +4,9 @@
  "room_place.placed": "Pièces placées : {n}. Zones qui avaient déjà une pièce : {m}. Boucles ouvertes ignorées : {k}",
  "room_place.all_had": "Rien placé : les {m} zones fermées ont déjà une pièce. Boucles ouvertes ignorées : {k}",
  "room_place.none": "Rien placé : le niveau n'a pas de zones de murs fermées",
- "room_place.none_open": "Rien placé : le niveau n'a pas de zones de murs fermées. Boucles ouvertes ignorées : {k}"
+ "room_place.none_open": "Rien placé : le niveau n'a pas de zones de murs fermées. Boucles ouvertes ignorées : {k}",
+ "room_number.along": "Numéroter le long d'un parcours",
+ "room_number.hint": "Cliquez les pièces dans l'ordre, puis appuyez sur Entrée",
+ "room_number.done": "Pièces numérotées : {n}",
+ "room_number.none": "Le parcours ne traverse aucune pièce"
 }

@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Önceki seçim yok",
  "quick.sets.name": "Küme",
  "quick.sets.empty": "Kaydedilecek bir şey yok: seçim boş",
+ "quick.sets.left": "Kümenin {n} ögesi bulunamadı ve dışarıda bırakıldı",
  "quick.sets.saved": "“{name}” kaydedildi ({n})",
  "quick.sets.none": "Kayıtlı küme yok",
  "quick.clip.copied": "Parametreler kopyalandı",

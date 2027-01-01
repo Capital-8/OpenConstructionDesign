@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "均匀间距",
  "curtain_edit.cwe.line_v": "添加竖线",
  "curtain_edit.cwe.line_h": "添加横线",
+ "curtain_edit.cwe.locked": "网格线已锁定，解锁后才能移动",
  "curtain_edit.cwe.line_hint": "单击面板添加线，单击线将其删除",
  "curtain_edit.cwe.segment": "分段：{dir} 线 {line} · {idx}",
  "curtain_edit.cwe.dir.v": "竖向",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "门嵌板必须延伸至墙底",
  "curtain_edit.cw.frame_default": "默认（铝）",
  "curtain_edit.cw.frame_material": "框料材质",
- "curtain_edit.cw.frame_material_hint": "竖梃和边框的材质；默认显示为铝"
+ "curtain_edit.cw.frame_material_hint": "竖梃和边框的材质；默认显示为铝",
+ "curtain_edit.cw.regrid": "已替换手动编辑的网格线（{what}）；丢弃的手动编辑: {n}"
 }

@@ -543,6 +543,9 @@ fn set_line(db: &Connection, t: Target, l: &Line) -> Result<(), Error> {
         if l.pts.len() != 2 || (l.bulge != 0.0 && !arc) {
             return me(ModifyError::Degenerate(t));
         }
+        if table == "wall" {
+            crate::cuts::refuse_bend(db, id, l.bulge)?;
+        }
         db.execute(
             &format!("UPDATE {table} SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1"),
             params![id, a.0, a.1, b.0, b.1],
@@ -845,7 +848,7 @@ impl OnBeam {
 }
 
 /// Copies the rows of `table` that name (kind, id) so that they name the second part too.
-fn dup_side(
+pub(super) fn dup_side(
     db: &Connection,
     s: &mut Snapshots,
     table: &str,
@@ -1374,6 +1377,7 @@ fn recut(
                 set_end(db, w, end_b, xy(l.point(x)))?;
             }
         }
+        crate::roof_auto::retrim_after_xf(db, s, &[w], &[], &[])?;
         return Ok(true);
     }
     held(db, t, ends)?;
@@ -1501,7 +1505,12 @@ impl Model {
         let port = self.route_port(t, &l)?;
         let f = l.station(p);
         self.keeping_nets(&[t], |m| {
-            m.modify("line_split", |db, s| split_at_in(db, s, t, f, port))
+            let open = m.edited_group();
+            m.modify("line_split", |db, s| {
+                let new = split_at_in(db, s, t, f, port)?;
+                crate::groups::parts_join(db, s, open, table_of(t), &[new])?;
+                Ok(new)
+            })
         })
     }
 
@@ -1519,6 +1528,7 @@ impl Model {
         let port = self.route_port(t, &l)?.filter(|p| p.1);
         let step = l.plan_len() / n as f64;
         self.keeping_nets(&[t], |m| {
+            let open = m.edited_group();
             m.modify("line_divide", |db, s| {
                 let mut out = vec![id];
                 let mut cur = t;
@@ -1527,6 +1537,7 @@ impl Model {
                     out.push(new);
                     cur = target(table, new)?;
                 }
+                crate::groups::parts_join(db, s, open, table_of(t), &out[1..])?;
                 Ok(out)
             })
         })
@@ -1673,7 +1684,7 @@ impl Model {
             if table == "railing" {
                 s.watermark(db, "railing_vertex")?;
             }
-            let nt = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?
+            let nt = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0
                 .first()
                 .copied()
                 .ok_or(Error::Modify(ModifyError::NotFound(t)))?;
@@ -1715,3 +1726,30 @@ pub(super) fn align_piece(db: &Connection, t: Target, at: P) -> Result<(P, P), E
 #[cfg(test)]
 #[path = "line_ops_tests.rs"]
 mod tests;
+
+impl Model {
+    /// The run `new`, cut off `run` at its start (`new_first`) or its end, takes what a split
+    /// gives a part: parameters, phase, design option, joins and cuts.
+    pub(crate) fn mep_share_cut(&mut self, run: i64, new: i64, new_first: bool) -> Result<(), Error> {
+        self.modify("mep_run_props", |db, s| {
+            let words: Option<String> = db
+                .query_row(
+                    "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                    params![run, crate::mep::OPEN_JOINT],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            copy_sides(db, s, "mep_run", run, new)?;
+            // the open ends are shared the other way round when the new part is the start
+            if let (true, Some(words)) = (new_first, words) {
+                for (row, gone) in [(run, 0), (new, 1)] {
+                    db.execute(
+                        "UPDATE prop SET value=?3 WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                        params![row, crate::mep::OPEN_JOINT, crate::mep::without_open_end(&words, gone)],
+                    )?;
+                }
+            }
+            Ok(())
+        })
+    }
+}

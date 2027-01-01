@@ -6,7 +6,7 @@
  "level.err_edit": "Razina nije promijenjena: {e}",
  "level.edited": "Razina \"{name}\" promijenjena",
  "level.edited_stale": "Razina \"{name}\" promijenjena, pogled nije osvježen: {e}",
- "level.last": "Posljednja razina ne može se obrisati",
+ "level.last": "Posljednja razina ne može se obrisati. Najprije dodajte još jednu razinu.",
  "level.deleted": "Razina obrisana",
  "level.not_empty": "Razina nije prazna: prvo obrišite njezine elemente",
  "level.err_delete": "Razina nije obrisana: {e}",

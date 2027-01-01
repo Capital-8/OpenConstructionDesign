@@ -79,7 +79,9 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("script_recipes", script_recipes),
     ("list_options", list_options),
     ("list_issues", list_issues),
+    ("list_hidden", list_hidden),
     ("list_groups", list_groups),
+    ("list_unused", list_unused),
     ("list_boundary_links", list_boundary_links),
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
@@ -414,7 +416,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", "width (1.2)", "max_riser (0.18)", "landing (1.2)", "top_offset (0)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
-        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "dn (pipe)", "material (pipe)", "width and height (duct, tray)", "diameter (round duct, conduit)", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
+        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "dn (pipe)", "material (pipe)", "width and height (duct, tray)", "diameter (round duct, conduit)", "insulation (thickness, m)", "slope (percent, falls along the points)", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "bulge (arc from a to b, as a wall's; 0 straight)", "height", "name", "spacing [u,v]", "mullion [w,d]", "spandrel (solid band height)", level], "edit": ["level", "name", "offset", "base_offset", "height", "grid_u", "grid_v (spacing of the grid lines)", "mullion_w", "mullion_d", "border_w", "border_d", "panels [[u,v,kind],...] cells counted from 0, kind glazed|solid|door|window|empty", "mullions [[u|v,line,segment or null,section],...] one line or segment, section [w,d] or a diameter or none or default (back to the wall's own)"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
         "solid" | "mass" => json!({"create": ["run_script: Lua part{} and blocks"], "edit": ["run_script"], "note": "type is the material name"}),
@@ -1404,8 +1406,10 @@ struct Sum {
     area: f64,
     /// Walls, beams, MEP runs, railings: the row's `length` field.
     length: f64,
-    /// Layer volume times the density of its material (layers without a density add nothing).
+    /// Layer volume times the density every weight takes (unknown: adds nothing).
     kg: f64,
+    /// Some of `kg` by a density guessed from the name of the material.
+    kg_guessed: bool,
     /// Volume of the concrete layers only: screed, insulation and finishes of the same type are
     /// not in it.
     concrete: f64,
@@ -1451,14 +1455,14 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .into_iter()
         .filter(|q| wanted.contains(&(q.table, q.id)))
         .collect();
-    let mut rho: HashMap<String, f64> = HashMap::new();
+    let mut rho: HashMap<String, (f64, bool)> = HashMap::new();
     let mut kg_of = |q: &rows::ElemMaterial| {
-        let d = *rho.entry(q.material.clone()).or_insert_with(|| {
-            c.ed.model.material(&q.material).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0).unwrap_or(0.0)
+        let (d, guessed) = *rho.entry(q.material.clone()).or_insert_with(|| {
+            c.ed.model.mass_density(&q.material).ok().flatten().map_or((0.0, false), |d| (d.kg_m3, d.guessed))
         });
-        q.volume * d
+        (q.volume * d, guessed && q.volume > 0.0)
     };
-    let kgs: Vec<f64> = mats.iter().map(&mut kg_of).collect();
+    let kgs: Vec<(f64, bool)> = mats.iter().map(&mut kg_of).collect();
     let poured = c.ed.model.concrete_of(mats.iter().map(|q| q.material.as_str())).map_err(|e| e.to_string())?;
     let cons: Vec<f64> = mats.iter().map(|q| if poured.contains(&q.material) { q.volume } else { 0.0 }).collect();
     let mut groups: BTreeMap<String, Sum> = BTreeMap::new();
@@ -1468,7 +1472,8 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
             let g = groups.entry(q.label()).or_default();
             g.volume += q.volume;
-            g.kg += kg;
+            g.kg += kg.0;
+            g.kg_guessed |= kg.1;
             g.concrete += con;
             g.area += q.area;
             if measured.insert((q.table, q.id)) {
@@ -1478,10 +1483,12 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     } else {
         let levels = level_lookup(c);
         let mut by_el: HashMap<(&'static str, i64), (f64, f64)> = HashMap::new();
-        let mut kg_el: HashMap<(&'static str, i64), f64> = HashMap::new();
+        let mut kg_el: HashMap<(&'static str, i64), (f64, bool)> = HashMap::new();
         let mut con_el: HashMap<(&'static str, i64), f64> = HashMap::new();
         for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
-            *kg_el.entry((q.table, q.id)).or_default() += kg;
+            let sum = kg_el.entry((q.table, q.id)).or_default();
+            sum.0 += kg.0;
+            sum.1 |= kg.1;
             *con_el.entry((q.table, q.id)).or_default() += con;
             let e = by_el.entry((q.table, q.id)).or_default();
             e.0 += q.volume;
@@ -1536,7 +1543,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             if let Some(q) = q {
                 g.volume += q.0;
                 g.area += q.1;
-                g.kg += kg_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or(0.0);
+                let kg = kg_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or_default();
+                g.kg += kg.0;
+                g.kg_guessed |= kg.1;
                 g.concrete += con_el.get(&(rows::key_of(r).table(), r.id())).copied().unwrap_or(0.0);
                 measured.insert((rows::key_of(r).table(), r.id()));
             }
@@ -1558,6 +1567,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             }
             if s.kg > 0.0 {
                 j["weight_kg"] = fmt::num(s.kg.round());
+                if s.kg_guessed {
+                    j["weight_by"] = json!("density guessed from the material name");
+                }
             }
             // net of screed, insulation and finishes: what the concrete order is measured by
             if s.concrete > 0.0 {
@@ -2922,6 +2934,18 @@ fn list_boundary_links(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 }
 
 /// `list_groups`: every group with its instances and their members, as references.
+fn list_unused(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let found = c.ed.model.purge_candidates().map_err(|e| e.to_string())?;
+    let items: Vec<J> = found
+        .iter()
+        .map(|i| json!({"item": format!("{}:{}", i.table, i.id), "name": super::fmt::text(&i.name), "family": i.family.map(|f| format!("comp_family:{f}"))}))
+        .collect();
+    let mut o = out(c);
+    o.put("count", &json!(items.len()));
+    o.list("unused", &items);
+    Ok(o.finish().into())
+}
+
 fn list_groups(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let m = &c.ed.model;
     let mut all = m.groups().map_err(|e| e.to_string())?;
@@ -2950,6 +2974,22 @@ fn list_groups(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("count", &json!(items.len()));
     o.list("groups", &items);
+    Ok(o.finish().into())
+}
+
+fn list_hidden(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let view = super::view_cmds::view_arg(c, a)?;
+    let items: Vec<J> = c
+        .ed
+        .model
+        .view_hidden(view)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(t, id)| json!(format!("{}:{id}", super::modify_plan::cat_of_table(&t))))
+        .collect();
+    let mut o = out(c);
+    o.put("count", &json!(items.len()));
+    o.list("hidden", &items);
     Ok(o.finish().into())
 }
 

@@ -44,6 +44,7 @@
  "topo.err.pick": "Valitse piste",
  "topo.err.few": "Tarvitaan vähintään kolme pistettä",
  "topo.err.loop": "Ääriviiva tarvitsee vähintään kolme pistettä",
+ "topo.err.cross": "Ääriviiva leikkaa itsensä",
  "topo.err.import": "Mittausaineistoa ei luettu",
  "topo.done.moved": "Piste siirretty",
  "topo.done.z": "Pisteen korkeusasema muutettu",

@@ -44,6 +44,7 @@
  "topo.err.pick": "Seleccione un punto",
  "topo.err.few": "Se necesitan al menos tres puntos",
  "topo.err.loop": "Un perímetro necesita al menos tres puntos",
+ "topo.err.cross": "El contorno se cruza consigo mismo",
  "topo.err.import": "No se ha podido leer el archivo topográfico",
  "topo.done.moved": "Punto movido",
  "topo.done.z": "Cota del punto cambiada",

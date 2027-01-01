@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "ไม่มีการเลือกก่อนหน้า",
  "quick.sets.name": "ชุด",
  "quick.sets.empty": "ไม่มีอะไรให้บันทึก: ยังไม่ได้เลือก",
+ "quick.sets.left": "ไม่พบองค์ประกอบ {n} รายการของชุด จึงข้ามไป",
  "quick.sets.saved": "บันทึก “{name}” ({n}) แล้ว",
  "quick.sets.none": "ไม่มีชุดที่บันทึกไว้",
  "quick.clip.copied": "คัดลอกพารามิเตอร์แล้ว",

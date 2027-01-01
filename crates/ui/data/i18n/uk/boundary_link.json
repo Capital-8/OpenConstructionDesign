@@ -1,7 +1,7 @@
 {
  "cmd.sketch.link_loop": "Вибрати весь контур стін",
  "cmd.sketch.link_unlink": "Від'єднати край від стіни",
- "cmd.sketch.link_repick": "Вибрати стіну для краю знову",
+ "cmd.sketch.link_repick": "Змінити стіну краю",
  "cmd.ctx.floor.link_unlink": "Від'єднати краї від стін",
  "cmd.ctx.floor.link_accept": "Прийняти краї видалених стін",
  "boundary_link.hint.loop": "Клацніть стіну: замкнений ряд стін стане пов'язаними краями",

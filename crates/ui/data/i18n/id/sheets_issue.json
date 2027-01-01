@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar",
  "sheets.redline.few": "Markup ini memerlukan lebih banyak titik",
  "sheets.redline.hint": "Markup: klik titik-titik pada lembar, Enter atau klik ganda menempatkannya, Esc membatalkan",
- "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu"
+ "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu",
+ "sheets.paper.warn_overlap": "\"{title}\": tampak tergambar saling menimpa"
 }

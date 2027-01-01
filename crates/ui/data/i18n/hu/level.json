@@ -6,7 +6,7 @@
  "level.err_edit": "A szint nem változott: {e}",
  "level.edited": "„{name}” szint módosítva",
  "level.edited_stale": "„{name}” szint módosítva, a nézet nem frissült: {e}",
- "level.last": "Az utolsó szint nem törölhető",
+ "level.last": "Az utolsó szint nem törölhető. Előbb adjon hozzá egy másik szintet.",
  "level.deleted": "Szint törölve",
  "level.not_empty": "A szint nem üres: előbb törölje az elemeit",
  "level.err_delete": "A szint nem lett törölve: {e}",

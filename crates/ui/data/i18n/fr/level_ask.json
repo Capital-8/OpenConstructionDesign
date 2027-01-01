@@ -4,7 +4,7 @@
  "level_ask.level.created": "Niveau « {name} » créé",
  "level_ask.level.edited": "Niveau « {name} » modifié",
  "level_ask.level.edited_stale": "Niveau « {name} » modifié, vue non rafraîchie : {err}",
- "level_ask.level.last": "Le dernier niveau ne peut pas être supprimé",
+ "level_ask.level.last": "Le dernier niveau ne peut pas être supprimé. Ajoutez d’abord un autre niveau.",
  "level_ask.level.deleted": "Niveau supprimé",
  "level_ask.level.has": "{n} éléments sont sur ce niveau ({kinds}). Rien n'a été supprimé.",
  "level_ask.level.title": "Supprimer le niveau « {name} »",

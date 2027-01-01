@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! State machine of the Wall tool (no UI): mouse/key events -> draft -> commit.
 
+use crate::fault::Said as _;
 use crate::snap::{candidates, Snap, SnapCtx, SnapKind, SnapWall};
 use crate::units::{parse_typed, DecimalMark, Typed, Units};
 use ddc_geom::arc::{ArcAxis, BulgeRing, CHORD_SAG};
@@ -32,6 +33,18 @@ pub fn typed_target(t: Typed, last: V2, toward: V2) -> Option<V2> {
         Typed::Pair(dx, dy) => Some(last + v2(dx, dy)),
         Typed::Polar(None, _) => None,
     }
+}
+
+/// End of the side typed as `text` from `last` toward `toward`, or why there is none. An angle
+/// alone turns the side and keeps the length it has.
+pub fn typed_side(text: &str, u: Units, mark: crate::units::DecimalMark, last: V2, toward: V2) -> Result<V2, String> {
+    let t = crate::units::parse_typed(text, u, mark).map_err(|e| crate::units::typed_error_text(&e, text, crate::ui_is_ru()))?;
+    let t = match t {
+        Typed::Polar(None, ang) => Typed::Polar(Some((toward - last).len()), ang),
+        Typed::Polar(Some(l), ang) => Typed::Polar(Some(crate::units::sized(text, l, u)?), ang),
+        t => t,
+    };
+    Ok(typed_target(t, last, toward).unwrap_or(toward))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +89,8 @@ pub enum Outcome {
 
 /// Point coincidence tolerance, m.
 const SAME: f64 = 1e-6;
+/// Wall ends closer than this are one point, m.
+const JOINED: f64 = 1e-4;
 /// Minimum wall length, m.
 pub const MIN_LEN: f64 = 0.01;
 
@@ -142,6 +157,35 @@ pub struct WallDraft {
     pub rect_start: Option<V2>,
     /// Direction set by typing `<angle`.
     pub lock_angle: Option<f64>,
+    /// What each drawn segment was placed with, by segment.
+    pub looks: Vec<Look>,
+    /// First point of a chain whose earlier walls are already in the model: closing ends there.
+    pub start: Option<V2>,
+    /// Direction the chain runs on in from its last point.
+    pub tangent: Option<V2>,
+    /// The next arc goes through a point, not smoothly on from `tangent`.
+    pub three: bool,
+    /// Parts of this chain written to the model, last one at the end: the drafts before them.
+    pub back: Vec<Back>,
+}
+
+/// Type, height, base and location line of one drawn wall. `flip`: drawn from its end to its start.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub ty: i64,
+    pub height: f64,
+    pub base: f64,
+    pub off0: Option<f64>,
+    pub flip: bool,
+}
+
+/// The chain before a part of it was written, and the undo depth after that step.
+#[derive(Clone, Debug)]
+pub struct Back {
+    pub draft: WallDraft,
+    pub arc: bool,
+    pub spline: bool,
+    pub depth: usize,
 }
 
 /// The draft of no drawing session: a session's chain has no wall points, input or lock.
@@ -150,6 +194,11 @@ pub static NO_DRAFT: WallDraft = WallDraft {
     input: String::new(),
     rect_start: None,
     lock_angle: None,
+    looks: Vec::new(),
+    start: None,
+    tangent: None,
+    three: false,
+    back: Vec::new(),
 };
 
 pub struct WallTool {
@@ -187,6 +236,8 @@ pub struct WallTool {
     pub chain: bool,
     /// Spline wall: clicks are points the axis passes through; Enter or Esc ends it.
     pub spline: bool,
+    /// Space: the walls drawn from now on run the other way, their body on the other side.
+    pub flip: bool,
     /// Curtain wall tool: the axis is drawn as a wall's (the wall tool's draft state, which
     /// its session takes over with the rest of `WallTool`).
     pub curtain: bool,
@@ -237,7 +288,7 @@ pub fn ortho_point(from: V2, p: V2) -> V2 {
 }
 
 /// Typed width and height of a rectangle, on the side of the corner the cursor `c` is on.
-fn sized(c: V2, w: f64, h: f64) -> V2 {
+pub(crate) fn sized(c: V2, w: f64, h: f64) -> V2 {
     v2(if c.x < 0.0 { -w } else { w }, if c.y < 0.0 { -h } else { h })
 }
 
@@ -315,6 +366,7 @@ impl WallTool {
             arc: false,
             chain: true,
             spline: false,
+            flip: false,
             curtain: false,
             layer: Default::default(),
             underlay_segs: Default::default(),
@@ -361,6 +413,7 @@ impl WallTool {
         self.reset_state();
         self.mode = m;
         self.picked = false;
+        self.flip = false;
     }
 
     pub fn reset_in(&mut self, dr: &mut WallDraft) {
@@ -443,12 +496,6 @@ impl WallTool {
     pub fn track_chain(&mut self, p: V2, c: Chain) {
         self.last = c;
         self.update(p);
-    }
-
-    /// Aim at `p` for the chain `c` without new candidates (a tool that does not snap its moves).
-    pub fn aim(&mut self, p: V2, c: Chain) {
-        self.cursor = p;
-        self.last = c;
     }
 
     /// Draft of a session's chain `pts` with the rubber segment to the snapped point.
@@ -771,8 +818,21 @@ impl WallTool {
                     self.track_in(dr, self.cursor);
                     return Outcome::Nothing;
                 }
-                if (c == 'c' || c == 'C') && dr.input.is_empty() {
+                let free = dr.input.is_empty();
+                // the same keys on the Cyrillic layout
+                if matches!(c, 'c' | 'C' | '\u{441}' | '\u{421}') && free {
                     return self.handle_in(dr, Event::Key(Key::Close));
+                }
+                if c == ' ' && free && matches!(self.mode, Mode::Polyline | Mode::Rect) {
+                    self.flip = !self.flip;
+                    return Outcome::Nothing;
+                }
+                let turns = self.mode == Mode::Polyline && self.arc && dr.tangent.is_some() && !dr.points.is_empty();
+                if matches!(c, 't' | 'T' | '\u{435}' | '\u{415}') && free && turns {
+                    dr.three = !dr.three;
+                    dr.points.truncate(1);
+                    self.track_in(dr, self.cursor);
+                    return Outcome::Nothing;
                 }
                 if !c.is_control() && self.mode != Mode::Select && dr.input.len() < 64 {
                     dr.input.push(c);
@@ -784,13 +844,26 @@ impl WallTool {
     }
 
     fn click_in(&mut self, dr: &mut WallDraft) -> Outcome {
+        if matches!(self.mode, Mode::Polyline | Mode::Rect) {
+            if let Some(why) = half_typed(&dr.input, self.units, self.mark) {
+                return Outcome::Error(why);
+            }
+        }
+        // a click with `<30` typed goes along that direction, as after Enter
+        let turns = self.mode == Mode::Polyline && !self.arc && !self.spline && !dr.points.is_empty();
+        if let (true, Ok(Typed::Polar(None, Some(deg)))) = (turns, parse_typed(&dr.input, self.units, self.mark)) {
+            dr.lock_angle = Some(deg);
+            dr.input.clear();
+            self.track_in(dr, self.cursor);
+        }
         // a typed length, pair or radius is what the preview shows, so the click places it
         let typed = parse_typed(&dr.input, self.units, self.mark).ok();
-        let radius = self.arc && dr.points.len() == 2 && matches!(typed, Some(Typed::Polar(Some(_), None)));
-        if let (Mode::Polyline, true, Some(t)) = (self.mode, radius, typed) {
+        // the arc switch outlives the mode: a rectangle is not drawn by it
+        let arc = self.arc && self.mode == Mode::Polyline;
+        if let (true, Some(t)) = (arc, typed) {
             return self.apply_typed_in(dr, t);
         }
-        let p = if self.arc { self.snapped_in(dr) } else { self.rubber_end_in(dr) };
+        let p = if arc { self.snapped_in(dr) } else { self.rubber_end_in(dr) };
         self.point_placed();
         match self.mode {
             Mode::Select => Outcome::Pick(p),
@@ -823,7 +896,7 @@ impl WallTool {
             }
             None => ArcAxis::through(a, pts[1], end, tol),
         };
-        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.to_string().as_str())]))
+        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.in_words().as_str())]))
     }
 
     fn arc_click_in(&mut self, dr: &mut WallDraft, p: V2) -> Outcome {
@@ -831,6 +904,22 @@ impl WallTool {
             if (p - last).len() < MIN_LEN {
                 return Outcome::Error("wall too short".into());
             }
+        }
+        if let Some((a, t)) = smooth(dr) {
+            return match smooth_to(a, t, p) {
+                Ok(bulge) => {
+                    self.reset_in(dr);
+                    if bulge == 0.0 {
+                        Outcome::Commit(vec![(a, p)])
+                    } else {
+                        Outcome::Arc { a, b: p, bulge }
+                    }
+                }
+                Err(m) => Outcome::Error(m),
+            };
+        }
+        if dr.points.is_empty() {
+            (dr.tangent, dr.three) = (self.runs_on(p), true);
         }
         if dr.points.len() < 2 {
             dr.points.push(p);
@@ -861,6 +950,14 @@ impl WallTool {
             return vec![];
         }
         let e = self.snapped_in(dr);
+        if let (1, Some((a, t))) = (pts.len(), smooth(dr)) {
+            let typed = parse_typed(&dr.input, self.units, self.mark).ok();
+            let end = typed.and_then(|v| smooth_end(a, t, e, v).ok()).unwrap_or(e);
+            return match smooth_to(a, t, end) {
+                Ok(k) if k != 0.0 => BulgeRing { pts: vec![a, end], bulges: vec![k, 0.0] }.tessellate(CHORD_SAG),
+                _ => vec![a, end],
+            };
+        }
         if pts.len() == 1 {
             return vec![pts[0], e];
         }
@@ -879,16 +976,80 @@ impl WallTool {
         }
     }
 
-    pub fn toggle_arc_in(&mut self, dr: &mut WallDraft) {
-        self.arc = !self.arc;
-        self.spline = false;
-        self.reset_in(dr);
+    pub fn toggle_arc_in(&mut self, dr: &mut WallDraft) -> Outcome {
+        self.switch_in(dr, !self.arc, false)
     }
 
-    pub fn toggle_spline_in(&mut self, dr: &mut WallDraft) {
-        self.spline = !self.spline;
-        self.arc = false;
+    pub fn toggle_spline_in(&mut self, dr: &mut WallDraft) -> Outcome {
+        self.switch_in(dr, false, !self.spline)
+    }
+
+    /// Straight walls, an arc or a spline from here on. What is drawn so far is built and the
+    /// chain goes on from its last point.
+    fn switch_in(&mut self, dr: &mut WallDraft, arc: bool, spline: bool) -> Outcome {
+        let out = self.part_in(dr);
+        // the point an arc passes through is no end of a straight wall
+        if self.arc && !arc && !spline {
+            dr.points.truncate(1);
+        }
+        (self.arc, self.spline) = (arc, spline);
+        if !dr.points.is_empty() {
+            self.track_in(dr, self.cursor);
+        }
+        out
+    }
+
+    /// Hands over the whole walls of the chain and leaves it going on from its last point; points
+    /// that are no wall yet stay in the draft.
+    pub fn part_in(&mut self, dr: &mut WallDraft) -> Outcome {
+        let pts = dr.points.clone();
+        let n = pts.len();
+        if n == 0 {
+            self.reset_in(dr);
+            return Outcome::Nothing;
+        }
+        dr.input.clear();
+        dr.lock_angle = None;
+        self.point_placed();
+        if self.arc || n < 2 || (self.spline && n < 3) {
+            return Outcome::Nothing;
+        }
+        let (l, b) = (pts[n - 2], pts[n - 1]);
+        let along = (!self.spline).then(|| (b - l) * (1.0 / (b - l).len()));
+        let first = dr.start.unwrap_or(pts[0]);
+        self.go_on_in(dr, first, b, along);
+        match self.spline {
+            true => Outcome::Spline(pts),
+            false => Outcome::Commit(pts.windows(2).map(|w| (w[0], w[1])).collect()),
+        }
+    }
+
+    /// The chain begun at `first` goes on from `b`, unless it came back to its start there.
+    pub fn go_on_in(&mut self, dr: &mut WallDraft, first: V2, b: V2, tangent: Option<V2>) {
         self.reset_in(dr);
+        if !self.chain || (b - first).len() < JOINED {
+            return;
+        }
+        dr.points = vec![b];
+        (dr.start, dr.tangent) = (Some(first), tangent);
+        self.track_in(dr, self.cursor);
+    }
+
+    /// Direction the straight wall that ends at `p` runs on in, when there is exactly one.
+    fn runs_on(&self, p: V2) -> Option<V2> {
+        let straight = |i: usize| self.arcs.iter().all(|a| a.0 != i);
+        let ends = |(i, w): (usize, &SnapWall)| {
+            let v = w.b - w.a;
+            if !straight(i) || v.len() < MIN_LEN {
+                return None;
+            }
+            let d = v * (1.0 / v.len());
+            let at = |q: V2| (q - p).len() < JOINED;
+            if at(w.b) { Some(d) } else { at(w.a).then(|| d * -1.0) }
+        };
+        let mut all = self.walls.iter().enumerate().filter_map(ends);
+        let one = all.next()?;
+        all.next().is_none().then_some(one)
     }
 
     /// Axis through the points and the rubber point, as a polyline (straight with two points).
@@ -936,7 +1097,11 @@ impl WallTool {
             self.track_in(dr, self.cursor);
             return Outcome::Nothing;
         }
-        if dr.points.len() >= 3 && (p - dr.points[0]).len() < SAME {
+        let closes = match dr.start {
+            Some(s) => !dr.points.is_empty() && (p - s).len() < JOINED,
+            None => dr.points.len() >= 3 && (p - dr.points[0]).len() < SAME,
+        };
+        if closes {
             return self.finish_in(dr, true);
         }
         dr.points.push(p);
@@ -970,6 +1135,9 @@ impl WallTool {
                         dr.rect_start = None;
                     } else {
                         dr.points.pop();
+                        if dr.points.is_empty() {
+                            self.reset_in(dr);
+                        }
                     }
                     dr.lock_angle = None;
                     self.track_in(dr, self.cursor);
@@ -996,9 +1164,13 @@ impl WallTool {
                     Outcome::Nothing
                 }
             }
-            Key::Arc => {
-                self.toggle_arc_in(dr);
-                Outcome::Nothing
+            Key::Arc => self.toggle_arc_in(dr),
+            // the straight wall back to the start of a chain that has built walls before
+            Key::Close if self.mode == Mode::Polyline
+                && dr.start.is_some()
+                && (dr.points.len() == 1 || !(self.arc || self.spline || dr.points.is_empty())) =>
+            {
+                self.finish_in(dr, true)
             }
             Key::Close if self.arc || self.spline => Outcome::Nothing,
             Key::Close => match self.mode {
@@ -1016,6 +1188,10 @@ impl WallTool {
                         }
                         Mode::Polyline if self.spline => self.finish_spline_in(dr),
                         Mode::Polyline if !self.arc => self.finish_in(dr, false),
+                        Mode::Polyline if dr.start.is_some() && dr.points.len() == 1 => {
+                            self.reset_in(dr);
+                            Outcome::Nothing
+                        }
                         _ => Outcome::Nothing,
                     };
                 }
@@ -1052,6 +1228,16 @@ impl WallTool {
             return Outcome::Nothing;
         }
         if self.arc {
+            if let Some((a, along)) = smooth(dr) {
+                return match smooth_end(a, along, self.snapped_in(dr), t) {
+                    Ok(end) => self.arc_click_in(dr, end),
+                    Err(m) => Outcome::Error(m),
+                };
+            }
+            if let Typed::Pair(x, y) = t {
+                let p = dr.points.last().map_or(v2(x, y), |&l| l + v2(x, y));
+                return self.arc_click_in(dr, p);
+            }
             let (Typed::Polar(Some(r), None), 2) = (t, dr.points.len()) else {
                 return Outcome::Error(crate::tr("edit_panels.wt.arc_pts", &[]));
             };
@@ -1112,7 +1298,7 @@ impl WallTool {
     fn finish_in(&mut self, dr: &mut WallDraft, close: bool) -> Outcome {
         let mut segs: Vec<(V2, V2)> = dr.points.windows(2).map(|w| (w[0], w[1])).collect();
         if close {
-            if let (Some(&f), Some(&l)) = (dr.points.first(), dr.points.last()) {
+            if let (Some(f), Some(&l)) = (dr.start.or(dr.points.first().copied()), dr.points.last()) {
                 if (f - l).len() >= MIN_LEN {
                     segs.push((l, f));
                 }
@@ -1177,6 +1363,48 @@ impl WallTool {
     }
 }
 
+/// Start and direction of an arc that leaves the chain smoothly: its end is all it still needs.
+fn smooth(dr: &WallDraft) -> Option<(V2, V2)> {
+    match (dr.points.as_slice(), dr.tangent) {
+        ([a], Some(t)) if !dr.three => Some((*a, t)),
+        _ => None,
+    }
+}
+
+/// Bulge of the arc from `a` along `t` to `end`; 0 when `end` lies straight ahead.
+fn smooth_to(a: V2, t: V2, end: V2) -> Result<f64, String> {
+    let c = end - a;
+    let k = (t.cross(c).atan2(t.dot(c)) / 2.0).tan();
+    if k.abs() < 1e-6 {
+        return Ok(0.0);
+    }
+    ArcAxis::new(a, end, k, Tol::default())
+        .map(|ax| ax.bulge)
+        .map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.in_words().as_str())]))
+}
+
+/// End of that arc for a typed value: a radius turns toward `toward`, a pair is an offset.
+fn smooth_end(a: V2, t: V2, toward: V2, v: Typed) -> Result<V2, String> {
+    let c = toward - a;
+    let s = if c.len() < SAME { 0.0 } else { t.cross(c).abs() / c.len() };
+    match v {
+        Typed::Pair(x, y) => Ok(a + v2(x, y)),
+        // chord of an arc of radius r that leaves at this angle to the chord
+        Typed::Polar(Some(r), None) if s > 1e-3 => Ok(a + c * (2.0 * r * s / c.len())),
+        _ => Err(crate::tr("edit_panels.wt.arc_pts", &[])),
+    }
+}
+
+/// Why a click cannot place the typed `text`: a number was begun and does not read. The text is
+/// kept to be corrected; without a digit nothing was typed yet.
+pub fn half_typed(text: &str, units: Units, mark: DecimalMark) -> Option<String> {
+    if !text.contains(char::is_numeric) {
+        return None;
+    }
+    let e = parse_typed(text, units, mark).err()?;
+    Some(crate::units::typed_error_text(&e, text, mark == DecimalMark::Comma))
+}
+
 /// The engine with a draft of its own, for tests that drive it without a session.
 #[cfg(test)]
 pub struct Rig {
@@ -1199,10 +1427,10 @@ impl Rig {
         self.t.reset_in(&mut self.draft)
     }
     pub fn toggle_arc(&mut self) {
-        self.t.toggle_arc_in(&mut self.draft)
+        self.t.toggle_arc_in(&mut self.draft);
     }
     pub fn toggle_spline(&mut self) {
-        self.t.toggle_spline_in(&mut self.draft)
+        self.t.toggle_spline_in(&mut self.draft);
     }
     pub fn snapped(&self) -> V2 {
         self.t.snapped_in(&self.draft)
@@ -1251,6 +1479,27 @@ mod tests {
             t.handle(Event::Char(c));
         }
         t.handle(Event::Key(Key::Enter))
+    }
+
+    /// A click takes the typed value or says why not; it never drops the text for the cursor.
+    #[test]
+    fn a_click_keeps_a_mistyped_length_and_follows_a_typed_angle() {
+        let mut t = Rig::new();
+        t.handle(Event::Click(v2(0.0, 0.0)));
+        "3..5".chars().for_each(|c| {
+            t.handle(Event::Char(c));
+        });
+        assert!(matches!(t.handle(Event::Click(v2(4.0, 0.0))), Outcome::Error(_)));
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (1, "3..5"));
+        t.handle(Event::Key(Key::Escape));
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (1, ""));
+        "<90".chars().for_each(|c| {
+            t.handle(Event::Char(c));
+        });
+        t.handle(Event::Click(v2(0.4, 3.0)));
+        let p = t.draft.points[1];
+        assert!(p.x.abs() < 1e-9 && p.y > 2.5, "along the typed direction: {p:?}");
+        assert!(t.draft.input.is_empty() && t.draft.lock_angle.is_none());
     }
 
     #[test]
@@ -1494,6 +1743,62 @@ mod tests {
         assert!(
             matches!(t.handle(Event::Click(v2(0.03, 0.02))), Outcome::Commit(s) if s.len() == 3)
         );
+    }
+
+    /// Chord 4 m, radius 2.5 m: the arc rises 1 m over the chord, so its bulge is 1 / 2.
+    #[test]
+    fn a_click_takes_the_typed_radius_of_an_arc_or_says_why_not() {
+        let mut t = Rig::new();
+        t.toggle_arc();
+        let types = |t: &mut Rig, s: &str| s.chars().for_each(|c| drop(t.handle(Event::Char(c))));
+        t.handle(Event::Click(v2(0.0, 0.0)));
+        types(&mut t, "3000");
+        assert!(matches!(t.handle(Event::Click(v2(4.0, 0.0))), Outcome::Error(_)), "a radius before the end");
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (1, "3000"));
+        t.handle(Event::Key(Key::Escape));
+        t.handle(Event::Click(v2(4.0, 0.0)));
+        types(&mut t, "2..5");
+        assert!(matches!(t.handle(Event::Click(v2(2.0, 1.0))), Outcome::Error(_)));
+        assert_eq!((t.draft.points.len(), t.draft.input.as_str()), (2, "2..5"));
+        t.handle(Event::Key(Key::Escape));
+        for (side, bulge) in [(3.0, -0.5), (-3.0, 0.5)] {
+            if t.draft.points.is_empty() {
+                t.handle(Event::Click(v2(0.0, 0.0)));
+                t.handle(Event::Click(v2(4.0, 0.0)));
+            }
+            types(&mut t, "2500");
+            let Outcome::Arc { a, b, bulge: got } = t.handle(Event::Click(v2(2.0, side))) else { panic!("no arc") };
+            close(a, v2(0.0, 0.0));
+            close(b, v2(4.0, 0.0));
+            assert!((got - bulge).abs() < 1e-9, "{got} on the side {side}");
+        }
+    }
+
+    /// The same for a rectangle, also when an arc was drawn before it.
+    #[test]
+    fn a_click_takes_the_typed_size_of_a_rectangle_or_says_why_not() {
+        for arc in [false, true] {
+            let mut t = Rig::new();
+            t.arc = arc;
+            t.set_mode(Mode::Rect);
+            t.handle(Event::Click(v2(1.0, 1.0)));
+            for c in "6000;4..0".chars() {
+                t.handle(Event::Char(c));
+            }
+            assert!(matches!(t.handle(Event::Click(v2(3.0, -1.0))), Outcome::Error(_)));
+            assert_eq!((t.draft.rect_start.is_some(), t.draft.input.as_str()), (true, "6000;4..0"));
+            t.handle(Event::Key(Key::Escape));
+            for c in "6000;4000".chars() {
+                t.handle(Event::Char(c));
+            }
+            let Outcome::Commit(s) = t.handle(Event::Click(v2(3.0, -1.0))) else { panic!("arc {arc}: no walls") };
+            let want = [(1.0, 1.0), (7.0, 1.0), (7.0, -3.0), (1.0, -3.0)].map(|p| v2(p.0, p.1));
+            assert_eq!(s.len(), 4);
+            for (k, (a, b)) in s.into_iter().enumerate() {
+                close(a, want[k]);
+                close(b, want[(k + 1) % 4]);
+            }
+        }
     }
 
     #[test]

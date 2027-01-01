@@ -4,5 +4,9 @@
  "room_place.placed": "Camere plasate: {n}. Regiuni care aveau deja o cameră: {m}. Bucle deschise ignorate: {k}",
  "room_place.all_had": "Nimic plasat: toate cele {m} regiuni închise au deja o cameră. Bucle deschise ignorate: {k}",
  "room_place.none": "Nimic plasat: nivelul nu are regiuni de pereți închise",
- "room_place.none_open": "Nimic plasat: nivelul nu are regiuni de pereți închise. Bucle deschise ignorate: {k}"
+ "room_place.none_open": "Nimic plasat: nivelul nu are regiuni de pereți închise. Bucle deschise ignorate: {k}",
+ "room_number.along": "Numerotare de-a lungul unui traseu",
+ "room_number.hint": "Faceți clic pe încăperi în ordine, apoi apăsați Enter",
+ "room_number.done": "Încăperi numerotate: {n}",
+ "room_number.none": "Traseul nu intră în nicio încăpere"
 }

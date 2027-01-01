@@ -68,6 +68,7 @@
  "dset.openings.sill": "Підвіконня {v}",
  "dset.rooms_numbered": "Пронумеровано приміщень: {n}",
  "dset.axes_added": "Додано осей: {n}",
+ "dset.kept_by_hand": "Залишено, як ви розмістили: {n}",
  "dset.axes_will": "У моделі немає осей: їх буде додано на головних стінах",
  "dset.dlg.stage": "Стадія",
  "dset.dlg.axes": "Додати осі, якщо їх немає",

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "برابر فاصلہ",
  "curtain_edit.cwe.line_v": "عمودی لکیر شامل کریں",
  "curtain_edit.cwe.line_h": "افقی لکیر شامل کریں",
+ "curtain_edit.cwe.locked": "لائن مقفل ہے، منتقل کرنے کے لیے تالا کھولیں",
  "curtain_edit.cwe.line_hint": "لکیر شامل کرنے کے لیے پینل پر، ہٹانے کے لیے لکیر پر کلک کریں",
  "curtain_edit.cwe.segment": "حصہ: {dir} لائن {line} · {idx}",
  "curtain_edit.cwe.dir.v": "عمودی",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "دروازے کا پینل دیوار کے نچلے حصے تک پہنچنا چاہیے",
  "curtain_edit.cw.frame_default": "طے شدہ (ایلومینیم)",
  "curtain_edit.cw.frame_material": "فریم کا مٹیریل",
- "curtain_edit.cw.frame_material_hint": "مولینز اور فریم کا مٹیریل؛ طے شدہ میں ایلومینیم دکھتا ہے"
+ "curtain_edit.cw.frame_material_hint": "مولینز اور فریم کا مٹیریل؛ طے شدہ میں ایلومینیم دکھتا ہے",
+ "curtain_edit.cw.regrid": "ہاتھ سے ترمیم شدہ گرڈ لائنیں بدل دی گئیں ({what})؛ ہٹائی گئی دستی ترامیم: {n}"
 }

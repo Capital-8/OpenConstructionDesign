@@ -125,6 +125,11 @@ pub enum MepIssue {
         other: i64,
         gap: f64,
     },
+    /// A run meets a connector of another size with nothing between them.
+    NoReducer {
+        run: i64,
+        end: u8,
+    },
 }
 
 /// At most two decimals, no trailing zeros: 2.083 % must not read as 2.1 %.
@@ -144,6 +149,7 @@ impl MepIssue {
             MepIssue::Network { .. } => "mep.issue.network",
             MepIssue::Broken { .. } => "mep.issue.broken",
             MepIssue::OpenEnd { .. } => "mep.issue.open_end",
+            MepIssue::NoReducer { .. } => "mep.issue.no_reducer",
             MepIssue::NotConnected { .. } => "mep.issue.not_connected",
             MepIssue::RunCut { .. } => "mep.issue.run_cut",
             MepIssue::FlowCheck { .. } => "mep.issue.flow_check",
@@ -175,7 +181,7 @@ impl MepIssue {
         match self {
             MepIssue::Network { message } => vec![("message", message.clone())],
             MepIssue::Broken { parts } => vec![("parts", parts.to_string())],
-            MepIssue::OpenEnd { run, .. } | MepIssue::SlopeReverse { run } => {
+            MepIssue::OpenEnd { run, .. } | MepIssue::NoReducer { run, .. } | MepIssue::SlopeReverse { run } => {
                 vec![("run", run.to_string())]
             }
             MepIssue::NotConnected { comp, connector }
@@ -276,6 +282,7 @@ impl MepIssue {
     pub fn run(&self) -> Option<i64> {
         match self {
             MepIssue::OpenEnd { run, .. }
+            | MepIssue::NoReducer { run, .. }
             | MepIssue::Undersized { run, .. }
             | MepIssue::Overflow { run, .. }
             | MepIssue::Overload { run, .. }
@@ -861,6 +868,14 @@ impl Model {
                     run: *run,
                     end: u8::from(d0 > PORT_TOL),
                 });
+            }
+            for id in self.mep_runs(Some(system))? {
+                for end in 0..2 {
+                    let found = MepIssue::NoReducer { run: id, end };
+                    if !issues.contains(&found) && self.mep_reducer_due(ports, id, end)?.is_some() {
+                        issues.push(found);
+                    }
+                }
             }
             let mut edges: Vec<(usize, usize)> = n.edges.iter().map(|e| (e.1, e.2)).collect();
             edges.extend(&through);

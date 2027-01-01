@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Air soufflé",
  "mep.kind.return_air": "Air repris",
  "mep.kind.exhaust_air": "Air rejeté",
+ "mep.kind.medical_gas": "Gaz médicaux",
  "mep.kind.cold_water": "Eau froide",
  "mep.kind.hot_water": "Eau chaude",
  "mep.kind.sanitary": "Eaux usées",

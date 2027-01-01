@@ -17,7 +17,7 @@
  "ai.cmp.apply": "Qo'llash",
  "ai.cmp.apply_unavailable": "Bu variantni hali qo'llab bo'lmaydi",
  "ai.tab.options": "Variantlar",
- "ai.cmp.discard": "Bekor qilish",
+ "ai.cmp.discard": "Tashlab yuborish",
  "ai.cmp.rejected": "Bekor qilingan",
  "ai.cmp.accepted": "Qo'llandi",
  "ai.cmp.discarded": "Variant bekor qilindi"

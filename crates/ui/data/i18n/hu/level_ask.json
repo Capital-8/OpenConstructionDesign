@@ -4,7 +4,7 @@
  "level_ask.level.created": "A(z) „{name}” szint létrehozva",
  "level_ask.level.edited": "A(z) „{name}” szint módosult",
  "level_ask.level.edited_stale": "A(z) „{name}” szint módosult, a nézet nem frissült: {err}",
- "level_ask.level.last": "Az utolsó szint nem törölhető",
+ "level_ask.level.last": "Az utolsó szint nem törölhető. Előbb adjon hozzá egy másik szintet.",
  "level_ask.level.deleted": "Szint törölve",
  "level_ask.level.has": "{n} elem van ezen a szinten ({kinds}). Semmi nem lett törölve.",
  "level_ask.level.title": "A(z) „{name}” szint törlése",

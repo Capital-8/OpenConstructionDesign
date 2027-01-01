@@ -120,6 +120,10 @@
  "ids.unknown": "لم يُفحص (أوجه غير معروفة): {what}",
  "ids.unnamed": "مواصفة بلا اسم",
  "ids.why.missing": "مفقود: {facet}",
+ "ids.why.on_parts": "{facet}: مذكور فقط في أجزاء العنصر ({found})",
+ "ids.why.unread": "{facet}: لم يُفحص، تعذّر تصدير هذا العنصر إلى IFC",
+ "ids.unread": "لم تُفحص الكميات، تعذّر تصدير هذه الأجزاء إلى IFC: {what}",
+ "ids.page_waits": "تتوقف الصفحة أثناء هذه الخطوة ثم تتابع بنفسها.",
  "ids.why.prohibited": "غير مسموح: {facet} (الموجود: {found})",
  "ids.why.wrong": "المتوقع {facet}، الموجود: {found}"
 }

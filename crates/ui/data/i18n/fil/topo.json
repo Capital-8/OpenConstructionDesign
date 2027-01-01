@@ -44,6 +44,7 @@
  "topo.err.pick": "Pumili ng punto",
  "topo.err.few": "Kailangan ng hindi bababa sa tatlong punto",
  "topo.err.loop": "Kailangan ng outline ng hindi bababa sa tatlong punto",
+ "topo.err.cross": "Tumatawid sa sarili ang balangkas",
  "topo.err.import": "Hindi nabasa ang survey file",
  "topo.done.moved": "Nailipat ang punto",
  "topo.done.z": "Nabago ang elevation ng punto",
