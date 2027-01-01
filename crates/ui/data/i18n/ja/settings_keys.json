@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "既定値に戻す",
+ "settings_keys.reset_named": "既定値に戻す: {name}",
+ "settings_keys.reset_page": "このページをリセット",
+ "settings_keys.reset_done": "設定を既定値に戻しました。",
+ "settings_keys.this_project": "プログラム設定ではなく、プロジェクトファイルに保存されます。",
+ "settings_keys.scope_note": "設定はこのコンピューターのプログラムのものです。プロジェクトファイルに保存すると書かれた行は除きます。",
+ "settings_keys.motion": "動き",
+ "settings_keys.motion_desc": "画面のアニメーション。システムはコンピューターの設定に従います。",
+ "settings_keys.motion.reduced": "控えめ",
+ "settings_keys.motion.full": "すべて",
+ "settings_keys.transfer": "設定を別のコンピューターへ移す",
+ "settings_keys.transfer_desc": "設定をファイルに保存するか、ファイルから読み込みます。最近のファイル、フォルダー、名前、AI接続はここに残ります。",
+ "settings_keys.exported": "設定を {file} に保存しました。",
+ "settings_keys.export_failed": "{file} を保存できませんでした: {why}。別のフォルダーを選んでください。",
+ "settings_keys.imported": "{file} から設定を読み込みました。変更: {n}。",
+ "settings_keys.import_bad": "{file} は設定ファイルではありません。何も変更していません。エクスポートで作ったファイルを選んでください。",
+ "settings_keys.kept": "{file} の一部の値を解釈できませんでした。元のファイルは {copy} として残しています。"
+}

@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Traprede volgens regel",
  "stair.tread_auto_tip": "Laat de ingevoerde traprede vallen en laat de 2R + T-regel die bepalen",
+ "stair.inner_going": "Aantrede aan de binnenzijde",
  "stair.broken": "Deze trap past niet bij zijn verdiepingen",
  "railing.host_stair": "Gehost op trap #{id}",
  "railing.host_path": "Leuning schetsen",

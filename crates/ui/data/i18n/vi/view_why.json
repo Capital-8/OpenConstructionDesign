@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Đang ẩn trong khung nhìn này",
+ "view_why.by_hand": "Ẩn thủ công: {n}",
+ "view_why.category": "{name} đã tắt: {n}",
+ "view_why.filter": "Bộ lọc \"{name}\" ẩn: {n}",
+ "view_why.phase": "Bị bộ lọc giai đoạn ẩn: {n}",
+ "view_why.other_phase": "Xây sau hoặc phá trước giai đoạn của khung nhìn: {n}",
+ "view_why.wall": "Tường của nó đang ẩn",
+ "view_why.selected": "Đối tượng đang chọn",
+ "view_why.look_filter": "Cách hiển thị do bộ lọc \"{name}\"",
+ "view_why.look_category": "Cách hiển thị do thiết lập của {name}",
+ "view_why.look_phase": "Cách hiển thị do bộ lọc giai đoạn",
+ "view_why.none": "Không thiết lập khung nhìn nào ẩn hay đổi nó. Nếu không thấy, kiểm tra phạm vi nhìn và vùng cắt.",
+ "view_why.filter_from_sel": "Bộ lọc mới từ đối tượng đang chọn",
+ "view_why.matches": "Đang khớp: {n}",
+ "view_why.will_change": "Áp dụng sẽ thay đổi gì",
+ "view_why.no_change": "không đổi"
+}

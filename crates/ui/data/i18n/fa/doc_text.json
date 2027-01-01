@@ -65,5 +65,9 @@
  "doctext.pack.failed": "بسته الگو اعمال نشد: {error}",
  "doctext.pack.hint": "عنوان اسناد و متن فصل‌ها را برای کشور تنظیم می‌کند؛ متن‌های خودتان می‌مانند",
  "doctext.pack.none": "بسته الگو انتخاب کنید",
- "doctext.sec.register": "نقشه‌ها"
+ "doctext.sec.register": "نقشه‌ها",
+ "doctext.pack.load": "بارگذاری الگو…",
+ "doctext.pack.save": "ذخیره به‌عنوان الگو…",
+ "doctext.pack.saved": "الگو ذخیره شد: {path}",
+ "doctext.pack.empty": "هنوز متنی از خودتان برای ذخیره وجود ندارد"
 }

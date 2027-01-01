@@ -2,6 +2,7 @@
  "tags.gone": "Štítek již neexistuje",
  "tags.readonly_wall": "Štítek stěny zobrazuje typ a zde jej nelze upravit: změňte typ stěny",
  "tags.readonly_comp": "Štítek komponenty zobrazuje rodinu a zde jej nelze upravit: změňte typ",
+ "tags.readonly_rebar": "Popisek výztuže ukazuje sadu a zde se neupravuje: změňte sadu",
  "tags.locked": "Prvek je zamčen: pro úpravu štítku jej odemkněte",
  "tags.done": "Hodnota štítku zapsána",
  "tags.failed": "Štítek nezměněn: {e}",

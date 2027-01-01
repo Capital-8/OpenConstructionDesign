@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "กลับเป็นค่าเริ่มต้น",
+ "settings_keys.reset_named": "กลับเป็นค่าเริ่มต้น: {name}",
+ "settings_keys.reset_page": "รีเซ็ตหน้านี้",
+ "settings_keys.reset_done": "การตั้งค่ากลับเป็นค่าเริ่มต้นแล้ว",
+ "settings_keys.this_project": "บันทึกในไฟล์โครงการ ไม่ใช่ในการตั้งค่าโปรแกรม",
+ "settings_keys.scope_note": "การตั้งค่าเป็นของโปรแกรมบนคอมพิวเตอร์นี้ เว้นแต่แถวจะระบุว่าบันทึกในไฟล์โครงการ",
+ "settings_keys.motion": "การเคลื่อนไหว",
+ "settings_keys.motion_desc": "ภาพเคลื่อนไหวของหน้าจอ ระบบ คือตามการตั้งค่าของคอมพิวเตอร์",
+ "settings_keys.motion.reduced": "ลดลง",
+ "settings_keys.motion.full": "เต็ม",
+ "settings_keys.transfer": "ย้ายการตั้งค่าไปคอมพิวเตอร์อื่น",
+ "settings_keys.transfer_desc": "บันทึกการตั้งค่าลงไฟล์หรือนำมาจากไฟล์ ไฟล์ล่าสุด โฟลเดอร์ ชื่อ และการเชื่อมต่อ AI ยังอยู่ที่นี่",
+ "settings_keys.exported": "บันทึกการตั้งค่าไปที่ {file} แล้ว",
+ "settings_keys.export_failed": "บันทึก {file} ไม่ได้: {why} เลือกโฟลเดอร์อื่น",
+ "settings_keys.imported": "นำการตั้งค่าจาก {file} แล้ว เปลี่ยน: {n}",
+ "settings_keys.import_bad": "{file} ไม่ใช่ไฟล์การตั้งค่า: ไม่มีอะไรเปลี่ยน เลือกไฟล์ที่สร้างด้วยการส่งออก",
+ "settings_keys.kept": "อ่านบางค่าใน {file} ไม่ได้ เก็บไฟล์เดิมไว้เป็น {copy}"
+}

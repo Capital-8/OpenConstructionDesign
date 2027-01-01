@@ -10,5 +10,11 @@
  "energy.stage.build": "Binubuo ang modelo ng enerhiya",
  "fmenu.export.gbxml": "Modelo ng enerhiya na gbXML (.gbxml)",
  "fmenu.export.idf": "Modelo ng enerhiya ng EnergyPlus (.idf)",
- "api.cmd.export_energy": "I-export ang modelo ng enerhiya sa gbXML o EnergyPlus"
+ "api.cmd.export_energy": "I-export ang modelo ng enerhiya sa gbXML o EnergyPlus",
+ "energy.preview.outside": "Labas",
+ "energy.preview.ground": "Lupa",
+ "energy.preview.between": "Sa pagitan ng mga silid",
+ "energy.preview.attention": "Dapat tingnan",
+ "energy.preview.missing": "Kulang bago maisulat ang file",
+ "energy.preview.notes": "Inalis o ipinagpalagay"
 }

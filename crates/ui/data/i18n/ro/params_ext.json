@@ -27,5 +27,12 @@
  "cls.from_family": "Ca în familie",
  "cls.pick": "Selectează elementele fără cod",
  "cls.all_coded": "Fiecare element are un cod",
- "cls.own_codes": "Elemente care își păstrează propriul cod, diferit: {n}"
+ "cls.own_codes": "Elemente care își păstrează propriul cod, diferit: {n}",
+ "cls.rules.title": "Tabel de coduri cu reguli",
+ "cls.rules.load": "Încarcă tabelul…",
+ "cls.rules.hint": "Un fișier CSV/XLSX propriu, un rând pentru fiecare cod: cod; titlu; regulă. O regulă este o categorie (wall, door) sau o interogare. Regulile completează doar elementele fără cod; se aplică primul rând potrivit.",
+ "cls.rules.apply": "Aplică regulile: {n}",
+ "cls.rules.done": "Coduri scrise pe {n} elemente.",
+ "cls.rules.bad": "Regulă neînțeleasă",
+ "cls.rules.file": "Tabelul nu a fost citit: {e}"
 }

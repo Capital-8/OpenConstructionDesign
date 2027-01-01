@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Анхны утгад буцаах",
+ "settings_keys.reset_named": "Анхны утгад буцаах: {name}",
+ "settings_keys.reset_page": "Энэ хуудсыг шинэчлэх",
+ "settings_keys.reset_done": "Тохиргоо анхны утгадаа буцлаа.",
+ "settings_keys.this_project": "Програмын тохиргоонд биш, төслийн файлд хадгалагдана.",
+ "settings_keys.scope_note": "Мөрөнд төслийн файлд хадгална гэж бичээгүй бол тохиргоо энэ компьютерийн програмд хамаарна.",
+ "settings_keys.motion": "Хөдөлгөөн",
+ "settings_keys.motion_desc": "Интерфэйсийн анимаци. Систем нь компьютерийн тохиргоог дагана.",
+ "settings_keys.motion.reduced": "Багасгасан",
+ "settings_keys.motion.full": "Бүрэн",
+ "settings_keys.transfer": "Тохиргоог өөр компьютерт зөөх",
+ "settings_keys.transfer_desc": "Тохиргоог файлд хадгалах эсвэл файлаас авах. Сүүлийн файлууд, хавтас, нэр, AI холболт энд үлдэнэ.",
+ "settings_keys.exported": "Тохиргоог {file} файлд хадгаллаа.",
+ "settings_keys.export_failed": "{file} хадгалж чадсангүй: {why}. Өөр хавтас сонгоно уу.",
+ "settings_keys.imported": "Тохиргоог {file} файлаас авлаа. Өөрчлөгдсөн: {n}.",
+ "settings_keys.import_bad": "{file} тохиргооны файл биш: юу ч өөрчлөгдөөгүй. Экспортоор үүсгэсэн файл сонгоно уу.",
+ "settings_keys.kept": "{file} доторх зарим утгыг ойлгосонгүй. Өмнөх файлыг {copy} нэрээр үлдээв."
+}

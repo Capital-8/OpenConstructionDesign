@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Пакетът шаблони не е приложен: {error}",
  "doctext.pack.hint": "Задава заглавията на документите и текстовете на главите за държавата; вашите собствени текстове остават",
  "doctext.pack.none": "Изберете пакет шаблони",
- "doctext.sec.register": "Чертежи"
+ "doctext.sec.register": "Чертежи",
+ "doctext.pack.load": "Зареждане на шаблон…",
+ "doctext.pack.save": "Запис като шаблон…",
+ "doctext.pack.saved": "Шаблонът е записан: {path}",
+ "doctext.pack.empty": "Все още няма собствени текстове за запис"
 }

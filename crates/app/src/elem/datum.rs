@@ -104,6 +104,9 @@ pub fn footprints(m: &Model, level: i64) -> Vec<(&'static str, i64, Vec<Vec<P>>)
         let Ok(l) = m.stair_layout(id) else { continue };
         let mut rings: Vec<Vec<P>> = l.flights.iter().map(|f| pairs(&f.ring(l.tread))).collect();
         rings.extend(l.landings.iter().map(|g| pairs(&g.ring)));
+        if l.turn.is_some() {
+            rings.extend(l.winders.iter().map(|g| pairs(&g.ring)));
+        }
         out.push(("stair", id, rings));
     }
     for id in ids(m, "SELECT id FROM railing WHERE level=?1 ORDER BY id", level) {

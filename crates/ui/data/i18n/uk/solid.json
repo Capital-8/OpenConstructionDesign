@@ -55,6 +55,7 @@
  "solid.opt.rise": "Підйом траєкторії",
  "hint.solid.hole": "Накресліть отвір усередині профілю і замкніть його; Enter без точок — продовжити",
  "solid.opt.holes": "З отворами",
+ "solid.opt.form_sketch": "Отвори, вісь, площина",
  "solid.opt.face": "На грані",
  "solid.issue.no3d": "Тіло {id}: порожнина не вирізана з {what} у 3D (часткова, не призма або на межі)",
  "solid.issue.host.wall": "стіни",

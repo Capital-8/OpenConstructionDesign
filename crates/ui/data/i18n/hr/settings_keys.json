@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Vrati na zadano",
+ "settings_keys.reset_named": "Vrati na zadano: {name}",
+ "settings_keys.reset_page": "Vrati ovu stranicu",
+ "settings_keys.reset_done": "Postavke su vraćene na zadane.",
+ "settings_keys.this_project": "Sprema se u datoteku projekta, ne s postavkama programa.",
+ "settings_keys.scope_note": "Postavke pripadaju programu na ovom računalu, osim ako redak kaže da se sprema u datoteku projekta.",
+ "settings_keys.motion": "Kretanje",
+ "settings_keys.motion_desc": "Animacije sučelja. Sustav slijedi postavku računala.",
+ "settings_keys.motion.reduced": "Smanjeno",
+ "settings_keys.motion.full": "Puno",
+ "settings_keys.transfer": "Prenesi postavke na drugo računalo",
+ "settings_keys.transfer_desc": "Spremite ove postavke u datoteku ili ih preuzmite iz datoteke. Nedavne datoteke, mape, imena i AI veze ostaju ovdje.",
+ "settings_keys.exported": "Postavke su spremljene u {file}.",
+ "settings_keys.export_failed": "Nije moguće spremiti {file}: {why}. Odaberite drugu mapu.",
+ "settings_keys.imported": "Postavke preuzete iz {file}. Promijenjeno: {n}.",
+ "settings_keys.import_bad": "{file} nije datoteka postavki: ništa nije promijenjeno. Odaberite datoteku napravljenu izvozom.",
+ "settings_keys.kept": "Neke vrijednosti u {file} nisu razumljive. Prijašnja datoteka sačuvana je kao {copy}."
+}

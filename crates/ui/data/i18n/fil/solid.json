@@ -55,6 +55,7 @@
  "solid.opt.rise": "Pag-angat ng path",
  "hint.solid.hole": "Gumuhit ng butas sa loob ng profile at isara ito; Enter nang walang punto para magpatuloy",
  "solid.opt.holes": "May butas",
+ "solid.opt.form_sketch": "Butas, aksis, plane",
  "solid.opt.face": "Sa mukha",
  "solid.issue.no3d": "Solid {id}: hindi napuputol ang void mula sa {what} sa 3D (bahagya, hindi prism, o nasa hangganan)",
  "solid.issue.host.wall": "mga pader",

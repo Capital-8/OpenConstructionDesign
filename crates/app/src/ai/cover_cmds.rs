@@ -45,6 +45,8 @@ pub enum CoverOp {
     /// `both`: a stair railing on both edges (the spec's host names the stair).
     Railing { spec: RailingSpec, both: bool },
     Ramp(RampSpec),
+    /// Codes of a classification system the person's rules give.
+    Classify { system: String, codes: Vec<(crate::classify_ui::Target, String)> },
     Keynote { code: String, text: Option<String> },
     KeynoteAssign { items: Vec<(String, i64)>, code: Option<String> },
     KeynoteTag { hosts: Vec<(i64, TagHost)>, leader: bool },
@@ -567,7 +569,10 @@ fn level_of_host(m: &Model, table: &str, id: i64) -> Option<i64> {
 /// `edit_keynotes`: the keynote table (define, remove), the code on elements (assign, clear) and
 /// its tag on the plan.
 pub fn edit_keynotes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let action = word(a, "action", &["define", "remove", "assign", "clear", "tag"])?;
+    let action = word(a, "action", &["define", "remove", "assign", "clear", "tag", "classify"])?;
+    if action == "classify" {
+        return classify(c, a, cx);
+    }
     let code = text_arg(a, "code", ddc_model::KEYNOTE_MAX_CODE)?;
     let need_code = || code.clone().ok_or_else(|| bad("code", "needs the keynote code, such as 09.21"));
     let items = |c: &Core| -> Result<Vec<(String, i64)>, String> {
@@ -640,6 +645,7 @@ pub fn edit_keynotes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 TagHost::Opening(i) => ("opening".to_string(), *i),
                 TagHost::Comp(i) => ("comp".to_string(), *i),
                 TagHost::Room(i) => ("room".to_string(), *i),
+                TagHost::Rebar(i) => ("rebar_set".to_string(), *i),
             })
             .collect(),
         _ => vec![],
@@ -650,6 +656,42 @@ pub fn edit_keynotes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         .map(|(t, id)| json!({"ref": ref_of(t, *id), "keynote": c.ed.model.keynote_of(t, *id).ok().flatten()}))
         .collect();
     Ok(put(put(done, "keynotes", J::from(keynote_table(&c.ed.model))), "elements", J::from(elements)))
+}
+
+/// `edit_keynotes` classify: the codes of rules on the elements that have none of that system.
+/// The answer counts them per rule and what stays without.
+fn classify(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let system = text_arg(a, "system", 60)?.ok_or_else(|| bad("system", "needs the classification system's name"))?;
+    let list = a["rules"].as_array().filter(|l| !l.is_empty() && l.len() <= 200);
+    let list = list.ok_or_else(|| bad("rules", "needs 1 to 200 rules, each {code, rule}"))?;
+    let mut lines = vec![];
+    for (i, r) in list.iter().enumerate() {
+        let part = |k: &str| r[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let (Some(code), Some(rule)) = (part("code"), part("rule")) else {
+            return Err(bad("rules", &format!("rule {} needs a code and a rule", i + 1)));
+        };
+        lines.push(crate::classify_rules::Line { code, title: String::new(), rule });
+    }
+    let plan = crate::classify_rules::plan(&c.ed, &system, &lines);
+    if let Some(i) = plan.lines.iter().position(Option::is_none) {
+        let why = format!("rule {} cannot be read: a category word such as wall, or a search filter", i + 1);
+        return Err(bad("rules", &why));
+    }
+    if plan.total() == 0 {
+        return Err(no_effect(format!("no element without a code matches; {} have none of {}", plan.left, super::fmt::text(&system))));
+    }
+    let codes: Vec<(crate::classify_ui::Target, String)> = lines
+        .iter()
+        .zip(&plan.lines)
+        .flat_map(|(l, hit)| hit.iter().flatten().map(|t| (*t, l.code.clone())))
+        .collect();
+    let said: Vec<J> = lines
+        .iter()
+        .zip(&plan.lines)
+        .map(|(l, hit)| json!({"code": l.code, "rule": l.rule, "elements": hit.as_ref().map_or(0, Vec::len)}))
+        .collect();
+    let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Cover(CoverOp::Classify { system, codes })))?;
+    Ok(put(put(done, "rules", J::from(said)), "without_code", J::from(plan.left)))
 }
 
 // ---------- phases ----------
@@ -740,6 +782,7 @@ pub fn declare(cx: &mut CompileCx<'_>, op: &CoverOp) {
         CoverOp::ZoneEdit { id, .. } | CoverOp::ZoneDelete { id } => add("zone", *id),
         CoverOp::Lock { cells, .. } | CoverOp::Verify { cells, .. } => cells.iter().for_each(|c| add(&c.0, c.1)),
         CoverOp::KeynoteAssign { items, .. } | CoverOp::PhaseSet { items, .. } => items.iter().for_each(|c| add(&c.0, c.1)),
+        CoverOp::Classify { codes, .. } => codes.iter().for_each(|(t, _)| add(t.0, t.1)),
         _ => {}
     }
 }
@@ -807,6 +850,11 @@ pub fn run(m: &mut Model, op: &CoverOp) -> Result<Made, ddc_model::Error> {
             let id = m.add_ramp(spec)?;
             let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
             rows("ramp", [id])
+        }
+        CoverOp::Classify { system, codes } => {
+            let list: Vec<_> = codes.iter().map(|(t, c)| (*t, Some(c.clone()))).collect();
+            crate::classify_ui::set_codes(m, system, &list)?;
+            vec![]
         }
         CoverOp::Keynote { code, text } => {
             m.set_keynote(code, text.as_deref())?;

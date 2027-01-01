@@ -8,6 +8,7 @@
  "stair.comfort": "2S + A",
  "stair.tread_auto": "Auftritt nach Regel",
  "stair.tread_auto_tip": "Den eingegebenen Auftritt verwerfen und die Regel 2S + A bestimmen lassen",
+ "stair.inner_going": "Auftritt an der Innenseite",
  "stair.broken": "Diese Treppe passt nicht zu ihren Geschossen",
  "railing.host_stair": "Auf Treppe #{id}",
  "railing.host_path": "Geländer skizzieren",

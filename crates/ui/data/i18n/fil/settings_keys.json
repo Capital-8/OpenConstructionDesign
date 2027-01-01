@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Ibalik sa default",
+ "settings_keys.reset_named": "Ibalik sa default: {name}",
+ "settings_keys.reset_page": "I-reset ang pahinang ito",
+ "settings_keys.reset_done": "Bumalik sa default ang mga setting.",
+ "settings_keys.this_project": "Naka-save sa project file, hindi kasama ng mga setting ng programa.",
+ "settings_keys.scope_note": "Ang mga setting ay sa programa sa computer na ito, maliban kung sinasabi ng hanay na naka-save ito sa project file.",
+ "settings_keys.motion": "Galaw",
+ "settings_keys.motion_desc": "Mga animasyon ng interface. Sinusunod ng System ang setting ng computer.",
+ "settings_keys.motion.reduced": "Bawas",
+ "settings_keys.motion.full": "Buo",
+ "settings_keys.transfer": "Ilipat ang mga setting sa ibang computer",
+ "settings_keys.transfer_desc": "I-save ang mga setting sa file, o kunin mula sa file. Nananatili rito ang mga kamakailang file, folder, pangalan at koneksiyon ng AI.",
+ "settings_keys.exported": "Na-save ang mga setting sa {file}.",
+ "settings_keys.export_failed": "Hindi ma-save ang {file}: {why}. Pumili ng ibang folder.",
+ "settings_keys.imported": "Kinuha ang mga setting mula sa {file}. Nabago: {n}.",
+ "settings_keys.import_bad": "Hindi settings file ang {file}: walang binago. Pumili ng file na gawa ng Export.",
+ "settings_keys.kept": "May mga halaga sa {file} na hindi naintindihan. Itinago ang dating file bilang {copy}."
+}

@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "恢复默认",
+ "settings_keys.reset_named": "恢复默认：{name}",
+ "settings_keys.reset_page": "重置本页",
+ "settings_keys.reset_done": "设置已恢复默认。",
+ "settings_keys.this_project": "保存在项目文件中，而不是程序设置中。",
+ "settings_keys.scope_note": "除注明保存在项目文件中的行外，设置属于本机上的程序。",
+ "settings_keys.motion": "动效",
+ "settings_keys.motion_desc": "界面动画。“系统”按照计算机的设置。",
+ "settings_keys.motion.reduced": "减弱",
+ "settings_keys.motion.full": "完整",
+ "settings_keys.transfer": "将设置带到另一台电脑",
+ "settings_keys.transfer_desc": "将这些设置保存到文件，或从文件读取。最近文件、文件夹、姓名和 AI 连接保留在本机。",
+ "settings_keys.exported": "设置已保存到 {file}。",
+ "settings_keys.export_failed": "无法保存 {file}：{why}。请选择其他文件夹。",
+ "settings_keys.imported": "已从 {file} 读取设置。更改：{n}。",
+ "settings_keys.import_bad": "{file} 不是设置文件：未做任何更改。请选择用“导出”生成的文件。",
+ "settings_keys.kept": "无法识别 {file} 中的部分值。原文件已保留为 {copy}。"
+}

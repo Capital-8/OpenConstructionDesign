@@ -8,6 +8,7 @@
  "stair.comfort": "2C + H",
  "stair.tread_auto": "Huella según regla",
  "stair.tread_auto_tip": "Quite la huella escrita y deje que la regla 2C + H la calcule",
+ "stair.inner_going": "Huella en el lado interior",
  "stair.broken": "Esta escalera no encaja con sus niveles",
  "railing.host_stair": "Alojada en la escalera #{id}",
  "railing.host_path": "Barandilla por boceto",

@@ -524,19 +524,24 @@ pub fn stair_headroom(
     st: &ddc_geom::stair::Stair,
     slabs: &[(f64, Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)],
 ) -> Option<f64> {
-    let mut best: Option<f64> = None;
+    let mut steps = vec![];
     for f in &st.flights {
         let mid = f.start + f.right() * (f.width / 2.0);
         for i in 0..f.treads() {
-            let along = (i as f64 + 0.5) * st.tread;
-            let p = mid + f.dir * along;
-            let z = f.z0 + (i + 1) as f64 * st.riser;
-            for (under, outer, holes) in slabs {
-                let pt = (p.x, p.y);
-                if *under > z + 1e-6 && inside(pt, outer) && !holes.iter().any(|h| inside(pt, h)) {
-                    let h = under - z;
-                    best = Some(best.map_or(h, |b: f64| b.min(h)));
-                }
+            steps.push((mid + f.dir * ((i as f64 + 0.5) * st.tread), f.z0 + (i + 1) as f64 * st.riser));
+        }
+    }
+    if let Some(t) = &st.turn {
+        let mid = |w: &[ddc_geom::stair::wind::Front]| (w[0].walk + w[1].walk) * 0.5;
+        steps.extend(t.fronts.windows(2).map(mid).zip(st.winders.iter().map(|w| w.top)));
+    }
+    let mut best: Option<f64> = None;
+    for (p, z) in steps {
+        for (under, outer, holes) in slabs {
+            let pt = (p.x, p.y);
+            if *under > z + 1e-6 && inside(pt, outer) && !holes.iter().any(|h| inside(pt, h)) {
+                let h = under - z;
+                best = Some(best.map_or(h, |b: f64| b.min(h)));
             }
         }
     }
@@ -558,14 +563,16 @@ fn inside(p: (f64, f64), ring: &[(f64, f64)]) -> bool {
 fn centroid(ring: &[(f64, f64)]) -> Option<(f64, f64)> {
     let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
     let n = ring.len();
+    let o = *ring.first()?;
+    let at = |i: usize| (ring[i % n].0 - o.0, ring[i % n].1 - o.1);
     for i in 0..n {
-        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let (p, q) = (at(i), at(i + 1));
         let cr = p.0 * q.1 - q.0 * p.1;
         a += cr;
         cx += (p.0 + q.0) * cr;
         cy += (p.1 + q.1) * cr;
     }
-    (a.abs() > 1e-12).then(|| (cx / (3.0 * a), cy / (3.0 * a)))
+    (a.abs() > 1e-12).then(|| (o.0 + cx / (3.0 * a), o.1 + cy / (3.0 * a)))
 }
 
 impl PlanFacts {
@@ -738,7 +745,9 @@ impl PlanFacts {
         for s in &mut f.stairs {
             if let Ok(l) = m.stair_layout(s.key.1) {
                 let rise = l.flights.iter().map(|f| f.risers as f64 * l.riser).fold(0.0, f64::max);
-                s.vals.insert("flight_rise".into(), if l.flights.is_empty() { l.z.1 - l.z.0 } else { rise });
+                // winders are no place to rest: the rise goes on through the turn
+                let whole = l.flights.is_empty() || l.turn.is_some();
+                s.vals.insert("flight_rise".into(), if whole { l.z.1 - l.z.0 } else { rise });
             }
         }
         let slabs = slab_undersides(db)?;

@@ -57,7 +57,7 @@
  "rebar.host.wall": "Væg",
  "rebar.host.slab": "Dæk",
  "rebar.host.footing": "Fundament",
- "rebar.host.raft": "Pladefundament",
+ "rebar.host.raft": "Fundamentplade",
  "rebar.host.strip_footing": "Stribefundament",
  "rebar.host.pile": "Pæl",
  "rebar.host.brace": "Stiver",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "fri ende på element",
  "rebar.an.issue.short": "elementet er for kort",
  "rebar.an.issue.close_nodes": "knuder ligger tæt, men er ikke sammenlagt",
- "rebar.an.issue.unsupported": "ingen vej til en understøtning"
+ "rebar.an.issue.unsupported": "ingen vej til en understøtning",
+ "rebar.type.new": "Ny stangtype",
+ "rebar.type.mandrel": "Dorn-Ø, × d",
+ "rebar.type.save": "Gem stangtype"
 }

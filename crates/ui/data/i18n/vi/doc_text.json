@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Chưa áp dụng được gói mẫu: {error}",
  "doctext.pack.hint": "Đặt tiêu đề tài liệu và nội dung chương theo quốc gia; văn bản của bạn được giữ nguyên",
  "doctext.pack.none": "Chọn gói mẫu",
- "doctext.sec.register": "Bản vẽ"
+ "doctext.sec.register": "Bản vẽ",
+ "doctext.pack.load": "Tải mẫu…",
+ "doctext.pack.save": "Lưu thành mẫu…",
+ "doctext.pack.saved": "Đã lưu mẫu: {path}",
+ "doctext.pack.empty": "Chưa có văn bản riêng nào để lưu"
 }

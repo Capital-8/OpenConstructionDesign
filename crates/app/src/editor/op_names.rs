@@ -98,6 +98,7 @@ const WHAT: &[(&str, &str)] = &[
     ("solid_", "elem.solid.one"),
     ("src_", "rgroup.source"),
     ("trace_", "rgroup.source"),
+    ("type_price", "qto.op"),
     ("stair_", "tool.stair"),
     ("steel_", "hist.n_steel"),
     ("sweep_", "fe.solid.sweep"),

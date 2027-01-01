@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Nakatago sa view na ito",
+ "view_why.by_hand": "Itinago nang mano-mano: {n}",
+ "view_why.category": "Naka-off ang {name}: {n}",
+ "view_why.filter": "Itinatago ng filter na \"{name}\": {n}",
+ "view_why.phase": "Itinago ng phase filter: {n}",
+ "view_why.other_phase": "Itinayo pagkatapos o giniba bago ang phase ng view: {n}",
+ "view_why.wall": "Nakatago ang dingding nito",
+ "view_why.selected": "Napiling elemento",
+ "view_why.look_filter": "Itsura mula sa filter na \"{name}\"",
+ "view_why.look_category": "Itsura mula sa setting ng {name}",
+ "view_why.look_phase": "Itsura mula sa phase filter",
+ "view_why.none": "Walang setting ng view na nagtatago o nagbabago rito. Kung wala ito, tingnan ang view range at crop.",
+ "view_why.filter_from_sel": "Bagong filter mula sa napiling elemento",
+ "view_why.matches": "Tumutugma ngayon: {n}",
+ "view_why.will_change": "Ang babaguhin ng paglalapat",
+ "view_why.no_change": "walang pagbabago"
+}

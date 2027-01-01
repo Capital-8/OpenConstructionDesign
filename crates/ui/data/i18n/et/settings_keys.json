@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Tagasi vaikeväärtusele",
+ "settings_keys.reset_named": "Tagasi vaikeväärtusele: {name}",
+ "settings_keys.reset_page": "Lähtesta see leht",
+ "settings_keys.reset_done": "Seaded on taas vaikeväärtustel.",
+ "settings_keys.this_project": "Salvestatakse projektifaili, mitte programmi seadetesse.",
+ "settings_keys.scope_note": "Seaded kuuluvad selle arvuti programmile, kui rida ei ütle, et see salvestatakse projektifaili.",
+ "settings_keys.motion": "Liikumine",
+ "settings_keys.motion_desc": "Liidese animatsioonid. Süsteem järgib arvuti seadet.",
+ "settings_keys.motion.reduced": "Vähendatud",
+ "settings_keys.motion.full": "Täielik",
+ "settings_keys.transfer": "Vii seaded teise arvutisse",
+ "settings_keys.transfer_desc": "Salvesta need seaded faili või võta failist. Hiljutised failid, kaustad, nimed ja tehisaru ühendused jäävad siia.",
+ "settings_keys.exported": "Seaded salvestati faili {file}.",
+ "settings_keys.export_failed": "Faili {file} ei saanud salvestada: {why}. Vali teine kaust.",
+ "settings_keys.imported": "Seaded võeti failist {file}. Muudetud: {n}.",
+ "settings_keys.import_bad": "{file} pole seadete fail: midagi ei muudetud. Vali ekspordiga tehtud fail.",
+ "settings_keys.kept": "Mõnda väärtust failis {file} ei mõistetud. Varasem fail on alles nimega {copy}."
+}

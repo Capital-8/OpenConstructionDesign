@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Sirkuit dari perangkat terpilih",
+ "ce.pick.board": "Panel",
+ "ce.pick.delete": "Hapus sirkuit",
+ "ce.pick.hint": "Pilih stopkontak atau lampu di model, lalu buat sirkuit di sini.",
+ "ce.pick.no_board": "Letakkan panel distribusi terlebih dahulu.",
+ "mep.err.circuit_nothing": "Tidak ada yang memakai daya dalam pilihan: pilih stopkontak, lampu, atau sakelar.",
+ "mep.err.circuit_mixed": "Lampu dan stopkontak memakai sirkuit terpisah: pilih satu jenis."
+}

@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "নিয়ম অনুযায়ী ট্রেড",
  "stair.tread_auto_tip": "লেখা ট্রেড বাদ দিন এবং 2R + T নিয়মকে তা স্থির করতে দিন",
+ "stair.inner_going": "ভেতরের পাশে ট্রেড",
  "stair.broken": "এই সিঁড়ি এর লেভেলের সাথে মেলে না",
  "railing.host_stair": "সিঁড়ি #{id}-এর উপর",
  "railing.host_path": "স্কেচ রেলিং",

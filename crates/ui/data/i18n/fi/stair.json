@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Askelma säännön mukaan",
  "stair.tread_auto_tip": "Pudota kirjoitettu askelma ja anna 2R + T -sääntö määrittää se",
+ "stair.inner_going": "Etenemä sisäreunassa",
  "stair.broken": "Tämä porras ei sovi sen tasoihin",
  "railing.host_stair": "Isäntänä porras #{id}",
  "railing.host_path": "Piirrä kaide",

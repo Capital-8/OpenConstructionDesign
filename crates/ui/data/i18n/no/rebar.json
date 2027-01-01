@@ -57,7 +57,7 @@
  "rebar.host.wall": "Vegg",
  "rebar.host.slab": "Plate",
  "rebar.host.footing": "Fundament",
- "rebar.host.raft": "Hel fundamentplate",
+ "rebar.host.raft": "Fundamentplate",
  "rebar.host.strip_footing": "Stripefundament",
  "rebar.host.pile": "Pel",
  "rebar.host.brace": "Avstivning",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "fri elementende",
  "rebar.an.issue.short": "elementet er for kort",
  "rebar.an.issue.close_nodes": "noder ligger nær hverandre, men er ikke slått sammen",
- "rebar.an.issue.unsupported": "ingen vei til et opplegg"
+ "rebar.an.issue.unsupported": "ingen vei til et opplegg",
+ "rebar.type.new": "Ny stangtype",
+ "rebar.type.mandrel": "Dor-Ø, × d",
+ "rebar.type.save": "Lagre stangtype"
 }

@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Obwód z zaznaczonych urządzeń",
+ "ce.pick.board": "Rozdzielnica",
+ "ce.pick.delete": "Usuń obwód",
+ "ce.pick.hint": "Zaznacz w modelu gniazda lub oprawy, a następnie utwórz tu obwód.",
+ "ce.pick.no_board": "Najpierw wstaw rozdzielnicę.",
+ "mep.err.circuit_nothing": "Nic w zaznaczeniu nie pobiera prądu: zaznacz gniazda, oprawy lub łączniki.",
+ "mep.err.circuit_mixed": "Oświetlenie i gniazda idą na osobne obwody: zaznacz jeden rodzaj."
+}

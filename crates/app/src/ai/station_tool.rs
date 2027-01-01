@@ -253,6 +253,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             width: st.width,
             max_riser: st.max_riser,
             landing: st.landing,
+            wind: None,
         });
     }
     for col in &s.columns {

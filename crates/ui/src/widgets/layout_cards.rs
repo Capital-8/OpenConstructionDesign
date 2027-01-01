@@ -126,6 +126,8 @@ pub fn card(
     under: f32,
 ) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(CARD.x, CARD.y + under), Sense::click());
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, enabled, selected, name));
     let p = ui.painter();
     let hov = resp.hovered();
     p.rect(
@@ -661,6 +663,8 @@ fn row(
 ) -> egui::Response {
     let w = ui.available_width();
     let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, enabled, current, c.name));
     let p = ui.painter();
     if resp.is_pointer_button_down_on() {
         p.rect_filled(r, th.radius("md"), th.pressed_fill());
@@ -805,6 +809,7 @@ pub fn popover(
                     let (fr, _) = ui.allocate_exact_size(vec2(w, fh), Sense::hover());
                     let fid = egui::Id::new("ddc.layout.popover.settings");
                     let fresp = ui.interact(fr, fid, Sense::click());
+                    fresp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text.settings));
                     let fg = state_fill(ui, th, fr, &fresp, false, th.radius("md"));
                     let ic = Rect::from_center_size(
                         pos2(fr.left() + space::SM + icon_size::SM / 2.0, fr.center().y),

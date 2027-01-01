@@ -10,5 +10,11 @@
  "energy.stage.build": "توانائی ماڈل بن رہا ہے",
  "fmenu.export.gbxml": "gbXML توانائی ماڈل (.gbxml)",
  "fmenu.export.idf": "EnergyPlus توانائی ماڈل (.idf)",
- "api.cmd.export_energy": "توانائی ماڈل gbXML یا EnergyPlus میں برآمد کریں"
+ "api.cmd.export_energy": "توانائی ماڈل gbXML یا EnergyPlus میں برآمد کریں",
+ "energy.preview.outside": "باہر",
+ "energy.preview.ground": "زمین",
+ "energy.preview.between": "کمروں کے درمیان",
+ "energy.preview.attention": "جانچنے کے لیے",
+ "energy.preview.missing": "فائل لکھنے سے پہلے جو کم ہے",
+ "energy.preview.notes": "چھوڑا گیا یا فرض کیا گیا"
 }

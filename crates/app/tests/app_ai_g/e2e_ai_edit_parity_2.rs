@@ -11,6 +11,7 @@ use ddc_app::editor::Editor;
 use ddc_app::geom_props::{self, Row};
 use ddc_model::{
     CurtainSpec, GridLines, MullionSection, PipeMaterial, RailingHost, RailingSpec, RunSpec, StairShape, StairSpec,
+    StairWind,
     SystemKind,
 };
 use e2e_ai_common::*;
@@ -33,8 +34,9 @@ fn stored(ed: &Editor, table: &str) -> Vec<String> {
 /// Panel on copy A, one commit per row; update_elements on copy B, one item; same element.
 fn same_by_panel_and_ai(build: fn() -> (Editor, i64), table: &str, cat: &str, cases: &[Case]) {
     let rows: Vec<Row> = geom_props::rows().into_iter().filter(|r| r.kind == table).collect();
-    // the post belongs to spiral stairs alone and has a test of its own
-    let want: BTreeSet<&str> = rows.iter().map(|r| r.key).filter(|k| *k != "geom.spiral_post").collect();
+    // the post of spiral stairs and the winders of a turn have tests of their own
+    let apart = |k: &str| k == "geom.spiral_post" || k.starts_with("geom.winders");
+    let want: BTreeSet<&str> = rows.iter().map(|r| r.key).filter(|k| !apart(k)).collect();
     let have: BTreeSet<&str> = cases.iter().map(|c| c.0).collect();
     assert_eq!(have, want, "{table}: every panel row is compared");
 
@@ -179,6 +181,54 @@ fn the_post_of_a_spiral_stair_is_switched_by_the_panel_and_by_the_ai_alike() {
     assert!(!results[0].1, "{}", results[0].0);
     apply_and_check(&mut s, &mut b);
     assert_eq!(stored(&b, "stair"), stored(&a, "stair"));
+}
+
+/// 3.0 m in 17 risers, 1.2 m wide: the line 0.4 m in needs 0.628319 / 0.177059, 4 winders.
+#[test]
+fn winders_set_by_the_panel_and_by_the_ai_are_the_same() {
+    let rows = geom_props::rows();
+    let (mut a, id) = stair();
+    for (key, v) in [("geom.winders", 6.0), ("geom.winders_inner", 0.1), ("geom.winders_walk", 0.4)] {
+        let row = rows.iter().find(|r| r.kind == "stair" && r.key == key).unwrap();
+        geom_props::commit(&mut a, row, id, v);
+    }
+    let want = StairWind { steps: 6, walk: Some(0.4), inner: Some(0.1) };
+    assert_eq!(a.model.stair(id).unwrap().wind, Some(want));
+    let (mut b, twin) = stair();
+    assert_eq!(id, twin);
+    let set = json!({"winders": 6, "winders_walk": 0.4, "winders_inner": 0.1});
+    let (mut s, provider) = run(
+        &mut b,
+        vec![tool("update_elements", json!({"title": "Winders", "target": {"refs": [format!("stair:{id}")]}, "set": set}))],
+    );
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut b);
+    assert_eq!(stored(&b, "stair"), stored(&a, "stair"));
+}
+
+/// A new L stair: 6 winders leave 12 of 17 risers for the flights.
+#[test]
+fn the_ai_makes_a_stair_with_winders_and_is_told_where_they_cannot_be() {
+    let create = |shape: &str, winders: i64| {
+        let item = json!({"origin": [20.0, 0.0], "top_level": "Top", "shape": shape, "width": 1.0, "winders": winders, "winders_walk": 0.5});
+        tool("create_elements", json!({"title": "Stair", "cat": "stair", "items": [item]}))
+    };
+    let (mut ed, _) = stair();
+    let (mut s, provider) = run(&mut ed, vec![create("l", 6)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let id: i64 = ed.model.sql().query_row("SELECT max(id) FROM stair", [], |r| r.get(0)).unwrap();
+    assert_eq!(ed.model.stair(id).unwrap().wind, Some(StairWind { steps: 6, walk: Some(0.5), inner: None }));
+    let l = ed.model.stair_layout(id).unwrap();
+    assert_eq!((l.winders.len(), l.landings.len()), (6, 0));
+    for (shape, n, why) in [("straight", 6, "shape to l or u"), ("l", 0, "need winders")] {
+        let (mut ed, _) = stair();
+        let (_, provider) = run(&mut ed, vec![create(shape, n)]);
+        let results = tool_results(&provider);
+        assert!(results[0].1 && results[0].0.contains(why), "{results:?}");
+    }
 }
 
 #[test]

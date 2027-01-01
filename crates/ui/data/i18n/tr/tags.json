@@ -2,6 +2,7 @@
  "tags.gone": "Etiket artık yok",
  "tags.readonly_wall": "Duvar etiketi türünü gösterir ve burada düzenlenemez: duvar türünü değiştirin",
  "tags.readonly_comp": "Bileşen etiketi ailesini gösterir ve burada düzenlenemez: türü değiştirin",
+ "tags.readonly_rebar": "Donatı etiketi takımı gösterir ve burada düzenlenmez: takımı değiştirin",
  "tags.locked": "Öğe kilitli: etiketi düzenlemek için kilidini açın",
  "tags.done": "Etiket değeri yazıldı",
  "tags.failed": "Etiket değişmedi: {e}",

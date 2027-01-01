@@ -27,5 +27,12 @@
  "cls.from_family": "Ailedeki gibi",
  "cls.pick": "Kodsuz öğeleri seç",
  "cls.all_coded": "Her öğenin kodu var",
- "cls.own_codes": "Kendi farklı kodunu koruyan öğeler: {n}"
+ "cls.own_codes": "Kendi farklı kodunu koruyan öğeler: {n}",
+ "cls.rules.title": "Kurallı kod tablosu",
+ "cls.rules.load": "Tablo yükle…",
+ "cls.rules.hint": "Kendi CSV/XLSX dosyanız, kod başına bir satır: kod; başlık; kural. Kural bir kategori (wall, door) veya sorgudur. Kurallar yalnızca kodu olmayan öğeleri doldurur; ilk uyan satır geçerlidir.",
+ "cls.rules.apply": "Kuralları uygula: {n}",
+ "cls.rules.done": "{n} öğeye kod yazıldı.",
+ "cls.rules.bad": "Kural anlaşılmadı",
+ "cls.rules.file": "Tablo okunamadı: {e}"
 }

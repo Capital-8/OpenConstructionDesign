@@ -2,6 +2,7 @@
  "tags.gone": "Belgi endi mavjud emas",
  "tags.readonly_wall": "Devor belgisi turini ko'rsatadi va bu yerda tahrirlanmaydi: devor turini o'zgartiring",
  "tags.readonly_comp": "Komponent belgisi oilani ko'rsatadi va bu yerda tahrirlanmaydi: turini o'zgartiring",
+ "tags.readonly_rebar": "Armatura belgisi to‘plamni ko‘rsatadi va bu yerda tahrirlanmaydi: to‘plamni o‘zgartiring",
  "tags.locked": "Element qulflangan: belgini tahrirlash uchun qulfini oching",
  "tags.done": "Belgi qiymati yozildi",
  "tags.failed": "Belgi o'zgartirilmadi: {e}",

@@ -55,6 +55,7 @@
  "solid.opt.rise": "Yo'l ko'tarilishi",
  "hint.solid.hole": "Profil ichida teshik chizing va yoping; davom etish uchun nuqtalarsiz Enter",
  "solid.opt.holes": "Teshiklar bilan",
+ "solid.opt.form_sketch": "Teshiklar, o‘q, tekislik",
  "solid.opt.face": "Yuzida",
  "solid.issue.no3d": "Jism {id}: bo'shliq {what} dan 3D da kesilmadi (qisman, prizma emas yoki chegarada)",
  "solid.issue.host.wall": "devorlar",

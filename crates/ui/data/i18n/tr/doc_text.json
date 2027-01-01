@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Şablon paketi uygulanmadı: {error}",
  "doctext.pack.hint": "Ülkeye göre belge başlıklarını ve bölüm metinlerini ayarlar; kendi metinleriniz kalır",
  "doctext.pack.none": "Bir şablon paketi seçin",
- "doctext.sec.register": "Çizimler"
+ "doctext.sec.register": "Çizimler",
+ "doctext.pack.load": "Şablon yükle…",
+ "doctext.pack.save": "Şablon olarak kaydet…",
+ "doctext.pack.saved": "Şablon kaydedildi: {path}",
+ "doctext.pack.empty": "Henüz kaydedilecek kendi metniniz yok"
 }

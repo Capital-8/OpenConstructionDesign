@@ -10,5 +10,11 @@
  "energy.stage.build": "Sestavování energetického modelu",
  "fmenu.export.gbxml": "Energetický model gbXML (.gbxml)",
  "fmenu.export.idf": "Energetický model EnergyPlus (.idf)",
- "api.cmd.export_energy": "Exportovat energetický model do gbXML nebo EnergyPlus"
+ "api.cmd.export_energy": "Exportovat energetický model do gbXML nebo EnergyPlus",
+ "energy.preview.outside": "Venkovní",
+ "energy.preview.ground": "Zemina",
+ "energy.preview.between": "Mezi místnostmi",
+ "energy.preview.attention": "Ke kontrole",
+ "energy.preview.missing": "Chybí, aby bylo možné soubor zapsat",
+ "energy.preview.notes": "Vynechané nebo předpokládané"
 }

@@ -55,6 +55,7 @@
  "solid.opt.rise": "Banans stigning",
  "hint.solid.hole": "Skissa ett hål inuti profilen och stäng det; Enter utan punkter för att fortsätta",
  "solid.opt.holes": "Med hål",
+ "solid.opt.form_sketch": "Hål, axel, plan",
  "solid.opt.face": "På yta",
  "solid.issue.no3d": "Solid {id}: hålrummet skärs inte från {what} i 3D (delvis, inte ett prisma, eller på gränsen)",
  "solid.issue.host.wall": "väggarna",

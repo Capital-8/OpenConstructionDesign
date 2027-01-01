@@ -24,6 +24,13 @@ licensed under AGPL-3.0, including:
 The project name, logos and brand files in `crates/app/data/brand/` are trademarks of the copyright holder named in COPYRIGHT.
 The AGPL licence covers the files, not the right to use the marks; see TRADEMARKS.md.
 
+## Classification codes
+
+| Content | Files | Terms |
+|---|---|---|
+| Uniclass 2015 group codes and titles, unaltered | `crates/model/data/library.ddcf`, `crates/geom/src/component/gen.rs`, `crates/io/src/ifc/export/classify_auto.rs` | (c) NBS Enterprises Ltd, CC BY-ND 4.0, https://uniclass.thenbs.com/ |
+| DIN 276 cost group numbers, no titles or texts | the same files | Numbers only, as a field value; the standard itself is not included |
+
 ## Values taken from standards and building codes
 
 The project compiled these values into its own tables and wrote its own one-line descriptions. Each

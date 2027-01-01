@@ -31,6 +31,7 @@ pub enum Cmd {
         from: PathBuf,
         into: PathBuf,
         after: i64,
+        ignore_access: bool,
     },
     Batch {
         jobs: PathBuf,
@@ -47,6 +48,7 @@ pub enum Cmd {
     Deliver(crate::deliver::Args),
     Site(crate::site::SiteArgs),
     Material(crate::material::Args),
+    Fab(crate::fab::Args),
     #[cfg(feature = "ai")]
     Ai(crate::ai::AiArgs),
     #[cfg(feature = "ai")]
@@ -117,6 +119,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             let (a, json, quiet) = crate::material::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::Material(a), json, quiet });
         }
+        Some("fab") if !asks_help => {
+            let (a, json, quiet) = crate::fab::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Fab(a), json, quiet });
+        }
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::AiProfile(a), json, quiet });
@@ -180,6 +186,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
     let (mut update, mut append, mut keep_done) = (false, false, false);
+    let mut ignore_access = false;
     let mut fail_on = crate::check::FailOn::Error;
     let mut after = 0i64;
     let mut it = argv.iter();
@@ -228,6 +235,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--update" => update = true,
             "--append" => append = true,
             "--keep-done" => keep_done = true,
+            crate::IGNORE_ACCESS => ignore_access = true,
             "--levels" => {
                 let v = it.next().ok_or("--levels needs a number")?.to_string_lossy().into_owned();
                 let n = v.parse::<u32>().ok().filter(|n| (1..=crate::new::MAX_LEVELS).contains(n));
@@ -323,7 +331,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "replay" => {
             no_export()?;
             match &pos[1..] {
-                [a, b] => Cmd::Replay { from: PathBuf::from(a), into: PathBuf::from(b), after },
+                [a, b] => Cmd::Replay { from: PathBuf::from(a), into: PathBuf::from(b), after, ignore_access },
                 _ => return Err("replay: expected <from.ddc> <into.ddc>".into()),
             }
         }
@@ -380,6 +388,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                 update,
                 append,
                 keep_done,
+                ignore_access,
             })
         }
         "gen" => {

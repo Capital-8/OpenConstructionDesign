@@ -65,5 +65,9 @@
  "doctext.pack.failed": "템플릿 팩이 적용되지 않았습니다: {error}",
  "doctext.pack.hint": "해당 국가용 문서 제목과 장 문구를 설정합니다. 직접 작성한 문구는 유지됩니다",
  "doctext.pack.none": "템플릿 팩 선택",
- "doctext.sec.register": "도면"
+ "doctext.sec.register": "도면",
+ "doctext.pack.load": "템플릿 불러오기…",
+ "doctext.pack.save": "템플릿으로 저장…",
+ "doctext.pack.saved": "템플릿을 저장했습니다: {path}",
+ "doctext.pack.empty": "저장할 자체 텍스트가 아직 없습니다"
 }

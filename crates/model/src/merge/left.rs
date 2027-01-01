@@ -39,7 +39,11 @@ const KINDS: &[Kind] = &[
     kind("phases", "view_phase", "vkind||':'||ref", "*"),
     kind("options", "view_option", "vkind||':'||ref||':'||set_id", "option_id"),
     kind("view_graphics", "view_gfx", "vkind||':'||ref", "template,spec"),
+    kind("view_graphics", "view_hidden", "vkind||':'||ref||':'||tbl||':'||elem", "1"),
     kind("object_styles", "object_style", "category", "spec"),
+    kind("other", "fab_rule", "ifnull(material,'')||':'||ifnull(dn,'')", "joint,gap,insertion,takeoff,kg_per_m"),
+    kind("other", "fab_spool", "number", "name"),
+    kind("other", "fab_piece", "number", "run,s0,s1,spool,rev,withdrawn,what"),
     kind("pinned", "el_pin", "kind||':'||ref", "1"),
     kind("groups", "group_member", "kind||':'||ref", "inst,key"),
     kind("legends", "anno_legend_row", "legend||':'||idx", "swatch,label"),
@@ -62,7 +66,7 @@ const KINDS: &[Kind] = &[
     kind("other", "geom_join", "winner_kind||':'||winner||':'||loser_kind||':'||loser", "1"),
     Kind {
         only: "key IN ('query_filters','work_planes','elec_standard','insulation_lambda','roof_trim.reach',\
-               'roof_trim.min_cover','roof_trim.min_height')",
+               'roof_trim.min_cover','roof_trim.min_height','fab_settings')",
         ..kind("other", "meta", "key", "value")
     },
     Kind { only: "key='pointclouds'", unlogged: true, ..kind("other", "meta", "key", "value") },

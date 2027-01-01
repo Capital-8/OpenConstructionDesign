@@ -65,5 +65,9 @@
  "doctext.pack.failed": "ٹیمپلیٹ پیک لاگو نہیں ہوا: {error}",
  "doctext.pack.hint": "ملک کے مطابق دستاویز کے عنوانات اور ابواب کا متن مقرر کرتا ہے؛ آپ کا اپنا متن برقرار رہتا ہے",
  "doctext.pack.none": "ٹیمپلیٹ پیک چنیں",
- "doctext.sec.register": "ڈرائنگز"
+ "doctext.sec.register": "ڈرائنگز",
+ "doctext.pack.load": "سانچہ لوڈ کریں…",
+ "doctext.pack.save": "سانچے کے طور پر محفوظ کریں…",
+ "doctext.pack.saved": "سانچہ محفوظ ہو گیا: {path}",
+ "doctext.pack.empty": "محفوظ کرنے کے لیے ابھی آپ کا اپنا کوئی متن نہیں"
 }

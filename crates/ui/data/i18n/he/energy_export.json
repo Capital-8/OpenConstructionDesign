@@ -10,5 +10,11 @@
  "energy.stage.build": "בונה את מודל האנרגיה",
  "fmenu.export.gbxml": "מודל אנרגיה gbXML (.gbxml)",
  "fmenu.export.idf": "מודל אנרגיה EnergyPlus (.idf)",
- "api.cmd.export_energy": "ייצוא מודל האנרגיה ל-gbXML או EnergyPlus"
+ "api.cmd.export_energy": "ייצוא מודל האנרגיה ל-gbXML או EnergyPlus",
+ "energy.preview.outside": "חוץ",
+ "energy.preview.ground": "קרקע",
+ "energy.preview.between": "בין חדרים",
+ "energy.preview.attention": "לבדיקה",
+ "energy.preview.missing": "חסר לפני שניתן לכתוב את הקובץ",
+ "energy.preview.notes": "הושמט או הונח"
 }

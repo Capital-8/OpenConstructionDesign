@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Пакет шаблонів не застосовано: {error}",
  "doctext.pack.hint": "Задає назви документів і тексти розділів для країни; ваші власні тексти залишаються",
  "doctext.pack.none": "Виберіть пакет шаблонів",
- "doctext.sec.register": "Креслення"
+ "doctext.sec.register": "Креслення",
+ "doctext.pack.load": "Завантажити шаблон…",
+ "doctext.pack.save": "Зберегти як шаблон…",
+ "doctext.pack.saved": "Шаблон збережено: {path}",
+ "doctext.pack.empty": "Поки немає власних текстів для збереження"
 }

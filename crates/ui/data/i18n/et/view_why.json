@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Selles vaates peidetud",
+ "view_why.by_hand": "Käsitsi peidetud: {n}",
+ "view_why.category": "{name} välja lülitatud: {n}",
+ "view_why.filter": "Filter „{name}“ peidab: {n}",
+ "view_why.phase": "Faasifiltriga peidetud: {n}",
+ "view_why.other_phase": "Ehitatud hiljem või lammutatud enne vaate faasi: {n}",
+ "view_why.wall": "Selle sein on peidetud",
+ "view_why.selected": "Valitud element",
+ "view_why.look_filter": "Välimus filtrist „{name}“",
+ "view_why.look_category": "Välimus seadetest: {name}",
+ "view_why.look_phase": "Välimus faasifiltrist",
+ "view_why.none": "Ükski vaate seade ei peida ega muuda seda. Kui see puudub, kontrolli vaate ulatust ja kärpimist.",
+ "view_why.filter_from_sel": "Uus filter valitud elemendist",
+ "view_why.matches": "Sobib praegu: {n}",
+ "view_why.will_change": "Mida rakendamine muudab",
+ "view_why.no_change": "muutusi pole"
+}

@@ -1,0 +1,18 @@
+{
+ "view_why.title": "এই ভিউতে লুকানো",
+ "view_why.by_hand": "হাতে লুকানো: {n}",
+ "view_why.category": "{name} বন্ধ: {n}",
+ "view_why.filter": "ফিল্টার \"{name}\" লুকায়: {n}",
+ "view_why.phase": "ফেজ ফিল্টারে লুকানো: {n}",
+ "view_why.other_phase": "ভিউর ফেজের পরে নির্মিত বা আগে ভাঙা: {n}",
+ "view_why.wall": "এর দেয়াল লুকানো",
+ "view_why.selected": "নির্বাচিত উপাদান",
+ "view_why.look_filter": "চেহারা ফিল্টার \"{name}\" থেকে",
+ "view_why.look_category": "চেহারা {name}-এর সেটিং থেকে",
+ "view_why.look_phase": "চেহারা ফেজ ফিল্টার থেকে",
+ "view_why.none": "ভিউর কোনো সেটিং এটি লুকায় বা বদলায় না। না থাকলে ভিউ রেঞ্জ ও ক্রপ দেখুন।",
+ "view_why.filter_from_sel": "নির্বাচিত উপাদান থেকে নতুন ফিল্টার",
+ "view_why.matches": "এখন মেলে: {n}",
+ "view_why.will_change": "প্রয়োগে যা বদলাবে",
+ "view_why.no_change": "কোনো পরিবর্তন নেই"
+}

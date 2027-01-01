@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Скрито в този изглед",
+ "view_why.by_hand": "Скрити ръчно: {n}",
+ "view_why.category": "{name} изключени: {n}",
+ "view_why.filter": "Филтър „{name}“ скрива: {n}",
+ "view_why.phase": "Скрити от филтъра за фази: {n}",
+ "view_why.other_phase": "Построени по-късно или съборени по-рано от фазата на изгледа: {n}",
+ "view_why.wall": "Стената му е скрита",
+ "view_why.selected": "Избран елемент",
+ "view_why.look_filter": "Видът идва от филтър „{name}“",
+ "view_why.look_category": "Видът идва от настройките за {name}",
+ "view_why.look_phase": "Видът идва от филтъра за фази",
+ "view_why.none": "Никоя настройка на изгледа не го скрива или променя. Ако липсва, проверете обхвата на изгледа и изрязването.",
+ "view_why.filter_from_sel": "Нов филтър по избрания елемент",
+ "view_why.matches": "Отговарят сега: {n}",
+ "view_why.will_change": "Какво ще промени прилагането",
+ "view_why.no_change": "без промяна"
+}

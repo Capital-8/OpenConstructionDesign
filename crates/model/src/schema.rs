@@ -123,6 +123,8 @@ use crate::Error;
 ///
 /// No number: dimension styles `anno_dim_style`, `dim.annot_style`, `anno.dim_style` (additive, nullable;
 /// `annot_text::migrate`, `annot::hand_migrate`): an older build draws such a dimension as the standard says.
+/// Survey points `survey_point` (additive table, `topo::migrate`) have no number either: an older build keeps the
+/// site they gave and leaves the table alone.
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises
@@ -132,6 +134,10 @@ use crate::Error;
 /// 70 - formula, default value and tooltip of project parameters (`pparam.formula`, `dflt`, `tip`) and
 /// the types angle, material, reference (additive, `params::migrate`). A file that uses a formula, a
 /// default or one of these types raises its `min_reader` to [`crate::params::EXT_READER`], by trigger.
+/// 71 - elements hidden in one view `view_hidden` (additive, `view_hidden::migrate`).
+/// 72 - winders in the turn of a stair `stair.winders`, `wind_walk`, `wind_inner` (additive, nullable: empty is
+/// the landing of older files), and the other parts of `COLUMNS_72`. A file that holds winders raises its
+/// `min_reader` to 72.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// A project file of a newer format is refused (`probe_project`), whatever it claims: an edit that
@@ -148,12 +154,12 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70, 71, 72,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// The last release that refuses files of format [`VERSION`]; the notice after an upgrade names it.
 /// The number moves with `VERSION`.
-pub const LAST_REFUSING: (i64, &str) = (70, "2.1.4");
+pub const LAST_REFUSING: (i64, &str) = (72, "2.1.6");
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
 pub(crate) const MIN_READER: i64 = 58;
 /// `min_reader` of a file that holds a dimension edited by hand (claimed per file, by a trigger).
@@ -484,6 +490,16 @@ impl Drop for PrivateCopy {
     }
 }
 
+/// A second file (compared, merged, copied from, restored) is not taken in a newer format, whatever
+/// it claims: what this build does not know would be left out of the result without a word.
+pub(crate) fn refuse_newer(db: &Connection) -> Result<(), Error> {
+    let found = detect(db)?;
+    if found > VERSION {
+        return Err(Error::NewerVersion { found, supported: VERSION });
+    }
+    Ok(())
+}
+
 /// Open: newer than supported is rejected without changing the file; older is migrated in one transaction.
 /// `path` is the file on disk: before migrating from an old version, `<path>.bak-v<old>` is written.
 pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Error> {
@@ -534,14 +550,13 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     add_v22(&tx)?;
     tx.execute_batch(crate::solids::DDL)?;
     crate::solids::migrate(&tx)?;
-    crate::stairs::migrate(&tx)?;
+    crate::family_edit::migrate(&tx)?;
     migrate_54_freeform(&tx)?;
     crate::meshcache::ensure(&tx)?;
     crate::topo::migrate(&tx)?;
     crate::site_ctx::migrate(&tx)?;
     crate::struct_ext::migrate(&tx)?;
     crate::roof_edge::ensure(&tx)?;
-    crate::family_edit::migrate(&tx)?;
     crate::groups::migrate(&tx)?;
     add_room_outline(&tx)?;
     crate::source::migrate(&tx)?;
@@ -575,6 +590,8 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::host_voids::migrate(&tx)?;
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
+    // after the tables it adds columns to
+    step_72(&tx)?;
     crate::opening_etype::migrate(&tx)?;
     crate::opening_reveal::migrate(&tx)?;
     crate::roofs::migrate(&tx)?;
@@ -583,6 +600,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::structure::migrate_beam_top(&tx)?;
     crate::annot::hand_migrate(&tx)?;
     crate::view_hand::migrate(&tx)?;
+    crate::view_hidden::migrate(&tx)?;
     crate::mass::turned_migrate(&tx)?;
     crate::roof_host::migrate(&tx)?;
     crate::params::migrate(&tx)?;
@@ -608,6 +626,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         crate::mass::turned_claim(&tx)?;
         crate::roof_host::claim(&tx)?;
         crate::params::claim(&tx)?;
+        crate::stairs::wind_claim(&tx)?;
         // and the one a solid with edged form made
         tx.execute(
             "UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66 \
@@ -616,6 +635,53 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         )?;
     }
     tx.commit()?;
+    Ok(())
+}
+
+/// Columns of step 72: table, column, type. 71 to 72 is one step, empty always means "as before".
+/// More columns of this step go at the end of this list.
+const COLUMNS_72: &[(&str, &str, &str)] = &[
+    ("stair", "winders", "INTEGER"),
+    ("stair", "wind_walk", "REAL"),
+    ("stair", "wind_inner", "REAL"),
+    // a stair type: what a new stair with winders starts with
+    ("elem_type", "wind_walk", "REAL"),
+    ("elem_type", "wind_inner", "REAL"),
+    // the pipe isometric of a system on a sheet, its pages from 0
+    ("viewport", "iso_system", "INTEGER"),
+    ("viewport", "iso_page", "INTEGER"),
+    // names a saved draft of a family knew its types by
+    ("fam_doc", "type_log", "TEXT"),
+    // the pit under a pad: empty is the depth of the floor on it, and no working space
+    ("topo_pad", "dig_depth", "REAL"),
+    ("topo_pad", "work_space", "REAL"),
+    // the pit goes down to the foundations below the pad: empty or 0 is no
+    ("topo_pad", "dig_footings", "INTEGER"),
+    // how a room counts in the areas: empty or 0 inside, 1 outdoor, 2 a void
+    ("room", "area_count", "INTEGER"),
+];
+
+/// New tables of step 72, for its test. More tables go at the end of this list.
+#[cfg(test)]
+const TABLES_72: &[&str] = &["fab_piece", "fab_rule", "fab_spool"];
+
+/// Step 71 to 72 as a whole; a part with tables or triggers of its own adds its `migrate` at the end.
+fn step_72(db: &Connection) -> Result<(), Error> {
+    add_columns_72(db)?;
+    crate::stairs::migrate(db)?;
+    crate::mep::fab_issue::migrate(db)
+}
+
+#[cfg(test)]
+#[path = "schema_72_tests.rs"]
+mod tests_72;
+
+fn add_columns_72(db: &Connection) -> Result<(), Error> {
+    for (table, col, ty) in COLUMNS_72 {
+        if !has_col(db, table, col)? {
+            db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {ty};"))?;
+        }
+    }
     Ok(())
 }
 

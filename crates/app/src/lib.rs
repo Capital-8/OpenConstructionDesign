@@ -20,6 +20,9 @@ pub mod ai;
 pub mod ai_photo;
 pub mod render_look;
 pub mod render_panel;
+pub mod picture_win;
+#[cfg(feature = "gui")]
+pub mod film;
 mod all_langs;
 pub mod link;
 pub mod list_click;
@@ -67,6 +70,7 @@ mod qa37b_tests;
 mod ux29e_tests;
 pub mod annot_text;
 pub mod area_plan_ui;
+pub mod colour_plan_ui;
 pub mod area_scheme_ui;
 pub mod ceiling_grid_ui;
 pub mod doc_lang;
@@ -85,6 +89,7 @@ pub mod far_note;
 mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
+mod fault;
 mod dim_drag;
 mod dim_style_ui;
 mod dim_look;
@@ -112,6 +117,7 @@ pub mod drawing;
 pub mod edit3d;
 pub mod edit_bind;
 pub mod editor;
+pub(crate) mod near;
 pub mod elem;
 pub mod family_editor;
 pub mod find_replace;
@@ -124,10 +130,12 @@ pub mod wp_views;
 pub mod fit_check;
 pub mod foot;
 pub mod fitting_insert;
+pub mod classify_rules;
 pub mod classify_ui;
 pub mod wall_ext_ui;
 pub mod erp_panel;
 pub mod erp_tab;
+pub mod estimate;
 #[cfg(feature = "link")]
 pub mod erp_revisions;
 #[cfg(feature = "link")]
@@ -145,6 +153,7 @@ pub mod geom_props;
 pub mod comp_host_ui;
 pub mod complib;
 pub mod fam_pick;
+pub mod family_keep;
 pub mod family_load;
 pub mod recipe_calc;
 pub mod fam_label;
@@ -182,12 +191,15 @@ pub mod refusals;
 pub mod import;
 pub mod imported_props;
 pub mod isolate;
+pub mod show_subject;
 pub mod line_pick;
 pub mod jobs;
 pub mod export_job;
 pub mod heavy;
 pub mod links_ui;
 pub mod mass_tools;
+mod mass_left;
+mod group_notes;
 pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
@@ -196,9 +208,12 @@ pub mod mat_tex;
 mod material_colour_tests;
 pub use ddc_view::measure as measure_api;
 pub mod mep3d;
+mod mep_iso;
+pub use mep_iso::file as isometric_file;
 mod mep_panel;
 pub mod circuit_edit;
 pub mod mep_browser;
+pub mod host_units;
 pub mod hvac_units;
 pub mod country_values;
 pub mod hvac_values;
@@ -226,6 +241,7 @@ pub mod web_io;
 #[cfg(target_arch = "wasm32")]
 pub mod web_worker;
 pub mod web_keep;
+pub mod web_library;
 pub mod web_local;
 pub mod web_probe;
 pub mod os_assoc;
@@ -233,7 +249,9 @@ pub mod overlay;
 pub mod params_multi;
 pub mod params_ui;
 pub mod fam_params_ui;
+pub mod layer_type_ui;
 pub mod fam_swap_ui;
+pub mod conn_ui;
 pub mod joint_calc_ui;
 pub mod gap_ui;
 pub mod phase_ui;
@@ -255,6 +273,7 @@ mod plan_body_drag;
 pub mod wire_plan;
 pub mod room_label_fit;
 pub mod room_finish;
+pub mod room_gap_ui;
 pub mod prefs;
 pub mod cmdline;
 pub mod project;
@@ -299,6 +318,7 @@ pub mod section_hud;
 pub mod section_view;
 pub mod bg_latest;
 pub mod sel_dims;
+pub mod sel_dims_views;
 pub mod selection;
 pub mod shape_edit;
 pub mod sheet_view;
@@ -382,6 +402,7 @@ mod units_round_trip_tests;
 #[cfg(test)]
 mod untouched_matrix_tests;
 pub mod view3d;
+pub mod view_back;
 pub mod view_gfx_ui;
 pub mod view_props;
 pub mod viewport;
@@ -557,15 +578,16 @@ pub fn tr_lang(ru: bool, key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
-/// A model error as a person reads it: a typed field refusal in the UI language, else its own words.
+/// A model error as a person reads it (see [`fault`]).
 pub(crate) fn said(e: &ddc_model::Error) -> String {
+    fault::model(e)
+}
+
+/// A refusal the window shows with its own text, in the window language.
+pub(crate) fn told(e: ddc_model::Error) -> ddc_model::Error {
     match e {
-        ddc_model::Error::Field(f) => {
-            let args = f.args();
-            let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            tr(f.key(), &args)
-        }
-        e => e.to_string(),
+        e @ ddc_model::Error::Field(ddc_model::FieldErr::CurvedNiche) => ddc_model::Error::Invalid(said(&e)),
+        e => e,
     }
 }
 
@@ -584,17 +606,34 @@ pub fn tr_str(ru: bool, key: &'static str) -> &'static str {
     use ddc_ui::i18n::Lang;
     let c = catalog();
     let own = flag_lang(ru);
-    c.table(own)
+    let s = c.table(own)
         .get(key)
         .or_else(|| c.table(Lang::En).get(key))
         .and_then(|v| v.as_str())
-        .unwrap_or(key)
+        .unwrap_or(key);
+    ddc_ui::i18n::note_text(key, s);
+    s
+}
+
+/// Catalog key of a text shown now: the one it was read by, else the first with that text.
+pub(crate) fn key_of_text(text: &str) -> Option<String> {
+    if text.is_empty() {
+        return None;
+    }
+    let first = || {
+        let own = flag_lang(ui_lang_now());
+        let key = |l| catalog().table(l).iter().find(|(_, v)| v.as_str() == Some(text)).map(|(k, _)| k.clone());
+        own.chain().find_map(key)
+    };
+    ddc_ui::i18n::noted_key(text).or_else(first)
 }
 
 /// As `tr_str`, for any language; a key missing there falls back to English, then to the key.
 pub fn tr_str_in(lang: ddc_ui::i18n::Lang, key: &'static str) -> &'static str {
     let c = catalog();
-    c.table(lang).get(key).or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key)).and_then(|v| v.as_str()).unwrap_or(key)
+    let s = c.table(lang).get(key).or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key)).and_then(|v| v.as_str()).unwrap_or(key);
+    ddc_ui::i18n::note_text(key, s);
+    s
 }
 
 /// Same as `tr` for an explicit language; a key missing there falls back to English.

@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Kembali ke bawaan",
+ "settings_keys.reset_named": "Kembali ke bawaan: {name}",
+ "settings_keys.reset_page": "Atur ulang halaman ini",
+ "settings_keys.reset_done": "Pengaturan kembali ke bawaan.",
+ "settings_keys.this_project": "Disimpan di berkas proyek, bukan bersama pengaturan program.",
+ "settings_keys.scope_note": "Pengaturan milik program di komputer ini, kecuali baris menyebutkan bahwa disimpan di berkas proyek.",
+ "settings_keys.motion": "Gerak",
+ "settings_keys.motion_desc": "Animasi antarmuka. Sistem mengikuti pengaturan komputer.",
+ "settings_keys.motion.reduced": "Dikurangi",
+ "settings_keys.motion.full": "Penuh",
+ "settings_keys.transfer": "Pindahkan pengaturan ke komputer lain",
+ "settings_keys.transfer_desc": "Simpan pengaturan ini ke berkas, atau ambil dari berkas. Berkas terbaru, folder, nama, dan koneksi AI tetap di sini.",
+ "settings_keys.exported": "Pengaturan disimpan ke {file}.",
+ "settings_keys.export_failed": "Tidak dapat menyimpan {file}: {why}. Pilih folder lain.",
+ "settings_keys.imported": "Pengaturan diambil dari {file}. Berubah: {n}.",
+ "settings_keys.import_bad": "{file} bukan berkas pengaturan: tidak ada yang diubah. Pilih berkas yang dibuat dengan Ekspor.",
+ "settings_keys.kept": "Sebagian nilai di {file} tidak dipahami. Berkas sebelumnya disimpan sebagai {copy}."
+}

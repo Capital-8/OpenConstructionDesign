@@ -10,5 +10,11 @@
  "energy.stage.build": "Energetikai modell készítése",
  "fmenu.export.gbxml": "gbXML energetikai modell (.gbxml)",
  "fmenu.export.idf": "EnergyPlus energetikai modell (.idf)",
- "api.cmd.export_energy": "Az energetikai modell exportálása gbXML vagy EnergyPlus formátumba"
+ "api.cmd.export_energy": "Az energetikai modell exportálása gbXML vagy EnergyPlus formátumba",
+ "energy.preview.outside": "Külső",
+ "energy.preview.ground": "Talaj",
+ "energy.preview.between": "Helyiségek között",
+ "energy.preview.attention": "Ellenőrizendő",
+ "energy.preview.missing": "A fájl írásához még hiányzik",
+ "energy.preview.notes": "Kihagyva vagy feltételezve"
 }

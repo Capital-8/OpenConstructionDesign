@@ -2,6 +2,7 @@
  "tags.gone": "Nhãn không còn tồn tại",
  "tags.readonly_wall": "Nhãn tường hiển thị loại và không thể sửa ở đây: hãy đổi loại tường",
  "tags.readonly_comp": "Nhãn cấu kiện hiển thị họ và không thể sửa ở đây: hãy đổi loại",
+ "tags.readonly_rebar": "Nhãn cốt thép hiển thị bộ thép và không sửa tại đây: hãy sửa bộ thép",
  "tags.locked": "Phần tử đã khóa: hãy mở khóa để sửa nhãn",
  "tags.done": "Đã ghi giá trị nhãn",
  "tags.failed": "Chưa đổi nhãn: {e}",

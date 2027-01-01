@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Kuva",
+ "picture_win.button": "Kuva…",
+ "picture_win.morning": "Aamu",
+ "picture_win.midday": "Keskipäivä",
+ "picture_win.evening": "Ilta",
+ "picture_win.mono": "Yksivärinen",
+ "picture_win.drawing": "Piirustus",
+ "picture_win.size": "Koko",
+ "picture_win.date": "Auringon päivämäärä",
+ "picture_win.make": "Tee kuva",
+ "picture_win.recent": "Viimeisimmät kuvat",
+ "picture_win.none": "Ei vielä yhtään"
+}

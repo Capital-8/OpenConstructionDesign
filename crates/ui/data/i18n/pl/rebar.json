@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "wolny koniec pręta",
  "rebar.an.issue.short": "pręt jest za krótki",
  "rebar.an.issue.close_nodes": "węzły są blisko, ale nie połączone",
- "rebar.an.issue.unsupported": "brak drogi do podpory"
+ "rebar.an.issue.unsupported": "brak drogi do podpory",
+ "rebar.type.new": "Nowy typ pręta",
+ "rebar.type.mandrel": "Ø trzpienia, × d",
+ "rebar.type.save": "Zapisz typ pręta"
 }

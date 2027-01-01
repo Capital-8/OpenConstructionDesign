@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Bilde",
+ "picture_win.button": "Bilde…",
+ "picture_win.morning": "Morgen",
+ "picture_win.midday": "Middag",
+ "picture_win.evening": "Kveld",
+ "picture_win.mono": "Monokrom",
+ "picture_win.drawing": "Tegning",
+ "picture_win.size": "Størrelse",
+ "picture_win.date": "Dato for solen",
+ "picture_win.make": "Lag bilde",
+ "picture_win.recent": "Siste bilder",
+ "picture_win.none": "Ingen ennå"
+}

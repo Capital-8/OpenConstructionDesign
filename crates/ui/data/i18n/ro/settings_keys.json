@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Înapoi la implicit",
+ "settings_keys.reset_named": "Înapoi la implicit: {name}",
+ "settings_keys.reset_page": "Resetează această pagină",
+ "settings_keys.reset_done": "Setările au revenit la valorile implicite.",
+ "settings_keys.this_project": "Se salvează în fișierul proiectului, nu cu setările programului.",
+ "settings_keys.scope_note": "Setările aparțin programului de pe acest calculator, cu excepția rândurilor care spun că se salvează în fișierul proiectului.",
+ "settings_keys.motion": "Mișcare",
+ "settings_keys.motion_desc": "Animațiile interfeței. Sistem urmează setarea calculatorului.",
+ "settings_keys.motion.reduced": "Redusă",
+ "settings_keys.motion.full": "Completă",
+ "settings_keys.transfer": "Mută setările pe alt calculator",
+ "settings_keys.transfer_desc": "Salvați aceste setări într-un fișier sau preluați-le dintr-unul. Fișierele recente, dosarele, numele și conexiunile IA rămân aici.",
+ "settings_keys.exported": "Setările au fost salvate în {file}.",
+ "settings_keys.export_failed": "{file} nu a putut fi salvat: {why}. Alegeți alt dosar.",
+ "settings_keys.imported": "Setările au fost preluate din {file}. Modificate: {n}.",
+ "settings_keys.import_bad": "{file} nu este un fișier de setări: nu s-a schimbat nimic. Alegeți un fișier creat cu Export.",
+ "settings_keys.kept": "Unele valori din {file} nu au fost înțelese. Fișierul de dinainte este păstrat ca {copy}."
+}

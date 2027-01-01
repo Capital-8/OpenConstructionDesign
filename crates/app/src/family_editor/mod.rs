@@ -6,17 +6,31 @@
 //! Into the project only via "Load into project": one `run_op` operation, instances are rebuilt.
 //! Drafts are saved bypassing the project journal (a document has its own undo history).
 
+mod ahead;
 pub mod ai_draft;
 mod canvas;
 pub mod catalog_import;
+mod connect;
+mod copies;
+mod front;
+mod path;
 mod chrome;
+#[cfg(test)]
+mod edit_tests;
+pub(crate) mod keep;
+mod limits_tab;
 pub(crate) mod load_set;
 mod overwrite;
+mod picked;
 mod profile_sketch;
 mod tab_strip;
 pub(crate) mod size_tables;
+mod start;
 pub(crate) mod tabs;
+mod type_form;
+mod type_grid;
 mod view3d;
+mod words;
 
 use crate::off_why::Why as _;
 pub use overwrite::Resume;
@@ -54,6 +68,7 @@ pub enum Tab {
     Tables,
     Constraints,
     Solids,
+    Connections,
     Visibility,
     Nested,
     Flex,
@@ -61,12 +76,13 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 9] = [
+    pub const ALL: [Tab; 10] = [
         Tab::Params,
         Tab::Types,
         Tab::Tables,
         Tab::Constraints,
         Tab::Solids,
+        Tab::Connections,
         Tab::Visibility,
         Tab::Nested,
         Tab::Flex,
@@ -79,6 +95,7 @@ impl Tab {
             Tab::Tables => "fe.tab.tables.short",
             Tab::Constraints => "fe.tab.constraints.short",
             Tab::Solids => "fe.tab.solids.short",
+            Tab::Connections => "fe.tab.connections.short",
             Tab::Visibility => "fe.tab.visibility.short",
             Tab::Nested => "fe.tab.nested.short",
             Tab::Flex => "fe.tab.flex.short",
@@ -92,6 +109,7 @@ impl Tab {
             Tab::Tables => "fe.tab.tables",
             Tab::Constraints => "fe.tab.constraints",
             Tab::Solids => "fe.tab.solids",
+            Tab::Connections => "fe.tab.connections",
             Tab::Visibility => "fe.tab.visibility",
             Tab::Nested => "fe.tab.nested",
             Tab::Flex => "fe.tab.flex",
@@ -267,7 +285,7 @@ impl Eval {
         let f = match Family::parse(text) {
             Ok(f) => f,
             Err(x) => {
-                e.error = Some(named(text, x));
+                e.error = Some(words::said_or(None, x, |x| named(text, x)));
                 let r = ddc_geom::component::repair::sound(text).and_then(|(f, _)| {
                     let tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
                     let r = f.resolve(&tv, &[]).ok()?;
@@ -283,7 +301,7 @@ impl Eval {
             .or_else(|| f.types.first().map(|t| t.values.clone()))
             .unwrap_or_default();
         match f.resolve(&tv, &[]) {
-            Err(x) => e.error = Some(x.to_string()),
+            Err(x) => e.error = Some(words::said(Some(&f), &x)),
             Ok(r) => {
                 if !f.ext.is_empty_rig() {
                     e.rig = f.rig_report(&r).ok();
@@ -291,7 +309,7 @@ impl Eval {
                 match f.build(&r, Lod::Medium) {
                     Ok(b) => e.built = Some(f.pictured(&r, b)),
                     Err(x) => {
-                        e.error = Some(named(text, x));
+                        e.error = Some(words::said_or(Some(&f), x, |x| named(text, x)));
                         e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| f.pictured(&r, b.0));
                     }
                 }
@@ -353,11 +371,17 @@ pub struct FlexUi {
 #[derive(Default)]
 pub struct Forms {
     pub p_name: String,
+    /// Fields of the copies of the picked body.
+    pub copies: copies::Form,
+    /// Fields of the connections tab.
+    pub conn: connect::Form,
     /// Identifier of the parameter picked in the table; `p_name` is the name people read.
     pub p_id: String,
     pub p_kind: usize,
     pub p_inst: bool,
     pub p_val: String,
+    /// What the value field was filled with: another text is the person's own.
+    pub p_from: String,
     pub r_name: String,
     pub r_axis: usize,
     pub r_free: bool,
@@ -400,8 +424,16 @@ pub struct Forms {
     pub csv: String,
     /// Type catalog import waiting for Apply.
     pub csv_preview: Option<catalog_import::Preview>,
+    /// Why the box text was refused, kept with that text.
+    pub csv_error: Option<(String, String)>,
+    /// Form under the types table.
+    pub types: type_form::Form,
+    /// Cells of the types table.
+    pub grid: type_grid::Grid,
     /// Tables tab.
     pub tb: size_tables::Panel,
+    /// Panel of the thing picked on the drawing.
+    pub pick: picked::Form,
     pub raw: String,
     pub raw_for: String,
 }
@@ -424,11 +456,17 @@ pub struct Session {
     pub view: canvas::View,
     pub f: Forms,
     pub flex: FlexUi,
+    pub limits: limits_tab::Limits,
+    /// Parameter and text of the value being typed, set by its field each frame.
+    typing: Option<(String, String)>,
+    pub ahead: ahead::Ahead,
+    pub why: ahead::Why,
     pub overwrite_types: bool,
     /// Profile sketch of the Solids tab (own undo history).
     pub psk: profile_sketch::Panel,
     thumb: Option<(String, egui::TextureHandle)>,
     view3d: view3d::State,
+    front: front::State,
 }
 
 impl Session {
@@ -459,10 +497,15 @@ impl Session {
                 steps: 10,
                 ..Default::default()
             },
+            limits: Default::default(),
+            typing: None,
+            ahead: Default::default(),
+            why: Default::default(),
             overwrite_types: false,
             psk: profile_sketch::Panel::default(),
             thumb: None,
             view3d: Default::default(),
+            front: Default::default(),
         }
     }
 
@@ -485,6 +528,9 @@ impl Session {
     pub fn refresh(&mut self) {
         if self.eval.text != self.doc.text() || self.eval.ty != self.ty {
             self.eval = Eval::compute(self.doc.text(), self.ty.as_deref());
+            // a probe tells about the text and type it ran on
+            self.flex.last = None;
+            self.flex.series.clear();
         }
     }
 
@@ -509,9 +555,81 @@ impl Session {
                 let hint = if k.starts_with("fam.val.") { format!(". {}", cat.t(&format!("{k}.hint"))) } else { String::new() };
                 (true, cat.t(k) + &hint)
             }),
-            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.to_string())]))),
+            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &words::said(self.eval.family.as_ref(), &e))]))),
         };
         self.refresh();
+    }
+
+    /// One value of a type. The project's type of the same name is to follow: the load asks first.
+    pub fn set_type_value(&mut self, cat: &Catalog, ty: &str, param: &str, v: Option<Value>) {
+        let r = self.doc.set_type_value(ty, param, v.as_ref());
+        self.overwrite_types |= r.is_ok() && self.family.is_some();
+        self.apply(cat, r);
+    }
+
+    pub fn rename_type(&mut self, cat: &Catalog, old: &str, new: &str) {
+        let r = self.doc.rename_type(old, new);
+        if r.is_ok() {
+            self.ty = Some(new.to_string());
+        }
+        self.apply(cat, r);
+    }
+
+    /// Writes a value the person took: into the shown type when it holds one, else the default.
+    fn write_value(&mut self, cat: &Catalog, name: &str, v: f64) {
+        let Some(f) = self.eval.family.clone() else { return };
+        let Some(p) = f.param(name) else { return };
+        let ty = type_form::shown(self, &f).filter(|t| f.type_values(t).is_some_and(|v| v.iter().any(|x| x.0 == name)));
+        match ty {
+            Some(ty) => self.set_type_value(cat, ty, name, Some(Value::Num(v))),
+            None => {
+                let r = self.doc.set_param(name, p.kind, p.instance, &tabs::value_text(p.kind, &Value::Num(v)));
+                self.apply(cat, r);
+            }
+        }
+    }
+
+    /// The preview of the value typed in the last frame and the search for what broke the family.
+    fn look_ahead(&mut self, ctx: &egui::Context, imperial: bool) {
+        let typing = self.typing.take();
+        let key = typing.as_ref().map(|(p, t)| format!("{}\n{:?}\n{p}\n{t}", self.doc.text(), self.ty));
+        let mut ahead = std::mem::take(&mut self.ahead);
+        let fresh = ahead.follow(key, ctx.input(|i| i.time), || {
+            let (p, t) = typing.as_ref()?;
+            if self.tab == Tab::Types { type_form::typed(self, p, t, imperial) } else { tabs::typed_param(self, p, t, imperial) }
+        });
+        self.ahead = ahead;
+        self.why.poll(&self.eval);
+        if fresh {
+            ctx.request_repaint();
+        } else if self.ahead.busy() || self.why.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+    }
+
+    /// Text typed in the Text tab and not applied yet.
+    fn typed(&self) -> bool {
+        !self.f.raw_for.is_empty() && self.f.raw_for == self.doc.text() && self.f.raw != self.f.raw_for
+    }
+
+    /// Unloaded edits, applied or only typed.
+    fn edited(&self) -> bool {
+        self.doc.dirty || self.typed()
+    }
+
+    /// Applies the typed text before anything reads the document; Err leaves it where it is.
+    fn settle(&mut self) -> Result<(), String> {
+        if !self.typed() {
+            return Ok(());
+        }
+        if let Err(e) = ddc_geom::component::ddcf::check(&self.f.raw) {
+            return Err(e.to_string());
+        }
+        self.doc.set_text(self.f.raw.clone()).map_err(|e| e.to_string())?;
+        self.f.raw = self.doc.text().to_string();
+        self.f.raw_for = self.f.raw.clone();
+        self.refresh();
+        Ok(())
     }
 
     /// Ctrl+Z (`redo` false) or Ctrl+Y. One rule: inside the sketch panel the key belongs to
@@ -521,7 +639,15 @@ impl Session {
         if in_sketch {
             return if redo { self.psk.redo() } else { self.psk.undo() };
         }
+        // the typed text becomes a step of its own, so undo never drops it
+        if self.settle().is_err() {
+            return false;
+        }
+        let values = |s: &Self| Family::parse(s.doc.text()).map(|f| f.types.into_iter().map(|t| t.values).collect::<Vec<_>>()).ok();
+        let was = values(self);
         let r = if redo { self.doc.redo() } else { self.doc.undo() };
+        // values taken back are edited values for the project too
+        self.overwrite_types |= self.family.is_some() && values(self) != was;
         self.refresh();
         r
     }
@@ -580,6 +706,10 @@ pub struct State {
     pub project_rev: Option<(u64, u64)>,
     /// The name typed for a new family; `Some` while its dialog is open.
     pub naming: Option<String>,
+    /// What the start screen was filled with.
+    pub start: start::Form,
+    /// The start screen is shown over the open documents.
+    pub starting: bool,
 }
 
 thread_local! {
@@ -644,7 +774,7 @@ pub fn grab_keys(ctx: &egui::Context) {
         let Some((rect, layer)) = st.win.filter(|_| st.open) else {
             return;
         };
-        if ctx.wants_keyboard_input() {
+        if crate::shell::pane_focus::keys_taken(ctx) {
             return;
         }
         if st.ask.is_some() || st.ow.is_some() {
@@ -663,7 +793,7 @@ pub fn grab_keys(ctx: &egui::Context) {
 
 /// A document that would lose work when dropped: unloaded edits or a sketch.
 fn needs_ask(d: &Session) -> bool {
-    d.doc.dirty || !d.psk.is_empty()
+    d.edited() || !d.psk.is_empty()
 }
 
 fn pos(st: &State, serial: u64) -> Option<usize> {
@@ -702,7 +832,7 @@ type Load<'a> = dyn FnMut(&mut [Session], &[usize]) -> Result<(), usize> + 'a;
 
 /// Indices of the documents with unloaded edits, in tab order.
 fn dirty_ix(st: &State) -> Vec<usize> {
-    (0..st.docs.len()).filter(|&i| st.docs[i].doc.dirty).collect()
+    (0..st.docs.len()).filter(|&i| st.docs[i].edited()).collect()
 }
 
 /// Answer to the close question. `load` commits documents to the project; a document is
@@ -730,7 +860,7 @@ fn answer(st: &mut State, choice: Choice, load: &mut Load<'_>) {
             }
         }
         (Choice::Discard, Ask::Window) => {
-            st.docs.retain(|d| !d.doc.dirty);
+            st.docs.retain(|d| !d.edited());
             for d in &mut st.docs {
                 d.psk = profile_sketch::Panel::default();
             }
@@ -821,11 +951,18 @@ fn ask_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) -> 
     pick
 }
 
+/// Text that does not parse stays typed; the load that follows refuses it with the reason.
+fn settle_all(st: &mut State) {
+    for d in &mut st.docs {
+        let _ = d.settle();
+    }
+}
+
 /// Names of the families with unloaded edits, in tab order.
 fn dirty_names(st: &State) -> Vec<String> {
     st.docs
         .iter()
-        .filter(|d| d.doc.dirty)
+        .filter(|d| d.edited())
         .map(|d| d.name())
         .collect()
 }
@@ -839,6 +976,17 @@ fn draft_list(st: &State) -> Vec<String> {
     st.docs.iter().filter(|d| needs_ask(d)).map(|d| d.name()).collect()
 }
 
+/// Another project is open: families and drafts are numbered from the start in every file, so
+/// a tab that stays is an unsaved document there.
+pub(crate) fn unlink_docs() {
+    with(|st| {
+        for d in &mut st.docs {
+            (d.family, d.draft) = (None, None);
+        }
+        st.clash = None;
+    });
+}
+
 /// Discard on the project question: the same drop as Discard on the window question.
 pub fn discard_drafts() {
     with(drop_drafts);
@@ -850,7 +998,7 @@ fn drop_drafts(st: &mut State) {
     st.ow = None;
     st.held.clear();
     st.resume = None;
-    st.docs.retain(|d| !d.doc.dirty);
+    st.docs.retain(|d| !d.edited());
     for d in &mut st.docs {
         d.psk = profile_sketch::Panel::default();
     }
@@ -878,6 +1026,7 @@ pub fn save_drafts(ed: &mut Editor, cat: &Catalog) -> bool {
     // taken out like `windows` does: the model op never runs under the state borrow
     let mut st = with(std::mem::take);
     st.resume = None;
+    settle_all(&mut st);
     // replacing project type values is asked in the window first, never done silently
     if let Some(mut q) = close_overwrites(&ed.model, &st, Ask::Window) {
         q.then = overwrite::Then::Project;
@@ -1045,12 +1194,11 @@ fn load_all(st: &mut State, load: &mut Load<'_>) -> bool {
     }
 }
 
-/// A number or constant expression (`600mm`, `30deg`, `2 * 150mm`) in SI.
-pub fn parse_num(s: &str) -> Result<f64, String> {
+/// A constant expression with its dimension: a bare number is still to be read in project units.
+pub(crate) fn parse_quantity(s: &str) -> Result<expr::Q, String> {
     expr::parse(s.trim())
         .map_err(|e| e.to_string())?
         .eval(&|_| None)
-        .map(|q| q.v)
 }
 
 /// Opens the window; with no document open it offers recent families, open and new.
@@ -1065,6 +1213,7 @@ pub(crate) fn open_family(app: &mut EditorApp, id: i64) {
     };
     with(|s| {
         s.open = true;
+        s.starting = false;
         if let Some(i) = s.docs.iter().position(|d| d.family == Some(id)) {
             s.active = i;
             return;
@@ -1074,10 +1223,10 @@ pub(crate) fn open_family(app: &mut EditorApp, id: i64) {
     });
 }
 
-/// A blank family by the typed name (spaces become `_`); `None` for an empty name.
-fn blank_named(name: &str) -> Option<FamDoc> {
+/// The typed name as a family name (spaces become `_`); `None` for an empty name.
+fn blank_named(name: &str) -> Option<String> {
     let name = name.trim().replace(char::is_whitespace, "_");
-    (!name.is_empty()).then(|| FamDoc::blank(&name, Category::Generic, Hosting::None))
+    (!name.is_empty()).then_some(name)
 }
 
 /// Asks for the name first; the document opens once it is given.
@@ -1087,13 +1236,19 @@ fn ask_name(st: &mut State) {
 
 /// The new family by `name` as the active document; false for an empty name.
 fn create_named(st: &mut State, name: &str) -> bool {
-    let Some(d) = blank_named(name) else {
+    let Some(name) = blank_named(name) else {
         return false;
     };
     st.naming = None;
-    st.docs.push(Session::new(d, None));
-    st.active = st.docs.len() - 1;
+    let d = st.start.blank(&name);
+    open_doc(st, Session::new(d, None));
     true
+}
+
+fn open_doc(st: &mut State, s: Session) {
+    st.starting = false;
+    st.docs.push(s);
+    st.active = st.docs.len() - 1;
 }
 
 fn new_family(_app: &mut EditorApp) {
@@ -1114,10 +1269,18 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
         kit::modal_title(ui, cat.t("fe.name.title"));
         ui.label(RichText::new(cat.t("fe.name.label")).color(th.c("text.secondary")));
         let r = ui.add(egui::TextEdit::singleline(&mut name).id(egui::Id::new("fe.name.edit")).desired_width(f32::INFINITY));
-        if !r.has_focus() && !r.lost_focus() {
+        // only while nothing holds the keys: Tab must be able to leave the field
+        if !r.lost_focus() && ui.memory(|m| m.focused().is_none()) {
             r.request_focus();
         }
+        let label = cat.t("fe.name.label");
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
         let enter = crate::ui_kit::enter_left(ui, &r);
+        start::what_and_where(ui, th, cat, &mut st.start);
+        if Button::quiet(&cat.t("fe.start.more")).show(ui, th).clicked() {
+            st.starting = true;
+            done = Some(false);
+        }
         let empty = blank_named(&name).is_none();
         let why = cat.t("fe.name.empty");
         kit::dialog_footer(ui, |ui| {
@@ -1142,7 +1305,7 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
 }
 
 /// With no document open: the project's families and drafts, newest first, and a new family.
-fn start(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: &mut Vec<Action>) {
+fn home(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: &mut Vec<Action>) {
     ui.add_space(ddc_ui::theme::space::SM);
     kit::modal_title(ui, cat.t("fe.start.title"));
     if Button::primary(&cat.t("fe.start.new")).show(ui, th).clicked() {
@@ -1152,6 +1315,10 @@ fn start(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: 
         kit::empty_note(ui, cat.t("fe.empty"), None);
         return;
     }
+    recent(ui, th, cat, project, acts);
+}
+
+fn recent(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, project: &Project, acts: &mut Vec<Action>) {
     ui.add_space(ddc_ui::theme::space::SM);
     ui.label(RichText::new(cat.t("fe.start.recent")).font(th.font(Role::Caption)).color(th.c("text.secondary")));
     let drafts = project.drafts.iter().rev().map(|(id, n, _)| (Action::OpenDraft(*id), n));
@@ -1204,6 +1371,17 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.family_flex", open_flex);
 }
 
+/// Make family on the selection, then open what it made.
+fn from_selection(app: &mut EditorApp, st: &mut State) {
+    let had: Vec<i64> = app.ed.model.families().unwrap_or_default().into_iter().map(|f| f.0).collect();
+    app.run("mod.family_make");
+    let made = app.ed.model.families().unwrap_or_default().into_iter().map(|f| f.0).find(|id| !had.contains(id));
+    st.project_rev = None;
+    if let Some(id) = made {
+        act(&mut app.ed, &app.sh.cat, st, Action::OpenFamily(id));
+    }
+}
+
 /// Window actions that need the model (run after drawing).
 pub enum Action {
     Load,
@@ -1213,6 +1391,7 @@ pub enum Action {
     Embed(i64),
     New,
     Close(usize),
+    Begin(start::Begin),
 }
 
 /// Project lists for the window: families and drafts.
@@ -1222,6 +1401,10 @@ pub struct Project {
     pub drafts: Vec<(i64, String, Option<i64>)>,
     /// Project units: a catalog length with no unit in its header is read in these.
     pub imperial: bool,
+    /// Things selected in the model.
+    pub selected: usize,
+    /// Names of the project's materials.
+    pub materials: Vec<String>,
 }
 
 impl Project {
@@ -1309,10 +1492,12 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         st.project = Project {
             families: app.ed.model.families().unwrap_or_default(),
             drafts: app.ed.model.fam_docs().unwrap_or_default(),
-            imperial: false,
+            materials: app.ed.model.materials().unwrap_or_default().into_iter().map(|m| m.spec.name).collect(),
+            ..Default::default()
         };
         st.project_rev = Some(pkey);
     }
+    st.project.selected = crate::clip_tools::items(app).len();
     st.project.imperial = app.ed.tool.units == crate::units::Units::Imperial;
     let project = std::mem::take(&mut st.project);
     if let Some(s) = st.docs.get_mut(st.active) {
@@ -1363,10 +1548,26 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         st.project_rev = None;
     }
     for a in acts {
-        act(&mut app.ed, &app.sh.cat, &mut st, a);
+        if let Some(s) = st.docs.get_mut(st.active) {
+            let _ = s.settle();
+        }
+        match a {
+            // these two need the whole application
+            Action::Begin(start::Begin::Describe(what)) => {
+                let ask = format!("{}: {what}", app.sh.cat.t("fe.start.new_title"));
+                crate::ai::ui::ask(app, &ask);
+                // the draft opens the editor again
+                st.open = false;
+            }
+            Action::Begin(start::Begin::Selection) => from_selection(app, &mut st),
+            a => act(&mut app.ed, &app.sh.cat, &mut st, a),
+        }
     }
     if let Some(c) = ask_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st) {
         let close = st.ask.filter(|_| c == Choice::Load);
+        if close.is_some() {
+            settle_all(&mut st);
+        }
         let q = close.and_then(|a| close_overwrites(&app.ed.model, &st, a));
         if let Some(q) = q {
             st.ask = None;
@@ -1407,6 +1608,22 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     with(|s| *s = st);
 }
 
+/// The document tab shown as chosen: none while the start page is up, so any click opens.
+fn lit_tab(st: &State) -> usize {
+    if st.starting {
+        usize::MAX
+    } else {
+        st.active
+    }
+}
+
+fn took_tab(st: &mut State, tab: usize) {
+    if tab != lit_tab(st) {
+        st.active = tab;
+        st.starting = false;
+    }
+}
+
 fn body(
     ui: &mut egui::Ui,
     th: &Theme,
@@ -1416,10 +1633,19 @@ fn body(
     acts: &mut Vec<Action>,
 ) {
     // document tabs
-    chrome::doc_tabs(ui, th, cat, &st.docs, &mut st.active, project, acts);
+    let mut tab = lit_tab(st);
+    chrome::doc_tabs(ui, th, cat, &st.docs, &mut tab, project, acts);
+    took_tab(st, tab);
     st.active = st.active.min(st.docs.len().saturating_sub(1));
+    if st.starting || st.docs.is_empty() {
+        egui::ScrollArea::vertical().id_salt("g11.fe.start").kit_show(ui, |ui| {
+            home(ui, th, cat, project, acts);
+            ui.separator();
+            start::show(ui, th, cat, &mut st.start, project, acts);
+        });
+        return;
+    }
     let Some(s) = st.docs.get_mut(st.active) else {
-        start(ui, th, cat, project, acts);
         return;
     };
     s.refresh();
@@ -1437,6 +1663,16 @@ fn body(
         kit::warn_note(ui, cat.tf("fe.err.family", &[("msg", e)]));
         if Button::quiet(&cat.t("clash.fixes")).show(ui, th).clicked() {
             s.repair();
+        }
+    }
+    s.look_ahead(ui.ctx(), project.imperial);
+    if let Some(b) = s.why.found.clone() {
+        if let Some(f) = &s.eval.family {
+            kit::warn_note(ui, words::broke(f, &b));
+        }
+        let good = words::value(b.kind, b.works);
+        if Button::secondary(&cat.tf("fe.broke.take", &[("good", &good)])).show(ui, th).clicked() {
+            s.write_value(cat, &b.param, b.works);
         }
     }
     // a broken rule is told, never enforced: the person's text stays and saves as it is
@@ -1465,19 +1701,34 @@ fn body(
     }
     ai_draft::panel(ui, th, cat, s);
     ui.separator();
+    path::show(ui, th, cat, s);
     crate::ui_kit::columns(ui, 2, |cols| {
-        let mut sel = usize::from(s.view3d.open);
-        let views = ["2D".to_string(), "3D".to_string()];
+        let mut sel = match (s.view3d.open, s.front.open) {
+            (true, _) => 2,
+            (false, true) => 1,
+            _ => 0,
+        };
+        let views = ["2D".to_string(), cat.t("v3d.cube.front"), "3D".to_string()];
         if let Some(i) = tab_strip::show(&mut cols[0], th, &views, &views, &cat.t("fe.tab.more"), &mut sel) {
-            s.view3d.open = i == 1;
+            (s.front.open, s.view3d.open) = (i == 1, i == 2);
         }
         if s.view3d.open {
             let units = if project.imperial { crate::units::Units::Imperial } else { crate::units::Units::Metric };
             view3d::show(&mut cols[0], th, cat, s, units);
+        } else if s.front.open {
+            front::show(&mut cols[0], th, cat, s, project.imperial);
         } else if let Some((name, v)) = canvas::show(&mut cols[0], th, cat, s) {
             drop_plane(cat, s, &name, v);
         }
         let ui = &mut cols[1];
+        if s.view.body.is_some() || s.view.dim.is_some() {
+            let out = egui::ScrollArea::vertical()
+                .id_salt("g11.fe.pick")
+                .kit_show(ui, |ui| picked::panel(ui, th, cat, s, project));
+            if out.inner {
+                return;
+            }
+        }
         let labels: Vec<String> = Tab::ALL.iter().map(|t| cat.t(t.key())).collect();
         let short: Vec<String> = Tab::ALL.iter().map(|t| cat.t(t.short_key())).collect();
         let mut sel = Tab::ALL.iter().position(|t| *t == s.tab).unwrap_or(0);
@@ -1526,8 +1777,7 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.undo();
-            s.refresh();
+            s.undo_key(false, false);
         }
         let tip = cat.t("profile_sketch.doc_redo_tip");
         let r = ui
@@ -1536,8 +1786,7 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.redo();
-            s.refresh();
+            s.undo_key(true, false);
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();
@@ -1716,15 +1965,31 @@ fn save_draft(ed: &mut Editor, cat: &Catalog, st: &mut State, replace: bool) {
     let Some(s) = st.docs.get_mut(st.active) else {
         return;
     };
+    if let Err(e) = s.settle() {
+        s.msg = Some((true, cat.tf("fe.err.edit", &[("msg", &e)])));
+        return;
+    }
     // a draft is not a project edit: it bypasses the journal, and project undo does not touch it
     let (name, def, fam) = (s.name(), s.doc.text().to_string(), s.family);
     match ed.model.save_fam_doc_as(s.draft, &name, &def, fam, replace) {
         Ok(ddc_model::DocSave::Saved(id)) => {
             s.draft = Some(id);
             s.msg = Some((false, cat.tf("fe.saved", &[("name", &name)])));
+            // which project type each renamed one was is not in the text
+            let log = s.doc.type_log();
+            if let Err(e) = ed.model.set_fam_doc_log(id, &log) {
+                s.msg = Some((true, crate::said(&e)));
+            }
+            // another tab of this row, or of the row it replaced, asks by its name next time
+            let rows = ed.model.fam_docs().unwrap_or_default();
+            for (k, d) in st.docs.iter_mut().enumerate() {
+                if k != st.active && d.draft.is_some_and(|x| x == id || !rows.iter().any(|r| r.0 == x)) {
+                    d.draft = None;
+                }
+            }
         }
         Ok(ddc_model::DocSave::NameTaken(_)) => st.clash = Some(s.serial),
-        Err(e) => s.msg = Some((true, e.to_string())),
+        Err(e) => s.msg = Some((true, crate::said(&e))),
     }
 }
 
@@ -1761,7 +2026,9 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
     match a {
         Action::New => ask_name(st),
         Action::Close(i) => close_tab(st, i),
+        Action::Begin(b) => begin(ed, cat, st, b),
         Action::OpenFamily(id) => {
+            st.starting = false;
             if let Some(k) = st.docs.iter().position(|d| d.family == Some(id)) {
                 st.active = k;
                 return;
@@ -1771,22 +2038,27 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     st.docs.push(Session::new(FamDoc::new(def), Some(id)));
                     st.active = st.docs.len() - 1;
                 }
-                Err(e) => ed.status = Some(e.to_string()),
+                Err(e) => ed.status = Some(crate::said(&e)),
             }
         }
         Action::OpenDraft(id) => match ed.model.fam_doc(id) {
             Ok(def) => {
+                st.starting = false;
                 let fam = ed
                     .model
                     .fam_docs()
                     .ok()
                     .and_then(|v| v.into_iter().find(|d| d.0 == id).and_then(|d| d.2));
-                let mut s = Session::new(FamDoc::new(def), fam);
+                let mut doc = FamDoc::new(def);
+                if let Ok(Some(log)) = ed.model.fam_doc_log(id) {
+                    doc.set_type_log(&log);
+                }
+                let mut s = Session::new(doc, fam);
                 s.draft = Some(id);
                 st.docs.push(s);
                 st.active = st.docs.len() - 1;
             }
-            Err(e) => ed.status = Some(e.to_string()),
+            Err(e) => ed.status = Some(crate::said(&e)),
         },
         Action::Embed(id) => {
             let Some(s) = st.docs.get_mut(st.active) else {
@@ -1797,7 +2069,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     let r = s.doc.add_nested(&def);
                     s.apply(cat, r);
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => s.msg = Some((true, crate::said(&e))),
             }
         }
         Action::SaveDraft => save_draft(ed, cat, st, false),
@@ -1817,6 +2089,54 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
     }
 }
 
+fn begin(ed: &mut Editor, cat: &Catalog, st: &mut State, b: start::Begin) {
+    use start::{Begin, Shape, Source};
+    // a name the project already has would write over that family when loaded
+    // an open document that is not loaded yet holds its name as well
+    let open = st.docs.iter().map(Session::name);
+    let taken: Vec<String> = ed.model.families().unwrap_or_default().into_iter().map(|f| f.1).chain(open).collect();
+    let free = |want: String| {
+        std::iter::once(want.clone())
+            .chain((2..).map(|n| format!("{want}_{n}")))
+            .find(|n| !taken.contains(n))
+            .unwrap_or(want)
+    };
+    let fallback = cat.t("fe.new_name");
+    let session = match b {
+        Begin::Draw(shape) => {
+            let name = free(st.start.family_name(&fallback));
+            Session::new(start::new_doc(&st.start, &name, shape), None)
+        }
+        Begin::Sketch => {
+            let name = free(st.start.family_name(&fallback));
+            let mut s = Session::new(start::new_doc(&st.start, &name, Shape::Empty), None);
+            s.tab = Tab::Solids;
+            s.msg = Some((false, cat.t("fe.start.sketch_next")));
+            s
+        }
+        Begin::Copy(source) => {
+            let (text, old) = match source {
+                Source::Project(id) => match ed.model.family_def(id) {
+                    Ok(def) => (def, taken_name(ed, id)),
+                    Err(e) => {
+                        ed.status = Some(crate::said(&e));
+                        return;
+                    }
+                },
+                Source::Library(s) => (s.to_string(), Family::parse(s).map(|f| f.name).unwrap_or_default()),
+            };
+            let name = free(st.start.family_name(&old));
+            Session::new(FamDoc::new(start::copy_text(&text, &name)), None)
+        }
+        Begin::Describe(_) | Begin::Selection => return,
+    };
+    st.start.name.clear();
+    open_doc(st, session);
+}
+
+fn taken_name(ed: &Editor, id: i64) -> String {
+    ed.model.families().unwrap_or_default().into_iter().find(|f| f.0 == id).map(|f| f.1).unwrap_or_default()
+}
 
 /// Loads a document into the project; true only when the model committed it.
 #[cfg(test)]
@@ -1827,6 +2147,10 @@ fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse_num(s: &str) -> Result<f64, String> {
+        parse_quantity(s).map(|q| q.v)
+    }
 
     /// A size of zero or of kilometres is taken back by hand, so the editor says so at once, also
     /// when the only type hides the default the edit changed.
@@ -1895,6 +2219,28 @@ mod tests {
         let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
         let f = Family::parse(plain).unwrap();
         assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
+    }
+
+    #[test]
+    fn a_probe_goes_when_the_family_or_the_type_changes() {
+        let text = "family A\nparam W length type 1m\nextrude B rect(0, 0, W, 1m) z(0, 1m)\ntype T W=2m\n";
+        let mut s = Session::new(FamDoc::new(text), None);
+        s.refresh();
+        let f = Family::parse(text).unwrap();
+        let probe = |s: &mut Session| {
+            s.flex.last = Some(ddc_geom::component::flex::try_values(&f, &[], &[]));
+            s.flex.series = ddc_geom::component::flex::sweep(&f, &[], "W", 1.0, 2.0, 2);
+        };
+        probe(&mut s);
+        s.refresh();
+        assert!(s.flex.last.is_some() && !s.flex.series.is_empty(), "nothing changed");
+        s.ty = Some("T".into());
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
+        probe(&mut s);
+        s.doc.add_stmt("param D length type 1m").unwrap();
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
     }
 
     #[test]
@@ -2000,6 +2346,33 @@ mod tests {
         for &i in w {
             d[i].doc.dirty = false;
         }
+    }
+
+    #[test]
+    fn a_tab_leads_back_from_the_start_page() {
+        let mut st = state(vec![clean()]);
+        st.starting = true;
+        let lit = lit_tab(&st);
+        took_tab(&mut st, lit);
+        assert!(st.starting, "nothing was clicked");
+        took_tab(&mut st, 0);
+        assert!(!st.starting && st.active == 0, "the only document is reachable");
+    }
+
+    #[test]
+    fn typed_text_is_asked_about_and_survives_undo() {
+        let mut s = clean();
+        let was = s.doc.text().to_string();
+        s.f.raw_for = was.clone();
+        s.f.raw = format!("{was}param Gap length type 5mm\n");
+        let mut st = state(vec![s]);
+        close_tab(&mut st, 0);
+        assert!(st.ask.is_some(), "typed text is not dropped silently");
+        let s = &mut st.docs[0];
+        assert!(s.undo_key(false, false), "undo takes the typed text back as a step");
+        assert_eq!(s.doc.text(), was);
+        assert!(s.undo_key(true, false));
+        assert!(s.doc.text().contains("param Gap"), "and redo returns it");
     }
 
     #[test]
@@ -2169,6 +2542,64 @@ mod tests {
         ]);
         assert_eq!(take_undo_keys(&mut i), vec![false, true, true]);
         assert_eq!(i.events.len(), 1, "other keys stay for the shell");
+    }
+
+    fn blank_text(name: &str) -> String {
+        FamDoc::blank(name, Category::Generic, Hosting::None).text().to_string()
+    }
+
+    fn put_draft(ed: &mut Editor, name: &str) -> i64 {
+        match ed.model.save_fam_doc_as(None, name, &blank_text(name), None, false).unwrap() {
+            ddc_model::DocSave::Saved(id) => id,
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+
+    /// Drafts are numbered from the start in every project.
+    #[test]
+    fn a_tab_of_another_project_does_not_write_over_a_draft_of_this_one() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let cat = Catalog::new(ddc_ui::i18n::Lang::En);
+        with(|st| *st = State::default());
+        let old = put_draft(&mut a.ed, "Old");
+        with(|st| act(&mut a.ed, &cat, st, Action::OpenDraft(old)));
+        let next = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::from_bytes(&next).unwrap()).unwrap();
+        crate::project_ui::after_swap(&mut a);
+        let mine = put_draft(&mut a.ed, "Mine");
+        assert_eq!(mine, old, "else the test says nothing");
+        with(|st| {
+            assert_eq!(st.docs.len(), 1, "the tab stays open");
+            save_draft(&mut a.ed, &cat, st, false);
+        });
+        assert_eq!(a.ed.model.fam_doc(mine).unwrap(), blank_text("Mine"), "the other draft is written over");
+        let mut names: Vec<String> = a.ed.model.fam_docs().unwrap().into_iter().map(|d| d.1).collect();
+        names.sort();
+        assert_eq!(names, ["Mine", "Old"]);
+        with(|st| *st = State::default());
+    }
+
+    /// Replace deletes a draft row; the next new draft takes its number.
+    #[test]
+    fn a_tab_of_a_replaced_draft_does_not_write_over_the_next_one() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let cat = Catalog::new(ddc_ui::i18n::Lang::En);
+        let (first, last) = (put_draft(&mut ed, "A"), put_draft(&mut ed, "B"));
+        let mut st = State::default();
+        for id in [first, last] {
+            act(&mut ed, &cat, &mut st, Action::OpenDraft(id));
+        }
+        // the first tab is named "B" now and takes the place of that draft
+        st.docs[0].doc = FamDoc::new(blank_text("B"));
+        st.active = 0;
+        save_draft(&mut ed, &cat, &mut st, true);
+        let next = put_draft(&mut ed, "C");
+        assert_eq!(next, last, "else the test says nothing");
+        st.docs[1].doc = FamDoc::new(blank_text("D"));
+        st.active = 1;
+        save_draft(&mut ed, &cat, &mut st, false);
+        assert_eq!(ed.model.fam_doc(next).unwrap(), blank_text("C"), "the draft of another family is written over");
+        assert_eq!(ed.model.fam_docs().unwrap().len(), 3);
     }
 
     #[test]

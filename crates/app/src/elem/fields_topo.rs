@@ -20,8 +20,52 @@ pub const REGIONS: &str =
 type Pad = (f64, f64, f64, Vec<(f64, f64)>);
 type Region = (String, Vec<(f64, f64)>);
 
+pub const DIGGING: &str =
+    "pad_digging rows, one per pad in the order of pads, are [depth below the top m or null \
+     (from the floor on the pad), working space m, {cut, fill, excavation, depth}]; the volumes \
+     in m3 are read only and may be left out";
+
+pub fn digging_get(m: &Model, topo: i64) -> Result<String, Error> {
+    let built = m.topo_built_shared(topo)?;
+    let rows = m
+        .pads(topo)?
+        .into_iter()
+        .map(|(id, _)| {
+            let (depth, work) = m.pad_dig(id)?;
+            let volumes = built.pads.iter().find(|r| r.pad == id).map(|r| {
+                let m3 = |v: f64| (v * 1000.0).round() / 1000.0;
+                json!({"cut": m3(r.cut), "fill": m3(r.fill),
+                    "excavation": r.excavation.map(m3), "depth": r.depth})
+            });
+            Ok(json!([depth, work, volumes]))
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    Ok(J::Array(rows).to_string())
+}
+
+pub fn digging_set(m: &mut Model, topo: i64, t: &str) -> Result<(), Error> {
+    let pads = pads_of(m, topo)?;
+    let want = rows(t, DIGGING)?;
+    if want.len() != pads.len() {
+        return bad(DIGGING);
+    }
+    let mut set = vec![];
+    for (r, (id, _)) in want.iter().zip(pads) {
+        let why = || Error::Invalid(format!("pad {id}: {DIGGING}"));
+        let r = r.as_array().filter(|r| r.len() == 2 || r.len() == 3).ok_or_else(why)?;
+        let depth = match &r[0] {
+            J::Null => None,
+            d => Some(d.as_f64().ok_or_else(why)?),
+        };
+        set.push((id, depth, r[1].as_f64().ok_or_else(why)?));
+    }
+    one_step(m, "topo_pad_digging", |m| {
+        set.iter().try_for_each(|&(id, d, w)| m.set_pad_dig(id, d, w))
+    })
+}
+
 /// One undo step: inside the caller's step when one is open, else its own.
-fn one_step(
+pub(crate) fn one_step(
     m: &mut Model,
     kind: &str,
     f: impl FnOnce(&mut Model) -> Result<(), Error>,

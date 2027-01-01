@@ -20,6 +20,8 @@ pub(crate) const NY: usize = 45;
 const CX: f64 = 6.0;
 const CY: f64 = 5.0;
 const STOREY: f64 = 3.5;
+/// The middle frame while something is pulled, walked or measured by hand, ms, in release.
+const HAND_MS: f64 = 250.0;
 
 /// Adds one storey; returns its walls.
 pub(crate) fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usize) -> Vec<i64> {
@@ -157,10 +159,15 @@ impl Bench {
 
     /// One window frame: its time and whether the window asked for another one soon.
     pub(crate) fn frame(&mut self) -> (f64, bool) {
+        self.frame_with(vec![])
+    }
+
+    fn frame_with(&mut self, events: Vec<egui::Event>) -> (f64, bool) {
         self.t += 0.016;
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             time: Some(self.t),
+            events,
             ..Default::default()
         };
         let t = Instant::now();
@@ -181,6 +188,61 @@ impl Bench {
             .collect();
         v.sort_by(f64::total_cmp);
         println!("BIG {name}: median frame {:.1} ms, slowest {:.1} ms", v[10], v[19]);
+    }
+
+    /// Frames of work with the hand, each with its own input: none may feel stuck.
+    fn hand(&mut self, name: &str, frames: impl IntoIterator<Item = Vec<egui::Event>>) {
+        let mut v: Vec<f64> = frames.into_iter().map(|e| self.frame_with(e).0).collect();
+        v.sort_by(f64::total_cmp);
+        let (mid, last) = (v[v.len() / 2], v[v.len() - 1]);
+        println!("BIG {name}: median frame {mid:.1} ms, slowest {last:.1} ms");
+        assert!(mid <= HAND_MS, "BIG {name}: a frame takes {mid:.0} ms, limit {HAND_MS:.0}");
+    }
+
+    /// Section box, hide and isolate, a walk and the measure tool, as a person uses them in 3D.
+    fn work_in_3d(&mut self, wall: i64) {
+        use egui::{Event, Key, Modifiers, PointerButton};
+        let press = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        self.step("3D: section box on", |a| {
+            let all = a.scene.bounds;
+            a.view.switch_box(None, all);
+        });
+        let top = self.a.view.boxed.placed.iter().find(|h| h.face.axis == 2 && h.face.hi).copied().expect("an arrow on top of the box");
+        let (from, down) = (top.screen, -top.axis_px.normalized() * 4.0);
+        self.frame_with(vec![Event::PointerMoved(from)]);
+        self.frame_with(vec![press(from, true)]);
+        let before = self.a.view.section_box;
+        self.hand("3D: pull the top of the section box", (1..=30).map(|k| vec![Event::PointerMoved(from + down * k as f32)]));
+        self.step("3D: let the box go", |_| ());
+        self.frame_with(vec![press(from + down * 30.0, false)]);
+        self.step("3D: fills of the cut", |_| ());
+        assert!(before.is_some() && self.a.view.section_box != before, "the box was not pulled");
+        self.step("3D: section box off", |a| a.view.box_off());
+
+        self.step("3D: isolate one", |a| a.plan.b.vis.isolate_parts(&a.ed, &[Sel::Wall(wall)], &[]));
+        assert!(self.a.plan.b.vis.temp_on());
+        self.step("3D: show all again", |a| a.plan.b.vis.reset());
+        self.step("3D: hide one", |a| a.plan.b.vis.hide(&[Sel::Wall(wall)]));
+        self.step("3D: show all after hiding", |a| a.plan.b.vis.reset());
+
+        self.step("3D: measure tool", |a| a.view.e3.set_tool(crate::edit3d::Tool::Measure));
+        self.hand("3D: measure, moving pointer", (0..30).map(|k| vec![Event::PointerMoved(from + egui::vec2(k as f32 * 4.0 - 60.0, 30.0 + k as f32 * 6.0))]));
+        self.step("3D: measure tool off", |a| a.view.e3.set_tool(crate::edit3d::Tool::Select));
+
+        let home = self.a.view.camera.pose();
+        self.step("3D: walk", |a| {
+            a.view.camera.target = ddc_render::glam::Vec3::new(3.0, 2.0, 1.6);
+            a.view.nav.toggle_walk(&mut a.view.camera);
+        });
+        let eye = self.a.view.camera.eye();
+        let key = |pressed| Event::Key { key: Key::ArrowUp, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        self.hand("3D: walk ahead", (0..30).map(|k| if k == 0 { vec![key(true)] } else { vec![] }));
+        self.frame_with(vec![key(false)]);
+        assert!(self.a.view.camera.eye().distance(eye) > 0.1, "the walker stands still");
+        self.step("3D: end of the walk", |a| {
+            a.view.nav.walk = None;
+            a.view.camera.set_pose(&home);
+        });
     }
 
     /// Runs `act`, then frames until the window is at rest.
@@ -441,6 +503,7 @@ fn big_model_actions() {
     b.step("3D: select 10k", |a| a.ed.selection = many);
     b.orbit("3D: orbit with 10k selected");
     b.step("3D: clear selection", |a| a.ed.selection.clear());
+    b.work_in_3d(w1);
     b.step("3D: change level", |a| {
         a.ed.level = per[0].0;
         a.ed.reload().unwrap();

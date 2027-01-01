@@ -199,7 +199,8 @@ impl ExactProvider for FreeformShapes {
         rows.into_iter()
             .filter_map(|(id, s)| {
                 let dz = level_dz(&ed.model, s.level, ed.elevation).ok()?;
-                let sf = s.surface.translated(v3(0.0, 0.0, dz));
+                let o = ed.scene_origin();
+                let sf = s.surface.translated(v3(-o.x, -o.y, dz));
                 let curves = sf.boundary().map(|b| b.to_vec()).unwrap_or_default();
                 Some(Shape3::new(Target::new(Cat::Ext(CAT), id), curves, Some(sf)))
             })
@@ -212,4 +213,31 @@ pub fn install() {
     scene3d::register(Arc::new(Freeforms));
     grips::register(Arc::new(FreeformGrips));
     exact::register(Arc::new(FreeformShapes));
+}
+
+#[cfg(test)]
+#[test]
+fn the_exact_shape_of_a_freeform_lies_in_the_scene_whatever_its_zero() {
+    use ddc_geom::nurbs;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ctrl = vec![v3(0.0, 0.0, 0.0), v3(0.0, 4.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 4.0, 1.0)];
+    let k = nurbs::clamped_knots(2, 1);
+    let surface = nurbs::Surface::new(1, 1, k.clone(), k, 2, 2, ctrl, vec![1.0; 4]).unwrap();
+    let spec = ddc_model::FreeformSpec {
+        level: ed.level,
+        name: "Canopy".into(),
+        material: "Glulam".into(),
+        surface,
+        thickness: 0.0,
+        side: ddc_model::ShellSide::Normal,
+        trim: nurbs::Trim::default(),
+        origin: "points".into(),
+    };
+    ed.model.add_freeform(&spec).unwrap();
+    ed.reload().unwrap();
+    let a = FreeformShapes.shapes(&ed)[0].aabb;
+    ed.plan_origin = SceneOrigin { x: 1000.0, y: -2000.0, z: 0.0 };
+    let b = FreeformShapes.shapes(&ed)[0].aabb;
+    let d = b.min - a.min - ddc_render::glam::Vec3::new(-1000.0, 2000.0, 0.0);
+    assert!(d.length() < 1e-3, "{:?} {:?}", a.min, b.min);
 }

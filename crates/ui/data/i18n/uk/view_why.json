@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Приховано на цьому виді",
+ "view_why.by_hand": "Приховано вручну: {n}",
+ "view_why.category": "{name} вимкнено: {n}",
+ "view_why.filter": "Фільтр «{name}» приховує: {n}",
+ "view_why.phase": "Приховано фільтром стадій: {n}",
+ "view_why.other_phase": "Збудовано пізніше або знесено раніше стадії виду: {n}",
+ "view_why.wall": "Його стіну приховано",
+ "view_why.selected": "Вибраний елемент",
+ "view_why.look_filter": "Вигляд задано фільтром «{name}»",
+ "view_why.look_category": "Вигляд задано налаштуваннями: {name}",
+ "view_why.look_phase": "Вигляд задано фільтром стадій",
+ "view_why.none": "Налаштування виду його не приховують і не змінюють. Якщо його немає, перевірте діапазон виду та обрізку.",
+ "view_why.filter_from_sel": "Новий фільтр за вибраним елементом",
+ "view_why.matches": "Зараз відповідає: {n}",
+ "view_why.will_change": "Що зміниться після застосування",
+ "view_why.no_change": "без змін"
+}

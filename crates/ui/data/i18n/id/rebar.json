@@ -57,7 +57,7 @@
  "rebar.host.wall": "Dinding",
  "rebar.host.slab": "Pelat",
  "rebar.host.footing": "Pondasi telapak",
- "rebar.host.raft": "Pondasi rakit",
+ "rebar.host.raft": "Pelat pondasi",
  "rebar.host.strip_footing": "Pondasi menerus",
  "rebar.host.pile": "Tiang pancang",
  "rebar.host.brace": "Bresing",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "ujung batang bebas",
  "rebar.an.issue.short": "batang terlalu pendek",
  "rebar.an.issue.close_nodes": "node berdekatan tetapi tidak digabung",
- "rebar.an.issue.unsupported": "tidak ada jalur ke tumpuan"
+ "rebar.an.issue.unsupported": "tidak ada jalur ke tumpuan",
+ "rebar.type.new": "Tipe tulangan baru",
+ "rebar.type.mandrel": "Ø mandrel, × d",
+ "rebar.type.save": "Simpan tipe tulangan"
 }

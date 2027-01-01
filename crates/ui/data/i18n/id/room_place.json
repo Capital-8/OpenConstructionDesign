@@ -4,5 +4,21 @@
  "room_place.placed": "Ruangan ditempatkan: {n}. Area yang sudah memiliki ruangan: {m}. Loop terbuka dilewati: {k}",
  "room_place.all_had": "Tidak ada yang ditempatkan: dari {m} area tertutup, semuanya sudah memiliki ruangan. Loop terbuka dilewati: {k}",
  "room_place.none": "Tidak ada yang ditempatkan: level tidak memiliki area dinding tertutup",
- "room_place.none_open": "Tidak ada yang ditempatkan: level tidak memiliki area dinding tertutup. Loop terbuka dilewati: {k}"
+ "room_place.none_open": "Tidak ada yang ditempatkan: level tidak memiliki area dinding tertutup. Loop terbuka dilewati: {k}",
+ "room_number.along": "Beri nomor sepanjang jalur",
+ "room_number.hint": "Klik ruangan secara berurutan, lalu tekan Enter",
+ "room_number.done": "Ruangan diberi nomor: {n}",
+ "room_number.none": "Jalur tidak memasuki ruangan mana pun",
+ "room_number.first": "Nomor pertama harus diakhiri angka, misalnya A-01.",
+ "room_number.per_level": "Unik per lantai",
+ "colour_plan.menu": "Warnai ruang…",
+ "colour_plan.title": "Warnai ruang menurut",
+ "colour_plan.use": "Fungsi (nama ruang)",
+ "colour_plan.area": "Luas",
+ "colour_plan.other": "Lainnya",
+ "colour_plan.none": "Tanpa warna",
+ "colour_plan.word": "Denah warna",
+ "colour_plan.links": "Ruang dari model tertaut tidak diwarnai.",
+ "room.close_gap": "Tutup celah",
+ "room.close_gap_tip": "Menambahkan garis pemisah ruang di sini"
 }

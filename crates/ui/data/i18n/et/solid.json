@@ -55,6 +55,7 @@
  "solid.opt.rise": "Tee tõus",
  "hint.solid.hole": "Joonista profiili sisse ava ja sulge see; ilma punktideta Enter jätkab",
  "solid.opt.holes": "Aukudega",
+ "solid.opt.form_sketch": "Avad, telg, tasand",
  "solid.opt.face": "Tahul",
  "solid.issue.no3d": "Tahke {id}: tühimikku ei lõigata 3D-s {what} (osaliselt, mitte prisma või piiril)",
  "solid.issue.host.wall": "seinadest",

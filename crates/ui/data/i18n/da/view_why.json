@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Skjult i denne visning",
+ "view_why.by_hand": "Skjult manuelt: {n}",
+ "view_why.category": "{name} slået fra: {n}",
+ "view_why.filter": "Filteret \"{name}\" skjuler: {n}",
+ "view_why.phase": "Skjult af fasefilteret: {n}",
+ "view_why.other_phase": "Bygget senere eller revet ned før visningens fase: {n}",
+ "view_why.wall": "Dens væg er skjult",
+ "view_why.selected": "Valgt element",
+ "view_why.look_filter": "Udseende fra filteret \"{name}\"",
+ "view_why.look_category": "Udseende fra indstillinger for {name}",
+ "view_why.look_phase": "Udseende fra fasefilteret",
+ "view_why.none": "Ingen visningsindstilling skjuler eller ændrer det. Mangler det, så tjek visningsområde og beskæring.",
+ "view_why.filter_from_sel": "Nyt filter fra det valgte element",
+ "view_why.matches": "Passer nu: {n}",
+ "view_why.will_change": "Hvad anvendelsen ændrer",
+ "view_why.no_change": "ingen ændring"
+}

@@ -55,6 +55,7 @@
  "solid.opt.rise": "עלייה במסלול",
  "hint.solid.hole": "שרטט חור בתוך הפרופיל וסגור אותו; Enter ללא נקודות להמשך",
  "solid.opt.holes": "עם חורים",
+ "solid.opt.form_sketch": "חורים, ציר, מישור",
  "solid.opt.face": "על פאה",
  "solid.issue.no3d": "מוצק {id}: החלל לא נחתך מ{what} בתלת-ממד (חלקי, לא מנסרה, או על הגבול)",
  "solid.issue.host.wall": "הקירות",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The short first project from the start screen: four steps from walls to 3D, each counted by
-//! the model (`tutorial::done`), each skippable, the whole guide closable at any time. Esc stays
+//! The ten-minute first project from the start screen: a small house from walls to 3D, each
+//! step counted by the model (`tutorial::done`), each skippable, the whole guide closable at any time. Esc stays
 //! with the tools: it never closes the card.
 
 use super::tutorial::{self, Check, Field, Snap};
@@ -11,15 +11,25 @@ use ddc_ui::{Catalog, Theme};
 
 pub struct Step {
     pub check: Check,
-    /// The tool "Show me" starts; text key `first.<n>` from 1.
+    /// The tool "Show me" starts.
     pub cmd: &'static str,
+    /// Text key of the step.
+    pub text: &'static str,
 }
 
-pub const STEPS: [Step; 4] = [
-    Step { check: Check::More(Field::Walls, 4), cmd: "arch.wall_room" },
-    Step { check: Check::More(Field::Doors, 1), cmd: "arch.door" },
-    Step { check: Check::More(Field::Windows, 1), cmd: "arch.window" },
-    Step { check: Check::View3d(true), cmd: "view.3d" },
+const fn step(check: Check, cmd: &'static str, text: &'static str) -> Step {
+    Step { check, cmd, text }
+}
+
+pub const STEPS: [Step; 8] = [
+    step(Check::More(Field::Walls, 4), "arch.wall_room", "first.1"),
+    step(Check::More(Field::Doors, 1), "arch.door", "first.2"),
+    step(Check::More(Field::Windows, 1), "arch.window", "first.3"),
+    step(Check::More(Field::Slabs, 1), "arch.floor", "first.floor"),
+    step(Check::More(Field::Rooms, 1), "arch.room", "first.room"),
+    step(Check::More(Field::Dims, 1), "ann.dim", "first.dim"),
+    step(Check::More(Field::Roofs, 1), "arch.roof", "first.roof"),
+    step(Check::View3d(true), "view.3d", "first.4"),
 ];
 
 #[derive(Default)]
@@ -70,7 +80,7 @@ impl First {
 /// The step texts in order, for the card and for the tests.
 pub fn texts(c: &Catalog, f: &First) -> (String, String) {
     let head = c.tf("first.step", &[("n", &(f.step + 1).min(STEPS.len()).to_string()), ("m", &STEPS.len().to_string())]);
-    let body = if f.finished() { c.t("first.done") } else { c.t(&format!("first.{}", f.step + 1)) };
+    let body = c.t(STEPS.get(f.step).map_or("first.done", |s| s.text));
     (head, body)
 }
 
@@ -123,6 +133,15 @@ mod tests {
     use super::*;
     use ddc_ui::Lang;
 
+    /// `rest`: floor, room, dimension and roof made so far.
+    fn house(walls: i64, doors: i64, windows: i64, rest: [i64; 4], view3d: bool) -> Snap {
+        let mut s = snap(walls, doors, windows, view3d);
+        for (f, n) in [Field::Slabs, Field::Rooms, Field::Dims, Field::Roofs].into_iter().zip(rest) {
+            s.set(f, n);
+        }
+        s
+    }
+
     fn snap(walls: i64, doors: i64, windows: i64, view3d: bool) -> Snap {
         let mut s = Snap { view3d, ..Snap::default() };
         s.set(Field::Walls, walls);
@@ -144,14 +163,21 @@ mod tests {
         assert!(!f.tick(&snap(4, 1, 0, false)));
         assert!(f.tick(&snap(4, 1, 1, false)));
         assert!(!f.tick(&snap(4, 1, 1, false)));
-        assert!(f.tick(&snap(4, 1, 1, true)));
+        let mut made = [0; 4];
+        for i in 0..4 {
+            assert!(!f.tick(&house(4, 1, 1, made, false)), "nothing new at step {i}");
+            made[i] = 1;
+            assert!(f.tick(&house(4, 1, 1, made, false)), "step {i} counts in the model");
+        }
+        assert!(!f.tick(&house(4, 1, 1, made, false)));
+        assert!(f.tick(&house(4, 1, 1, made, true)));
         assert!(f.finished() && f.open, "the end stays on screen until closed");
         assert!(!f.tick(&snap(9, 9, 9, true)));
     }
 
     #[test]
     fn a_3d_view_open_before_the_step_waits_for_a_new_switch() {
-        let mut f = First { open: true, step: 3, base: None };
+        let mut f = First { open: true, step: STEPS.len() - 1, base: None };
         assert!(!f.tick(&snap(4, 1, 1, true)));
         assert!(!f.tick(&snap(4, 1, 1, true)), "already in 3D: not counted");
         assert!(!f.tick(&snap(4, 1, 1, false)));

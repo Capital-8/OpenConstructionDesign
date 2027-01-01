@@ -65,5 +65,9 @@
  "doctext.pack.failed": "חבילת התבניות לא הוחלה: {error}",
  "doctext.pack.hint": "קובע כותרות מסמכים וטקסטי פרקים לפי המדינה; הטקסטים שלך נשארים",
  "doctext.pack.none": "בחר חבילת תבניות",
- "doctext.sec.register": "שרטוטים"
+ "doctext.sec.register": "שרטוטים",
+ "doctext.pack.load": "טעינת תבנית…",
+ "doctext.pack.save": "שמירה כתבנית…",
+ "doctext.pack.saved": "התבנית נשמרה: {path}",
+ "doctext.pack.empty": "אין עדיין טקסטים משלך לשמירה"
 }

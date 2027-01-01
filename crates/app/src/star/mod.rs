@@ -66,16 +66,17 @@ impl Default for Marks {
 }
 
 impl Marks {
-    /// Reads one `key=value` of the settings file.
-    pub fn read(&mut self, k: &str, v: &str) {
+    /// Reads one `key=value` of the settings file; false for a key that is not here.
+    pub fn read(&mut self, k: &str, v: &str) -> bool {
         match k {
             "star.shown" => self.shown = v.parse().unwrap_or(self.shown),
             "star.last" => self.last_s = v.parse().unwrap_or(self.last_s),
             "star.never" => self.never = v == "1",
             ddc_ai::star::PREF_KEY => self.agent_note = v != "0",
             "share.caption" => self.caption = v != "0",
-            _ => {}
+            _ => return false,
         }
+        true
     }
 
     pub fn text(&self) -> String {
@@ -216,6 +217,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     }
     taken.extend(crate::foot::rects(ctx));
     share::frame(app, ctx);
+    crate::picture_win::frame(app, ctx);
     let st = &mut app.quick.star;
     if st.pending && st.since.get_or_insert_with(web_time::Instant::now).elapsed() > WAIT {
         (st.pending, st.since) = (false, None);

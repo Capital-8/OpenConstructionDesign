@@ -27,5 +27,12 @@
  "cls.from_family": "Comme dans la famille",
  "cls.pick": "Sélectionner les éléments sans code",
  "cls.all_coded": "Chaque élément a un code",
- "cls.own_codes": "Éléments qui gardent leur propre code, différent : {n}"
+ "cls.own_codes": "Éléments qui gardent leur propre code, différent : {n}",
+ "cls.rules.title": "Table de codes avec règles",
+ "cls.rules.load": "Charger une table…",
+ "cls.rules.hint": "Votre fichier CSV/XLSX, une ligne par code : code ; intitulé ; règle. Une règle est une catégorie (wall, door) ou une requête. Les règles ne remplissent que les éléments sans code ; la première ligne qui convient l'emporte.",
+ "cls.rules.apply": "Appliquer les règles : {n}",
+ "cls.rules.done": "Codes écrits sur {n} éléments.",
+ "cls.rules.bad": "Règle non comprise",
+ "cls.rules.file": "La table n'a pas été lue : {e}"
 }

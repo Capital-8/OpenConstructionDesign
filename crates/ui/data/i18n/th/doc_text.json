@@ -65,5 +65,9 @@
  "doctext.pack.failed": "ไม่ได้นำชุดเทมเพลตไปใช้: {error}",
  "doctext.pack.hint": "ตั้งชื่อเอกสารและข้อความบทสำหรับประเทศนั้น ข้อความของคุณเองคงเดิม",
  "doctext.pack.none": "เลือกชุดเทมเพลต",
- "doctext.sec.register": "แบบ"
+ "doctext.sec.register": "แบบ",
+ "doctext.pack.load": "โหลดแม่แบบ…",
+ "doctext.pack.save": "บันทึกเป็นแม่แบบ…",
+ "doctext.pack.saved": "บันทึกแม่แบบแล้ว: {path}",
+ "doctext.pack.empty": "ยังไม่มีข้อความของคุณเองให้บันทึก"
 }

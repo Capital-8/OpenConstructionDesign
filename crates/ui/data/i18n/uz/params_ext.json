@@ -27,5 +27,12 @@
  "cls.from_family": "Oiladagidek",
  "cls.pick": "Kodsiz elementlarni tanlash",
  "cls.all_coded": "Har bir elementning kodi bor",
- "cls.own_codes": "O‘zining boshqa kodini saqlab qoladigan elementlar: {n}"
+ "cls.own_codes": "O‘zining boshqa kodini saqlab qoladigan elementlar: {n}",
+ "cls.rules.title": "Qoidali kodlar jadvali",
+ "cls.rules.load": "Jadvalni yuklash…",
+ "cls.rules.hint": "O‘zingizning CSV/XLSX faylingiz, har bir kodga bir qator: kod; nomi; qoida. Qoida — toifa (wall, door) yoki so‘rov. Qoidalar faqat kodsiz elementlarni to‘ldiradi; birinchi mos qator amal qiladi.",
+ "cls.rules.apply": "Qoidalarni qo‘llash: {n}",
+ "cls.rules.done": "Kodlar {n} ta elementga yozildi.",
+ "cls.rules.bad": "Qoida tushunarsiz",
+ "cls.rules.file": "Jadval o‘qilmadi: {e}"
 }

@@ -209,7 +209,7 @@ fn look_on(c: &mut Core, can_see: bool, last: bool, before: Option<&Marks>, ctl:
         } else {
             Target::All
         };
-        let req = Render3d { target, yaw: Some(215.0), pitch: Some(30.0), ortho: false, max_px: SEEN_PX };
+        let req = Render3d { target, yaw: Some(215.0), pitch: Some(30.0), ortho: false, max_px: SEEN_PX, picture: None };
         render_off::view3d(&c.ed, c.view.units, &req)
             .map(|r| r.out.image)
             .map_err(|e| format!("no offscreen render: {}", fmt::text(&e)))

@@ -10,5 +10,11 @@
  "energy.stage.build": "Побудова енергетичної моделі",
  "fmenu.export.gbxml": "Енергетична модель gbXML (.gbxml)",
  "fmenu.export.idf": "Енергетична модель EnergyPlus (.idf)",
- "api.cmd.export_energy": "Експортувати енергетичну модель у gbXML або EnergyPlus"
+ "api.cmd.export_energy": "Експортувати енергетичну модель у gbXML або EnergyPlus",
+ "energy.preview.outside": "Назовні",
+ "energy.preview.ground": "Ґрунт",
+ "energy.preview.between": "Між приміщеннями",
+ "energy.preview.attention": "Перевірити",
+ "energy.preview.missing": "Чого бракує для запису файлу",
+ "energy.preview.notes": "Пропущено або прийнято"
 }

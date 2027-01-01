@@ -3,6 +3,7 @@
 //! The "Systems" window: a list of systems with status, flow and sizes by run, fixtures and their
 //! connections, check findings in plain words. Edits go only through `run_op`.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
@@ -34,6 +35,8 @@ pub struct MepBrowser {
     /// A system whose deletion awaits confirmation.
     confirm: Option<i64>,
     msg: Option<String>,
+    /// Sheet size of the isometric, an index of the paper list.
+    paper: usize,
 }
 
 impl MepBrowser {
@@ -50,8 +53,8 @@ const ISSUE_PAGE: usize = 100;
 pub fn err_text(cat: &ddc_ui::i18n::Catalog, e: &ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Invalid(k) if k.starts_with("mep.err.") => cat.t(k),
-        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.to_string())]),
-        _ => e.to_string(),
+        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.in_words())]),
+        _ => crate::said(e),
     }
 }
 
@@ -72,6 +75,8 @@ enum Act {
     OpenCircuits,
     OpenHvac,
     Show3d,
+    Isometric(i64),
+    IsoSheets(i64),
 }
 
 fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
@@ -97,6 +102,7 @@ const TABLE_ROWS: f32 = 8.0;
 /// Width of the new-system name field and of the kind dropdown, in rows.
 const NAME_W: f32 = 8.0;
 const KIND_W: f32 = 6.0;
+const PAPER_W: f32 = 3.0;
 /// Longest insulation a system can take, metres.
 const INS_MAX_M: f64 = 0.2;
 
@@ -134,7 +140,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if w.cache.as_ref().is_none_or(|c| c.0 != rev) {
         match app.ed.model.mep_check_all() {
             Ok(all) => w.cache = Some((rev, Arc::new(all))),
-            Err(e) => w.msg = Some(e.to_string()),
+            Err(e) => w.msg = Some(crate::said(&e)),
         }
     }
     let th = ddc_ui::theme::of(ctx);
@@ -183,6 +189,18 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             }
             Act::OpenCircuits => app.circuit_edit.open = true,
             Act::OpenHvac => app.hvac_values.open = true,
+            Act::IsoSheets(system) => {
+                let paper = crate::mep_iso::PAPERS.get(w.paper).copied().unwrap_or_default();
+                let paper = crate::mep_iso::paper(paper).unwrap_or_default();
+                w.msg = Some(crate::mep_iso::put_on_sheets(app, system, paper));
+            }
+            Act::Isometric(system) => {
+                let paper = crate::mep_iso::PAPERS.get(w.paper).copied().unwrap_or_default();
+                let paper = crate::mep_iso::paper(paper).unwrap_or_default();
+                if let Some(msg) = crate::mep_iso::save_as(app, system, paper) {
+                    w.msg = Some(msg);
+                }
+            }
             Act::Show3d => {
                 app.run("view.services_3d");
             }
@@ -190,12 +208,14 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 if let Ok(s) = app.ed.model.mep_run(run) {
                     app.ed.set_level(s.level);
                     app.ed.selection = vec![Sel::Mep(run)];
+                    app.run("view.zoom_sel");
                 }
             }
             Act::ShowComp(comp) => {
                 if let Ok(s) = app.ed.model.component(comp) {
                     app.ed.set_level(s.level);
                     app.ed.selection = vec![Sel::Comp(comp)];
+                    app.run("view.zoom_sel");
                 }
             }
         }
@@ -310,7 +330,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         // wide enough for the longest kind name: "Supply air" must not read "Supply a..."
         let longest = items.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
         let kind_w = (row * KIND_W).max(longest * 8.5 + 40.0);
-        widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w));
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w)));
         let name = new_system_name(&w.new_name);
         let blocked = name.is_none();
         let r = ui
@@ -464,6 +484,11 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
                         acts.push(op(move |m| m.mep_repair_run(run).map(|_| ())));
                     }
                 }
+                if let MepIssue::NoReducer { run, end } = *i {
+                    if quiet(ui, cat.t("mep.browser.reducer")) {
+                        acts.push(op(move |m| m.mep_add_reducer(run, end)));
+                    }
+                }
                 if let MepIssue::OpenEnd { run, end } = *i {
                     if quiet(ui, cat.t("mep.browser.cap")) {
                         acts.push(op(move |m| m.mep_cap_end(run, end, true)));
@@ -533,6 +558,19 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
         ui.add_space(space::SM);
     }
 
+    ui.horizontal(|ui| {
+        let name = cat.t("mep.iso.button");
+        let width = Some(th.d().row * PAPER_W);
+        ddc_ui::widgets::field::in_row_named(&name, || {
+            widgets::dropdown(ui, th, "mep_iso_paper", &mut w.paper, &crate::mep_iso::PAPERS, width)
+        });
+        if Button::secondary(&name).show(ui, th).clicked() {
+            acts.push(Act::Isometric(c.system));
+        }
+        if Button::secondary(&cat.t("mep.iso.to_sheet")).show(ui, th).clicked() {
+            acts.push(Act::IsoSheets(c.system));
+        }
+    });
     ui.horizontal(|ui| {
         let lbl = cat.t("mep.browser.insulation");
         let lr = ui.label(RichText::new(&lbl).color(s.text_secondary));

@@ -55,6 +55,7 @@
  "solid.opt.rise": "パスの勾配",
  "hint.solid.hole": "断面内に穴をスケッチして閉じます。点がない状態で Enter を押すと続行します",
  "solid.opt.holes": "穴あり",
+ "solid.opt.form_sketch": "穴・軸・作業面",
  "solid.opt.face": "面上",
  "solid.issue.no3d": "ソリッド {id}: ボイドが {what} から 3D で切り抜かれていません (一部のみ、角柱ではない、または境界上)",
  "solid.issue.host.wall": "壁",

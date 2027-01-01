@@ -27,5 +27,12 @@
  "cls.from_family": "Kuten perheessä",
  "cls.pick": "Valitse elementit ilman koodia",
  "cls.all_coded": "Jokaisella elementillä on koodi",
- "cls.own_codes": "Elementit, jotka säilyttävät oman, poikkeavan koodinsa: {n}"
+ "cls.own_codes": "Elementit, jotka säilyttävät oman, poikkeavan koodinsa: {n}",
+ "cls.rules.title": "Koodiluettelo sääntöineen",
+ "cls.rules.load": "Lataa taulukko…",
+ "cls.rules.hint": "Oma CSV/XLSX-tiedosto, yksi rivi koodia kohti: koodi; nimi; sääntö. Sääntö on luokka (wall, door) tai kysely. Säännöt täyttävät vain koodittomat elementit; ensimmäinen sopiva rivi pätee.",
+ "cls.rules.apply": "Käytä sääntöjä: {n}",
+ "cls.rules.done": "Koodit kirjoitettu {n} elementtiin.",
+ "cls.rules.bad": "Sääntöä ei ymmärretty",
+ "cls.rules.file": "Taulukkoa ei luettu: {e}"
 }

@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Palauta oletus",
+ "settings_keys.reset_named": "Palauta oletus: {name}",
+ "settings_keys.reset_page": "Palauta tämä sivu",
+ "settings_keys.reset_done": "Asetukset on palautettu oletuksiin.",
+ "settings_keys.this_project": "Tallennetaan projektitiedostoon, ei ohjelman asetuksiin.",
+ "settings_keys.scope_note": "Asetukset kuuluvat tämän tietokoneen ohjelmaan, ellei rivillä sanota, että se tallennetaan projektitiedostoon.",
+ "settings_keys.motion": "Liike",
+ "settings_keys.motion_desc": "Käyttöliittymän animaatiot. Järjestelmä noudattaa tietokoneen asetusta.",
+ "settings_keys.motion.reduced": "Vähennetty",
+ "settings_keys.motion.full": "Täysi",
+ "settings_keys.transfer": "Siirrä asetukset toiselle tietokoneelle",
+ "settings_keys.transfer_desc": "Tallenna asetukset tiedostoon tai ota ne tiedostosta. Viimeisimmät tiedostot, kansiot, nimet ja tekoälyyhteydet pysyvät täällä.",
+ "settings_keys.exported": "Asetukset tallennettu tiedostoon {file}.",
+ "settings_keys.export_failed": "Tiedostoa {file} ei voitu tallentaa: {why}. Valitse toinen kansio.",
+ "settings_keys.imported": "Asetukset otettu tiedostosta {file}. Muutettu: {n}.",
+ "settings_keys.import_bad": "{file} ei ole asetustiedosto: mitään ei muutettu. Valitse Vie-toiminnolla tehty tiedosto.",
+ "settings_keys.kept": "Joitakin tiedoston {file} arvoja ei ymmärretty. Aiempi tiedosto on säilytetty nimellä {copy}."
+}

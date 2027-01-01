@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Valeur par défaut",
+ "settings_keys.reset_named": "Valeur par défaut : {name}",
+ "settings_keys.reset_page": "Réinitialiser cette page",
+ "settings_keys.reset_done": "Les réglages sont revenus à leur valeur par défaut.",
+ "settings_keys.this_project": "Enregistré dans le fichier du projet, pas avec les réglages du programme.",
+ "settings_keys.scope_note": "Les réglages appartiennent au programme sur cet ordinateur, sauf si une ligne indique qu'elle est enregistrée dans le fichier du projet.",
+ "settings_keys.motion": "Mouvement",
+ "settings_keys.motion_desc": "Animations de l'interface. Système suit le réglage de votre ordinateur.",
+ "settings_keys.motion.reduced": "Réduit",
+ "settings_keys.motion.full": "Complet",
+ "settings_keys.transfer": "Transférer les réglages sur un autre ordinateur",
+ "settings_keys.transfer_desc": "Enregistrer ces réglages dans un fichier ou les reprendre d'un fichier. Les fichiers récents, dossiers, noms et connexions IA restent ici.",
+ "settings_keys.exported": "Réglages enregistrés dans {file}.",
+ "settings_keys.export_failed": "Impossible d'enregistrer {file} : {why}. Choisissez un autre dossier.",
+ "settings_keys.imported": "Réglages repris de {file}. Modifiés : {n}.",
+ "settings_keys.import_bad": "{file} n'est pas un fichier de réglages : rien n'a été modifié. Choisissez un fichier créé avec Exporter.",
+ "settings_keys.kept": "Certaines valeurs de {file} n'ont pas été comprises. Le fichier d'origine est conservé sous {copy}."
+}

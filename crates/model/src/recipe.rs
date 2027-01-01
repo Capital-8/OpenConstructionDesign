@@ -234,12 +234,20 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
             "SELECT x, y, z FROM topo_point WHERE topo=?1 ORDER BY idx",
             "SELECT name, material, ring FROM topo_region WHERE topo=?1 ORDER BY id",
             "SELECT name, elevation, slope, thickness, material, outline FROM topo_pad WHERE topo=?1 ORDER BY id",
+            // only set values count, so that a print made before they existed still matches
+            "SELECT name, dig_depth, work_space FROM topo_pad WHERE topo=?1 AND (dig_depth IS NOT NULL OR work_space IS NOT NULL) ORDER BY id",
         ] {
-            h.update([0x1e]);
             let mut st = db.prepare_cached(sql)?;
             let n = st.column_count();
             let mut rows = st.query([el])?;
+            let mut opened = !sql.contains("dig_depth");
+            if opened {
+                h.update([0x1e]);
+            }
             while let Some(r) = rows.next()? {
+                if !std::mem::replace(&mut opened, true) {
+                    h.update([0x1e]);
+                }
                 for i in 0..n {
                     put_value(&mut h, &r.get::<_, Value>(i)?);
                 }

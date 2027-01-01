@@ -27,5 +27,12 @@
  "cls.from_family": "Theo họ",
  "cls.pick": "Chọn cấu kiện chưa có mã",
  "cls.all_coded": "Mọi cấu kiện đều có mã",
- "cls.own_codes": "Cấu kiện giữ mã riêng, khác: {n}"
+ "cls.own_codes": "Cấu kiện giữ mã riêng, khác: {n}",
+ "cls.rules.title": "Bảng mã kèm quy tắc",
+ "cls.rules.load": "Tải bảng…",
+ "cls.rules.hint": "Tệp CSV/XLSX của bạn, mỗi mã một dòng: mã; tên; quy tắc. Quy tắc là một hạng mục (wall, door) hoặc một truy vấn. Quy tắc chỉ điền cho cấu kiện chưa có mã; dòng khớp đầu tiên được áp dụng.",
+ "cls.rules.apply": "Áp dụng quy tắc: {n}",
+ "cls.rules.done": "Đã ghi mã cho {n} cấu kiện.",
+ "cls.rules.bad": "Không hiểu quy tắc",
+ "cls.rules.file": "Không đọc được bảng: {e}"
 }

@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Gruppe fra valgte enheder",
+ "ce.pick.board": "Tavle",
+ "ce.pick.delete": "Slet gruppe",
+ "ce.pick.hint": "Vælg stikkontakter eller armaturer i modellen, og opret gruppen her.",
+ "ce.pick.no_board": "Placer først en fordelingstavle.",
+ "mep.err.circuit_nothing": "Intet i markeringen bruger strøm: vælg stikkontakter, armaturer eller afbrydere.",
+ "mep.err.circuit_mixed": "Lys og stikkontakter hører til hver sin gruppe: vælg én slags."
+}

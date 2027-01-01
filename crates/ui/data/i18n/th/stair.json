@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "ลูกนอนตามกฎ",
  "stair.tread_auto_tip": "ปล่อยลูกนอนที่พิมพ์ไว้ แล้วให้กฎ 2R + T กำหนดเอง",
+ "stair.inner_going": "ลูกนอนที่ด้านใน",
  "stair.broken": "บันไดนี้ไม่พอดีกับระดับของมัน",
  "railing.host_stair": "อยู่บนบันได #{id}",
  "railing.host_path": "ราวกันตกแบบร่าง",
