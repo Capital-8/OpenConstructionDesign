@@ -55,6 +55,7 @@
  "solid.opt.rise": "Замын өсөлт",
  "hint.solid.hole": "Профайлын дотор нүх зурж хаана; цэггүй бол Enter үргэлжлүүлнэ",
  "solid.opt.holes": "Нүхтэй",
+ "solid.opt.form_sketch": "Нүх, тэнхлэг, хавтгай",
  "solid.opt.face": "Гадаргуу дээр",
  "solid.issue.no3d": "Бие {id}: хоосон хэсгийг 3D-д {what}-с таслах боломжгүй (хэсэгчилсэн, призм биш, эсвэл хил дээр)",
  "solid.issue.host.wall": "ханууд",

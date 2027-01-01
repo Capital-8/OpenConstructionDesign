@@ -1,0 +1,13 @@
+{
+ "llist.title": "Locks and rules",
+ "llist.empty": "Nothing is locked or pinned.",
+ "llist.show": "Show",
+ "llist.pinned": "Pinned: {what}",
+ "llist.value": "Locked value \"{name}\": {what}",
+ "llist.add_rule": "New distance rule",
+ "llist.cancel": "Cancel",
+ "llist.pick_first": "Click a wall in the plan.",
+ "llist.pick_second": "Click an axis or a parallel wall.",
+ "llist.rule_grid": "{what} stays {d} from axis {grid}",
+ "llist.rule_wall": "{what} stays {d} from {other}"
+}

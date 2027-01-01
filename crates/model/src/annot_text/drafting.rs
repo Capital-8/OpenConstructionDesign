@@ -228,6 +228,8 @@ impl Model {
             let inv = Inv::default().restore(db, "anno_drafting", "id", id)?;
             let inv = super::drop_view(db, inv, AnnoView::Drafting(id))?;
             db.execute("DELETE FROM anno_drafting WHERE id=?1", [id])?;
+            // the view's viewports on sheets are removed with it
+            let inv = inv.then(crate::sheets::drop_viewports(db, "drafting", id)?);
             Ok(((), id, inv))
         })
     }

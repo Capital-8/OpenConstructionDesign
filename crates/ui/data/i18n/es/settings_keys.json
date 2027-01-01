@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Volver al valor inicial",
+ "settings_keys.reset_named": "Volver al valor inicial: {name}",
+ "settings_keys.reset_page": "Restablecer esta página",
+ "settings_keys.reset_done": "Los ajustes han vuelto a sus valores iniciales.",
+ "settings_keys.this_project": "Se guarda en el archivo del proyecto, no con los ajustes del programa.",
+ "settings_keys.scope_note": "Los ajustes son del programa en este equipo, salvo que una fila diga que se guarda en el archivo del proyecto.",
+ "settings_keys.motion": "Movimiento",
+ "settings_keys.motion_desc": "Animaciones de la interfaz. Sistema sigue el ajuste de su equipo.",
+ "settings_keys.motion.reduced": "Reducido",
+ "settings_keys.motion.full": "Completo",
+ "settings_keys.transfer": "Llevar los ajustes a otro equipo",
+ "settings_keys.transfer_desc": "Guarde estos ajustes en un archivo o tómelos de uno. Los archivos recientes, carpetas, nombres y conexiones de IA se quedan aquí.",
+ "settings_keys.exported": "Ajustes guardados en {file}.",
+ "settings_keys.export_failed": "No se pudo guardar {file}: {why}. Elija otra carpeta.",
+ "settings_keys.imported": "Ajustes tomados de {file}. Cambiados: {n}.",
+ "settings_keys.import_bad": "{file} no es un archivo de ajustes: no se cambió nada. Elija un archivo creado con Exportar.",
+ "settings_keys.kept": "No se entendieron algunos valores de {file}. El archivo original se conserva como {copy}.",
+ "settings_keys.handle": "Tirador {i} de {n}",
+ "settings_keys.contrast": "Más contraste",
+ "settings_keys.contrast_desc": "Texto y contornos más marcados en toda la ventana.",
+ "settings_keys.typed_lost": "Se perderá el texto escrito."
+}

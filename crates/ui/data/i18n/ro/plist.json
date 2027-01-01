@@ -1,0 +1,22 @@
+{
+ "plist.title": "Liste și tabel",
+ "plist.empty": "Nu există încă parametri de completat.",
+ "plist.param": "Parametru",
+ "plist.values": "Listă de valori (goală: orice text)",
+ "plist.new_value": "Valoare nouă",
+ "plist.add": "Adaugă valoarea",
+ "plist.remove": "Elimină",
+ "plist.fill": "Completează dintr-un tabel",
+ "plist.by": "Găsește elementele după",
+ "plist.by_number": "Numărul elementului",
+ "plist.paste": "Un rând pe element: cheie, tab sau punct și virgulă, valoare",
+ "plist.preview": "Arată modificările",
+ "plist.apply": "Scrie valorile",
+ "plist.matched": "Rânduri găsite: {n}",
+ "plist.to_write": "Valori de scris: {n}",
+ "plist.locked": "Blocate și păstrate: {n}",
+ "plist.unmatched": "Rânduri negăsite: {n}",
+ "plist.refused": "Rânduri refuzate: {n}",
+ "plist.written": "Valori scrise: {n}",
+ "plist.not_in_list": "„{text}” nu este în lista de valori"
+}

@@ -65,5 +65,9 @@
  "doctext.pack.hint": "Задаёт названия документов и тексты глав для страны; ваши тексты остаются",
  "doctext.pack.done": "Набор шаблонов применён: {name}",
  "doctext.pack.failed": "Набор шаблонов не применён: {error}",
- "doctext.sec.register": "Чертежи"
+ "doctext.sec.register": "Чертежи",
+ "doctext.pack.load": "Загрузить шаблон…",
+ "doctext.pack.save": "Сохранить как шаблон…",
+ "doctext.pack.saved": "Шаблон сохранён: {path}",
+ "doctext.pack.empty": "Пока нет своих текстов для сохранения"
 }

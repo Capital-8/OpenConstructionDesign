@@ -27,5 +27,12 @@
  "cls.from_family": "Som i familjen",
  "cls.pick": "Välj element utan kod",
  "cls.all_coded": "Alla element har en kod",
- "cls.own_codes": "Element som behåller sin egen, avvikande kod: {n}"
+ "cls.own_codes": "Element som behåller sin egen, avvikande kod: {n}",
+ "cls.rules.title": "Kodtabell med regler",
+ "cls.rules.load": "Läs in tabell…",
+ "cls.rules.hint": "En egen CSV/XLSX-fil, en rad per kod: kod; benämning; regel. En regel är en kategori (wall, door) eller en fråga. Regler fyller bara i element utan kod; den första passande raden gäller.",
+ "cls.rules.apply": "Tillämpa regler: {n}",
+ "cls.rules.done": "Koder skrivna på {n} element.",
+ "cls.rules.bad": "Regeln kunde inte tolkas",
+ "cls.rules.file": "Tabellen lästes inte: {e}"
 }

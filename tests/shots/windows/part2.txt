@@ -1,0 +1,4 @@
+# Every window a command opens, part 2 of 4. Run with langs "de en", themes "light",
+# once with size 1280x720 and once with 1920x1080.
+frames 2
+shot all.png windows 2of4

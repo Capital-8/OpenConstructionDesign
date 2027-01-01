@@ -27,5 +27,12 @@
  "cls.from_family": "Som i familien",
  "cls.pick": "Vælg elementer uden kode",
  "cls.all_coded": "Alle elementer har en kode",
- "cls.own_codes": "Elementer, der beholder deres egen, afvigende kode: {n}"
+ "cls.own_codes": "Elementer, der beholder deres egen, afvigende kode: {n}",
+ "cls.rules.title": "Kodetabel med regler",
+ "cls.rules.load": "Indlæs tabel…",
+ "cls.rules.hint": "En egen CSV/XLSX-fil, en linje pr. kode: kode; titel; regel. En regel er en kategori (wall, door) eller en forespørgsel. Regler udfylder kun elementer uden kode; den første linje, der passer, gælder.",
+ "cls.rules.apply": "Anvend regler: {n}",
+ "cls.rules.done": "Koder skrevet på {n} elementer.",
+ "cls.rules.bad": "Reglen blev ikke forstået",
+ "cls.rules.file": "Tabellen blev ikke læst: {e}"
 }

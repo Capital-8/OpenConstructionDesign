@@ -8,6 +8,7 @@
  "stair.comfort": "2H + g",
  "stair.tread_auto": "Giron selon la règle",
  "stair.tread_auto_tip": "Ignorer le giron saisi et laisser la règle 2H + g le fixer",
+ "stair.inner_going": "Giron du côté intérieur",
  "stair.broken": "Cet escalier ne correspond pas à ses niveaux",
  "railing.host_stair": "Hébergé par l'escalier #{id}",
  "railing.host_path": "Garde-corps esquissé",

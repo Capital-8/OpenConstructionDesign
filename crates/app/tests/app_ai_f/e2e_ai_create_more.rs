@@ -210,6 +210,25 @@ fn fresh() -> Editor {
     ed
 }
 
+/// The assistant reads the sizes the winders of a stair type start with, sets them and reads
+/// them again: 400 mm is 0.4 m in the project.
+#[test]
+fn the_assistant_reads_and_sets_the_winders_of_a_stair_type() {
+    let mut ed = fresh();
+    let id = ed.model.elem_type_add("stair", "S-1").unwrap();
+    ed.reload().unwrap();
+    let listed = |ed: &mut Editor| -> serde_json::Value {
+        let (_s, provider) = run(ed, vec![tool("list_types", json!({"cat": "stair"}))]);
+        serde_json::from_str::<serde_json::Value>(&tool_results(&provider)[0].0).unwrap()["types"].clone()
+    };
+    let name = format!("stair_type:{id}");
+    assert_eq!(listed(&mut ed), json!([{"ref": name, "name": "S-1"}]));
+    let call = json!({"title": "Winders", "type": name, "winders_walk_mm": 400, "winders_inner_mm": 100});
+    let mut ed = applied(ed, vec![tool("edit_type", call)]);
+    assert_eq!(ed.model.stair_type_wind(id).unwrap(), (Some(0.4), Some(0.1)));
+    assert_eq!(listed(&mut ed), json!([{"ref": name, "name": "S-1", "winders_walk_mm": 400.0, "winders_inner_mm": 100.0}]));
+}
+
 #[test]
 fn list_types_pages_to_the_last_type() {
     let items: Vec<serde_json::Value> = (0..150)

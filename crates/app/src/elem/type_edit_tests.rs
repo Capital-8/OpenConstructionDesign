@@ -87,6 +87,33 @@ fn stair_railing_and_curtain_types_take_parameters_and_names() {
     }
 }
 
+/// 400 mm and 100 mm are 0.4 m and 0.1 m. One given alone leaves the other, 0 clears it.
+#[test]
+fn a_stair_type_takes_the_sizes_its_winders_start_with() {
+    let mut c = ctx("wall");
+    let m = &mut c.ed.model;
+    let id = m.elem_type_add("stair", "S-1").unwrap();
+    let t = Target::Type(TypeRef::new(TypeKind::Stair, id));
+    let wind = |walk, inner| TypeEdit { winders_walk_mm: walk, winders_inner_mm: inner, ..Default::default() };
+    edit(m, t, &wind(Some(400.0), Some(100.0))).unwrap();
+    assert_eq!(m.stair_type_wind(id).unwrap(), (Some(0.4), Some(0.1)));
+    edit(m, t, &wind(None, Some(0.0))).unwrap();
+    assert_eq!(m.stair_type_wind(id).unwrap(), (Some(0.4), None));
+    m.undo().unwrap();
+    assert_eq!(m.stair_type_wind(id).unwrap(), (Some(0.4), Some(0.1)), "one undo");
+    let copy = TypeEdit { duplicate_as: Some("S-2".into()), ..wind(Some(500.0), None) };
+    let Target::Type(new) = edit(m, t, &copy).unwrap().target else { panic!("a type") };
+    assert_eq!(m.stair_type_wind(new.id).unwrap(), (Some(0.5), Some(0.1)));
+    assert_eq!(m.stair_type_wind(id).unwrap(), (Some(0.4), Some(0.1)), "the original keeps its own");
+    for bad in [-1.0, 5001.0, f64::NAN] {
+        let e = err_of(m, t, wind(Some(bad), None));
+        assert!(e.contains("winders_walk_mm") && e.contains("0 to 5000 mm"), "{e}");
+    }
+    let wall = type_of(m, "wall", c.id);
+    let e = err_of(m, Target::Type(wall), wind(None, Some(100.0)));
+    assert_eq!(e, "winders_inner_mm is for stair types only");
+}
+
 #[test]
 fn every_refusal_names_what_is_allowed() {
     let mut c = ctx("wall");

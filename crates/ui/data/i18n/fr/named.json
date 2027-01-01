@@ -1,0 +1,20 @@
+{
+ "named.title": "Valeurs nommées",
+ "named.one": "valeur nommée",
+ "named.empty": "Aucune valeur nommée pour l'instant",
+ "named.empty_hint": "Nommez une cote une fois, indiquez ce qu'elle pilote et modifiez-la ici pour tout le bâtiment",
+ "named.field": "Valeur ou formule",
+ "named.help": "Une longueur comme 3500, ou une formule avec ces noms : {names}",
+ "named.drives": "Pilote",
+ "named.storey": "Étage au-dessus de {what}",
+ "named.spacing": "Entraxe de files {what}",
+ "named.width": "Largeur de {what}",
+ "named.height": "Hauteur de {what}",
+ "named.sill": "Allège de {what}",
+ "named.add_storey": "Ajouter une hauteur d'étage",
+ "named.add_spacing": "Ajouter un entraxe",
+ "named.add_openings": "Pour piloter des cotes de portes ou de fenêtres, sélectionnez-les dans le modèle",
+ "named.release": "Libérer",
+ "named.new": "Nouvelle valeur",
+ "named.used_by": "Utilisée par : {list}"
+}

@@ -1,0 +1,20 @@
+{
+ "named.title": "Pojmenované hodnoty",
+ "named.one": "pojmenovaná hodnota",
+ "named.empty": "Zatím žádné pojmenované hodnoty",
+ "named.empty_hint": "Pojmenujte rozměr jednou, určete, co řídí, a měňte ho zde pro celou budovu",
+ "named.field": "Hodnota nebo vzorec",
+ "named.help": "Délka, například 3500, nebo vzorec s těmito názvy: {names}",
+ "named.drives": "Řídí",
+ "named.storey": "Podlaží nad {what}",
+ "named.spacing": "Rozteč os {what}",
+ "named.width": "Šířka: {what}",
+ "named.height": "Výška: {what}",
+ "named.sill": "Výška parapetu: {what}",
+ "named.add_storey": "Přidat výšku podlaží",
+ "named.add_spacing": "Přidat rozteč os",
+ "named.add_openings": "Chcete-li řídit rozměry dveří nebo oken, vyberte je v modelu",
+ "named.release": "Uvolnit",
+ "named.new": "Nová hodnota",
+ "named.used_by": "Používá: {list}"
+}

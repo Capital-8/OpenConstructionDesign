@@ -850,6 +850,7 @@ fn loft_split(
                     m.triangles.push([bi, bj, tj]);
                     m.triangles.push([bi, tj, ti]);
                 }
+                m.face_of.extend([(off + i) as u32; 2]);
             }
             off += n;
         }
@@ -857,24 +858,27 @@ fn loft_split(
     if let (false, Some((c0, c1))) = (closed, caps) {
         for t in c0 {
             m.triangles.push([idx(0, t[0]), idx(0, t[2]), idx(0, t[1])]);
+            m.face_of.push(CAP0);
         }
         for t in c1 {
             m.triangles
                 .push([idx(k - 1, t[0]), idx(k - 1, t[1]), idx(k - 1, t[2])]);
+            m.face_of.push(CAP1);
         }
     }
     // degenerate triangles (points on the revolution axis) are not needed
     let pos = &m.positions;
-    let keep: Vec<[u32; 3]> = m
+    let (keep, labels): (Vec<[u32; 3]>, Vec<u32>) = m
         .triangles
         .iter()
         .copied()
-        .filter(|t| {
+        .zip(m.face_of.iter().copied())
+        .filter(|(t, _)| {
             let [a, b, c] = t.map(|i| pos[i as usize]);
             (b - a).cross(c - a).len() > 1e-18
         })
-        .collect();
-    m.face_of = vec![0; keep.len()];
+        .unzip();
+    m.face_of = labels;
     m.triangles = keep;
     if m.volume() < 0.0 {
         for t in &mut m.triangles {
@@ -1043,6 +1047,72 @@ fn refine_straight(path: &Path3, k: usize) -> Path3 {
 
 /// Solid mesh in world coordinates; outward normals, closed.
 pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
+    let mut m = labelled(f, fr, sag)?;
+    m.face_of.fill(0);
+    Ok(m)
+}
+
+/// Loft labels of the two end caps; a side is labelled by its segment of the section.
+const CAP0: u32 = u32::MAX - 1;
+const CAP1: u32 = u32::MAX;
+
+/// Source edge of every segment of `tess(r, sag)`, turned the way `oriented` turns the ring.
+fn edge_of(r: &BulgeRing, sag: f64, ccw: bool) -> Vec<u32> {
+    let n = r.pts.len();
+    let mut lab = vec![];
+    for i in 0..n {
+        let b = r.bulges.get(i).copied().unwrap_or(0.0);
+        let k = 1 + arc_pts(r.pts[i], r.pts[(i + 1) % n], b, sag).len();
+        lab.resize(lab.len() + k, i as u32);
+    }
+    if (signed_area(&tess(r, sag)) < 0.0) == ccw {
+        let n = lab.len();
+        lab = (0..n).map(|j| lab[(2 * n - 2 - j) % n]).collect();
+    }
+    lab
+}
+
+/// [`mesh`] with `face_of` numbering the faces a person sees: 0 and 1 the end caps, then one
+/// per edge of the section (an arc is one face). The numbers hold while the edge count does.
+/// An edged body has no such edges: its faces are its planes.
+pub fn mesh_faces(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
+    let mut m = labelled(f, fr, sag)?;
+    if matches!(f, Form::Edged { .. }) {
+        let mut planes = std::collections::HashMap::new();
+        for (k, t) in m.triangles.iter().enumerate() {
+            let [a, b, c] = t.map(|i| m.positions[i as usize]);
+            let n = (b - a).cross(c - a).normalized();
+            let q = |v: f64, s: f64| (v * s).round() as i64;
+            let key = [q(n.x, 1e5), q(n.y, 1e5), q(n.z, 1e5), q(n.dot(a), 1e4)];
+            let next = 2 + planes.len() as u32;
+            m.face_of[k] = *planes.entry(key).or_insert(next);
+        }
+        return Ok(m);
+    }
+    let src = match f {
+        Form::Extrusion { profile, .. } | Form::Revolve { profile, .. } | Form::Sweep { profile, .. } => {
+            let mut all = edge_of(&profile.outer, sag, true);
+            let mut first = profile.outer.pts.len() as u32;
+            for h in &profile.holes {
+                all.extend(edge_of(h, sag, false).into_iter().map(|e| first + e));
+                first += h.pts.len() as u32;
+            }
+            all
+        }
+        // a blend pairs its two sections point by point: a segment is a face
+        _ => vec![],
+    };
+    for l in &mut m.face_of {
+        *l = match *l {
+            CAP0 => 0,
+            CAP1 => 1,
+            s => 2 + src.get(s as usize).copied().unwrap_or(s),
+        };
+    }
+    Ok(m)
+}
+
+fn labelled(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
     validate(f)?;
     let w = |p: V3| fr.at(p);
     let flat = |r: &[V2], z: f64| r.iter().map(|q| w(v3(q.x, q.y, z))).collect::<Vec<V3>>();

@@ -8,5 +8,8 @@
  "tool.stair.flights": "{n} astmikku (kokku {m})",
  "tool.stair.err_split": "Igas trepilennus peab olema vähemalt 2 astmikku: esimeses lennus on {n} / {m}",
  "tool.stair.err_comfort": "Astmik ja sammuk rikuvad mugavusreegli (2R + T)",
- "tool.stair.err_input": "Trepi mõõdud on vahemikust väljas: kontrolli laiust, kõrgust ja vahepodesti"
+ "tool.stair.err_input": "Trepi mõõdud on vahemikust väljas: kontrolli laiust, kõrgust ja vahepodesti",
+ "tool.stair.err_winders": "Kiilastmeid on pöörde jaoks liiga vähe: {n}, vaja on vähemalt {m}",
+ "tool.stair.err_winders_fit": "Kiilastmed ei mahu pöördesse: lisage astmeid, nihutage käigujoont väljapoole või vähendage vähimat astme laiust siseküljel",
+ "tool.stair.no_well": "Ülemisse vahelakke avat ei tekkinud; lõigake see käsitsi ({why})."
 }

@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "回路",
+ "ce.board.boards": "配电箱",
+ "ce.board.places": "模数位",
+ "ce.board.spare": "备用",
+ "ce.board.load": "负荷 W",
+ "ce.board.fed": "电源来自",
+ "ce.board.total": "合计",
+ "ce.board.sheet": "图纸",
+ "ce.board.diagram": "系统图放到图纸",
+ "ce.board.no_sheet": "请先添加图纸，再把配电箱系统图放上去。",
+ "ce.board.placed": "{board} 的系统图在图纸 {sheet} 上。",
+ "ce.board.sld_title": "单线图",
+ "ce.board.hint": "模数位：输入配电箱可容纳的极数。下级配电箱的负荷计入上级。",
+ "mep.err.board_loop": "所选配电箱本身由此配电箱供电，请另选。",
+ "mep.err.board_no_power": "此配电箱没有电源接口，无法为其供电。",
+ "mep.err.board_places": "配电箱的位数为 1 到 1000。",
+ "mep.err.sld_no_board": "模型中没有此配电箱。",
+ "mep.err.sld_placed": "此图纸上已有该配电箱的系统图。"
+}

@@ -196,6 +196,8 @@ pub enum CircuitIssue {
     /// would hold it, None: no section does. `by_count`: judged by the project's own factors for
     /// the number of circuits, not by the heat of the neighbours.
     Shared { circuits: u32, amps: f64, breaker: f64, section: Option<f64>, by_count: bool },
+    /// The cables in a conduit or tray of the circuit take more of it than they may; the fullest.
+    Crowded { run: i64, cables: usize, pct: f64 },
 }
 
 impl CircuitIssue {
@@ -205,6 +207,7 @@ impl CircuitIssue {
             CircuitIssue::Overload { .. } => "mep.circuit.overload",
             CircuitIssue::Drop { .. } => "mep.circuit.drop",
             CircuitIssue::NotRouted { .. } => "mep.circuit.not_routed",
+            CircuitIssue::Crowded { .. } => "mep.circuit.crowded",
             CircuitIssue::Shared { section: Some(_), by_count: false, .. } => "mep.circuit.shared",
             CircuitIssue::Shared { section: None, by_count: false, .. } => "mep.circuit.shared_none",
             CircuitIssue::Shared { section: Some(_), by_count: true, .. } => "mep.circuit.shared_count",
@@ -223,6 +226,9 @@ impl CircuitIssue {
                 ("comp", comp.to_string()),
             ],
             CircuitIssue::NotRouted { comp } => vec![("comp", comp.to_string())],
+            CircuitIssue::Crowded { run, cables, pct } => {
+                vec![("run", run.to_string()), ("cables", cables.to_string()), ("pct", format!("{pct:.0}"))]
+            }
             CircuitIssue::Shared { circuits, amps, breaker, section, .. } => vec![
                 ("circuits", circuits.to_string()),
                 ("amps", f1(*amps)),
@@ -246,6 +252,8 @@ pub struct CircuitReport {
     pub devices: usize,
     pub load: f64,
     pub current: f64,
+    /// Current per phase where they differ: a feeder of a board. `current` is the largest.
+    pub split: Option<[f64; 3]>,
     /// Cable path from the panel to the farthest device, m (0 when not routed).
     pub length: f64,
     pub drop: f64,
@@ -373,17 +381,38 @@ pub fn size_for_breaker(
 
 /// Phase currents of a set of circuits (see `PanelSchedule::phases`).
 pub fn phase_currents(rows: &[CircuitReport]) -> [f64; 3] {
+    spread(rows).0
+}
+
+/// Phase currents and, per one-pole circuit id, the phase it is put on (0..3).
+pub(super) fn spread(rows: &[CircuitReport]) -> ([f64; 3], Vec<(i64, usize)>) {
+    assign(rows.iter().map(|r| Way { id: r.id, number: r.number, poles: r.poles, current: r.current, split: r.split }).collect())
+}
+
+/// What placing a circuit on the phases takes.
+struct Way {
+    id: i64,
+    number: u32,
+    poles: u32,
+    current: f64,
+    split: Option<[f64; 3]>,
+}
+
+fn assign(ways: Vec<Way>) -> ([f64; 3], Vec<(i64, usize)>) {
     let mut ph = [0.0; 3];
-    for r in rows.iter().filter(|r| r.poles == 3) {
-        ph.iter_mut().for_each(|p| *p += r.current);
+    let (three, mut one): (Vec<Way>, Vec<Way>) = ways.into_iter().partition(|w| w.poles == 3);
+    for w in three {
+        let add = w.split.unwrap_or([w.current; 3]);
+        ph.iter_mut().zip(add).for_each(|(p, a)| *p += a);
     }
-    let mut one: Vec<&CircuitReport> = rows.iter().filter(|r| r.poles != 3).collect();
     one.sort_by(|a, b| b.current.total_cmp(&a.current).then(a.number.cmp(&b.number)));
-    for r in one {
+    let mut on = vec![];
+    for w in one {
         let k = (0..3).min_by(|&a, &b| ph[a].total_cmp(&ph[b])).unwrap_or(0);
-        ph[k] += r.current;
+        ph[k] += w.current;
+        on.push((w.id, k));
     }
-    ph
+    (ph, on)
 }
 
 fn spec_of(r: &rusqlite::Row) -> rusqlite::Result<(i64, CircuitSpec)> {
@@ -465,6 +494,85 @@ fn traces_of(db: &Connection, id: i64) -> Result<Vec<CableTrace>, Error> {
         out.push(CableTrace { level, points: super::parse_points(&text).unwrap_or_default() });
     }
     Ok(out)
+}
+
+/// [`Model::circuits`] inside an operation.
+pub(crate) fn circuits_in(db: &Connection, panel: Option<i64>) -> Result<Vec<Circuit>, Error> {
+    let rows: Vec<(i64, CircuitSpec)> = db
+        .prepare(&format!(
+            "SELECT {COLS} FROM elec_circuit WHERE ?1 IS NULL OR panel=?1 ORDER BY panel, number"
+        ))?
+        .query_map([panel], spec_of)?
+        .collect::<Result<_, _>>()?;
+    rows.into_iter()
+        .map(|(id, mut spec)| {
+            spec.devices = devices_of(db, id)?;
+            spec.trace = traces_of(db, id)?;
+            Ok(Circuit { id, spec })
+        })
+        .collect()
+}
+
+/// Circuits as a file has them, inside an import: over the row given, as a new one, or (no spec)
+/// deleted. A device that another circuit feeds stays there.
+pub(crate) fn take_circuits(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    takes: &[(Option<i64>, Option<CircuitSpec>)],
+) -> Result<(), Error> {
+    if takes.is_empty() {
+        return Ok(());
+    }
+    for t in ["elec_circuit", "elec_circuit_dev", "elec_cable"] {
+        snaps.watermark(db, t)?;
+    }
+    for id in takes.iter().filter_map(|t| t.0) {
+        snaps.save(db, "elec_circuit", "id", id)?;
+        snaps.save(db, "elec_circuit_dev", "circuit", id)?;
+        snaps.save(db, "elec_cable", "circuit", id)?;
+        db.execute("DELETE FROM elec_circuit_dev WHERE circuit=?1", [id])?;
+        db.execute("DELETE FROM elec_cable WHERE circuit=?1", [id])?;
+    }
+    let gone: Vec<i64> = takes.iter().filter(|t| t.1.is_none()).filter_map(|t| t.0).collect();
+    if let Some(&top) = gone.iter().max() {
+        snaps.meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, top)?);
+    }
+    for id in gone {
+        db.execute("DELETE FROM elec_circuit WHERE id=?1", [id])?;
+    }
+    for (id, spec) in takes {
+        let Some(s) = spec else { continue };
+        let id = match id {
+            Some(id) => *id,
+            None => {
+                db.execute(
+                    "INSERT INTO elec_circuit(panel,number,name,kind,voltage,poles,breaker,cable,max_drop,id) \
+                     VALUES (?1,?2,?3,?5,?6,?7,?8,?9,?10,\
+                     1+max((SELECT COALESCE(max(id),0) FROM elec_circuit), \
+                     COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?4),0)))",
+                    params![
+                        s.panel, s.number, s.name, TOP_KEY, s.kind.name(), s.voltage, s.poles, s.breaker, s.cable, s.max_drop
+                    ],
+                )?;
+                db.last_insert_rowid()
+            }
+        };
+        write_values(db, id, s)?;
+        db.execute("UPDATE elec_circuit SET name=?1, system=?2 WHERE id=?3", params![s.name, s.system, id])?;
+        for d in &s.devices {
+            db.execute(
+                "INSERT OR IGNORE INTO elec_circuit_dev(circuit,comp,connector,load) VALUES (?1,?2,?3,?4)",
+                params![id, d.comp, d.connector, d.load],
+            )?;
+        }
+        for t in &s.trace {
+            db.execute(
+                "INSERT INTO elec_cable(circuit,level,points) VALUES (?1,?2,?3)",
+                params![id, t.level, super::points_text(&t.points)],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Writes a circuit inside an operation; the inverse removes it.
@@ -658,7 +766,7 @@ fn write_values(db: &Connection, id: i64, s: &CircuitSpec) -> Result<usize, Erro
 
 /// Circuits of deleted panels and devices of deleted components go in the same entry.
 pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
-    let mut inv = Inv::default();
+    let mut inv = super::boards::prune_places(db)?;
     let gone: Vec<i64> = db
         .prepare_cached("SELECT id FROM elec_circuit WHERE panel NOT IN (SELECT id FROM comp)")?
         .query_map([], |r| r.get(0))?
@@ -795,7 +903,7 @@ impl Model {
             .devices
             .iter()
             .map(|d| {
-                let fam = self.mep_port_flow(d.comp, &d.connector)?;
+                let fam = self.own_load(d.comp, &d.connector, &mut vec![])?;
                 Ok((d.load.unwrap_or(fam), fam))
             })
             .collect()
@@ -861,21 +969,7 @@ impl Model {
 
     /// Circuits of one panel (all at None), by panel and way number.
     pub fn circuits(&self, panel: Option<i64>) -> Result<Vec<Circuit>, Error> {
-        let rows: Vec<(i64, CircuitSpec)> = self
-            .db
-            .prepare(&format!(
-                "SELECT {COLS} FROM elec_circuit WHERE ?1 IS NULL OR panel=?1 \
-                 ORDER BY panel, number"
-            ))?
-            .query_map([panel], spec_of)?
-            .collect::<Result<_, _>>()?;
-        rows.into_iter()
-            .map(|(id, mut spec)| {
-                spec.devices = devices_of(&self.db, id)?;
-                spec.trace = traces_of(&self.db, id)?;
-                Ok(Circuit { id, spec })
-            })
-            .collect()
+        circuits_in(&self.db, panel)
     }
 
     /// Panels with circuits, by id.
@@ -891,25 +985,81 @@ impl Model {
     pub(super) fn device_load(&self, d: &CircuitDevice) -> Result<f64, Error> {
         match d.load {
             Some(l) => Ok(l),
-            None => self.mep_port_flow(d.comp, &d.connector),
+            None => self.own_load(d.comp, &d.connector, &mut vec![]),
         }
+    }
+
+    /// Per-phase current of a three-pole circuit that feeds boards; `None` for any other, which
+    /// loads the phases evenly. `seen` stops a loop a file may hold.
+    fn feeder_split(&self, s: &CircuitSpec, seen: &mut Vec<i64>) -> Result<Option<[f64; 3]>, Error> {
+        if s.poles != 3 {
+            return Ok(None);
+        }
+        let mut feeds = vec![];
+        for d in &s.devices {
+            let has: bool = self
+                .db
+                .prepare_cached("SELECT 1 FROM elec_circuit WHERE panel=?1 LIMIT 1")?
+                .exists([d.comp])?;
+            feeds.push(has && d.load.is_none() && !seen.contains(&d.comp));
+        }
+        if !feeds.contains(&true) {
+            return Ok(None);
+        }
+        let mut ph = [0.0; 3];
+        for (d, board) in s.devices.iter().zip(feeds) {
+            let add = if board {
+                self.board_phase_currents(d.comp, seen)?
+            } else {
+                [CableRules::current(s.poles, s.voltage, s.cos_phi, self.device_load(d)?); 3]
+            };
+            ph.iter_mut().zip(add).for_each(|(p, a)| *p += a);
+        }
+        Ok(Some(ph))
+    }
+
+    fn board_phase_currents(&self, board: i64, seen: &mut Vec<i64>) -> Result<[f64; 3], Error> {
+        seen.push(board);
+        let mut ways = vec![];
+        for c in self.circuits(Some(board))? {
+            let s = &c.spec;
+            let split = self.feeder_split(s, seen)?;
+            let current = match split {
+                Some(p) => p.iter().copied().fold(0.0, f64::max),
+                None => {
+                    let mut load = 0.0;
+                    for d in &s.devices {
+                        load += self.device_load(d)?;
+                    }
+                    CableRules::current(s.poles, s.voltage, s.cos_phi, load)
+                }
+            };
+            ways.push(Way { id: c.id, number: s.number, poles: s.poles, current, split });
+        }
+        seen.pop();
+        Ok(assign(ways).0)
     }
 
     /// Measures one circuit along its network.
     pub fn circuit_report(&self, c: &Circuit) -> Result<CircuitReport, Error> {
         let mut r = self.circuit_report_base(c)?;
         let s = &c.spec;
+        // the tables take a load: a feeder is judged as if every phase carried its busiest one
+        let judged = match r.split {
+            Some(_) => r.current / CableRules::current(s.poles, s.voltage, s.cos_phi, 1.0),
+            None => r.load,
+        };
         let (rules, standard) = (self.cable_rules()?, self.elec_standard()?);
         r.routed = self.circuit_groups()?.get(&c.id).cloned().unwrap_or_default();
         let eff = as_routed(&rules, standard, s, &r.routed);
         // the drop measured along the network is the one drop; the rule judges that number
         let measured = (r.length > 0.0).then_some(r.drop);
-        r.rules = rules.check(&input(standard, &eff, r.load, r.length, measured));
+        r.rules = rules.check(&input(standard, &eff, judged, r.length, measured));
         let circuits = cable_group::most(&r.routed);
         r.grouped = s.grouped.max(circuits);
         let held = r.rules.iter().find(|f| f.rule == "EL-BRK-02");
         if let Some(held) = held.filter(|f| circuits > s.grouped && !f.ok) {
-            let need = rules.size_from(&input(standard, &eff, r.load, r.length, None), s.breaker);
+            let need = rules.size_from(&input(standard, &eff, judged, r.length, None), s.breaker);
             r.issues.push(CircuitIssue::Shared {
                 circuits,
                 amps: held.limit,
@@ -931,7 +1081,11 @@ impl Model {
         let load: f64 = loads.iter().sum();
         let rules = CableRules::shared();
         let amps = |w: f64| CableRules::current(s.poles, s.voltage, s.cos_phi, w);
-        let current = amps(load);
+        let split = self.feeder_split(s, &mut vec![s.panel])?;
+        let even = amps(load);
+        let current = split.map_or(even, |p| p.iter().copied().fold(0.0, f64::max));
+        // how much the busiest phase takes over an even load
+        let uneven = if even > 0.0 { current / even } else { 1.0 };
         let mut out = CircuitReport {
             id: c.id,
             number: s.number,
@@ -943,6 +1097,7 @@ impl Model {
             devices: s.devices.len(),
             load,
             current,
+            split,
             length: 0.0,
             drop: 0.0,
             issues: vec![],
@@ -994,7 +1149,7 @@ impl Model {
                 continue;
             };
             ends.push((d.comp, u));
-            let i = amps(*l);
+            let i = amps(*l) * uneven;
             while let Some((p, _)) = parent[u] {
                 through[u] += i;
                 u = p;
@@ -1067,11 +1222,19 @@ impl Model {
 
     /// Panel schedule: every circuit measured, and the totals.
     pub fn panel_schedule(&self, panel: i64) -> Result<PanelSchedule, Error> {
-        let rows = self
+        let mut rows = self
             .circuits(Some(panel))?
             .iter()
             .map(|c| self.circuit_report(c))
             .collect::<Result<Vec<_>, _>>()?;
+        // a conduit or tray too full is named on every circuit in it; no fill, no finding
+        let over = self.mep_cable_fill().map(|f| f.over).unwrap_or_default();
+        for r in &mut rows {
+            let worst = over.iter().filter(|o| o.0 == r.id).map(|o| o.1).max_by(|a, b| a.fill.total_cmp(&b.fill));
+            if let Some(f) = worst {
+                r.issues.push(CircuitIssue::Crowded { run: f.run, cables: f.cables, pct: f.fill * 100.0 });
+            }
+        }
         let load = rows.iter().map(|r| r.load).sum();
         let phases = phase_currents(&rows);
         Ok(PanelSchedule {
@@ -1100,6 +1263,7 @@ mod tests {
             devices: 1,
             load: 0.0,
             current,
+            split: None,
             length: 0.0,
             drop: 0.0,
             issues: vec![],

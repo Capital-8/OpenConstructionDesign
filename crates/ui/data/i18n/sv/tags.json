@@ -2,6 +2,7 @@
  "tags.gone": "Märkningen finns inte längre",
  "tags.readonly_wall": "En väggmärkning visar typen och kan inte redigeras här: ändra väggtypen",
  "tags.readonly_comp": "En komponentmärkning visar familjen och kan inte redigeras här: ändra typen",
+ "tags.readonly_rebar": "Armeringsetiketten visar uppsättningen och redigeras inte här: ändra uppsättningen",
  "tags.locked": "Elementet är låst: lås upp det för att redigera märkningen",
  "tags.done": "Märkningsvärde skrivet",
  "tags.failed": "Märkningen ändrades inte: {e}",

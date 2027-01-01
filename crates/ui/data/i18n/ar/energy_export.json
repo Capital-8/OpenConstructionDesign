@@ -10,5 +10,11 @@
  "energy.saved_notes": "تم حفظ نموذج الطاقة: {path} ({what}); {n} ملاحظات، أولها: {first}",
  "energy.failed": "فشل تصدير نموذج الطاقة: {error}",
  "energy.cancelled": "أُلغي تصدير نموذج الطاقة ولم يُكتب أي ملف",
- "api.cmd.export_energy": "تصدير نموذج الطاقة إلى gbXML أو EnergyPlus"
+ "api.cmd.export_energy": "تصدير نموذج الطاقة إلى gbXML أو EnergyPlus",
+ "energy.preview.outside": "الخارج",
+ "energy.preview.ground": "الأرض",
+ "energy.preview.between": "بين الغرف",
+ "energy.preview.attention": "للمراجعة",
+ "energy.preview.missing": "الناقص قبل كتابة الملف",
+ "energy.preview.notes": "المستبعد أو المفترض"
 }

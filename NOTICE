@@ -11,6 +11,9 @@ This product includes third-party software and data:
 - Rust crates listed, with versions and licences, in THIRD_PARTY_LICENSES.txt, which also
   contains the full licence texts.
 - SQLite (bundled through rusqlite), placed in the public domain by its authors.
+- Codes and titles of Uniclass 2015, (c) NBS Enterprises Ltd, licensed under Creative Commons
+  Attribution-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nd/4.0/),
+  unaltered. https://uniclass.thenbs.com/
 - Fonts under the SIL Open Font License 1.1:
     Inter (the basis of DDC Sans), Copyright (c) 2016 The Inter Project Authors;
     IBM Plex Sans, Copyright (c) 2017 IBM Corp., with Reserved Font Name "Plex";

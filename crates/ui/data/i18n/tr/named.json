@@ -1,0 +1,20 @@
+{
+ "named.title": "Adlandırılmış değerler",
+ "named.one": "adlandırılmış değer",
+ "named.empty": "Henüz adlandırılmış değer yok",
+ "named.empty_hint": "Bir ölçüye bir kez ad verin, neyi yönettiğini belirtin ve tüm bina için buradan değiştirin",
+ "named.field": "Değer veya formül",
+ "named.help": "3500 gibi bir uzunluk ya da şu adlarla bir formül: {names}",
+ "named.drives": "Yönettikleri",
+ "named.storey": "{what} üstündeki kat",
+ "named.spacing": "Aks aralığı {what}",
+ "named.width": "{what} genişliği",
+ "named.height": "{what} yüksekliği",
+ "named.sill": "{what} denizlik yüksekliği",
+ "named.add_storey": "Kat yüksekliği ekle",
+ "named.add_spacing": "Aks aralığı ekle",
+ "named.add_openings": "Kapı veya pencere ölçülerini yönetmek için modelde seçin",
+ "named.release": "Serbest bırak",
+ "named.new": "Yeni değer",
+ "named.used_by": "Kullanan: {list}"
+}

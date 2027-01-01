@@ -10,5 +10,11 @@
  "energy.stage.build": "در حال ساخت مدل انرژی",
  "fmenu.export.gbxml": "مدل انرژی gbXML (.gbxml)",
  "fmenu.export.idf": "مدل انرژی EnergyPlus (.idf)",
- "api.cmd.export_energy": "برون‌بری مدل انرژی به gbXML یا EnergyPlus"
+ "api.cmd.export_energy": "برون‌بری مدل انرژی به gbXML یا EnergyPlus",
+ "energy.preview.outside": "بیرون",
+ "energy.preview.ground": "زمین",
+ "energy.preview.between": "بین اتاق‌ها",
+ "energy.preview.attention": "نیازمند بررسی",
+ "energy.preview.missing": "کمبودها پیش از نوشتن فایل",
+ "energy.preview.notes": "کنار گذاشته یا فرض‌شده"
 }

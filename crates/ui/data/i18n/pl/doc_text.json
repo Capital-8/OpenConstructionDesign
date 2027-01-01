@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Nie zastosowano pakietu szablonów: {error}",
  "doctext.pack.hint": "Ustawia tytuły dokumentów i teksty rozdziałów dla danego kraju; Twoje własne teksty pozostają",
  "doctext.pack.none": "Wybierz pakiet szablonów",
- "doctext.sec.register": "Rysunki"
+ "doctext.sec.register": "Rysunki",
+ "doctext.pack.load": "Wczytaj szablon…",
+ "doctext.pack.save": "Zapisz jako szablon…",
+ "doctext.pack.saved": "Szablon zapisany: {path}",
+ "doctext.pack.empty": "Nie ma jeszcze własnych tekstów do zapisania"
 }

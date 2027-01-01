@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Калыптар топтому колдонулган жок: {error}",
  "doctext.pack.hint": "Өлкө үчүн документтердин аталыштарын жана бөлүм тексттерин коёт; өз тексттериңиз сакталат",
  "doctext.pack.none": "Калыптар топтомун тандаңыз",
- "doctext.sec.register": "Чиймелер"
+ "doctext.sec.register": "Чиймелер",
+ "doctext.pack.load": "Калыпты жүктөө…",
+ "doctext.pack.save": "Калып катары сактоо…",
+ "doctext.pack.saved": "Калып сакталды: {path}",
+ "doctext.pack.empty": "Сактай турган өз тексттериңиз азырынча жок"
 }

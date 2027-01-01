@@ -22,6 +22,8 @@ type P = (f64, f64);
 pub enum Content {
     /// The floor plan without the runs of the building services, which have their own sheets.
     Floor,
+    /// The floor plan with the colours of the room use and their legend.
+    RoomUse,
     Site,
     Roof,
     Ceiling,
@@ -55,6 +57,7 @@ impl Content {
     pub fn key(&self) -> String {
         match self {
             Content::Floor => "floor".into(),
+            Content::RoomUse => "room_use".into(),
             Content::Site => "site".into(),
             Content::Roof => "roof".into(),
             Content::Ceiling => "ceiling".into(),
@@ -71,6 +74,7 @@ impl Content {
         let v = s.fields.get(DSET_CONTENT)?.trim();
         Some(match v {
             "floor" => Content::Floor,
+            "room_use" => Content::RoomUse,
             "site" => Content::Site,
             "roof" => Content::Roof,
             "ceiling" => Content::Ceiling,
@@ -89,7 +93,7 @@ impl Content {
 
     /// Its plans label rooms, so a typical floor shows the shared part of their numbers.
     pub fn shows_rooms(&self) -> bool {
-        matches!(self, Content::Floor | Content::Ceiling | Content::Service(_) | Content::Enlarged)
+        matches!(self, Content::Floor | Content::RoomUse | Content::Ceiling | Content::Service(_) | Content::Enlarged)
     }
 }
 
@@ -962,13 +966,13 @@ pub(super) fn show(
             return Ok(());
         }
         // a 3D view is shown whole: the set's plan filters do not apply to it
-        ViewRef::View3d(_) => return Ok(()),
+        ViewRef::View3d(_) | ViewRef::Iso { .. } => return Ok(()),
     };
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
     let mut dr = Draft::new(level, scale, units);
     match content {
         Content::Detail => {}
-        Content::Floor => {
+        Content::Floor | Content::RoomUse => {
             d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. }));
         }
         Content::Enlarged => {
@@ -1108,7 +1112,7 @@ fn is_frame(kind: &str) -> bool {
 pub(super) fn sections_through_stairs(d: &PlanView, c: [f64; 4], defs: &[(i64, SectionSpec)]) -> Vec<(i64, SectionSpec)> {
     let mut by: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
     for p in &d.prims {
-        if let ViewPrim::Edge { table: "stair", element, a, b, .. } = p {
+        if let ViewPrim::Edge { table: "stair", element, class: LineClass::Projection | LineClass::Overhead | LineClass::Beyond, a, b } = p {
             let e = by.entry(*element).or_insert([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
             for q in [a, b] {
                 *e = [e[0].min(q.0), e[1].min(q.1), e[2].max(q.0), e[3].max(q.1)];

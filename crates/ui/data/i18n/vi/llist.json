@@ -1,0 +1,13 @@
+{
+ "llist.title": "Khóa và quy tắc",
+ "llist.empty": "Không có gì bị khóa hoặc ghim.",
+ "llist.show": "Hiện",
+ "llist.pinned": "Đã ghim: {what}",
+ "llist.value": "Giá trị bị khóa \"{name}\": {what}",
+ "llist.add_rule": "Quy tắc khoảng cách mới",
+ "llist.cancel": "Hủy",
+ "llist.pick_first": "Nhấp vào một bức tường trên mặt bằng.",
+ "llist.pick_second": "Nhấp vào một trục hoặc tường song song.",
+ "llist.rule_grid": "{what} giữ cách trục {grid} {d}",
+ "llist.rule_wall": "{what} giữ cách {other} {d}"
+}

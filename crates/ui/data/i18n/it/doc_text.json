@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Pacchetto di modelli non applicato: {error}",
  "doctext.pack.hint": "Imposta titoli dei documenti e testi dei capitoli per il paese; i tuoi testi restano",
  "doctext.pack.none": "Scegli un pacchetto di modelli",
- "doctext.sec.register": "Elaborati"
+ "doctext.sec.register": "Elaborati",
+ "doctext.pack.load": "Carica modello…",
+ "doctext.pack.save": "Salva come modello…",
+ "doctext.pack.saved": "Modello salvato: {path}",
+ "doctext.pack.empty": "Non ci sono ancora testi propri da salvare"
 }

@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Tersembunyi di tampilan ini",
+ "view_why.by_hand": "Disembunyikan manual: {n}",
+ "view_why.category": "{name} dimatikan: {n}",
+ "view_why.filter": "Filter \"{name}\" menyembunyikan: {n}",
+ "view_why.phase": "Disembunyikan filter fase: {n}",
+ "view_why.other_phase": "Dibangun sesudah atau dibongkar sebelum fase tampilan: {n}",
+ "view_why.wall": "Dindingnya tersembunyi",
+ "view_why.selected": "Elemen terpilih",
+ "view_why.look_filter": "Tampilan dari filter \"{name}\"",
+ "view_why.look_category": "Tampilan dari pengaturan {name}",
+ "view_why.look_phase": "Tampilan dari filter fase",
+ "view_why.none": "Tidak ada pengaturan tampilan yang menyembunyikan atau mengubahnya. Jika hilang, periksa rentang pandang dan potongan.",
+ "view_why.filter_from_sel": "Filter baru dari elemen terpilih",
+ "view_why.matches": "Cocok sekarang: {n}",
+ "view_why.will_change": "Yang akan diubah penerapan",
+ "view_why.no_change": "tidak berubah"
+}

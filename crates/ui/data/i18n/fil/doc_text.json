@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Hindi nailapat ang template pack: {error}",
  "doctext.pack.hint": "Nagtatakda ng mga pamagat ng dokumento at teksto ng kabanata para sa bansa; mananatili ang sarili mong teksto",
  "doctext.pack.none": "Pumili ng template pack",
- "doctext.sec.register": "Mga drowing"
+ "doctext.sec.register": "Mga drowing",
+ "doctext.pack.load": "I-load ang template…",
+ "doctext.pack.save": "I-save bilang template…",
+ "doctext.pack.saved": "Na-save ang template: {path}",
+ "doctext.pack.empty": "Wala pang sariling teksto na mase-save"
 }

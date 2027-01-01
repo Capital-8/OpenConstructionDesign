@@ -87,7 +87,7 @@ fn imperial_names_are_units_not_spelling() {
 fn library_families_build_at_every_detail_level() {
     let lib = library().unwrap();
     // every `family` head of the catalog parses into one family, none lost or merged
-    let heads = include_str!("../data/library.ddcf").lines().filter(|l| l.starts_with("family ")).count();
+    let heads = ddc_geom::component::LIBRARY.lines().filter(|l| l.starts_with("family ")).count();
     assert!(heads > 90, "{heads}");
     assert_eq!(lib.len(), heads);
     let names: Vec<&str> = lib.iter().map(|f| f.name.as_str()).collect();

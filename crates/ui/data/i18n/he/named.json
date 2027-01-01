@@ -1,0 +1,20 @@
+{
+ "named.title": "ערכים בעלי שם",
+ "named.one": "ערך בעל שם",
+ "named.empty": "אין עדיין ערכים בעלי שם",
+ "named.empty_hint": "תנו שם למידה פעם אחת, קבעו על מה היא שולטת ושנו אותה כאן לכל הבניין",
+ "named.field": "ערך או נוסחה",
+ "named.help": "אורך כמו 3500, או נוסחה עם השמות האלה: {names}",
+ "named.drives": "שולט על",
+ "named.storey": "קומה מעל {what}",
+ "named.spacing": "מרווח צירים {what}",
+ "named.width": "רוחב {what}",
+ "named.height": "גובה {what}",
+ "named.sill": "גובה סף {what}",
+ "named.add_storey": "הוספת גובה קומה",
+ "named.add_spacing": "הוספת מרווח צירים",
+ "named.add_openings": "כדי לשלוט במידות דלתות או חלונות, בחרו אותם במודל",
+ "named.release": "שחרור",
+ "named.new": "ערך חדש",
+ "named.used_by": "בשימוש: {list}"
+}

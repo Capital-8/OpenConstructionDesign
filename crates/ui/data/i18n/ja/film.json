@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "保存ビューの動画",
+ "render_pro.film_tip": "保存した3Dビューを順に飛行する動画",
+ "render_pro.film_few": "先に3Dビューを2つ以上保存してください。動画はビューからビューへ飛行します"
+}

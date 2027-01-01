@@ -1,0 +1,22 @@
+{
+ "plist.title": "Roʻyxatlar va jadval",
+ "plist.empty": "Toʻldiriladigan parametrlar hozircha yoʻq.",
+ "plist.param": "Parametr",
+ "plist.values": "Qiymatlar roʻyxati (boʻsh: istalgan matn)",
+ "plist.new_value": "Yangi qiymat",
+ "plist.add": "Qiymat qoʻshish",
+ "plist.remove": "Olib tashlash",
+ "plist.fill": "Jadvaldan toʻldirish",
+ "plist.by": "Elementlarni qidirish",
+ "plist.by_number": "Element raqami boʻyicha",
+ "plist.paste": "Har bir elementga bir qator: kalit, tabulyatsiya yoki nuqtali vergul, qiymat",
+ "plist.preview": "Oʻzgarishlarni koʻrsatish",
+ "plist.apply": "Qiymatlarni yozish",
+ "plist.matched": "Topilgan qatorlar: {n}",
+ "plist.to_write": "Yoziladigan qiymatlar: {n}",
+ "plist.locked": "Qulflangan, oʻzgarmaydi: {n}",
+ "plist.unmatched": "Topilmagan qatorlar: {n}",
+ "plist.refused": "Rad etilgan qatorlar: {n}",
+ "plist.written": "Yozilgan qiymatlar: {n}",
+ "plist.not_in_list": "\"{text}\" qiymatlar roʻyxatida yoʻq"
+}

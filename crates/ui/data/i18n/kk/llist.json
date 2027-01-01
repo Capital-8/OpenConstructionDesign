@@ -1,0 +1,13 @@
+{
+ "llist.title": "Құлыптар мен ережелер",
+ "llist.empty": "Ештеңе құлыпталмаған және бекітілмеген.",
+ "llist.show": "Көрсету",
+ "llist.pinned": "Бекітілген: {what}",
+ "llist.value": "Құлыпталған мән «{name}»: {what}",
+ "llist.add_rule": "Жаңа қашықтық ережесі",
+ "llist.cancel": "Бас тарту",
+ "llist.pick_first": "Жоспардағы қабырғаны басыңыз.",
+ "llist.pick_second": "Осьті немесе параллель қабырғаны басыңыз.",
+ "llist.rule_grid": "{what} {grid} осінен {d} қашықтықта қалады",
+ "llist.rule_wall": "{what} {other} элементінен {d} қашықтықта қалады"
+}

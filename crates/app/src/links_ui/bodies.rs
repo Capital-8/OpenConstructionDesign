@@ -132,8 +132,14 @@ pub fn collect(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) ->
     scene3d::connect();
     let providers = std::mem::replace(&mut ed.scene_providers, true);
     ed.underlay_on = false;
+    // what is published is in model coordinates: built with the scene at the model's zero
+    let zero = std::mem::take(&mut ed.plan_origin);
     let out = walk(ed, step);
+    ed.plan_origin = zero;
     ed.scene_providers = providers;
+    if zero != Default::default() {
+        ed.reload()?;
+    }
     out
 }
 
@@ -174,7 +180,7 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
         parts.sort_by_key(|(k, q)| (*k, q.target));
         for (kind, q) in parts {
             let void = q.target.cat == Cat::Ext(EXT_SOLID) && q.tag == crate::solid_scene::TAG_VOID;
-            if void || q.is_empty() {
+            if void || q.is_empty() || scene3d::stands_in(&ed.model, q.target) {
                 continue;
             }
             let b = out.body(kind, Some(q.target), *lv);
@@ -276,4 +282,28 @@ fn table_meshes(m: &Model) -> Result<Vec<(i64, Body)>, Error> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod zero_tests {
+    use super::*;
+    use crate::wall_tool::{Event, Mode};
+    use ddc_geom::v2;
+
+    #[test]
+    fn published_bodies_are_in_the_model_when_the_scene_has_its_own_zero() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(Mode::Rect);
+        ed.handle(Event::Press(v2(0.0, 0.0)));
+        ed.handle(Event::Release(v2(4.0, 3.0)));
+        ed.set_mode(Mode::Select);
+        let places = |ed: &mut Editor| {
+            let items = collect(ed, &mut |_, _, _| true).unwrap();
+            items.into_iter().flat_map(|i| i.body.pos).collect::<Vec<_>>()
+        };
+        let near = places(&mut ed);
+        assert!(!near.is_empty());
+        ed.plan_origin = crate::scene_origin::SceneOrigin { x: 500_000.0, y: 5_500_000.0, z: 0.0 };
+        assert_eq!(places(&mut ed), near);
+    }
 }

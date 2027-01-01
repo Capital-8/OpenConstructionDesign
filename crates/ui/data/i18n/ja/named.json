@@ -1,0 +1,20 @@
+{
+ "named.title": "名前付きの値",
+ "named.one": "名前付きの値",
+ "named.empty": "名前付きの値はまだありません",
+ "named.empty_hint": "寸法に一度名前を付け、何を制御するかを指定すれば、ここで建物全体を変更できます",
+ "named.field": "値または数式",
+ "named.help": "3500 のような長さ、または次の名前を使う数式: {names}",
+ "named.drives": "制御対象",
+ "named.storey": "{what} の上の階高",
+ "named.spacing": "通り芯間隔 {what}",
+ "named.width": "{what} の幅",
+ "named.height": "{what} の高さ",
+ "named.sill": "{what} の腰高",
+ "named.add_storey": "階高を追加",
+ "named.add_spacing": "通り芯間隔を追加",
+ "named.add_openings": "ドアや窓の寸法を制御するには、モデルで選択してください",
+ "named.release": "解除",
+ "named.new": "新しい値",
+ "named.used_by": "使用先: {list}"
+}

@@ -3,10 +3,11 @@
 //! Project options window: sets and options, what the current plan and 3D show, enabling selection,
 //! accept and delete (with confirmation: they delete elements).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
-use ddc_model::{Error, Model, OptionSet, ViewKey};
+use ddc_model::{Error, Model, OptionMetrics, OptionSet, ViewKey};
 use ddc_ui::notify::Level;
 use ddc_ui::theme::{control, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, MenuTone, TextField};
@@ -23,14 +24,20 @@ const W_PRIMARY: f32 = 80.0;
 const W_ACT: f32 = 184.0;
 const W_NAME_MIN: f32 = 96.0;
 const W_NEW_OPTION: f32 = 220.0;
+/// Columns of the comparison: the quantity, then one per option.
+const W_QTY: f32 = 160.0;
+const W_OPTION: f32 = 176.0;
 const W_NEW_SET: f32 = 240.0;
 
 /// Rows of the overflow menu of an option: (label key, tone). The destructive row is last,
 /// quiet, and never the default.
-const MENU: [(&str, MenuTone); 2] = [
+const MENU: [(&str, MenuTone); 3] = [
+    (RENAME, MenuTone::Normal),
     ("options.accept_more", MenuTone::Normal),
     ("options.delete_more", MenuTone::Danger),
 ];
+
+const RENAME: &str = "drafting_view.rename";
 
 fn name_w(avail: f32) -> f32 {
     (avail - W_NUM - 2.0 * W_SHOW - W_PRIMARY - W_ACT).max(W_NAME_MIN)
@@ -94,10 +101,141 @@ pub struct OptionsWin {
     new_set: String,
     new_option: Vec<(i64, String)>,
     confirm: Option<Confirm>,
+    rename: Option<Rename>,
+    compared: Option<Compared>,
     error: Option<String>,
     /// Revision the list was read at.
     rev: Option<(u64, u64)>,
     sets: Vec<OptionSet>,
+}
+
+/// A name being typed in place of the option's own.
+struct Rename {
+    id: i64,
+    text: String,
+    /// The field has taken the keyboard.
+    begun: bool,
+}
+
+/// Quantities of every option of a set, each with the main model and the primary options of the
+/// other sets, as they were at the revision the list was read at.
+struct Compared {
+    set: i64,
+    options: Vec<(i64, OptionMetrics)>,
+    prices: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unit {
+    Count,
+    Area,
+    Volume,
+    Money,
+}
+
+/// One line of the comparison: what is measured and its value in each option.
+#[derive(Debug, PartialEq)]
+struct QtyRow {
+    key: &'static str,
+    unit: Unit,
+    values: Vec<f64>,
+}
+
+/// The quantities at least one option has.
+fn qty_rows(options: &[(i64, OptionMetrics)]) -> Vec<QtyRow> {
+    type Get = fn(&OptionMetrics) -> f64;
+    let all: [(&'static str, Unit, Get); 12] = [
+        ("ai.qty.rooms", Unit::Count, |m| m.totals.rooms as f64),
+        ("ai.qty.room_area", Unit::Area, |m| m.totals.room_area),
+        ("ai.qty.room_volume", Unit::Volume, |m| m.totals.room_volume),
+        ("ai.qty.slabs", Unit::Count, |m| m.totals.slabs as f64),
+        ("ai.qty.slab_area", Unit::Area, |m| m.totals.slab_area),
+        ("ai.qty.slab_volume", Unit::Volume, |m| m.totals.slab_volume),
+        ("ai.qty.walls", Unit::Count, |m| m.totals.walls as f64),
+        ("ai.qty.wall_volume", Unit::Volume, |m| m.totals.wall_volume),
+        ("ai.qty.doors", Unit::Count, |m| m.totals.doors as f64),
+        ("ai.qty.windows", Unit::Count, |m| m.totals.windows as f64),
+        ("ai.qty.curtains", Unit::Count, |m| m.totals.curtains as f64),
+        ("ai.cmp.metric.cost", Unit::Money, |m| if m.cost.priced { m.cost.total } else { 0.0 }),
+    ];
+    let row = |(key, unit, get): (&'static str, Unit, Get)| QtyRow {
+        key,
+        unit,
+        values: options.iter().map(|o| get(&o.1)).collect(),
+    };
+    all.into_iter().map(row).filter(|r| r.values.iter().any(|v| v.abs() > 1e-9)).collect()
+}
+
+fn qty_text(v: f64, unit: Unit, currency: Option<&str>) -> String {
+    match unit {
+        Unit::Count => format!("{v:.0}"),
+        Unit::Area => crate::units::fmt_area(v),
+        Unit::Volume => crate::units::fmt_volume(v),
+        Unit::Money => {
+            let n = crate::units::fmt_num_lang(v, 0, crate::ui_lang());
+            currency.map_or(n.clone(), |c| format!("{n}\u{a0}{c}"))
+        }
+    }
+}
+
+/// What the option has more or less than the primary one; None where they are equal as shown.
+fn diff_text(v: f64, base: f64, unit: Unit, currency: Option<&str>) -> Option<String> {
+    let (a, b) = (qty_text(v, unit, currency), qty_text(base, unit, currency));
+    let sign = if v > base { "+" } else { "\u{2212}" };
+    (a != b).then(|| format!("{sign}{}", qty_text((v - base).abs(), unit, currency)))
+}
+
+fn compare(m: &Model, set: &OptionSet) -> Result<Compared, Error> {
+    let prices = m.unit_prices()?;
+    let mut options = vec![];
+    for o in &set.options {
+        options.push((o.id, m.option_metrics(Some(o.id), &prices, false)?));
+    }
+    Ok(Compared {
+        set: set.id,
+        options,
+        prices: m.currency()?,
+    })
+}
+
+/// The options of a set side by side; a value that is not the one of the primary option is set
+/// in the strong face with the difference beside it.
+fn compare_table(ui: &mut egui::Ui, th: &Theme, c: &ddc_ui::Catalog, set: &OptionSet, cmp: &Compared) {
+    let rows = qty_rows(&cmp.options);
+    let base = cmp.options.iter().position(|o| set.options.iter().any(|x| x.id == o.0 && x.is_primary)).unwrap_or(0);
+    let cur = cmp.prices.as_deref();
+    egui::ScrollArea::horizontal().id_salt(("ddc.options.compare", set.id)).auto_shrink([false, true]).show(ui, |ui| {
+        ui.set_min_width(W_QTY + W_OPTION * cmp.options.len() as f32);
+        crate::ui_kit::fixed_row(ui, &format!("ddc.options.compare.head.{}", set.id), |ui| {
+            crate::ui_kit::no_gap(ui, crate::ui_kit::Gap::Cells);
+            head_cell(ui, th, W_QTY, "", false);
+            for o in &cmp.options {
+                let name = set.options.iter().find(|x| x.id == o.0).map_or("", |x| x.name.as_str());
+                head_cell(ui, th, W_OPTION, name, true);
+            }
+        });
+        for r in &rows {
+            crate::ui_kit::fixed_row(ui, &format!("ddc.options.compare.{}.{}", set.id, r.key), |ui| {
+                crate::ui_kit::no_gap(ui, crate::ui_kit::Gap::Cells);
+                crate::ui_kit::fixed_cell(ui, W_QTY, |ui| {
+                    crate::ui_kit::elided(ui, &c.t(r.key));
+                });
+                for v in &r.values {
+                    let diff = diff_text(*v, r.values[base], r.unit, cur);
+                    crate::ui_kit::fixed_cell(ui, W_OPTION, |ui| {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.add_space(space::MD);
+                            ui.label(th.rich(Role::Numeric, &qty_text(*v, r.unit, cur)));
+                            if let Some(d) = diff {
+                                ui.add_space(space::SM);
+                                ui.label(th.rich(Role::BodyStrong, &d));
+                            }
+                        });
+                    });
+                }
+            });
+        }
+    });
 }
 
 const PRIMARY_TIP: &str = "options.primary_tip";
@@ -122,6 +260,8 @@ enum Act {
     RemoveSelection,
     Accept(i64),
     Delete(i64),
+    Rename(i64, String),
+    Compare(i64),
 }
 
 pub fn open(a: &mut EditorApp) {
@@ -193,11 +333,21 @@ fn perform(w: &mut OptionsWin, a: &mut EditorApp, act: Act) -> Result<(), Error>
         Act::Delete(id) => {
             run(a, move |m| m.delete_option(id))?;
         }
+        Act::Rename(id, name) => {
+            run(a, move |m| m.rename_option(id, &name))?;
+        }
+        Act::Compare(set) => {
+            if let Some(s) = w.sets.iter().find(|s| s.id == set) {
+                w.compared = Some(compare(&a.ed.model, s)?);
+            }
+            return Ok(());
+        }
     }
     w.rev = None;
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn set_group(
     ui: &mut egui::Ui,
     a: &EditorApp,
@@ -206,6 +356,8 @@ fn set_group(
     has_sel: bool,
     acts: &mut Vec<Act>,
     confirm: &mut Option<Confirm>,
+    rename: &mut Option<Rename>,
+    compared: Option<&Compared>,
 ) {
     let c = &a.sh.cat;
     let th = ddc_ui::theme::of(ui.ctx());
@@ -230,7 +382,7 @@ fn set_group(
         });
         ui.separator();
         for o in &set.options {
-            option_row(ui, th, c, set, o, &shown, has_sel, acts, confirm);
+            option_row(ui, th, c, set, o, &shown, has_sel, acts, confirm, rename);
         }
         ui.add_space(space::XS);
         crate::ui_kit::fixed_row(ui, &format!("ddc.options.new.{}", set.id), |ui| {
@@ -254,7 +406,17 @@ fn set_group(
                 acts.push(Act::NewOption(set.id, typed.trim().to_string()));
                 typed.clear();
             }
+            if set.options.len() > 1 {
+                let label = c.t("src.watch.compare");
+                if Button::secondary(&label).show(ui, th).clicked() {
+                    acts.push(Act::Compare(set.id));
+                }
+            }
         });
+        if let Some(cmp) = compared.filter(|x| x.set == set.id) {
+            ui.add_space(space::XS);
+            compare_table(ui, th, c, set, cmp);
+        }
     });
 }
 
@@ -277,12 +439,35 @@ fn option_row(
     has_sel: bool,
     acts: &mut Vec<Act>,
     confirm: &mut Option<Confirm>,
+    rename: &mut Option<Rename>,
 ) {
     crate::ui_kit::fixed_row(ui, &format!("ddc.options.row.{}", o.id), |ui| {
         crate::ui_kit::no_gap(ui, crate::ui_kit::Gap::Cells);
         let nw = name_w(ui.available_width());
         crate::ui_kit::fixed_cell(ui, nw, |ui| {
-            crate::ui_kit::elided(ui, &o.name);
+            match rename.as_mut().filter(|r| r.id == o.id) {
+                None => {
+                    crate::ui_kit::elided(ui, &o.name);
+                }
+                Some(r) => {
+                    let out = TextField::new(&mut r.text)
+                        .labelled_by(egui::Id::new(("ddc.options.rename.lbl", o.id)), &o.name)
+                        .width(nw - space::SM)
+                        .id_salt(("ddc.options.rename", o.id))
+                        .show(ui, th);
+                    if !std::mem::replace(&mut r.begun, true) {
+                        out.response.request_focus();
+                    } else if crate::ui_kit::enter_out(ui, &out) {
+                        let name = r.text.trim().to_string();
+                        if !name.is_empty() && name != o.name {
+                            acts.push(Act::Rename(o.id, name));
+                        }
+                        *rename = None;
+                    } else if out.response.lost_focus() {
+                        *rename = None;
+                    }
+                }
+            }
         });
         crate::ui_kit::fixed_cell(ui, W_NUM, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -327,6 +512,11 @@ fn option_row(
                             widgets::menu_divider(ui, th);
                         }
                         if !widgets::menu_item(ui, th, &c.t(key), "", *tone, true).clicked() {
+                            continue;
+                        }
+                        if *key == RENAME {
+                            *rename = Some(Rename { id: o.id, text: o.name.clone(), begun: false });
+                            ui.close();
                             continue;
                         }
                         *confirm = Some(if *tone == MenuTone::Danger {
@@ -428,9 +618,10 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
     let key = a.ed.cache_key();
     if w.rev != Some(key) {
         w.rev = Some(key);
+        w.compared = None;
         match a.ed.model.option_sets() {
             Ok(v) => w.sets = v,
-            Err(e) => w.error = Some(e.to_string()),
+            Err(e) => w.error = Some(crate::said(&e)),
         }
     }
     let mut acts = vec![];
@@ -451,6 +642,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 );
             }
             let (sets, typed, confirm) = (&w.sets, &mut w.new_option, &mut w.confirm);
+            let (rename, compared) = (&mut w.rename, w.compared.as_ref());
             egui::ScrollArea::vertical()
                 .id_salt("ddc.options.sets")
                 .auto_shrink([false, true])
@@ -460,7 +652,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                             typed.push((set.id, String::new()));
                             typed.len() - 1
                         });
-                        set_group(ui, a, set, &mut typed[at].1, has_sel, &mut acts, confirm);
+                        set_group(ui, a, set, &mut typed[at].1, has_sel, &mut acts, confirm, rename, compared);
                         ui.add_space(space::SM);
                     }
                 });
@@ -512,7 +704,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
     w.open = open;
     confirm_window(w, a, ctx, &mut acts);
     for act in acts {
-        w.error = perform(w, a, act).err().map(|e| e.to_string());
+        w.error = perform(w, a, act).err().map(|e| e.in_words());
     }
 }
 
@@ -606,6 +798,40 @@ mod tests {
         assert!(submit(true, false, true));
         assert!(!submit(false, true, true), "blank name adds nothing");
         assert!(!submit(true, false, false));
+    }
+
+    fn wall(ed: &mut crate::editor::Editor, y: f64, len: f64) -> (String, i64) {
+        let had: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, y), ddc_geom::v2(len, y))]);
+        ("wall".to_string(), ed.walls.iter().map(|w| w.id).find(|id| !had.contains(id)).unwrap())
+    }
+
+    /// A main wall of 5 m, one of 4 m in the first option and one of 10 m in the second.
+    #[test]
+    fn options_are_compared_by_what_each_would_build() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        wall(&mut ed, 0.0, 5.0);
+        let (short, long) = (wall(&mut ed, 10.0, 4.0), wall(&mut ed, 20.0, 10.0));
+        let (set, one) = ed.model.add_option_set("Facade", "A").unwrap();
+        let two = ed.model.add_option(set, "B").unwrap();
+        ed.model.add_to_option(one, &[short]).unwrap();
+        ed.model.add_to_option(two, &[long]).unwrap();
+        let sets = ed.model.option_sets().unwrap();
+        let cmp = compare(&ed.model, &sets[0]).unwrap();
+        assert_eq!(cmp.options.iter().map(|o| o.0).collect::<Vec<_>>(), [one, two]);
+        let rows = qty_rows(&cmp.options);
+        assert_eq!(rows.iter().map(|r| r.key).collect::<Vec<_>>(), ["ai.qty.walls", "ai.qty.wall_volume"]);
+        assert_eq!(rows[0].values, [2.0, 2.0], "the wall of the other option is not counted");
+        let v = &rows[1].values;
+        assert!((v[0] / 9.0 - v[1] / 15.0).abs() < 1e-9 && v[0] > 0.0, "9 m against 15 m: {v:?}");
+    }
+
+    #[test]
+    fn a_difference_is_written_only_where_the_shown_values_differ() {
+        assert_eq!(diff_text(4.0, 6.0, Unit::Count, None).as_deref(), Some("\u{2212}2"));
+        assert_eq!(diff_text(6.0, 4.0, Unit::Count, None).as_deref(), Some("+2"));
+        assert_eq!(diff_text(4.0, 4.0, Unit::Count, None), None);
+        assert_eq!(diff_text(4.0, 4.0 + 1e-9, Unit::Area, None), None);
     }
 
     #[test]

@@ -137,6 +137,7 @@ mod tests {
             devices: 3,
             load: 1000.0,
             current: 4.3,
+            split: None,
             length: 10.0,
             drop: 1.0,
             issues: vec![],

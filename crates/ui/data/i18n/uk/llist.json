@@ -1,0 +1,13 @@
+{
+ "llist.title": "Замки та правила",
+ "llist.empty": "Нічого не заблоковано й не закріплено.",
+ "llist.show": "Показати",
+ "llist.pinned": "Закріплено: {what}",
+ "llist.value": "Заблоковано значення «{name}»: {what}",
+ "llist.add_rule": "Нове правило відстані",
+ "llist.cancel": "Скасувати",
+ "llist.pick_first": "Клацніть стіну на плані.",
+ "llist.pick_second": "Клацніть вісь або паралельну стіну.",
+ "llist.rule_grid": "{what} тримається за {d} від осі {grid}",
+ "llist.rule_wall": "{what} тримається за {d} від: {other}"
+}

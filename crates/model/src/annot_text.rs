@@ -707,6 +707,33 @@ pub struct DetailDef {
     pub strokes: Vec<DetailStroke>,
 }
 
+impl DetailDef {
+    /// A component of detail lines and solid regions, its lower left corner at the origin. None
+    /// for anything else, and for one without a width that is to stretch or repeat.
+    pub fn from_shapes(name: &str, fit: DetailFit, shapes: &[AnnoShape]) -> Option<Self> {
+        let mut strokes = vec![];
+        for s in shapes {
+            strokes.push(match s {
+                AnnoShape::Line { pts, closed } => stroke(pts, *closed, false),
+                AnnoShape::Region { rings, fill: RegionFill::Solid { .. }, .. } if rings.len() == 1 => stroke(&rings[0], true, true),
+                _ => return None,
+            });
+        }
+        let pts = || strokes.iter().flat_map(|s: &DetailStroke| s.pts.iter());
+        let x0 = pts().map(|p| p.0).reduce(f64::min)?;
+        let x1 = pts().map(|p| p.0).reduce(f64::max)?;
+        let y0 = pts().map(|p| p.1).reduce(f64::min)?;
+        let width = x1 - x0;
+        if width < 1e-4 && fit != DetailFit::Fixed {
+            return None;
+        }
+        for p in strokes.iter_mut().flat_map(|s| s.pts.iter_mut()) {
+            *p = (p.0 - x0, p.1 - y0);
+        }
+        Some(Self { id: 0, name: name.to_string(), length: width.max(1e-4), fit, strokes })
+    }
+}
+
 fn def_json(d: &DetailDef) -> Value {
     json!({
         "len": d.length,
@@ -1144,20 +1171,11 @@ fn spot_value(m: &Model, view: AnnoView, at: P) -> Result<SpotValue, Error> {
         // a drafting view is not tied to the model: the value is the drawn height
         AnnoView::Drafting(_) => (Some(at.1), at.1, at),
     };
-    let site: Option<(f64, f64, f64)> = db
-        .query_row(
-            "SELECT north_deg, base_x, base_y FROM site_info WHERE id=1",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?;
-    let (north, bx, by) = site.unwrap_or((0.0, 0.0, 0.0));
-    // project = R(north)·(survey − base); here the inverse: survey = base + R(−north)·project
-    let (s, c) = north.to_radians().sin_cos();
+    let (east, north, _) = m.site()?.to_map((plan.0, plan.1, 0.0));
     Ok(SpotValue {
         z: surface.unwrap_or(fallback),
-        east: bx + plan.0 * c + plan.1 * s,
-        north: by - plan.0 * s + plan.1 * c,
+        east,
+        north,
         free: surface.is_none(),
     })
 }
@@ -1205,8 +1223,10 @@ pub(crate) fn annos_in(m: &Model, view: AnnoView) -> Result<Vec<Anno>, Error> {
 
 /// View primitives for the sheet and export (the same PDF and DXF output as the rest of the drawing).
 pub(crate) fn view_prims(m: &Model, view: AnnoView) -> Result<Vec<ViewPrim>, Error> {
+    let hidden = m.hidden_annos(view)?;
     Ok(annos_in(m, view)?
         .into_iter()
+        .filter(|a| !hidden.contains(&a.id))
         .map(|item| ViewPrim::Anno { item })
         .collect())
 }

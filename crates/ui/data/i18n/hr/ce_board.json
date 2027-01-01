@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Strujni krugovi",
+ "ce.board.boards": "Razdjelnici",
+ "ce.board.places": "Mjesta",
+ "ce.board.spare": "Slobodno",
+ "ce.board.load": "Opterećenje, W",
+ "ce.board.fed": "Napaja se iz",
+ "ce.board.total": "Ukupno",
+ "ce.board.sheet": "List",
+ "ce.board.diagram": "Shema na list",
+ "ce.board.no_sheet": "Prvo dodajte list, zatim na njega postavite shemu razdjelnika.",
+ "ce.board.placed": "Shema za {board} je na listu {sheet}.",
+ "ce.board.sld_title": "Jednopolna shema",
+ "ce.board.hint": "Mjesta: upišite koliko polova stane u razdjelnik. Napajani razdjelnik dodaje svoje opterećenje nadređenom.",
+ "mep.err.board_loop": "Odabrani razdjelnik već se napaja iz ovoga: odaberite drugi.",
+ "mep.err.board_no_power": "Ovaj razdjelnik nema energetski priključak pa ga se ne može napajati.",
+ "mep.err.board_places": "Razdjelnik ima od 1 do 1000 mjesta.",
+ "mep.err.sld_no_board": "Ovaj razdjelnik nije u modelu.",
+ "mep.err.sld_placed": "Ovaj list već prikazuje shemu ovog razdjelnika."
+}

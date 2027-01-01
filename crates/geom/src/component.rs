@@ -47,6 +47,7 @@ mod ddcf_tests;
 pub mod define;
 #[cfg(test)]
 mod define_tests;
+pub mod copies;
 pub mod doc;
 pub mod adjust;
 pub mod drag;
@@ -60,6 +61,8 @@ pub mod flex;
 pub mod from_feature;
 pub mod from_mesh;
 pub mod gen;
+pub mod grab;
+mod side;
 pub mod joint;
 #[cfg(test)]
 mod joint_tests;
@@ -95,6 +98,7 @@ pub mod tol;
 #[cfg(test)]
 mod mate_tests;
 pub mod letters;
+pub mod limits;
 mod smooth;
 pub mod sweep;
 #[cfg(test)]
@@ -129,9 +133,18 @@ use std::fmt;
 
 pub(crate) use build::edged_prism;
 pub use letters::SEMIBOLD;
+pub use smooth::offset as offset_outline;
 
 /// Built-in library: families separated by a `---` line. One static for the crates that read it.
-pub static LIBRARY: &str = include_str!("../../model/data/library.ddcf");
+pub static LIBRARY: &str = concat!(
+    include_str!("../../model/data/library.ddcf"),
+    "\n---\n",
+    include_str!("../../model/data/library_core.ddcf"),
+    "\n---\n",
+    include_str!("../../model/data/library_services.ddcf"),
+    "\n---\n",
+    include_str!("../../model/data/library_structure.ddcf"),
+);
 pub use build::{booleans_made, plant_of, plant_part, Axis3, Built, Exact, Fault, Frame, Lod, Motion, Outline, Part, HOST, NOT_CUT};
 pub use build::{Base, BrepForm, CutTool, Cutter, Drilled};
 use repeat::Repeat;
@@ -1795,8 +1808,9 @@ impl Family {
         };
         if l.min.is_some_and(|a| v < a) || l.max.is_some_and(|b| v > b) {
             let b = |x: Option<f64>| x.map_or("_".to_string(), |x| format!("{x}"));
+            let near = l.min.filter(|a| v < *a).or(l.max).unwrap_or(v);
             return Err(format!(
-                "{OUT_OF_RANGE}: {v} not in [{}, {}]",
+                "{OUT_OF_RANGE}: {v} not in [{}, {}]; the nearest allowed is {near}",
                 b(l.min),
                 b(l.max)
             ));
@@ -2778,5 +2792,15 @@ mod hole_speed {
             assert!(s < budget, "{report:?}");
         }
         assert!(1.4 * fast < plain, "{report:?}");
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    #[test]
+    fn a_value_out_of_range_names_the_nearest_allowed() {
+        let f = super::Family::parse("family A\nparam W length type 3m\nlimit W 2m 5m\n").unwrap();
+        assert!(f.check_limit("W", 1.0).unwrap_err().ends_with("the nearest allowed is 2"));
+        assert!(f.check_limit("W", 9.0).unwrap_err().ends_with("the nearest allowed is 5"));
     }
 }

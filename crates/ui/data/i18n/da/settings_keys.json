@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Tilbage til standard",
+ "settings_keys.reset_named": "Tilbage til standard: {name}",
+ "settings_keys.reset_page": "Nulstil denne side",
+ "settings_keys.reset_done": "Indstillingerne er tilbage på standard.",
+ "settings_keys.this_project": "Gemmes i projektfilen, ikke sammen med programindstillingerne.",
+ "settings_keys.scope_note": "Indstillinger hører til programmet på denne computer, medmindre en række siger, at den gemmes i projektfilen.",
+ "settings_keys.motion": "Bevægelse",
+ "settings_keys.motion_desc": "Animationer i brugerfladen. System følger computerens indstilling.",
+ "settings_keys.motion.reduced": "Reduceret",
+ "settings_keys.motion.full": "Fuld",
+ "settings_keys.transfer": "Flyt indstillinger til en anden computer",
+ "settings_keys.transfer_desc": "Gem disse indstillinger i en fil, eller hent dem fra en. Seneste filer, mapper, navne og AI-forbindelser bliver her.",
+ "settings_keys.exported": "Indstillingerne er gemt i {file}.",
+ "settings_keys.export_failed": "{file} kunne ikke gemmes: {why}. Vælg en anden mappe.",
+ "settings_keys.imported": "Indstillinger hentet fra {file}. Ændret: {n}.",
+ "settings_keys.import_bad": "{file} er ikke en indstillingsfil: intet blev ændret. Vælg en fil lavet med Eksportér.",
+ "settings_keys.kept": "Nogle værdier i {file} blev ikke forstået. Den tidligere fil er gemt som {copy}.",
+ "settings_keys.handle": "Greb {i} af {n}",
+ "settings_keys.contrast": "Højere kontrast",
+ "settings_keys.contrast_desc": "Tydeligere tekst og omrids i hele vinduet.",
+ "settings_keys.typed_lost": "Den skrevne tekst går tabt."
+}

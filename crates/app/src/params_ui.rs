@@ -24,6 +24,32 @@ use std::sync::Arc;
 
 mod drop_confirm;
 pub(crate) mod ext;
+pub(crate) mod lists;
+pub(crate) mod locks;
+pub(crate) mod named;
+
+thread_local! {
+    static FRAME: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// True once after a window selected elements to be brought into view.
+pub(crate) fn take_frame() -> bool {
+    FRAME.with(|f| f.replace(false))
+}
+
+/// Opens the first element's level, selects them all and asks the shell to frame them; false when
+/// none of them can be selected (a type).
+fn show_elements(ed: &mut Editor, rows: &[(String, i64)]) -> bool {
+    use crate::shell::faults::{level_any, sel_of};
+    let found: Vec<_> = rows.iter().filter_map(|(t, id)| Some((sel_of(t, *id)?, t, *id))).collect();
+    let Some(&(_, t, id)) = found.first() else { return false };
+    if let Some(l) = level_any(ed, t, id) {
+        ed.set_level(l);
+    }
+    ed.selection = found.into_iter().map(|f| f.0).collect();
+    FRAME.with(|f| f.set(true));
+    true
+}
 
 pub fn type_name(t: ParamType, ru: bool) -> &'static str {
     crate::tr_str(
@@ -150,6 +176,9 @@ thread_local! {
 /// Another project: its elements carry the same ids, so no typed text may wait for them.
 pub(crate) fn forget_fields() {
     BUF.with(|b| *b.borrow_mut() = HashMap::new());
+    named::forget();
+    lists::forget();
+    locks::forget();
 }
 
 #[cfg(test)]
@@ -504,7 +533,7 @@ fn form_row<R>(
                 },
             )
             .inner;
-        add(ui, lid)
+        ddc_ui::widgets::field::in_row_named(caption, || add(ui, lid))
     })
     .inner
 }
@@ -649,6 +678,9 @@ pub fn window(
     toasts: &mut ddc_ui::notify::Toasts,
     ru: bool,
 ) {
+    named::window(ctx, ed, ru);
+    lists::window(ctx, ed, ru);
+    locks::window(ctx, ed, ru);
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     if !st.open {
         WIN.with(|w| *w.borrow_mut() = st);
@@ -676,6 +708,15 @@ pub fn window(
         ui.horizontal(|ui| {
             kit::section_title(ui, tr("params_list.list_title"));
             ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                if Button::secondary(tr("named.title")).show(ui, &th).clicked() {
+                    named::open_window();
+                }
+                if Button::secondary(tr("plist.title")).show(ui, &th).clicked() {
+                    lists::open_window();
+                }
+                if Button::secondary(tr("llist.title")).show(ui, &th).clicked() {
+                    locks::open_window();
+                }
                 let r = Button::secondary(tr("params_list.shared_menu")).show(ui, &th);
                 egui::Popup::menu(&r).show(|ui| {
                     let rows = [
@@ -989,14 +1030,16 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let mut toggle: Option<lockui::LockKey> = None;
     let mut reset: Option<ParamDef> = None;
     let mut verify: Option<lockui::LockKey> = None;
-    if crate::ui_kit::heading_keyed(
+    if let Some(mut rows_ui) = crate::ui_kit::section_keyed(
         ui,
         &prop_head::section_key(&cat, "sketch_edit.props_title"),
         crate::tr_str(ru, "sketch_edit.props_title"),
         Some(defs.len()),
     ) {
+        let ui = rows_ui.ui();
         crate::ui_kit::props(ui, "sel.pparam", |ui| {
             for (d, row) in defs.iter().zip(&rows) {
+                crate::ui_kit::pins::own_name(&d.spec.name);
                 let (v, lk, locked) = (&row.0, row.1.clone(), row.2);
                 // who set the value, beside the lock; a click on an AI one marks it verified
                 let mut src_badge = |ui: &mut egui::Ui| {
@@ -1046,8 +1089,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                 }
                 if !x.choices.is_empty() {
                     let names: Vec<&str> = x.choices.iter().map(String::as_str).collect();
-                    let held = v.as_ref().map(|v| v.text()).unwrap_or_default();
-                    let mut at = ext::index(d.spec.ptype, &held, &x.choices);
+                    let mut at = ext::picked(d.spec.ptype, v, &x.choices, ed.tool.units, ru);
                     crate::ui_kit::kv_widget(ui, &key, |ui| {
                         if lk.is_some() {
                             let b = lockui::lock_toggle(ui, false);

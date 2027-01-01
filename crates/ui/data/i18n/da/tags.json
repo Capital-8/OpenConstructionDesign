@@ -2,6 +2,7 @@
  "tags.gone": "Markeringen findes ikke længere",
  "tags.readonly_wall": "En vægmarkering viser typen og kan ikke redigeres her: skift vægtypen",
  "tags.readonly_comp": "En komponentmarkering viser familien og kan ikke redigeres her: skift typen",
+ "tags.readonly_rebar": "Armeringsmærket viser sættet og redigeres ikke her: ret sættet",
  "tags.locked": "Elementet er låst: lås det op for at redigere markeringen",
  "tags.done": "Markeringsværdi skrevet",
  "tags.failed": "Markering ikke ændret: {e}",

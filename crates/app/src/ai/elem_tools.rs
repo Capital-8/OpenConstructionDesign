@@ -671,6 +671,8 @@ pub fn edit_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         wrap_ends: text("wrap_ends"),
         params,
         sizes,
+        winders_walk_mm: a["winders_walk_mm"].as_f64(),
+        winders_inner_mm: a["winders_inner_mm"].as_f64(),
         allow_pinned: a["allow_pinned"].as_bool().unwrap_or(false),
     };
     te::check(&c.ed.model, target, &edit)?;

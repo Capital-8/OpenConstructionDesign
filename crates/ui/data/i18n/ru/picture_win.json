@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Картинка",
+ "picture_win.button": "Картинка…",
+ "picture_win.morning": "Утро",
+ "picture_win.midday": "Полдень",
+ "picture_win.evening": "Вечер",
+ "picture_win.mono": "Монохром",
+ "picture_win.drawing": "Чертёжный вид",
+ "picture_win.size": "Размер",
+ "picture_win.date": "Дата для солнца",
+ "picture_win.make": "Сделать картинку",
+ "picture_win.recent": "Последние картинки",
+ "picture_win.none": "Пока нет"
+}

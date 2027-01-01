@@ -2,6 +2,7 @@
  "tags.gone": "Merket finnes ikke lenger",
  "tags.readonly_wall": "Et veggmerke viser typen og kan ikke redigeres her: endre veggtypen",
  "tags.readonly_comp": "Et komponentmerke viser familien og kan ikke redigeres her: endre typen",
+ "tags.readonly_rebar": "Armeringsmerket viser settet og redigeres ikke her: endre settet",
  "tags.locked": "Elementet er låst: lås det opp for å redigere merket",
  "tags.done": "Merkeverdi skrevet",
  "tags.failed": "Merket ikke endret: {e}",

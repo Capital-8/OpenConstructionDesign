@@ -1,0 +1,20 @@
+{
+ "named.title": "Navngitte verdier",
+ "named.one": "navngitt verdi",
+ "named.empty": "Ingen navngitte verdier ennå",
+ "named.empty_hint": "Gi et mål navn én gang, angi hva det styrer, og endre det her for hele bygget",
+ "named.field": "Verdi eller formel",
+ "named.help": "En lengde som 3500, eller en formel med disse navnene: {names}",
+ "named.drives": "Styrer",
+ "named.storey": "Etasje over {what}",
+ "named.spacing": "Akseavstand {what}",
+ "named.width": "Bredde på {what}",
+ "named.height": "Høyde på {what}",
+ "named.sill": "Brystningshøyde på {what}",
+ "named.add_storey": "Legg til etasjehøyde",
+ "named.add_spacing": "Legg til akseavstand",
+ "named.add_openings": "Velg dører eller vinduer i modellen for å styre målene",
+ "named.release": "Frigjør",
+ "named.new": "Ny verdi",
+ "named.used_by": "Brukes av: {list}"
+}

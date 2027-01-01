@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Το πακέτο προτύπων δεν εφαρμόστηκε: {error}",
  "doctext.pack.hint": "Ορίζει τους τίτλους εγγράφων και τα κείμενα κεφαλαίων για τη χώρα· τα δικά σας κείμενα παραμένουν",
  "doctext.pack.none": "Επιλέξτε πακέτο προτύπων",
- "doctext.sec.register": "Σχέδια"
+ "doctext.sec.register": "Σχέδια",
+ "doctext.pack.load": "Φόρτωση προτύπου…",
+ "doctext.pack.save": "Αποθήκευση ως πρότυπο…",
+ "doctext.pack.saved": "Το πρότυπο αποθηκεύτηκε: {path}",
+ "doctext.pack.empty": "Δεν υπάρχουν ακόμη δικά σας κείμενα για αποθήκευση"
 }

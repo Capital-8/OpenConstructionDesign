@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "ルールによる踏面",
  "stair.tread_auto_tip": "入力した踏面を外し、2R + T ルールで設定させます",
+ "stair.inner_going": "内側の踏面",
  "stair.broken": "この階段は、そのレベルに適合していません",
  "railing.host_stair": "階段 #{id} にホスト",
  "railing.host_path": "スケッチ手すり",

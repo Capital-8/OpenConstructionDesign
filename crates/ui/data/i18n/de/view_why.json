@@ -1,0 +1,18 @@
+{
+ "view_why.title": "In dieser Ansicht ausgeblendet",
+ "view_why.by_hand": "Von Hand ausgeblendet: {n}",
+ "view_why.category": "{name} ausgeschaltet: {n}",
+ "view_why.filter": "Filter „{name}“ blendet aus: {n}",
+ "view_why.phase": "Vom Phasenfilter ausgeblendet: {n}",
+ "view_why.other_phase": "Später gebaut oder früher abgebrochen als die Phase der Ansicht: {n}",
+ "view_why.wall": "Seine Wand ist ausgeblendet",
+ "view_why.selected": "Gewähltes Element",
+ "view_why.look_filter": "Darstellung durch Filter „{name}“",
+ "view_why.look_category": "Darstellung durch Einstellungen für {name}",
+ "view_why.look_phase": "Darstellung durch den Phasenfilter",
+ "view_why.none": "Keine Ansichtseinstellung blendet es aus oder ändert es. Fehlt es, Ansichtsbereich und Zuschnitt prüfen.",
+ "view_why.filter_from_sel": "Neuer Filter aus dem gewählten Element",
+ "view_why.matches": "Treffer jetzt: {n}",
+ "view_why.will_change": "Was das Anwenden ändert",
+ "view_why.no_change": "keine Änderung"
+}

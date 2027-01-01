@@ -8,5 +8,8 @@
  "tool.stair.flights": "{n} 段 (合計 {m})",
  "tool.stair.err_split": "各階段は少なくとも 2 段必要です: 最初の階段は {m} 段中 {n} 段",
  "tool.stair.err_comfort": "蹴上げと踏面が歩行の快適性ルール (2R + T) を満たしません",
- "tool.stair.err_input": "階段のサイズが範囲外です。幅、高さ、踊り場を確認してください"
+ "tool.stair.err_input": "階段のサイズが範囲外です。幅、高さ、踊り場を確認してください",
+ "tool.stair.err_winders": "曲がり部分の回り段が足りません: {n} 段、少なくとも {m} 段必要です",
+ "tool.stair.err_winders_fit": "回り段が曲がり部分に収まりません: 段数を増やすか、歩行線を外側へ移すか、内側の最小踏面を小さくしてください",
+ "tool.stair.no_well": "上の床に開口を作成できませんでした。手動で切り抜いてください ({why})。"
 }

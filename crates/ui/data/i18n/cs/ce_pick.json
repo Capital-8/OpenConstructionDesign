@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Obvod z vybraných zařízení",
+ "ce.pick.board": "Rozvaděč",
+ "ce.pick.delete": "Odstranit obvod",
+ "ce.pick.hint": "Vyberte v modelu zásuvky nebo svítidla a zde vytvořte obvod.",
+ "ce.pick.no_board": "Nejprve umístěte rozvaděč.",
+ "mep.err.circuit_nothing": "Nic ve výběru neodebírá proud: vyberte zásuvky, svítidla nebo vypínače.",
+ "mep.err.circuit_mixed": "Světla a zásuvky patří na samostatné obvody: vyberte jeden druh.",
+ "ce.pick.lost": "Neuložené změny tohoto obvodu se ztratí. Pro odstranění stiskněte Smazat znovu.",
+ "ce.pick.keep": "Ponechat"
+}

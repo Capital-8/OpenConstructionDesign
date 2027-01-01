@@ -1,0 +1,20 @@
+{
+ "named.title": "نامزد قدریں",
+ "named.one": "نامزد قدر",
+ "named.empty": "ابھی کوئی نامزد قدر نہیں",
+ "named.empty_hint": "کسی ناپ کو ایک بار نام دیں، بتائیں کہ وہ کیا کنٹرول کرتا ہے، اور پوری عمارت کے لیے یہیں بدلیں",
+ "named.field": "قدر یا فارمولا",
+ "named.help": "3500 جیسی لمبائی، یا ان ناموں والا فارمولا: {names}",
+ "named.drives": "کنٹرول کرتا ہے",
+ "named.storey": "{what} کے اوپر کی منزل",
+ "named.spacing": "گرڈ کا فاصلہ {what}",
+ "named.width": "{what} کی چوڑائی",
+ "named.height": "{what} کی اونچائی",
+ "named.sill": "{what} کی سل اونچائی",
+ "named.add_storey": "منزل کی اونچائی شامل کریں",
+ "named.add_spacing": "گرڈ کا فاصلہ شامل کریں",
+ "named.add_openings": "دروازوں یا کھڑکیوں کے ناپ کنٹرول کرنے کے لیے انہیں ماڈل میں منتخب کریں",
+ "named.release": "آزاد کریں",
+ "named.new": "نئی قدر",
+ "named.used_by": "استعمال: {list}"
+}

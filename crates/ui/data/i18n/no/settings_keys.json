@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Tilbake til standard",
+ "settings_keys.reset_named": "Tilbake til standard: {name}",
+ "settings_keys.reset_page": "Tilbakestill denne siden",
+ "settings_keys.reset_done": "Innstillingene er tilbake til standard.",
+ "settings_keys.this_project": "Lagres i prosjektfilen, ikke med programinnstillingene.",
+ "settings_keys.scope_note": "Innstillinger hører til programmet på denne datamaskinen, med mindre en rad sier at den lagres i prosjektfilen.",
+ "settings_keys.motion": "Bevegelse",
+ "settings_keys.motion_desc": "Animasjoner i grensesnittet. System følger innstillingen på datamaskinen.",
+ "settings_keys.motion.reduced": "Redusert",
+ "settings_keys.motion.full": "Full",
+ "settings_keys.transfer": "Flytt innstillinger til en annen datamaskin",
+ "settings_keys.transfer_desc": "Lagre disse innstillingene i en fil, eller hent dem fra en. Nylige filer, mapper, navn og AI-tilkoblinger blir her.",
+ "settings_keys.exported": "Innstillingene er lagret i {file}.",
+ "settings_keys.export_failed": "Kunne ikke lagre {file}: {why}. Velg en annen mappe.",
+ "settings_keys.imported": "Innstillinger hentet fra {file}. Endret: {n}.",
+ "settings_keys.import_bad": "{file} er ikke en innstillingsfil: ingenting ble endret. Velg en fil laget med Eksporter.",
+ "settings_keys.kept": "Noen verdier i {file} ble ikke forstått. Den tidligere filen er beholdt som {copy}.",
+ "settings_keys.handle": "Håndtak {i} av {n}",
+ "settings_keys.contrast": "Høyere kontrast",
+ "settings_keys.contrast_desc": "Tydeligere tekst og omriss i hele vinduet.",
+ "settings_keys.typed_lost": "Den skrevne teksten går tapt."
+}

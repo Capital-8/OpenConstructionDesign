@@ -57,7 +57,7 @@
  "rebar.host.wall": "Perete",
  "rebar.host.slab": "Placă",
  "rebar.host.footing": "Fundație",
- "rebar.host.raft": "Radier",
+ "rebar.host.raft": "Placă de fundare",
  "rebar.host.strip_footing": "Fundație continuă",
  "rebar.host.pile": "Pilot",
  "rebar.host.brace": "Contravântuire",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "capăt liber de bară",
  "rebar.an.issue.short": "bara este prea scurtă",
  "rebar.an.issue.close_nodes": "noduri apropiate, dar necombinate",
- "rebar.an.issue.unsupported": "nu există cale către un reazem"
+ "rebar.an.issue.unsupported": "nu există cale către un reazem",
+ "rebar.type.new": "Tip de bară nou",
+ "rebar.type.mandrel": "Ø dorn, × d",
+ "rebar.type.save": "Salvează tipul de bară"
 }

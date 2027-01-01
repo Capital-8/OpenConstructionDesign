@@ -55,6 +55,7 @@
  "solid.opt.rise": "Подъём пути",
  "hint.solid.hole": "Эскиз отверстия внутри профиля и замкните его; Enter без точек — продолжить",
  "solid.opt.holes": "С отверстиями",
+ "solid.opt.form_sketch": "Отверстия, ось, плоскость",
  "solid.opt.face": "По грани",
  "solid.issue.no3d": "Тело {id}: пустота в 3D не вырезает {what} (частичная, не призма или на контуре)",
  "solid.issue.host.wall": "стены",

@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Sirkuit",
+ "ce.board.boards": "Panel",
+ "ce.board.places": "Tempat",
+ "ce.board.spare": "Cadangan",
+ "ce.board.load": "Beban, W",
+ "ce.board.fed": "Dicatu dari",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Lembar",
+ "ce.board.diagram": "Diagram pada lembar",
+ "ce.board.no_sheet": "Tambahkan lembar dahulu, lalu letakkan diagram panel di atasnya.",
+ "ce.board.placed": "Diagram {board} ada di lembar {sheet}.",
+ "ce.board.sld_title": "Diagram satu garis",
+ "ce.board.hint": "Tempat: ketik jumlah kutub yang muat di panel. Panel yang dicatu menambahkan bebannya ke panel di atasnya.",
+ "mep.err.board_loop": "Panel yang dipilih sudah dicatu dari panel ini: pilih yang lain.",
+ "mep.err.board_no_power": "Panel ini tidak memiliki konektor daya sehingga tidak dapat dicatu.",
+ "mep.err.board_places": "Panel memiliki 1 sampai 1000 tempat.",
+ "mep.err.sld_no_board": "Panel ini tidak ada dalam model.",
+ "mep.err.sld_placed": "Lembar ini sudah menampilkan diagram panel ini."
+}

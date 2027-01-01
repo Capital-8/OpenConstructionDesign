@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Devreler",
+ "ce.board.boards": "Panolar",
+ "ce.board.places": "Yer",
+ "ce.board.spare": "Boş",
+ "ce.board.load": "Yük, W",
+ "ce.board.fed": "Beslendiği pano",
+ "ce.board.total": "Toplam",
+ "ce.board.sheet": "Pafta",
+ "ce.board.diagram": "Şemayı paftaya koy",
+ "ce.board.no_sheet": "Önce bir pafta ekleyin, sonra pano şemasını üzerine koyun.",
+ "ce.board.placed": "{board} şeması {sheet} paftasında.",
+ "ce.board.sld_title": "Tek hat şeması",
+ "ce.board.hint": "Yer: panonun kaç kutup aldığını yazın. Beslenen pano yükünü üstteki panoya ekler.",
+ "mep.err.board_loop": "Seçilen pano zaten bu panodan besleniyor: başkasını seçin.",
+ "mep.err.board_no_power": "Bu panonun güç bağlayıcısı yok, beslenemez.",
+ "mep.err.board_places": "Bir panoda 1 ile 1000 arasında yer olur.",
+ "mep.err.sld_no_board": "Bu pano modelde yok.",
+ "mep.err.sld_placed": "Bu pafta bu panonun şemasını zaten gösteriyor."
+}

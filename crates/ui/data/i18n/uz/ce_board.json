@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Zanjirlar",
+ "ce.board.boards": "Shitlar",
+ "ce.board.places": "Joylar",
+ "ce.board.spare": "Bo‘sh",
+ "ce.board.load": "Yuklama, W",
+ "ce.board.fed": "Qayerdan ta’minlanadi",
+ "ce.board.total": "Jami",
+ "ce.board.sheet": "Varaq",
+ "ce.board.diagram": "Sxemani varaqqa qo‘yish",
+ "ce.board.no_sheet": "Avval varaq qo‘shing, so‘ng unga shit sxemasini qo‘ying.",
+ "ce.board.placed": "{board} sxemasi {sheet} varag‘ida.",
+ "ce.board.sld_title": "Bir chiziqli sxema",
+ "ce.board.hint": "Joylar: shitga nechta qutb sig‘ishini yozing. Ta’minlanadigan shit yuklamasini yuqoridagisiga qo‘shadi.",
+ "mep.err.board_loop": "Tanlangan shit allaqachon shu shitdan ta’minlanadi: boshqasini tanlang.",
+ "mep.err.board_no_power": "Bu shitda kuch ulagichi yo‘q, uni ta’minlab bo‘lmaydi.",
+ "mep.err.board_places": "Shitda 1 dan 1000 gacha joy bo‘ladi.",
+ "mep.err.sld_no_board": "Bu shit modelda yo‘q.",
+ "mep.err.sld_placed": "Bu varaqda shu shit sxemasi allaqachon bor."
+}

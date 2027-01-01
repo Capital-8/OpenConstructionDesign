@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Malpakken ble ikke brukt: {error}",
  "doctext.pack.hint": "Angir dokumenttitler og kapitteltekster for landet; dine egne tekster beholdes",
  "doctext.pack.none": "Velg en malpakke",
- "doctext.sec.register": "Tegninger"
+ "doctext.sec.register": "Tegninger",
+ "doctext.pack.load": "Last inn mal…",
+ "doctext.pack.save": "Lagre som mal…",
+ "doctext.pack.saved": "Malen er lagret: {path}",
+ "doctext.pack.empty": "Ingen egne tekster å lagre ennå"
 }

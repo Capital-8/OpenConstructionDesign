@@ -8,5 +8,8 @@
  "tool.stair.flights": "{n} Steigungen (gesamt {m})",
  "tool.stair.err_split": "Jeder Lauf braucht mindestens 2 Steigungen: erster Lauf hat {n} von {m}",
  "tool.stair.err_comfort": "Steigung und Auftritt verletzen die Komfortregel (2S + A)",
- "tool.stair.err_input": "Treppengröße außerhalb des Bereichs: Breite, Höhe und Podest prüfen"
+ "tool.stair.err_input": "Treppengröße außerhalb des Bereichs: Breite, Höhe und Podest prüfen",
+ "tool.stair.err_winders": "Zu wenige Wendelstufen für die Wendung: {n}, mindestens {m} nötig",
+ "tool.stair.err_winders_fit": "Die Wendelstufen passen nicht in die Wendung: mehr Stufen wählen, die Lauflinie nach außen rücken oder den kleinsten Auftritt an der Innenseite verringern",
+ "tool.stair.no_well": "Die Decke darüber erhielt keine Öffnung; bitte von Hand ausschneiden ({why})."
 }

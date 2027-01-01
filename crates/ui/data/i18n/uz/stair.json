@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Qoida bo'yicha tayanch",
  "stair.tread_auto_tip": "Kiritilgan tayanchni tashlang va uni 2R + T qoidasi belgilasin",
+ "stair.inner_going": "Ichki tomondagi bosqich eni",
  "stair.broken": "Bu zina o'z qavatlariga mos kelmaydi",
  "railing.host_stair": "{id} raqamli zinada",
  "railing.host_path": "Eskiz bo'yicha panjara",

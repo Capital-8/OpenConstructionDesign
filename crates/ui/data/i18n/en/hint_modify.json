@@ -33,7 +33,8 @@
  "hint.dim.place": "Dimension: next reference, or click empty space to place the line · Esc — reset",
  "hint.dim_angular.first": "Angular dimension: pick the first wall",
  "hint.dim_angular.next": "Angular dimension: pick the second wall",
- "hint.dim_radial.first": "Radial dimension: pick an arc wall",
+ "hint.dim_radial.first": "Radial dimension: pick an arc wall · Tab — arc length",
+ "hint.dim_radial.arc": "Arc length: pick an arc wall · Tab — radius",
  "mt.copy": "Copy",
  "mt.constrain": "Constrain",
  "mt.disjoin": "Disjoin",
@@ -49,6 +50,8 @@
  "iso.isolate": "Temporary isolate",
  "iso.hide": "Temporarily hidden",
  "iso.apply": "Apply to view",
+ "iso.hidden_count": "Hidden in this view: {n}",
+ "iso.show_all": "Show all",
  "flt.title": "Filter",
  "flt.only": "Only this",
  "flt.all": "All",
@@ -59,5 +62,7 @@
  "flt.cat.curtain": "Curtain walls",
  "flt.cat.floor": "Floors",
  "flt.cat.room": "Rooms",
- "hint.mirror.second": "Mirror: pick the axis end · Esc to cancel"
+ "hint.mirror.second": "Mirror: pick the axis end · Esc to cancel",
+ "hint.mirror.axis": "Mirror: click where the vertical axis goes · number: distance from the middle · Esc: cancel",
+ "hint.align.edge": "Align: pick an edge of the element to bring to the line · Esc: another line"
 }

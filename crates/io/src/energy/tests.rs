@@ -679,3 +679,18 @@ fn the_checks_refuse_numbers_that_are_not_finite_or_not_numbers() {
         assert!(idf::check(&broken).is_err(), "vertex {bad:?}");
     }
 }
+
+#[test]
+fn a_room_with_an_open_edge_is_named_for_the_model_to_show() {
+    let mut m = base("Open");
+    let level = m.add_level("EG", 0.0).unwrap();
+    let ty = m.add_wall_type("p", &[layer("Board", 0.1)]).unwrap();
+    // three walls only: the fourth side is a separator with nothing behind it
+    for (a, b) in [((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0))] {
+        m.add_wall(&wall(level, ty, a, b)).unwrap();
+    }
+    m.add_room_sep(&ddc_model::SepSpec { level, a: (0.0, 4.0), b: (0.0, 0.0) }).unwrap();
+    let id = m.add_room(&RoomSpec { level, name: "Hall".into(), number: "1".into(), point: (3.0, 2.0), height: 3.0 }).unwrap();
+    let e = build(&m).unwrap();
+    assert_eq!(e.problem_rooms, vec![id]);
+}

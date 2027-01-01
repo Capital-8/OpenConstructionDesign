@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Әдепкіге қайтару",
+ "settings_keys.reset_named": "Әдепкіге қайтару: {name}",
+ "settings_keys.reset_page": "Бұл бетті ысыру",
+ "settings_keys.reset_done": "Параметрлер әдепкіге қайтарылды.",
+ "settings_keys.this_project": "Бағдарлама параметрлерімен емес, жоба файлында сақталады.",
+ "settings_keys.scope_note": "Жолда жоба файлында сақталады деп жазылмаса, параметрлер осы компьютердегі бағдарламаға тиесілі.",
+ "settings_keys.motion": "Қозғалыс",
+ "settings_keys.motion_desc": "Интерфейс анимациясы. Жүйе компьютер баптауына сәйкес.",
+ "settings_keys.motion.reduced": "Азайтылған",
+ "settings_keys.motion.full": "Толық",
+ "settings_keys.transfer": "Параметрлерді басқа компьютерге көшіру",
+ "settings_keys.transfer_desc": "Бұл параметрлерді файлға сақтаңыз немесе файлдан алыңыз. Соңғы файлдар, қалталар, атаулар мен ЖИ қосылымдары осында қалады.",
+ "settings_keys.exported": "Параметрлер {file} файлына сақталды.",
+ "settings_keys.export_failed": "{file} сақталмады: {why}. Басқа қалтаны таңдаңыз.",
+ "settings_keys.imported": "Параметрлер {file} файлынан алынды. Өзгерді: {n}.",
+ "settings_keys.import_bad": "{file} параметрлер файлы емес: ештеңе өзгерген жоқ. Экспортпен жасалған файлды таңдаңыз.",
+ "settings_keys.kept": "{file} ішіндегі кейбір мәндер түсініксіз. Бұрынғы файл {copy} ретінде сақталды.",
+ "settings_keys.handle": "Тұтқа: {i}/{n}",
+ "settings_keys.contrast": "Жоғары контраст",
+ "settings_keys.contrast_desc": "Бүкіл терезеде мәтін мен жиектер анығырақ.",
+ "settings_keys.typed_lost": "Терілген мәтін жоғалады."
+}

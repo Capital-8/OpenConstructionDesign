@@ -167,6 +167,66 @@ fn riser_tread_and_shape_are_edited_after_creation() {
     assert!((row("stair", "geom.stair_turn").get)(&ed.model, stair).is_err());
 }
 
+/// 1.2 m wide, tread 0.277059 m: an L needs 0.942478 / 0.276059, 4 winders; a U with a gap of 0.2 m
+/// needs (1.884956 + 0.2) / 0.277059, 8.
+#[test]
+fn winders_are_set_in_the_panel_and_follow_the_shape() {
+    let (mut ed, stair, _, _) = scene();
+    let wind = |ed: &Editor| ed.model.stair(stair).unwrap().wind;
+    let (shape, n) = (row("stair", "geom.stair_shape"), row("stair", "geom.winders"));
+    assert!((n.get)(&ed.model, stair).is_err(), "a straight stair has no turn");
+    set(&mut ed, &shape, stair, 1.0);
+    assert_eq!((n.get)(&ed.model, stair).unwrap(), 0.0);
+    geom_props::commit(&mut ed, &n, stair, 3.0);
+    assert_eq!(wind(&ed), None);
+    let why = tr("tool.stair.err_winders", &[("n", "3"), ("m", "4")]);
+    assert!(ed.status.as_deref().unwrap().contains(&why), "{:?}", ed.status);
+    set(&mut ed, &n, stair, 6.0);
+    set(&mut ed, &row("stair", "geom.winders_walk"), stair, 0.5);
+    set(&mut ed, &row("stair", "geom.winders_inner"), stair, 0.1);
+    assert_eq!(wind(&ed), Some(ddc_model::StairWind { steps: 6, walk: Some(0.5), inner: Some(0.1) }));
+    set(&mut ed, &row("stair", "geom.winders_inner"), stair, 0.0);
+    set(&mut ed, &row("stair", "geom.winders_walk"), stair, 0.6);
+    set(&mut ed, &shape, stair, 2.0);
+    assert_eq!(wind(&ed).unwrap().steps, 8);
+    ed.undo();
+    assert_eq!(wind(&ed).unwrap().steps, 6);
+    set(&mut ed, &n, stair, 0.0);
+    assert_eq!(wind(&ed), None);
+    assert_eq!(ed.model.stair_layout(stair).unwrap().landings.len(), 1);
+}
+
+/// The flight is 1.2 m wide: the line of the type, 0.5 m, fits it; 0.3 m of going at the inner side
+/// is more than the tread of 0.277059 m leaves.
+#[test]
+fn winders_set_in_the_panel_start_with_the_sizes_of_the_type() {
+    let (mut ed, stair, _, _) = scene();
+    let ty = ed.model.elem_type_add("stair", "S-1").unwrap();
+    ed.model.set_stair_type_wind(ty, Some(0.5), Some(0.3)).unwrap();
+    ed.model.set_elem_type("stair", stair, Some(ty)).unwrap();
+    set(&mut ed, &row("stair", "geom.stair_shape"), stair, 1.0);
+    set(&mut ed, &row("stair", "geom.winders"), stair, 6.0);
+    let want = ddc_model::StairWind { steps: 6, walk: Some(0.5), inner: None };
+    assert_eq!(ed.model.stair(stair).unwrap().wind, Some(want));
+}
+
+/// 2 m wide, tread 0.28 m, the line in the middle: 1.570796 / 0.279 is 6 winders; with 0.05 m
+/// wanted at the inner side it is 1.570796 / 0.23, 7.
+#[test]
+fn a_stair_short_of_winders_offers_the_number_it_needs() {
+    let (mut ed, stair, _, _) = scene();
+    let mut s = ed.model.stair(stair).unwrap();
+    s.shape = StairShape::L { left: true, first: None };
+    s.wind = Some(ddc_model::StairWind { steps: 6, walk: None, inner: None });
+    ed.model.update_stair(stair, &s).unwrap();
+    ed.model.sql().execute("UPDATE stair SET width=2.0, tread=0.28 WHERE id=?1", [stair]).unwrap();
+    assert!(riser_repair(&ed, stair).is_none());
+    ed.model.sql().execute("UPDATE stair SET wind_inner=0.05 WHERE id=?1", [stair]).unwrap();
+    assert!(ed.model.stair_problem(stair).unwrap().is_some());
+    let (words, fixed) = riser_repair(&ed, stair).unwrap();
+    assert_eq!((words, fixed.wind.unwrap().steps), (format!("{}: 7", tr("geom.winders", &[])), 7));
+}
+
 #[test]
 fn shape_edit_is_one_undo_step() {
     let (mut ed, stair, _, _) = scene();
@@ -229,4 +289,79 @@ fn typed_tread_is_one_undo_step_and_refused_text_writes_nothing() {
     assert!((ed.model.stair(stair).unwrap().tread.unwrap() - 0.28).abs() < 1e-9);
     ed.undo();
     assert_eq!(ed.model.stair(stair).unwrap().tread, before);
+}
+
+/// A typed tread of 0.25 m in a storey of 3.1 m: 18 risers, 2R + T = 0.594 m. By the rule the tread
+/// is 0.63 - 2 x 3.1 / 18 = 0.2856 m and the run 17 treads = 4.854 m.
+#[test]
+fn a_stair_that_cannot_be_built_is_picked_drawn_and_not_exported() {
+    use crate::edit3d::scene3d;
+    let (mut ed, stair, _, _) = scene();
+    let (lv, top) = (ed.level, ed.model.stair(stair).unwrap().top_level);
+    let z = ed.elevation + 3.1;
+    set(&mut ed, &row("stair", "geom.tread"), stair, 0.25);
+    ed.model.update_level(top, "Top", z).unwrap();
+    ed.reload().unwrap();
+    assert!(ed.model.stair_layout(stair).is_err());
+    let ring = outlines(&ed, sel("stair", stair)).remove(0);
+    let x = ring.iter().fold(f64::NEG_INFINITY, |a, p| a.max(p.x));
+    assert!((x - 17.0 * (0.63 - 6.2 / 18.0)).abs() < 1e-6, "{x}");
+    let drawn = |ed: &Editor| scene3d::parts(ed, lv, true, false).iter().any(|(p, _)| p.target == Pick3d::new(Cat::Stair, stair));
+    let out = |ed: &mut Editor| {
+        let e = crate::gltf_export::build(ed, "t").unwrap();
+        let n = e.gltf.nodes.iter().any(|n| n.extras["ddc"]["table"] == "stair");
+        (n, e.issues.iter().any(|i| i.contains(&format!("stair {stair}:"))))
+    };
+    assert!(drawn(&ed));
+    assert_eq!(out(&mut ed), (false, true));
+    assert!(riser_repair(&ed, stair).is_none(), "the tread has its own button");
+    tread_by_rule(&mut ed, stair);
+    assert!(drawn(&ed));
+    assert_eq!(out(&mut ed), (true, false));
+}
+
+/// A ramp 0.5 m up at 1:12, whose upper level then goes under the lower one.
+#[test]
+fn a_ramp_that_cannot_be_built_is_drawn_in_3d_and_not_exported() {
+    use crate::edit3d::scene3d;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (lv, z) = (ed.level, ed.elevation);
+    let deck = ed.model.add_level("Deck", z + 0.5).unwrap();
+    let ramp = ed.model.add_ramp(&ddc_model::RampSpec::new(lv, Some(deck), vec![(0.0, 0.0), (6.0, 0.0)])).unwrap();
+    ed.reload().unwrap();
+    let out = |ed: &mut Editor| {
+        let e = crate::gltf_export::build(ed, "t").unwrap();
+        let n = e.gltf.nodes.iter().filter(|n| n.extras["ddc"]["table"] == "ramp").count();
+        (n > 0, e.issues.iter().filter(|i| i.contains(&format!("ramp {ramp}:"))).count())
+    };
+    let bodies = |ed: &Editor| scene3d::parts(ed, lv, true, false).len();
+    assert_eq!(out(&mut ed), (true, 0));
+    ed.model.update_level(deck, "Deck", z - 1.0).unwrap();
+    ed.reload().unwrap();
+    assert!(ed.model.ramp_layout(ramp).is_err());
+    assert!(bodies(&ed) > 0, "still in sight");
+    assert_eq!(out(&mut ed), (false, 1));
+    ed.model.update_level(deck, "Deck", z + 0.5).unwrap();
+    ed.reload().unwrap();
+    assert_eq!(out(&mut ed), (true, 0));
+}
+
+/// An L stair with 14 risers in the first flight in a storey of 2.7 m: 16 risers of 0.16875 m.
+#[test]
+fn the_button_of_a_short_flight_repairs_the_stair_in_one_step() {
+    let (mut ed, _, _, _) = scene();
+    let top = ed.model.add_level("Upper", ed.elevation + 9.0).unwrap();
+    let shape = StairShape::L { left: true, first: Some(14) };
+    let s = StairSpec { shape, top_offset: -6.0, ..StairSpec::straight(ed.level, top, (0.0, 20.0), 0.0) };
+    let id = ed.model.add_stair(&s).unwrap();
+    assert!(riser_repair(&ed, id).is_none());
+    let z = ed.elevation + 8.7;
+    ed.model.update_level(top, "Upper", z).unwrap();
+    ed.reload().unwrap();
+    let (words, fixed) = riser_repair(&ed, id).unwrap();
+    assert!(words.starts_with(&tr("geom.max_riser", &[])), "{words}");
+    repair(&mut ed, id, fixed);
+    assert_eq!(ed.model.stair_layout(id).unwrap().risers, 16);
+    ed.undo();
+    assert!(ed.model.stair_layout(id).is_err());
 }

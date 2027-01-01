@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "سرکٹ",
+ "ce.board.boards": "بورڈ",
+ "ce.board.places": "جگہیں",
+ "ce.board.spare": "خالی",
+ "ce.board.load": "لوڈ، W",
+ "ce.board.fed": "سپلائی کہاں سے",
+ "ce.board.total": "کل",
+ "ce.board.sheet": "شیٹ",
+ "ce.board.diagram": "شیٹ پر خاکہ",
+ "ce.board.no_sheet": "پہلے ایک شیٹ شامل کریں، پھر اس پر بورڈ کا خاکہ رکھیں۔",
+ "ce.board.placed": "{board} کا خاکہ شیٹ {sheet} پر ہے۔",
+ "ce.board.sld_title": "سنگل لائن خاکہ",
+ "ce.board.hint": "جگہیں: لکھیں کہ بورڈ میں کتنے پول آتے ہیں۔ سپلائی پانے والا بورڈ اپنا لوڈ اوپر والے میں جوڑتا ہے۔",
+ "mep.err.board_loop": "چنا ہوا بورڈ پہلے ہی اسی بورڈ سے سپلائی لیتا ہے: دوسرا چنیں۔",
+ "mep.err.board_no_power": "اس بورڈ میں پاور کنیکٹر نہیں، اس لیے اسے سپلائی نہیں دی جا سکتی۔",
+ "mep.err.board_places": "بورڈ میں 1 سے 1000 جگہیں ہوتی ہیں۔",
+ "mep.err.sld_no_board": "یہ بورڈ ماڈل میں نہیں ہے۔",
+ "mep.err.sld_placed": "اس شیٹ پر اس بورڈ کا خاکہ پہلے سے موجود ہے۔"
+}

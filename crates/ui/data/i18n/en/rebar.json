@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "free member end",
  "rebar.an.issue.short": "member is too short",
  "rebar.an.issue.close_nodes": "nodes are close but not merged",
- "rebar.an.issue.unsupported": "no path to a support"
+ "rebar.an.issue.unsupported": "no path to a support",
+ "rebar.type.new": "New bar type",
+ "rebar.type.mandrel": "Mandrel Ø, × d",
+ "rebar.type.save": "Save bar type"
 }

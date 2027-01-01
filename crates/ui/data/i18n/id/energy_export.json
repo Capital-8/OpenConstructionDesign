@@ -10,5 +10,11 @@
  "energy.stage.build": "Membuat model energi",
  "fmenu.export.gbxml": "Model energi gbXML (.gbxml)",
  "fmenu.export.idf": "Model energi EnergyPlus (.idf)",
- "api.cmd.export_energy": "Ekspor model energi ke gbXML atau EnergyPlus"
+ "api.cmd.export_energy": "Ekspor model energi ke gbXML atau EnergyPlus",
+ "energy.preview.outside": "Luar",
+ "energy.preview.ground": "Tanah",
+ "energy.preview.between": "Antar ruangan",
+ "energy.preview.attention": "Perlu diperiksa",
+ "energy.preview.missing": "Yang kurang sebelum berkas bisa ditulis",
+ "energy.preview.notes": "Dilewati atau diasumsikan"
 }

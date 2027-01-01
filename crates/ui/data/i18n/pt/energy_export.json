@@ -10,5 +10,11 @@
  "energy.stage.build": "A construir o modelo energético",
  "fmenu.export.gbxml": "Modelo energético gbXML (.gbxml)",
  "fmenu.export.idf": "Modelo energético EnergyPlus (.idf)",
- "api.cmd.export_energy": "Exportar o modelo energético para gbXML ou EnergyPlus"
+ "api.cmd.export_energy": "Exportar o modelo energético para gbXML ou EnergyPlus",
+ "energy.preview.outside": "Exterior",
+ "energy.preview.ground": "Terreno",
+ "energy.preview.between": "Entre compartimentos",
+ "energy.preview.attention": "A verificar",
+ "energy.preview.missing": "Em falta para poder escrever o ficheiro",
+ "energy.preview.notes": "Omitido ou assumido"
 }

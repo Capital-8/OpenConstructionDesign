@@ -85,6 +85,13 @@ mod store {
     static DIRTY: AtomicBool = AtomicBool::new(false);
     static CARD_OFF: AtomicBool = AtomicBool::new(false);
     static TOUCHPAD: AtomicBool = AtomicBool::new(false);
+    static WALLS: AtomicBool = AtomicBool::new(false);
+    pub fn walls() -> bool {
+        WALLS.load(Relaxed)
+    }
+    pub fn set_walls(v: bool) {
+        WALLS.store(v, Relaxed)
+    }
     pub fn touchpad() -> bool {
         TOUCHPAD.load(Relaxed)
     }
@@ -129,6 +136,13 @@ mod store {
     thread_local! {
         static OFF: Cell<bool> = const { Cell::new(false) };
         static TOUCHPAD: Cell<bool> = const { Cell::new(false) };
+        static WALLS: Cell<bool> = const { Cell::new(false) };
+    }
+    pub fn walls() -> bool {
+        WALLS.with(|c| c.get())
+    }
+    pub fn set_walls(v: bool) {
+        WALLS.with(|c| c.set(v))
     }
     pub fn touchpad() -> bool {
         TOUCHPAD.with(|c| c.get())
@@ -203,6 +217,21 @@ pub fn set_touchpad(on: bool) {
     store::set_touchpad(on);
 }
 
+/// Walls stop who walks through the 3D view.
+pub fn walls() -> bool {
+    store::walls()
+}
+
+pub fn set_walls(on: bool) {
+    store::set_walls(on);
+}
+
+/// The switch in the walk bar: the preferences must keep it.
+pub fn choose_walls(on: bool) {
+    set_walls(on);
+    store::set_dirty();
+}
+
 /// Applied from the preferences (`Prefs::apply`) and by the first-start card.
 pub fn set(s: Scheme) {
     store::set_scheme(s as u8);
@@ -252,6 +281,7 @@ pub fn sync_prefs(p: &mut crate::prefs::Prefs) -> bool {
     if store::take_dirty() {
         p.nav_scheme = current();
         p.nav_seen = seen();
+        p.nav_walls = walls();
         p.save();
         return true;
     }
@@ -263,6 +293,9 @@ pub fn sync_prefs(p: &mut crate::prefs::Prefs) -> bool {
     }
     if p.nav_touchpad != touchpad() {
         set_touchpad(p.nav_touchpad);
+    }
+    if p.nav_walls != walls() {
+        set_walls(p.nav_walls);
     }
     false
 }
@@ -436,7 +469,10 @@ pub fn zoom_drag(resp: &egui::Response, ui: &egui::Ui) -> Option<(f32, egui::Pos
 /// Space pressed and let go with no mouse button down in between: a tap (the palette), not the
 /// key of a pan drag. Call once per frame.
 pub fn space_taps(ctx: &egui::Context) -> bool {
-    let id = egui::Id::new("nav.space_used");
+    tap_of(ctx, egui::Id::new("nav.space_used"))
+}
+
+fn tap_of(ctx: &egui::Context, id: egui::Id) -> bool {
     // one lock at a time: `data` inside `input` would wait for itself for ever
     let before = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     let (used, held, released) = ctx.input(|i| {
@@ -445,6 +481,17 @@ pub fn space_taps(ctx: &egui::Context) -> bool {
     });
     ctx.data_mut(|d| d.insert_temp(id, held && used));
     released && !used
+}
+
+/// A tap of Space for the tool of view `who`. The tap is used up: another view open beside it does
+/// not act on it too. Call once per frame.
+pub fn take_space_tap(ctx: &egui::Context, who: &str) -> bool {
+    let tap = tap_of(ctx, egui::Id::new(("nav.space_used", who)));
+    if tap {
+        let up = |e: &egui::Event| matches!(e, egui::Event::Key { key: egui::Key::Space, pressed: false, .. });
+        ctx.input_mut(|i| i.events.retain(|e| !up(e)));
+    }
+    tap
 }
 
 /// A press that starts a pan or orbit by key must not also start a frame or a drag.

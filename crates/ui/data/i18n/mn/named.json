@@ -1,0 +1,20 @@
+{
+ "named.title": "Нэртэй утгууд",
+ "named.one": "нэртэй утга",
+ "named.empty": "Нэртэй утга алга байна",
+ "named.empty_hint": "Хэмжээнд нэг удаа нэр өгч, юуг удирдахыг заагаад, бүх барилгад эндээс өөрчилнө үү",
+ "named.field": "Утга эсвэл томьёо",
+ "named.help": "3500 мэт урт эсвэл эдгээр нэртэй томьёо: {names}",
+ "named.drives": "Удирдана",
+ "named.storey": "{what} дээрх давхар",
+ "named.spacing": "Тэнхлэгийн зай {what}",
+ "named.width": "{what} өргөн",
+ "named.height": "{what} өндөр",
+ "named.sill": "{what} тавцангийн өндөр",
+ "named.add_storey": "Давхрын өндөр нэмэх",
+ "named.add_spacing": "Тэнхлэгийн зай нэмэх",
+ "named.add_openings": "Хаалга, цонхны хэмжээг удирдахын тулд загвараас сонгоно уу",
+ "named.release": "Чөлөөлөх",
+ "named.new": "Шинэ утга",
+ "named.used_by": "Ашигладаг: {list}"
+}

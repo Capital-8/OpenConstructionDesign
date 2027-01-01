@@ -1,0 +1,13 @@
+{
+ "llist.title": "قفل‌ها و قواعد",
+ "llist.empty": "چیزی قفل یا سنجاق نشده است.",
+ "llist.show": "نمایش",
+ "llist.pinned": "سنجاق‌شده: {what}",
+ "llist.value": "مقدار قفل‌شده «{name}»: {what}",
+ "llist.add_rule": "قاعدهٔ فاصلهٔ جدید",
+ "llist.cancel": "لغو",
+ "llist.pick_first": "روی دیواری در پلان کلیک کنید.",
+ "llist.pick_second": "روی یک محور یا دیوار موازی کلیک کنید.",
+ "llist.rule_grid": "{what} در فاصلهٔ {d} از محور {grid} می‌ماند",
+ "llist.rule_wall": "{what} در فاصلهٔ {d} از {other} می‌ماند"
+}

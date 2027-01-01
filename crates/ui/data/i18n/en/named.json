@@ -1,0 +1,20 @@
+{
+ "named.title": "Named values",
+ "named.one": "named value",
+ "named.empty": "No named values yet",
+ "named.empty_hint": "Name a size once, say what it drives, and change it here for the whole building",
+ "named.field": "Value or formula",
+ "named.help": "A length such as 3500, or a formula with these names: {names}",
+ "named.drives": "Drives",
+ "named.storey": "Storey above {what}",
+ "named.spacing": "Grid spacing {what}",
+ "named.width": "Width of {what}",
+ "named.height": "Height of {what}",
+ "named.sill": "Sill of {what}",
+ "named.add_storey": "Add storey height",
+ "named.add_spacing": "Add grid spacing",
+ "named.add_openings": "To drive door or window sizes, select them in the model",
+ "named.release": "Release",
+ "named.new": "New value",
+ "named.used_by": "Used by: {list}"
+}

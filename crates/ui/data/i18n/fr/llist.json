@@ -1,0 +1,13 @@
+{
+ "llist.title": "Verrous et règles",
+ "llist.empty": "Rien n'est verrouillé ni épinglé.",
+ "llist.show": "Montrer",
+ "llist.pinned": "Épinglé : {what}",
+ "llist.value": "Valeur verrouillée « {name} » : {what}",
+ "llist.add_rule": "Nouvelle règle de distance",
+ "llist.cancel": "Annuler",
+ "llist.pick_first": "Cliquez un mur sur le plan.",
+ "llist.pick_second": "Cliquez un axe ou un mur parallèle.",
+ "llist.rule_grid": "{what} reste à {d} de l'axe {grid}",
+ "llist.rule_wall": "{what} reste à {d} de {other}"
+}

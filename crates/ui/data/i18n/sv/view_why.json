@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Dolt i den här vyn",
+ "view_why.by_hand": "Dolt för hand: {n}",
+ "view_why.category": "{name} avstängda: {n}",
+ "view_why.filter": "Filtret ”{name}” döljer: {n}",
+ "view_why.phase": "Dolt av fasfiltret: {n}",
+ "view_why.other_phase": "Byggt senare eller rivet före vyns fas: {n}",
+ "view_why.wall": "Dess vägg är dold",
+ "view_why.selected": "Markerat element",
+ "view_why.look_filter": "Utseende från filtret ”{name}”",
+ "view_why.look_category": "Utseende från inställningar för {name}",
+ "view_why.look_phase": "Utseende från fasfiltret",
+ "view_why.none": "Ingen vyinställning döljer eller ändrar det. Saknas det, kontrollera vyområde och beskärning.",
+ "view_why.filter_from_sel": "Nytt filter från markerat element",
+ "view_why.matches": "Matchar nu: {n}",
+ "view_why.will_change": "Vad tillämpningen ändrar",
+ "view_why.no_change": "ingen ändring"
+}

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Lijsten en tabel",
+ "plist.empty": "Er zijn nog geen parameters om in te vullen.",
+ "plist.param": "Parameter",
+ "plist.values": "Waardenlijst (leeg: elke tekst)",
+ "plist.new_value": "Nieuwe waarde",
+ "plist.add": "Waarde toevoegen",
+ "plist.remove": "Verwijderen",
+ "plist.fill": "Invullen uit een tabel",
+ "plist.by": "Elementen zoeken op",
+ "plist.by_number": "Elementnummer",
+ "plist.paste": "Eén regel per element: sleutel, tab of puntkomma, waarde",
+ "plist.preview": "Wijzigingen tonen",
+ "plist.apply": "Waarden schrijven",
+ "plist.matched": "Gevonden regels: {n}",
+ "plist.to_write": "Te schrijven waarden: {n}",
+ "plist.locked": "Vergrendeld en behouden: {n}",
+ "plist.unmatched": "Niet gevonden regels: {n}",
+ "plist.refused": "Geweigerde regels: {n}",
+ "plist.written": "Geschreven waarden: {n}",
+ "plist.not_in_list": "\"{text}\" staat niet in de waardenlijst"
+}

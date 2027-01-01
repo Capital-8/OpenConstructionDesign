@@ -27,5 +27,12 @@
  "cls.from_family": "Nagu perekonnas",
  "cls.pick": "Vali koodita elemendid",
  "cls.all_coded": "Igal elemendil on kood",
- "cls.own_codes": "Elemendid, mis säilitavad oma erineva koodi: {n}"
+ "cls.own_codes": "Elemendid, mis säilitavad oma erineva koodi: {n}",
+ "cls.rules.title": "Reeglitega kooditabel",
+ "cls.rules.load": "Laadi tabel…",
+ "cls.rules.hint": "Oma CSV/XLSX-fail, üks rida koodi kohta: kood; nimetus; reegel. Reegel on kategooria (wall, door) või päring. Reeglid täidavad ainult koodita elemendid; kehtib esimene sobiv rida.",
+ "cls.rules.apply": "Rakenda reeglid: {n}",
+ "cls.rules.done": "Koodid kirjutatud {n} elemendile.",
+ "cls.rules.bad": "Reeglist ei saadud aru",
+ "cls.rules.file": "Tabelit ei loetud: {e}"
 }

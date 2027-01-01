@@ -55,6 +55,7 @@
  "solid.opt.rise": "Banestigning",
  "hint.solid.hole": "Skisser et hull innenfor profilen og lukk det; Enter uten punkter fortsetter",
  "solid.opt.holes": "Med hull",
+ "solid.opt.form_sketch": "Hull, akse, plan",
  "solid.opt.face": "På flate",
  "solid.issue.no3d": "Solid {id}: hulrommet er ikke kuttet ut av {what} i 3D (delvis, ikke et prisme, eller på grensen)",
  "solid.issue.host.wall": "veggene",

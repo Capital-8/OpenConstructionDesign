@@ -65,5 +65,9 @@
  "doctext.pack.apply": "Anwenden",
  "doctext.pack.hint": "Setzt Dokumenttitel und Kapiteltexte für das Land; eigene Texte bleiben",
  "doctext.pack.done": "Vorlagenpaket angewendet: {name}",
- "doctext.pack.failed": "Vorlagenpaket nicht angewendet: {error}"
+ "doctext.pack.failed": "Vorlagenpaket nicht angewendet: {error}",
+ "doctext.pack.load": "Vorlage laden…",
+ "doctext.pack.save": "Als Vorlage speichern…",
+ "doctext.pack.saved": "Vorlage gespeichert: {path}",
+ "doctext.pack.empty": "Noch keine eigenen Texte zum Speichern"
 }

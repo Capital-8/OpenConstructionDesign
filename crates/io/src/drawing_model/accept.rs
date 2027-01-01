@@ -192,7 +192,7 @@ pub fn accept_proposals(
                         .filter(|_| w.type_delta.is_some_and(|d| d <= 0.02))
                     {
                         Some(t) => t,
-                        None => drawing_type(db, w.thickness, &mut created)?,
+                        None => drawing_type(db, w.thickness, &opt.lang, &mut created)?,
                     };
                     db.execute(
                         "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0) \
@@ -458,9 +458,15 @@ fn room_seps(
     Ok(count)
 }
 
+/// Name in `lang` of the type of walls taken from a drawing, `thickness` in metres.
+pub fn wall_type_name(lang: &str, thickness: f64) -> String {
+    let t = format!("{:.0}", thickness * 1000.0);
+    crate::words::text_with(lang, "io.w.wall_type", &[("t", &t)])
+}
+
 /// Single-layer type "Drawing N mm": an existing one with a total layer thickness within 0.5 mm
 /// or a new one. A same-named type of another thickness is not reused (the name gets the suffix " (N)").
-fn drawing_type(db: &Connection, thickness: f64, created: &mut usize) -> Result<i64, Error> {
+fn drawing_type(db: &Connection, thickness: f64, lang: &str, created: &mut usize) -> Result<i64, Error> {
     const TOL: f64 = 0.0005;
     let found: Option<i64> = db
         .query_row(
@@ -472,7 +478,7 @@ fn drawing_type(db: &Connection, thickness: f64, created: &mut usize) -> Result<
     if let Some(id) = found {
         return Ok(id);
     }
-    let base = format!("Drawing {:.0} mm", thickness * 1000.0);
+    let base = wall_type_name(lang, thickness);
     let mut name = base.clone();
     let mut n = 1;
     while db

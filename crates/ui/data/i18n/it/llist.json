@@ -1,0 +1,13 @@
+{
+ "llist.title": "Blocchi e regole",
+ "llist.empty": "Nulla è bloccato o fissato.",
+ "llist.show": "Mostra",
+ "llist.pinned": "Fissato: {what}",
+ "llist.value": "Valore bloccato \"{name}\": {what}",
+ "llist.add_rule": "Nuova regola di distanza",
+ "llist.cancel": "Annulla",
+ "llist.pick_first": "Fai clic su un muro in pianta.",
+ "llist.pick_second": "Fai clic su un asse o un muro parallelo.",
+ "llist.rule_grid": "{what} resta a {d} dall'asse {grid}",
+ "llist.rule_wall": "{what} resta a {d} da {other}"
+}

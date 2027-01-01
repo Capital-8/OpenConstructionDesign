@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "חזרה לברירת המחדל",
+ "settings_keys.reset_named": "חזרה לברירת המחדל: {name}",
+ "settings_keys.reset_page": "איפוס העמוד הזה",
+ "settings_keys.reset_done": "ההגדרות חזרו לברירת המחדל.",
+ "settings_keys.this_project": "נשמר בקובץ הפרויקט, לא עם הגדרות התוכנה.",
+ "settings_keys.scope_note": "ההגדרות שייכות לתוכנה במחשב זה, אלא אם שורה מציינת שהיא נשמרת בקובץ הפרויקט.",
+ "settings_keys.motion": "תנועה",
+ "settings_keys.motion_desc": "הנפשות בממשק. מערכת פועלת לפי הגדרת המחשב.",
+ "settings_keys.motion.reduced": "מופחתת",
+ "settings_keys.motion.full": "מלאה",
+ "settings_keys.transfer": "העברת הגדרות למחשב אחר",
+ "settings_keys.transfer_desc": "שמרו את ההגדרות בקובץ או קחו אותן מקובץ. קבצים אחרונים, תיקיות, שמות וחיבורי בינה מלאכותית נשארים כאן.",
+ "settings_keys.exported": "ההגדרות נשמרו ב-{file}.",
+ "settings_keys.export_failed": "לא ניתן לשמור את {file}: {why}. בחרו תיקייה אחרת.",
+ "settings_keys.imported": "ההגדרות נלקחו מ-{file}. שונו: {n}.",
+ "settings_keys.import_bad": "{file} אינו קובץ הגדרות: דבר לא שונה. בחרו קובץ שנוצר בייצוא.",
+ "settings_keys.kept": "חלק מהערכים ב-{file} לא הובנו. הקובץ הקודם נשמר בשם {copy}.",
+ "settings_keys.handle": "ידית {i} מתוך {n}",
+ "settings_keys.contrast": "ניגודיות גבוהה יותר",
+ "settings_keys.contrast_desc": "טקסט וקווי מתאר בולטים יותר בכל החלון.",
+ "settings_keys.typed_lost": "הטקסט שהוקלד יאבד."
+}

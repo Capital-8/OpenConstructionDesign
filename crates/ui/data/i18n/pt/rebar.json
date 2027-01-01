@@ -57,7 +57,7 @@
  "rebar.host.wall": "Parede",
  "rebar.host.slab": "Laje",
  "rebar.host.footing": "Sapata",
- "rebar.host.raft": "Ensoleiramento geral",
+ "rebar.host.raft": "Laje de fundação",
  "rebar.host.strip_footing": "Sapata contínua",
  "rebar.host.pile": "Estaca",
  "rebar.host.brace": "Contraventamento",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "extremidade livre do elemento",
  "rebar.an.issue.short": "elemento curto demais",
  "rebar.an.issue.close_nodes": "nós próximos, mas não unidos",
- "rebar.an.issue.unsupported": "sem caminho até um apoio"
+ "rebar.an.issue.unsupported": "sem caminho até um apoio",
+ "rebar.type.new": "Novo tipo de varão",
+ "rebar.type.mandrel": "Ø do mandril, × d",
+ "rebar.type.save": "Guardar tipo de varão"
 }

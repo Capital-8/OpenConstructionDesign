@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "מעגלים",
+ "ce.board.boards": "לוחות",
+ "ce.board.places": "מקומות",
+ "ce.board.spare": "פנויים",
+ "ce.board.load": "עומס, W",
+ "ce.board.fed": "מוזן מ-",
+ "ce.board.total": "סה\"כ",
+ "ce.board.sheet": "גיליון",
+ "ce.board.diagram": "תרשים בגיליון",
+ "ce.board.no_sheet": "הוסיפו תחילה גיליון ואז הציבו עליו את תרשים הלוח.",
+ "ce.board.placed": "התרשים של {board} נמצא בגיליון {sheet}.",
+ "ce.board.sld_title": "תרשים חד-קווי",
+ "ce.board.hint": "מקומות: הקלידו כמה קטבים הלוח מכיל. לוח מוזן מוסיף את עומסו ללוח שמעליו.",
+ "mep.err.board_loop": "הלוח שנבחר כבר מוזן מהלוח הזה: בחרו אחר.",
+ "mep.err.board_no_power": "ללוח זה אין מחבר הספק, ולכן אי אפשר להזין אותו.",
+ "mep.err.board_places": "בלוח יש בין 1 ל-1000 מקומות.",
+ "mep.err.sld_no_board": "הלוח הזה אינו במודל.",
+ "mep.err.sld_placed": "הגיליון כבר מציג את התרשים של לוח זה."
+}

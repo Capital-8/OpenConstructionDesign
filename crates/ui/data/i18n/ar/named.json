@@ -1,0 +1,20 @@
+{
+ "named.title": "القيم المسماة",
+ "named.one": "قيمة مسماة",
+ "named.empty": "لا توجد قيم مسماة بعد",
+ "named.empty_hint": "سمِّ المقاس مرة واحدة، وحدد ما يتحكم فيه، ثم غيّره هنا للمبنى كله",
+ "named.field": "قيمة أو صيغة",
+ "named.help": "طول مثل 3500، أو صيغة بهذه الأسماء: {names}",
+ "named.drives": "يتحكم في",
+ "named.storey": "الطابق فوق {what}",
+ "named.spacing": "تباعد المحاور {what}",
+ "named.width": "عرض {what}",
+ "named.height": "ارتفاع {what}",
+ "named.sill": "ارتفاع جلسة {what}",
+ "named.add_storey": "إضافة ارتفاع طابق",
+ "named.add_spacing": "إضافة تباعد محاور",
+ "named.add_openings": "للتحكم في مقاسات الأبواب أو النوافذ، حددها في النموذج",
+ "named.release": "تحرير",
+ "named.new": "قيمة جديدة",
+ "named.used_by": "يستخدمها: {list}"
+}

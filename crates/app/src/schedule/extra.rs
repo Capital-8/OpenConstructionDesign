@@ -3,6 +3,7 @@
 //! Shared schedule columns: construction/demolition phases and category project parameters;
 //! a cell edit is a single model operation (`Editor::run_op`), reverted by Ctrl+Z.
 
+use crate::fault::Said as _;
 use super::{col, Cat, Edit as E, Kind as K, Row, Table, Val};
 use crate::editor::cw::panel_kind_parse;
 use crate::doc_lang::AsLang;
@@ -350,7 +351,7 @@ fn run(
     f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
 ) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+        ed.status = Some(crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
     }
 }
 
@@ -381,7 +382,7 @@ pub fn apply(ed: &mut Editor, tb: &Table, r: &Row, c: &super::Col, text: &str) -
                 edit_phases(ed, items, None, Some(None))
             }
             (false, Some(p)) => edit_phases(ed, items, None, Some(Some(p))),
-            (_, None) => ed.status = Some(crate::tr("sch.edit.no_phase", &[("text", text)])),
+            (_, None) => ed.say(crate::status::Severity::Refusal, crate::tr("sch.edit.no_phase", &[("text", text)])),
         }
         return true;
     }
@@ -425,7 +426,7 @@ pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark)
 }
 
 /// Parameter write from field text (empty clears); a type parameter goes to the type.
-fn param_set(ed: &Editor, pid: i64, kind: &str, id: i64, text: &str) -> Result<ParamSet, String> {
+pub(crate) fn param_set(ed: &Editor, pid: i64, kind: &str, id: i64, text: &str) -> Result<ParamSet, String> {
     param_set_in(&crate::tr, ed, pid, kind, id, text)
 }
 
@@ -479,6 +480,20 @@ fn param_set_in(
             value = held;
         }
     }
+    let list = ed.model.param_list(pid).unwrap_or_default();
+    if let (false, Some(v)) = (list.is_empty(), &value) {
+        // the entry that reads the same in the project units is the one meant, to the last digit
+        let seen = |v: &PVal| crate::params_ui::shown(&Some(v.clone()), d.spec.ptype, ed.tool.units, crate::ui_is_ru());
+        let entry = list
+            .iter()
+            .filter_map(|e| ddc_model::parse_value(d.spec.ptype, e).ok())
+            .find(|e| seen(e) == seen(v));
+        match entry {
+            Some(e) => value = Some(e),
+            None if ed.model.param_value(pid, &target.0, target.1).ok().flatten() == value => {}
+            None => return Err(tr("plist.not_in_list", &[("text", text)])),
+        }
+    }
     Ok(ParamSet {
         param: pid,
         kind: target.0,
@@ -491,7 +506,7 @@ fn param_set_in(
 pub fn edit_param(ed: &mut Editor, pid: i64, kind: &str, id: i64, text: &str) {
     match param_set(ed, pid, kind, id, text) {
         Ok(set) => run(ed, move |m| m.set_param_values(std::slice::from_ref(&set))),
-        Err(e) => ed.status = Some(e),
+        Err(e) => ed.say(crate::status::Severity::Refusal, e),
     }
 }
 
@@ -521,7 +536,7 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
     let (sets, locked) = match ed.model.split_locked_sets(&sets) {
         Ok(v) => v,
         Err(e) => {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
             return 0;
         }
     };
@@ -530,7 +545,7 @@ pub fn edit_param_many(ed: &mut Editor, pid: i64, targets: &[(&str, i64)], text:
     if n > 0 {
         let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.set_param_values(&sets)));
         if let Err(e) = ed.run_op(op) {
-            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.to_string())]));
+            ed.say(Severity::Error, crate::tr("sch.edit.failed", &[("e", &e.in_words())]));
             return 0;
         }
         parts.push(crate::tr("lnp.params_changed", &[("n", &n.to_string())]));
@@ -900,11 +915,11 @@ fn commit(ed: &mut Editor, staged: Vec<Staged>) -> Outcome {
         Ok(()) => out.done = n,
         // the op is in the journal and only the reload failed: written, not "not changed"
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(crate::tr("sched_edit.not_refreshed", &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr("sched_edit.not_refreshed", &[("e", &e.in_words())]));
             out.done = n;
         }
         Err(e) => {
-            ed.status = Some(crate::tr("sched_edit.failed", &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr("sched_edit.failed", &[("e", &e.in_words())]));
             out.bad += n;
         }
     }
@@ -1136,6 +1151,7 @@ mod tests {
             row_phase: vec![], levels: Default::default(), scope: Default::default(),
             phases: vec![],
             format: vec![],
+            gaps: Default::default(),
         };
         for r in tb.rows.iter_mut() {
             r.vals.clear();

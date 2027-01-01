@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "回路",
+ "ce.board.boards": "分電盤",
+ "ce.board.places": "極数枠",
+ "ce.board.spare": "空き",
+ "ce.board.load": "負荷 W",
+ "ce.board.fed": "受電元",
+ "ce.board.total": "合計",
+ "ce.board.sheet": "図面",
+ "ce.board.diagram": "図面に系統図を配置",
+ "ce.board.no_sheet": "先に図面を追加してから、分電盤の系統図を配置してください。",
+ "ce.board.placed": "{board} の系統図は図面 {sheet} にあります。",
+ "ce.board.sld_title": "単線結線図",
+ "ce.board.hint": "極数枠: 分電盤に収まる極数を入力します。下位の分電盤の負荷は上位に加算されます。",
+ "mep.err.board_loop": "選んだ分電盤はすでにこの盤から受電しています。別の盤を選んでください。",
+ "mep.err.board_no_power": "この分電盤には電源コネクタがないため、給電できません。",
+ "mep.err.board_places": "分電盤の枠は 1～1000 です。",
+ "mep.err.sld_no_board": "この分電盤はモデルにありません。",
+ "mep.err.sld_placed": "この図面にはすでにこの分電盤の系統図があります。"
+}

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listes et tableau",
+ "plist.empty": "Aucun paramètre à remplir pour l'instant.",
+ "plist.param": "Paramètre",
+ "plist.values": "Liste de valeurs (vide : tout texte)",
+ "plist.new_value": "Nouvelle valeur",
+ "plist.add": "Ajouter la valeur",
+ "plist.remove": "Retirer",
+ "plist.fill": "Remplir depuis un tableau",
+ "plist.by": "Trouver les éléments par",
+ "plist.by_number": "Numéro d'élément",
+ "plist.paste": "Une ligne par élément : clé, tabulation ou point-virgule, valeur",
+ "plist.preview": "Voir les changements",
+ "plist.apply": "Écrire les valeurs",
+ "plist.matched": "Lignes trouvées : {n}",
+ "plist.to_write": "Valeurs à écrire : {n}",
+ "plist.locked": "Verrouillées et conservées : {n}",
+ "plist.unmatched": "Lignes non trouvées : {n}",
+ "plist.refused": "Lignes refusées : {n}",
+ "plist.written": "Valeurs écrites : {n}",
+ "plist.not_in_list": "« {text} » n'est pas dans la liste de valeurs"
+}

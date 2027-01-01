@@ -10,5 +10,11 @@
  "energy.stage.build": "Bygger energimodellen",
  "fmenu.export.gbxml": "gbXML-energimodel (.gbxml)",
  "fmenu.export.idf": "EnergyPlus-energimodel (.idf)",
- "api.cmd.export_energy": "Eksportér energimodellen til gbXML eller EnergyPlus"
+ "api.cmd.export_energy": "Eksportér energimodellen til gbXML eller EnergyPlus",
+ "energy.preview.outside": "Udvendig",
+ "energy.preview.ground": "Jord",
+ "energy.preview.between": "Mellem rum",
+ "energy.preview.attention": "Skal tjekkes",
+ "energy.preview.missing": "Mangler, før filen kan skrives",
+ "energy.preview.notes": "Udeladt eller antaget"
 }

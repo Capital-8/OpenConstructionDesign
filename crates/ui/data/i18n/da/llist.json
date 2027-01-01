@@ -1,0 +1,13 @@
+{
+ "llist.title": "Låse og regler",
+ "llist.empty": "Intet er låst eller fastgjort.",
+ "llist.show": "Vis",
+ "llist.pinned": "Fastgjort: {what}",
+ "llist.value": "Låst værdi \"{name}\": {what}",
+ "llist.add_rule": "Ny afstandsregel",
+ "llist.cancel": "Annuller",
+ "llist.pick_first": "Klik på en væg i planen.",
+ "llist.pick_second": "Klik på en akse eller en parallel væg.",
+ "llist.rule_grid": "{what} holdes {d} fra akse {grid}",
+ "llist.rule_wall": "{what} holdes {d} fra {other}"
+}

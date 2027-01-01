@@ -55,6 +55,7 @@
  "solid.opt.rise": "Útvonal emelkedése",
  "hint.solid.hole": "Vázoljon egy lyukat a profilon belül, és zárja le; Enter pontok nélkül folytatja",
  "solid.opt.holes": "Lyukakkal",
+ "solid.opt.form_sketch": "Furatok, tengely, sík",
  "solid.opt.face": "Felületen",
  "solid.issue.no3d": "Test {id}: az üreg 3D-ben nem vágódik ki ebből: {what} (részleges, nem prizma, vagy a határon)",
  "solid.issue.host.wall": "falak",

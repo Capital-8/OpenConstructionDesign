@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Immagine",
+ "picture_win.button": "Immagine…",
+ "picture_win.morning": "Mattina",
+ "picture_win.midday": "Mezzogiorno",
+ "picture_win.evening": "Sera",
+ "picture_win.mono": "Monocromatico",
+ "picture_win.drawing": "Disegno",
+ "picture_win.size": "Dimensione",
+ "picture_win.date": "Data del sole",
+ "picture_win.make": "Crea immagine",
+ "picture_win.recent": "Ultime immagini",
+ "picture_win.none": "Ancora nessuna"
+}

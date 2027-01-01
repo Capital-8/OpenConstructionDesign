@@ -14,7 +14,7 @@ use serde_json::{json, Value as J};
 
 /// A library component on the level of `walls()`: free-standing at (x, 1.0), or, when its family
 /// is wall-hosted, on the first wall (y = 0 to the right) at `x` along it, facing the room.
-fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
+pub(crate) fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
     let m = &mut ed.model;
     let f = m.load_library_family(family).unwrap();
     let ct = m.comp_type_id(f, ty).unwrap().unwrap();
@@ -88,6 +88,11 @@ fn fixture(id: &str) -> (Editor, i64) {
             let (mut ed, panel) = rooms_with_fixtures();
             circuit(&mut ed, panel);
             (ed, panel)
+        }
+        "electrical_plan" => {
+            let (mut ed, _) = rooms_with_fixtures();
+            let second = put(&mut ed, "Distribution Board", "400x600", 10.0, 1.2);
+            (ed, second)
         }
         "edit_mass" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
@@ -255,6 +260,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         .sql()
         .query_row("SELECT wtype FROM wall ORDER BY id", [], |r| r.get(0))
         .unwrap();
+    if id == "purge_unused" {
+        let unused = ed.model.purge_candidates().unwrap();
+        let i = unused.iter().find(|i| i.table != "comp_family").expect("the fixture has an unused type");
+        return vec![tool(id, json!({"title": id, "items": [format!("{}:{}", i.table, i.id)]}))];
+    }
     let new_type = || {
         tool(
             "create_type",
@@ -339,6 +349,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "insert_mep_fitting" => vec![tool(
             id,
             json!({"title": "Reducer", "run": format!("mep:{panel}"), "kind": "transition", "at": 5.0, "width": 0.25}),
+        )],
+        // the fixture's board is the third thing put; the second board feeds from it
+        "electrical_plan" => vec![tool(
+            id,
+            json!({"title": "Feed", "action": "feed_board", "panel": format!("comp:{panel}"), "from": format!("comp:{}", panel - 4)}),
         )],
         "edit_circuit" => vec![tool(
             id,
@@ -465,6 +480,7 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "set_project_units" => json!({"length_unit": "ft"}),
         "set_display_units" => json!({"units": "imperial"}),
         "set_view_visibility" => json!({"view": format!("level:{level}"), "category": "wall", "visible": false}),
+        "set_view_hidden" => json!({"view": format!("level:{level}"), "target": w}),
         "set_view_crop" => json!({"view": format!("level:{level}"), "crop": [0.0, 0.0, 5.0, 5.0]}),
         "save_view3d" => json!({"name": "Corner", "target": [5.0, 3.0, 1.5], "distance": 14.0}),
         "edit_groups" => json!({"action": "create", "name": "Flat A"}),

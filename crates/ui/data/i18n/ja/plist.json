@@ -1,0 +1,22 @@
+{
+ "plist.title": "リストと表",
+ "plist.empty": "入力するパラメータはまだありません。",
+ "plist.param": "パラメータ",
+ "plist.values": "値のリスト（空：任意の文字列）",
+ "plist.new_value": "新しい値",
+ "plist.add": "値を追加",
+ "plist.remove": "削除",
+ "plist.fill": "表から入力",
+ "plist.by": "要素の検索方法",
+ "plist.by_number": "要素番号",
+ "plist.paste": "要素ごとに1行：キー、タブまたはセミコロン、値",
+ "plist.preview": "変更を確認",
+ "plist.apply": "値を書き込む",
+ "plist.matched": "一致した行：{n}",
+ "plist.to_write": "書き込む値：{n}",
+ "plist.locked": "ロック中のため保持：{n}",
+ "plist.unmatched": "一致しない行：{n}",
+ "plist.refused": "拒否された行：{n}",
+ "plist.written": "書き込んだ値：{n}",
+ "plist.not_in_list": "「{text}」は値のリストにありません"
+}

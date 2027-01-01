@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuitos",
+ "ce.board.boards": "Quadros",
+ "ce.board.places": "Módulos",
+ "ce.board.spare": "Livres",
+ "ce.board.load": "Carga, W",
+ "ce.board.fed": "Alimentado por",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Folha",
+ "ce.board.diagram": "Esquema na folha",
+ "ce.board.no_sheet": "Adicione primeiro uma folha e depois coloque nela o esquema do quadro.",
+ "ce.board.placed": "O esquema de {board} está na folha {sheet}.",
+ "ce.board.sld_title": "Diagrama unifilar",
+ "ce.board.hint": "Módulos: escreva quantos polos o quadro comporta. Um quadro alimentado soma a sua carga ao de cima.",
+ "mep.err.board_loop": "O quadro escolhido já é alimentado por este: escolha outro.",
+ "mep.err.board_no_power": "Este quadro não tem conector de potência e não pode ser alimentado.",
+ "mep.err.board_places": "Um quadro tem de 1 a 1000 módulos.",
+ "mep.err.sld_no_board": "Este quadro não está no modelo.",
+ "mep.err.sld_placed": "Esta folha já mostra o esquema deste quadro."
+}

@@ -55,6 +55,7 @@
  "solid.opt.rise": "Yol yükselmesi",
  "hint.solid.hole": "Profilin içinde bir delik çizin ve kapatın; devam etmek için nokta yokken Enter",
  "solid.opt.holes": "Delikli",
+ "solid.opt.form_sketch": "Delikler, eksen, düzlem",
  "solid.opt.face": "Yüzey üzerinde",
  "solid.issue.no3d": "Katı {id}: boşluk 3B'de {what} içinden kesilmiyor (kısmi, prizma değil veya sınırda)",
  "solid.issue.host.wall": "duvarlar",

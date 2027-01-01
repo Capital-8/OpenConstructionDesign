@@ -1,0 +1,22 @@
+{
+ "plist.title": "列表与表格",
+ "plist.empty": "尚无可填写的参数。",
+ "plist.param": "参数",
+ "plist.values": "取值列表（空：任意文本）",
+ "plist.new_value": "新值",
+ "plist.add": "添加值",
+ "plist.remove": "移除",
+ "plist.fill": "从表格填写",
+ "plist.by": "按以下方式查找构件",
+ "plist.by_number": "构件编号",
+ "plist.paste": "每个构件一行：键、制表符或分号、值",
+ "plist.preview": "查看变更",
+ "plist.apply": "写入值",
+ "plist.matched": "匹配的行：{n}",
+ "plist.to_write": "待写入的值：{n}",
+ "plist.locked": "已锁定并保留：{n}",
+ "plist.unmatched": "未匹配的行：{n}",
+ "plist.refused": "被拒绝的行：{n}",
+ "plist.written": "已写入的值：{n}",
+ "plist.not_in_list": "取值列表中没有“{text}”"
+}

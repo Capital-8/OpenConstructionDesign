@@ -1,0 +1,13 @@
+{
+ "llist.title": "Kunci dan aturan",
+ "llist.empty": "Tidak ada yang dikunci atau disematkan.",
+ "llist.show": "Tampilkan",
+ "llist.pinned": "Disematkan: {what}",
+ "llist.value": "Nilai terkunci \"{name}\": {what}",
+ "llist.add_rule": "Aturan jarak baru",
+ "llist.cancel": "Batal",
+ "llist.pick_first": "Klik sebuah dinding pada denah.",
+ "llist.pick_second": "Klik sebuah as atau dinding sejajar.",
+ "llist.rule_grid": "{what} tetap {d} dari as {grid}",
+ "llist.rule_wall": "{what} tetap {d} dari {other}"
+}

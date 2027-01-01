@@ -254,18 +254,23 @@ fn edit_mass_makes_walls_curtain_walls_floors_roofs_and_paint_and_undo_removes_t
         ("curtain_wall", json!({"action": "curtain", "faces": ["south"], "distance": 2.0})),
         ("slab", json!({"action": "slab", "faces": ["top"]})),
         ("roof", json!({"action": "roof", "faces": ["top"], "angle": 20})),
+        ("wall two", json!({"action": "wall", "faces": ["east", "west"]})),
         ("mass_paint", json!({"action": "paint", "faces": ["east"], "material": "Brick"})),
     ] {
         let mut args = item.clone();
         args["title"] = json!("t");
         args["mass"] = json!(format!("mass:{mass}"));
+        let (table, made) = match table.strip_suffix(" two") {
+            Some(t) => (t, 2),
+            None => (table, 1),
+        };
         let count = |ed: &Editor| if table == "mass_paint" { painted(ed) } else { rows_of(ed, table).len() };
         let before = count(&ed);
-        let mut r = PureRun::of_editor(&ed, &format!("uni_mass_{table}"));
+        let mut r = PureRun::of_editor(&ed, &format!("uni_mass_{table}_{made}"));
         let o = r.call("edit_mass", &args);
         assert!(!o.is_error, "{table}: {}", o.text);
         applied(&r, &mut ed);
-        assert_eq!(count(&ed), before + 1, "{table} {item}");
+        assert_eq!(count(&ed), before + made, "{table} {item}");
         ed.undo();
         assert_eq!(count(&ed), before, "{table} undo");
     }

@@ -1,0 +1,13 @@
+{
+ "llist.title": "Kilitler ve kurallar",
+ "llist.empty": "Kilitli veya sabitlenmiş bir şey yok.",
+ "llist.show": "Göster",
+ "llist.pinned": "Sabitlendi: {what}",
+ "llist.value": "Kilitli değer \"{name}\": {what}",
+ "llist.add_rule": "Yeni mesafe kuralı",
+ "llist.cancel": "İptal",
+ "llist.pick_first": "Planda bir duvara tıklayın.",
+ "llist.pick_second": "Bir aksa veya paralel duvara tıklayın.",
+ "llist.rule_grid": "{what}, {grid} aksından {d} uzakta kalır",
+ "llist.rule_wall": "{what}, {other} öğesinden {d} uzakta kalır"
+}

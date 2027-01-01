@@ -1,0 +1,13 @@
+{
+ "llist.title": "ロックと拘束",
+ "llist.empty": "ロックまたはピン留めされたものはありません。",
+ "llist.show": "表示",
+ "llist.pinned": "ピン留め：{what}",
+ "llist.value": "ロックされた値「{name}」：{what}",
+ "llist.add_rule": "新しい距離ルール",
+ "llist.cancel": "キャンセル",
+ "llist.pick_first": "平面図で壁をクリックしてください。",
+ "llist.pick_second": "通り芯または平行な壁をクリックしてください。",
+ "llist.rule_grid": "{what}は通り芯 {grid} から {d} を保つ",
+ "llist.rule_wall": "{what}は {other} から {d} を保つ"
+}

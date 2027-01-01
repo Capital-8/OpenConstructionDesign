@@ -73,6 +73,8 @@ pub enum Notice {
     Restored { file: String, broken: String },
     /// Main file and backup were both unusable; defaults are used.
     Reset { file: String, broken: String },
+    /// Some values were not understood; the file as it was is kept as `copy`.
+    Kept { file: String, copy: String },
 }
 
 impl Notice {
@@ -84,11 +86,23 @@ impl Notice {
             Notice::Reset { file, broken } => {
                 crate::tr("sf.reset", &[("file", file), ("broken", broken)])
             }
+            Notice::Kept { file, copy } => {
+                crate::tr("settings_keys.kept", &[("file", file), ("copy", copy)])
+            }
         }
     }
 }
 
 static PENDING: Mutex<Vec<Notice>> = Mutex::new(Vec::new());
+
+/// A notice raised by a load that reads the file itself.
+pub(crate) fn queue(n: Notice) {
+    if let Ok(mut q) = PENDING.lock() {
+        if !q.contains(&n) {
+            q.push(n);
+        }
+    }
+}
 
 /// Notices raised by loads since the last call; the shell shows them once.
 pub fn take_notices() -> Vec<Notice> {

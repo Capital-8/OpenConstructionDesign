@@ -462,6 +462,13 @@ fn props_cell(l: &mut Life, f: &Family) -> Probe {
             st.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
             l.c.ed.model.update_stair(id, &st).map_err(|e| format!("{who}: {e}"))?;
         }
+        if matches!(r.key, "geom.winders_walk" | "geom.winders_inner") {
+            // only a stair with winders has them; 10 carry this U round
+            let mut st = l.c.ed.model.stair(id).map_err(|e| format!("{who}: {e}"))?;
+            st.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+            st.wind = Some(ddc_model::StairWind { steps: 10, walk: None, inner: None });
+            l.c.ed.model.update_stair(id, &st).map_err(|e| format!("{who}: {e}"))?;
+        }
         if r.key == "geom.spiral_post" {
             // only a spiral stair stands on a post
             let mut st = l.c.ed.model.stair(id).map_err(|e| format!("{who}: {e}"))?;
@@ -489,7 +496,7 @@ fn props_cell(l: &mut Life, f: &Family) -> Probe {
             Effect::ScenePlan if !composed(f) => Geom::SceneOrPlan,
             Effect::Scene => Geom::Scene,
             Effect::ScenePlan => Geom::Both,
-            Effect::Qty => Geom::Rows,
+            Effect::Qty | Effect::Limit => Geom::Rows,
         };
         // (value, geometry rule, may be refused)
         let mut vals = vec![(v1, main, false)];

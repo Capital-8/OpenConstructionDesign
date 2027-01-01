@@ -8,6 +8,7 @@
  "stair.comfort": "2s + g",
  "stair.tread_auto": "Trädjup enligt regel",
  "stair.tread_auto_tip": "Släpp det inskrivna trädjupet och låt regeln 2s + g ange det",
+ "stair.inner_going": "Stegdjup vid insidan",
  "stair.broken": "Denna trappa passar inte sina våningar",
  "railing.host_stair": "Värd: trappa #{id}",
  "railing.host_path": "Skissat räcke",

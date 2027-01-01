@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · vrstvy {a}/{b} procházejí{node}",
  "edit_panels.we.node": " · uzel {n} stěn",
  "edit_panels.we.enter_number": "zadejte číslo",
- "edit_panels.we.layer": "\n{name} {mm} mm · priorita {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · priorita {pr}{core}",
  "edit_panels.we.core": " · jádro",
- "edit_panels.we.totals": "Návrat u otvorů: {wrap}\nVysunutí: {add} m³\nDrážky na vrstvu: {cut}{layers}",
+ "edit_panels.we.totals": "Návrat u otvorů: {wrap}\nVysunutí: {add}\nDrážky na vrstvu: {cut}{layers}",
  "edit_panels.sv.section": "Řez",
  "edit_panels.sv.elevation": "Pohled",
  "edit_panels.sv.mark.north": "S",
@@ -42,6 +42,8 @@
  "edit_panels.sec.compass_empty": "pohledy světových stran: model je prázdný",
  "edit_panels.sec.compass_exist": "pohledy světových stran již existují",
  "edit_panels.sec.compass_added": "pohledy světových stran přidány: {n}",
+ "edit_panels.sec.room_elevations": "Pohledy na stěny místnosti",
+ "edit_panels.sec.room_exist": "Pohledy na stěny této místnosti už existují",
  "edit_panels.imp.no_settings": "složka nastavení nenalezena",
  "edit_panels.imp.keys_inside": "složka klíčů je uvnitř složky modulů",
  "edit_panels.imp.missing": "Modul {label} není nainstalován",
@@ -60,6 +62,7 @@
  "edit_panels.wt.first_pt": "nejprve zadejte počáteční bod",
  "edit_panels.dim.min_refs": "zadejte alespoň dvě reference",
  "edit_panels.dim.no_wall": "tato osa neprotíná žádnou přímou stěnu a kóta ji potřebuje k uchycení",
+ "edit_panels.dim.angle_lines": "úhel vyžaduje dvě přímé stěny, které nejsou rovnoběžné",
  "edit_panels.dim.fail": "kóta nevytvořena: {e}",
  "edit_panels.sec.added_grips": "„{name}“ přidán: tažením šipky otočíte stranu, tažením čárkované hrany nastavíte hloubku"
 }

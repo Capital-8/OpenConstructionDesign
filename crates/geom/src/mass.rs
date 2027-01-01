@@ -1859,6 +1859,214 @@ pub fn floors(b: &Body, elevations: &[f64]) -> Vec<(f64, f64, f64)> {
         .collect()
 }
 
+/// The levels `zs` cut the body into storeys: (level, floor area at it, volume up to the next
+/// level or the top), from the lowest. A part under the lowest level is a row without floor
+/// area at the bottom of the body, so the volumes add up to the whole.
+pub fn storeys(b: &Body, zs: &[f64]) -> Vec<(f64, f64, f64)> {
+    let Some((lo, hi)) = b.bbox() else {
+        return vec![];
+    };
+    let mut cuts = floors(b, zs);
+    cuts.sort_by(|x, y| x.0.total_cmp(&y.0));
+    cuts.dedup_by(|x, y| (x.0 - y.0).abs() < 1e-6);
+    if cuts.first().is_none_or(|c| c.0 > lo.z + 1e-6) {
+        cuts.insert(0, (lo.z, 0.0, 0.0));
+    }
+    (0..cuts.len())
+        .map(|i| {
+            let (z, area, _) = cuts[i];
+            let top = cuts.get(i + 1).map_or(hi.z, |c| c.0);
+            let above = clip_half(b, v3(0.0, 0.0, -1.0), -z, 0, 1e-9);
+            let slice = clip_half(&above, v3(0.0, 0.0, 1.0), top, 0, 1e-9);
+            (z, area, slice.volume().abs())
+        })
+        .collect()
+}
+
+/// Points, face outlines and who meets where: what can be taken hold of on a body.
+pub struct Cage {
+    pub pts: Vec<V3>,
+    /// Faces meeting at each point, sorted; three or more make a corner.
+    pub at: Vec<Vec<u32>>,
+    /// Outline rings of each face as point numbers.
+    pub faces: Vec<(u32, Vec<Vec<usize>>)>,
+}
+
+const CAGE_TOL: f64 = 1e-6;
+
+impl Cage {
+    pub fn of(b: &Body) -> Cage {
+        let mut pts: Vec<V3> = vec![];
+        let mut weld = |p: V3| match pts.iter().position(|q| (*q - p).len() < CAGE_TOL) {
+            Some(i) => i,
+            None => {
+                pts.push(p);
+                pts.len() - 1
+            }
+        };
+        let mut faces: Vec<(u32, Vec<Vec<usize>>)> = vec![];
+        for tag in b.tags() {
+            let rings = b.face_outline(tag, CAGE_TOL).into_iter().map(|r| r.into_iter().map(&mut weld).collect()).collect();
+            faces.push((tag, rings));
+        }
+        // a neighbour's corner in the middle of an edge belongs to that ring too
+        for (_, rings) in &mut faces {
+            for ring in rings {
+                let mut full = vec![];
+                for k in 0..ring.len() {
+                    let (i, j) = (ring[k], ring[(k + 1) % ring.len()]);
+                    let (a, e) = (pts[i], pts[j] - pts[i]);
+                    let mut on: Vec<(f64, usize)> = (0..pts.len())
+                        .filter_map(|m| {
+                            let t = (pts[m] - a).dot(e) / e.dot(e);
+                            let inside = m != i && m != j && t > 0.0 && t < 1.0;
+                            (inside && (a + e * t - pts[m]).len() < CAGE_TOL).then_some((t, m))
+                        })
+                        .collect();
+                    on.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    full.push(i);
+                    full.extend(on.into_iter().map(|x| x.1));
+                }
+                *ring = full;
+            }
+        }
+        let mut at = vec![vec![]; pts.len()];
+        for (tag, rings) in &faces {
+            for &i in rings.iter().flatten() {
+                if !at[i].contains(tag) {
+                    at[i].push(*tag);
+                }
+            }
+        }
+        at.iter_mut().for_each(|a: &mut Vec<u32>| a.sort_unstable());
+        // a point in the middle of a straight edge is no point of the shape
+        let mut bent = vec![false; pts.len()];
+        for ring in faces.iter().flat_map(|f| &f.1) {
+            let n = ring.len();
+            for k in 0..n {
+                let (a, p, c) = (pts[ring[(k + n - 1) % n]], pts[ring[k]], pts[ring[(k + 1) % n]]);
+                if (p - a).cross(c - p).len() > CAGE_TOL * (c - a).len() {
+                    bent[ring[k]] = true;
+                }
+            }
+        }
+        for ring in faces.iter_mut().flat_map(|f| &mut f.1) {
+            ring.retain(|&i| bent[i] || at[i].len() > 2);
+        }
+        Cage { pts, at, faces }
+    }
+
+    /// The point where exactly the faces `names` meet.
+    pub fn corner(&self, names: &[u32]) -> Option<usize> {
+        let mut want = names.to_vec();
+        want.sort_unstable();
+        let mut found = (0..self.pts.len()).filter(|&i| self.at[i] == want);
+        found.next().filter(|_| found.next().is_none())
+    }
+
+    /// Straight edges between two corners.
+    pub fn edges(&self) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        for ring in self.faces.iter().flat_map(|f| &f.1) {
+            for k in 0..ring.len() {
+                let (i, j) = (ring[k], ring[(k + 1) % ring.len()]);
+                let e = (i.min(j), i.max(j));
+                if self.at[i].len() > 2 && self.at[j].len() > 2 && !out.contains(&e) {
+                    out.push(e);
+                }
+            }
+        }
+        out
+    }
+}
+
+/// An edge of `p` passing through the inside of `q`.
+fn pierces(p: &Poly, q: &Poly) -> bool {
+    let k = p.pts.len();
+    (0..k).any(|i| {
+        let (a, b) = (p.pts[i], p.pts[(i + 1) % k]);
+        let (da, db) = (q.plane.dist(a), q.plane.dist(b));
+        if !(da * db < 0.0 && da.abs() > CAGE_TOL && db.abs() > CAGE_TOL) {
+            return false;
+        }
+        let x = a + (b - a) * (da / (da - db));
+        let m = q.pts.len();
+        (0..m).all(|j| {
+            let (c, e) = (q.pts[j], q.pts[(j + 1) % m] - q.pts[j]);
+            q.plane.n.dot(e.cross(x - c)) > CAGE_TOL * e.len()
+        })
+    })
+}
+
+fn inside_ring(r: &[V2], p: V2) -> bool {
+    let mut odd = false;
+    for i in 0..r.len() {
+        let (a, b) = (r[i], r[(i + 1) % r.len()]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
+/// Corners of a body moved by `d`; a corner is named by the faces that meet there. The faces
+/// around them follow: a face that stays flat stays one polygon, a bent one is cut into
+/// triangles. Faces that are not touched are kept as they are.
+pub fn pull(b: &Body, corners: &[Vec<u32>], d: V3) -> R<Body> {
+    if !(d.len() > 1e-9 && d.len() < 1e6) {
+        return Err(MassError::BadParam("pull: distance"));
+    }
+    let cage = Cage::of(b);
+    let mut moved = vec![false; cage.pts.len()];
+    for c in corners {
+        let i = cage.corner(c).ok_or(MassError::BadParam("pull: the corner is not there"))?;
+        moved[i] = true;
+    }
+    let pts: Vec<V3> = cage.pts.iter().zip(&moved).map(|(p, m)| if *m { *p + d } else { *p }).collect();
+    let folds = || MassError::BadParam("pull: the form would cross itself or collapse");
+    let (mut still, mut turned) = (vec![], vec![]);
+    for (tag, rings) in &cage.faces {
+        if !rings.iter().flatten().any(|&i| moved[i]) {
+            still.extend(b.polys.iter().filter(|p| p.tag == *tag).cloned());
+            continue;
+        }
+        // by area, so a face an earlier pull has bent has a way up too
+        let was = b.polys.iter().filter(|p| p.tag == *tag).fold(v3(0.0, 0.0, 0.0), |s, p| s + ring_normal(&p.pts)).normalized();
+        let (u, w) = basis(was);
+        let o = cage.pts[rings.first().and_then(|r| r.first()).copied().ok_or_else(folds)?];
+        let flat = |i: usize| v2((pts[i] - o).dot(u), (pts[i] - o).dot(w));
+        let area = |r: &[usize]| {
+            let r: Vec<V2> = r.iter().map(|&i| flat(i)).collect();
+            (0..r.len()).map(|k| r[k].cross(r[(k + 1) % r.len()])).sum::<f64>()
+        };
+        let (outers, holes): (Vec<&Vec<usize>>, Vec<&Vec<usize>>) = rings.iter().partition(|r| area(r) > 0.0);
+        for outer in outers {
+            let ring: Vec<V2> = outer.iter().map(|&i| flat(i)).collect();
+            let mine: Vec<&Vec<usize>> = holes.iter().copied().filter(|h| h.first().is_some_and(|&i| inside_ring(&ring, flat(i)))).collect();
+            let inner: Vec<Vec<V2>> = mine.iter().map(|h| h.iter().map(|&i| flat(i)).collect()).collect();
+            let all: Vec<V3> = outer.iter().chain(mine.into_iter().flatten()).map(|&i| pts[i]).collect();
+            let shape: Vec<V3> = outer.iter().map(|&i| pts[i]).collect();
+            let n = ring_normal(&shape).normalized();
+            if inner.is_empty() && all.iter().all(|p| (*p - all[0]).dot(n).abs() < 1e-7) {
+                face(&all, n, *tag, &mut turned);
+            } else {
+                for t in crate::gsolid::cap(&ring, &inner) {
+                    turned.extend(Poly::new(t.map(|k| all[k]).to_vec(), *tag));
+                }
+            }
+        }
+    }
+    if turned.iter().any(|p| still.iter().chain(&turned).any(|q| pierces(p, q) || pierces(q, p))) {
+        return Err(folds());
+    }
+    still.extend(turned);
+    let out = Body { polys: still };
+    if !(out.volume() > 1e-9) || out.validate(Tol::default()).is_err() {
+        return Err(folds());
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod order_tests {
     use super::*;
@@ -1886,5 +2094,46 @@ mod order_tests {
         let order = xs(chain);
         assert_eq!(order.len(), 60);
         assert_eq!(order, xs(back));
+    }
+
+    #[test]
+    fn storeys_share_out_the_volume_and_carry_the_area_at_their_level() {
+        let b = cuboid(v3(0.0, 0.0, 0.0), v3(4.0, 3.0, 7.0));
+        let rows = storeys(&b, &[6.0, 0.0, 3.0, 9.0]);
+        let want = [(0.0, 12.0, 36.0), (3.0, 12.0, 36.0), (6.0, 12.0, 12.0)];
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        for (r, w) in rows.iter().zip(want) {
+            assert!((r.0 - w.0).abs() < 1e-9 && (r.1 - w.1).abs() < 1e-6 && (r.2 - w.2).abs() < 1e-6, "{rows:?}");
+        }
+    }
+
+    #[test]
+    fn storeys_keep_the_volume_under_the_lowest_level_and_count_one_height_once() {
+        let b = cuboid(v3(0.0, 0.0, -2.0), v3(4.0, 3.0, 4.0));
+        let rows = storeys(&b, &[0.0, 0.0]);
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert!((rows[0].0 + 2.0).abs() < 1e-9 && rows[0].1 == 0.0 && (rows[0].2 - 24.0).abs() < 1e-6, "{rows:?}");
+        assert!((rows[1].1 - 12.0).abs() < 1e-6 && (rows[1].2 - 48.0).abs() < 1e-6, "{rows:?}");
+    }
+
+    #[test]
+    fn a_pulled_edge_or_corner_keeps_a_closed_body_and_refuses_to_cross_itself() {
+        let b = cuboid(v3(0.0, 0.0, 0.0), v3(4.0, 3.0, 2.0));
+        let cage = Cage::of(&b);
+        assert_eq!((cage.edges().len(), cage.at.iter().filter(|a| a.len() == 3).count()), (12, 8));
+        let name = |p: V3| cage.at[cage.pts.iter().position(|q| (*q - p).len() < 1e-9).unwrap()].clone();
+        let edge = [name(v3(4.0, 0.0, 2.0)), name(v3(4.0, 3.0, 2.0))];
+        let up = pull(&b, &edge, v3(0.0, 0.0, 1.0)).unwrap();
+        assert!((up.volume() - 30.0).abs() < 1e-9, "{}", up.volume());
+        assert!(up.validate(Tol::default()).is_ok());
+        let one = pull(&b, &edge[1..], v3(0.0, 0.0, 1.0)).unwrap();
+        let v = one.volume();
+        assert!((v - 26.0).abs() < 1e-9 || (v - 28.0).abs() < 1e-9, "{v}");
+        let bent = Cage::of(&one);
+        let near = bent.at[bent.pts.iter().position(|q| (*q - v3(0.0, 0.0, 2.0)).len() < 1e-9).unwrap()].clone();
+        let two = pull(&one, &[near], v3(0.0, 0.0, 1.0)).unwrap();
+        assert!(two.validate(Tol::default()).is_ok() && two.volume() > one.volume(), "a bent top is pulled again");
+        assert!(pull(&b, &edge[1..], v3(-9.0, 0.0, -9.0)).is_err(), "through the opposite side");
+        assert!(pull(&b, &[vec![0, 1, 2]], v3(0.0, 0.0, 1.0)).is_err(), "top and bottom never meet");
     }
 }

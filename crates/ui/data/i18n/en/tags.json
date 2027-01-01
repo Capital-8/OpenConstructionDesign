@@ -2,6 +2,7 @@
  "tags.gone": "The tag no longer exists",
  "tags.readonly_wall": "A wall tag shows the type and cannot be edited here: change the wall type",
  "tags.readonly_comp": "A component tag shows the family and cannot be edited here: change the type",
+ "tags.readonly_rebar": "A rebar tag shows the set and cannot be edited here: change the set",
  "tags.locked": "The element is locked: unlock it to edit the tag",
  "tags.done": "Tag value written",
  "tags.failed": "Tag not changed: {e}",

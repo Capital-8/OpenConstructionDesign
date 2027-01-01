@@ -87,6 +87,7 @@ pub struct Dialog<'o> {
     anchor: Option<(Align2, Vec2)>,
     first_pos: Option<egui::Pos2>,
     esc: bool,
+    holds: bool,
     scroll: bool,
     collapsible: bool,
     id: Option<Id>,
@@ -95,6 +96,7 @@ pub struct Dialog<'o> {
     stable: bool,
     mirrored: bool,
     tall: Option<f32>,
+    panel: bool,
 }
 
 impl<'o> Dialog<'o> {
@@ -109,10 +111,12 @@ impl<'o> Dialog<'o> {
             anchor: None,
             first_pos: None,
             esc: true,
+            holds: false,
             scroll: false,
             collapsible: false,
             id: None,
             hud: size == DialogSize::Hud,
+            panel: false,
             title_bar: true,
             stable: false,
             // the language decides; a window whose content must not turn says `left_to_right`
@@ -154,6 +158,19 @@ impl<'o> Dialog<'o> {
     /// Position when nothing is remembered yet; otherwise the window opens centred.
     pub fn first_pos(mut self, pos: impl Into<egui::Pos2>) -> Self {
         self.first_pos = Some(pos.into());
+        self
+    }
+
+    /// A panel standing over the canvas: Esc outside its fields stays with the view and the tool.
+    pub fn panel(mut self) -> Self {
+        self.panel = true;
+        self
+    }
+
+    /// The window holds typed text that closing it drops: Esc and the cross ask first. A form
+    /// with a main button needs no call, typing in it is enough.
+    pub fn holds_text(mut self, on: bool) -> Self {
+        self.holds = on;
         self
     }
 
@@ -236,10 +253,20 @@ impl<'o> Dialog<'o> {
             stable,
             mirrored,
             tall,
+            panel,
+            holds,
         } = self;
         let id = id.unwrap_or_else(|| Id::new(("ddc.dialog", key.as_str())));
         ddc_ui::z::window(ctx, id);
         let keys = keys_begin(ctx, id, hud);
+        let layer = LayerId::new(Order::Middle, id);
+        let opening = open.is_some() && !hud && !panel && !ctx.memory(|m| m.areas().visible_last_frame(&layer));
+        if opening {
+            focus_watch(ctx, id);
+        }
+        if panel {
+            note_panel(ctx, id);
+        }
         let screen = ctx.screen_rect();
         let mut room = dialog_room(screen.size());
         if let Some(h) = tall {
@@ -353,6 +380,7 @@ impl<'o> Dialog<'o> {
                 if folded {
                     return None;
                 }
+                typed_question(ui, id);
                 if scroll || overflowed {
                     let top = ui.cursor().min.y;
                     // the room under the header, not the window's height: egui may have grown
@@ -363,12 +391,14 @@ impl<'o> Dialog<'o> {
                     // inside the scroll the header is out of the body's min_rect: room_left adds it
                     let above = top - ui.min_rect().top();
                     ui.ctx().data_mut(|d| d.insert_temp(above_id(), above));
+                    mark_scrolling(ui.ctx(), true);
                     let area = egui::ScrollArea::vertical()
                         .auto_shrink([false, !scroll])
                         .max_height(avail.max(0.0));
-                    let out = scroll_from_side(ui, area, mirrored, add);
+                    let out = scroll_from_side(ui, area, mirrored, |ui| following(ui, add));
                     super::mark_scroll(ui, &out);
                     ui.ctx().data_mut(|d| d.remove_temp::<f32>(above_id()));
+                    mark_scrolling(ui.ctx(), false);
                     fits_again = overflowed && out.content_size.y + 0.5 < avail;
                     if header_shadow_visible(out.state.offset.y) {
                         let r = ui.max_rect();
@@ -419,7 +449,10 @@ impl<'o> Dialog<'o> {
                 left_grip(ctx, r.response.layer_id, r.response.rect, size);
             }
         }
-        keys_end(ctx, keys);
+        keys_end(ctx, keys, layer);
+        if opening {
+            focus_first(ctx, layer);
+        }
         if !scroll {
             if let Some(r) = &resp {
                 // a body taller than the room overflows even where egui clips the window to it
@@ -430,8 +463,15 @@ impl<'o> Dialog<'o> {
                 }
             }
         }
+        if let Some(r) = &resp {
+            settle(ctx, id, r.response.rect.size());
+        }
         let esc_now =
             esc && open.is_some() && keys.esc && ctx.input_mut(|i| take_key(i, Key::Escape));
+        let (esc_now, crossed) = match open.is_some() {
+            true => guard_typed(ctx, id, holds, esc_now, crossed),
+            false => (esc_now, crossed),
+        };
         if let Some(o) = open {
             *o = is_open && !esc_now && !crossed;
             if !*o {
@@ -453,6 +493,30 @@ impl<'o> Dialog<'o> {
         }
         resp.map(|r| egui::InnerResponse::new(r.inner.flatten(), r.response))
     }
+}
+
+/// A window whose size follows its content is painted once it has settled: a pass in which it
+/// still changed, or it was not there before, is laid out again, unless the pointer is dragging
+/// something. A size that goes back and forth never settles and is left alone.
+fn settle(ctx: &egui::Context, id: Id, now: Vec2) {
+    let key = id.with("settle");
+    let pass = ctx.cumulative_pass_nr();
+    let before = ctx.data(|d| d.get_temp::<(u64, Vec2, Option<Vec2>)>(key)).filter(|b| b.0 + 1 >= pass);
+    ctx.data_mut(|d| d.insert_temp(key, (pass, now, before.map(|b| b.1))));
+    let other = |w: Vec2| (w - now).abs().max_elem() > 0.5;
+    let moved = before.is_none_or(|(_, was, older)| other(was) && older.is_none_or(other));
+    if moved && !ctx.input(|i| i.pointer.any_down()) {
+        more_passes(ctx);
+        ctx.request_discard("a window found its size");
+        ctx.request_repaint();
+    }
+}
+
+const SETTLE_PASSES: usize = 4;
+
+/// egui reads the limit when a frame begins, so the shell raises it before the first window.
+fn more_passes(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.max_passes = o.max_passes.saturating_add(SETTLE_PASSES.saturating_sub(o.max_passes.get())));
 }
 
 /// The resize grip in the bottom left corner, egui's three strokes turned over.
@@ -524,7 +588,92 @@ fn far_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::
     if ui.layout().prefer_right_to_left() {
         row = row.ui_stack_info(egui::UiStackInfo::default().with_tag(ddc_ui::widgets::MIRRORED));
     }
-    ui.scope_builder(row, add)
+    let ctx = ui.ctx().clone();
+    ctx.data_mut(|d| d.insert_temp(row_id(), Vec::<Id>::new()));
+    let out = ui.scope_builder(row, add);
+    let ids = ctx.data_mut(|d| d.remove_temp::<Vec<Id>>(row_id())).unwrap_or_default();
+    tab_in_row(&ctx, ui.layer_id().id, out.response.id, &ids);
+    out
+}
+
+fn row_id() -> Id {
+    Id::new("ddc.dialog.row")
+}
+
+/// A button of the row now drawn, for [`tab_in_row`].
+fn note_button(ctx: &egui::Context, r: &egui::Response) {
+    if r.enabled() {
+        ctx.data_mut(|d| {
+            if let Some(mut ids) = d.get_temp::<Vec<Id>>(row_id()) {
+                ids.push(r.id);
+                d.insert_temp(row_id(), ids);
+            }
+        });
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct RowTab {
+    /// What had the focus when the row was last drawn.
+    from: Option<Id>,
+    /// The last widget outside the row that had it.
+    body: Option<Id>,
+    /// Shift+Tab was pressed then.
+    back: bool,
+}
+
+/// The buttons of a footer are drawn from the far end, so egui would walk them backwards.
+/// `ids` are in drawing order; Tab goes through them as they are read.
+fn tab_in_row(ctx: &egui::Context, dialog: Id, row: Id, ids: &[Id]) {
+    let (Some(&first), Some(&last)) = (ids.first(), ids.last()) else {
+        return;
+    };
+    if first == last {
+        return;
+    }
+    let key = row.with("ddc.dialog.tab");
+    let mut s = ctx.data(|d| d.get_temp::<RowTab>(key)).unwrap_or_default();
+    let tab = ctx.input(|i| {
+        i.events.iter().find_map(|e| match e {
+            egui::Event::Key { key: Key::Tab, pressed: true, modifiers, .. } => Some(modifiers.shift),
+            _ => None,
+        })
+    });
+    let cur = ctx.memory(|m| m.focused());
+    let at = cur.and_then(|c| ids.iter().position(|i| *i == c));
+    let was_in = s.from.is_some_and(|f| ids.contains(&f));
+    let field = ctx.data(|d| d.get_temp::<Id>(auto_id(dialog)));
+    let target = match (at, tab) {
+        // on a button egui leaves Tab to us
+        (Some(i), Some(false)) if s.from == cur => {
+            Some(if i > 0 { ids[i - 1] } else { field.unwrap_or(last) })
+        }
+        (Some(i), Some(true)) if s.from == cur => {
+            Some(ids.get(i + 1).copied().or(s.body).or(field).unwrap_or(first))
+        }
+        // coming into the row lands on the button read first, or last going back
+        (Some(0), Some(false)) if !was_in => Some(last),
+        (Some(i), None) if s.back && !was_in && i == ids.len() - 1 => Some(first),
+        _ => None,
+    };
+    if let Some(t) = target {
+        ctx.memory_mut(|m| m.request_focus(t));
+        ctx.input_mut(|i| {
+            i.events.retain(|e| !matches!(e, egui::Event::Key { key: Key::Tab, .. }))
+        });
+    }
+    let now = target.or(cur);
+    if let Some(n) = now.filter(|n| ids.contains(n)) {
+        let lock = egui::EventFilter { tab: true, ..Default::default() };
+        ctx.memory_mut(|m| m.set_focus_lock_filter(n, lock));
+        if s.from != now {
+            ctx.request_repaint();
+        }
+    }
+    s.body = now.filter(|n| !ids.contains(n)).or(s.body);
+    s.from = now;
+    s.back = tab == Some(true);
+    ctx.data_mut(|d| d.insert_temp(key, s));
 }
 
 /// A modal read right to left. It has no width of its own, so it takes the one its body had
@@ -710,6 +859,10 @@ pub fn modal_dialog<R>(
         ctx.data_mut(|d| d.insert_temp(opened_id(), pass));
         ctx.data_mut(|d| d.remove::<f32>(id.with("width")));
     }
+    let opening = !ctx.memory(|m| m.areas().visible_last_frame(&layer));
+    if opening {
+        focus_watch(ctx, layer.id);
+    }
     let mirrored = crate::flag_lang(false).is_rtl();
     // a modal has no window to bound it: a body taller than the screen scrolls
     let room = (ctx.screen_rect().height() - frame.total_margin().sum().y - 16.0).max(120.0);
@@ -734,7 +887,9 @@ pub fn modal_dialog<R>(
                 if let (true, Some(w)) = (mirrored, ui.data(|d| d.get_temp::<f32>(id.with("width")))) {
                     ui.set_max_width(w + ui.spacing().scroll.allocated_width());
                 }
-                let shown = scroll_from_side(ui, area, mirrored, body);
+                mark_scrolling(ui.ctx(), true);
+                let shown = scroll_from_side(ui, area, mirrored, |ui| following(ui, body));
+                mark_scrolling(ui.ctx(), false);
                 super::mark_scroll(ui, &shown);
                 over = shown.content_size.y + 0.5 >= room;
                 shown.inner
@@ -750,8 +905,115 @@ pub fn modal_dialog<R>(
         ctx.data_mut(|d| d.insert_temp(over_id, over));
         ctx.request_repaint();
     }
-    keys_end(ctx, keys);
+    keys_end(ctx, keys, layer);
+    if opening {
+        focus_first(ctx, layer);
+    }
     out
+}
+
+fn danger_id() -> Id {
+    Id::new("ddc.dialog.danger")
+}
+
+fn safe_id() -> Id {
+    Id::new("ddc.dialog.safe")
+}
+
+fn auto_id(dialog: Id) -> Id {
+    Id::new("ddc.dialog.auto").with(dialog)
+}
+
+fn typed_id(dialog: Id) -> Id {
+    Id::new("ddc.dialog.typed").with(dialog)
+}
+
+fn primary_id(dialog: Id) -> Id {
+    Id::new("ddc.dialog.primary").with(dialog)
+}
+
+fn asking_id(dialog: Id) -> Id {
+    Id::new("ddc.dialog.asking").with(dialog)
+}
+
+fn discard_id(dialog: Id) -> Id {
+    Id::new("ddc.dialog.discard").with(dialog)
+}
+
+/// Esc and the cross of a form with typed text ask before they close it; a second Esc goes
+/// back to the form. Returns what still counts as Esc and as the cross.
+fn guard_typed(ctx: &egui::Context, id: Id, holds: bool, esc: bool, cross: bool) -> (bool, bool) {
+    let flag = |k: Id| ctx.data(|d| d.get_temp::<bool>(k)).is_some();
+    if flag(discard_id(id)) {
+        return (false, true);
+    }
+    let lossy = holds || (flag(typed_id(id)) && flag(primary_id(id)));
+    if !(esc || cross) || !lossy {
+        return (esc, cross);
+    }
+    let asking = flag(asking_id(id));
+    if asking && cross {
+        return (esc, cross);
+    }
+    ctx.data_mut(|d| match asking {
+        true => d.remove::<bool>(asking_id(id)),
+        false => d.insert_temp(asking_id(id), true),
+    });
+    ctx.request_repaint();
+    (false, false)
+}
+
+/// The question of [`guard_typed`], above the body of the form.
+fn typed_question(ui: &mut egui::Ui, id: Id) {
+    let ctx = ui.ctx().clone();
+    if ctx.data(|d| d.get_temp::<bool>(asking_id(id))).is_none() {
+        return;
+    }
+    let th = ddc_ui::theme::of(&ctx);
+    ui.label(RichText::new(crate::tr("settings_keys.typed_lost", &[])).color(th.c("danger")));
+    ui.horizontal_wrapped(|ui| {
+        if secondary_button(ui, crate::tr("profile_sketch.ask.keep", &[])).clicked() {
+            ctx.data_mut(|d| d.remove::<bool>(asking_id(id)));
+        }
+        let discard = crate::tr("profile_sketch.ask.discard_changes", &[]);
+        if confirm_danger_button(ui, discard, true).clicked() {
+            ctx.data_mut(|d| d.insert_temp(discard_id(id), true));
+            ctx.request_repaint();
+        }
+    });
+    ui.add_space(ddc_ui::theme::space::SM);
+}
+
+fn focus_watch(ctx: &egui::Context, id: Id) {
+    ddc_ui::widgets::field::watch_first_field(ctx);
+    ctx.data_mut(|d| {
+        for k in [typed_id(id), primary_id(id), asking_id(id), discard_id(id)] {
+            d.remove::<bool>(k);
+        }
+        d.remove::<Id>(auto_id(id));
+        d.remove::<bool>(danger_id());
+        d.remove::<Id>(safe_id());
+    });
+}
+
+/// A dialog that has just opened starts on its first text field; one that only asks about a
+/// removal starts on the safe button. A focus the dialog set itself stays.
+fn focus_first(ctx: &egui::Context, layer: LayerId) {
+    let field = ddc_ui::widgets::field::take_first_field(ctx);
+    let (danger, safe) = ctx.data(|d| (d.get_temp::<bool>(danger_id()).is_some(), d.get_temp::<Id>(safe_id())));
+    let Some(target) = field.or_else(|| safe.filter(|_| danger)) else {
+        return;
+    };
+    // the button that opened the dialog may still hold the focus: that one gives it up
+    let held = ctx
+        .memory(|m| m.focused())
+        .is_some_and(|f| ctx.read_response(f).is_none_or(|r| r.layer_id == layer));
+    if !held {
+        ctx.memory_mut(|m| m.request_focus(target));
+        if field.is_some() {
+            ctx.data_mut(|d| d.insert_temp(auto_id(layer.id), target));
+        }
+    }
 }
 
 /// Who gets Enter and Esc this frame. Decided once, before anything is drawn, from what the
@@ -784,7 +1046,12 @@ struct Stack {
     items: Vec<(Id, u64)>,
     attention: bool,
     typing: bool,
+    /// The field typed in is the window's own, not one under it.
+    own_field: bool,
     numeric: bool,
+    panels: Vec<Id>,
+    /// Pass in which a list open over the views asked for Esc.
+    list_open: Option<u64>,
     resolved: Option<u64>,
     owner: KeyOwner,
 }
@@ -813,6 +1080,7 @@ fn scope(ctx: &egui::Context) -> Keys {
 
 /// Call first thing in the frame; `overlay` is true while the palette or a menu is open.
 pub fn keys_frame_begin(ctx: &egui::Context, overlay: bool) {
+    more_passes(ctx);
     resolve_owner(ctx, overlay);
     MODAL_UP.with(|m| m.set(!stack(ctx).items.is_empty()));
 }
@@ -878,9 +1146,25 @@ fn resolve_owner(ctx: &egui::Context, overlay: bool) -> KeyOwner {
     } else {
         KeyOwner::Canvas
     };
+    // a panel has no use for Esc: with no field in it, the press goes on to the canvas
+    if st.list_open.is_some_and(|p| p + 1 >= pass) && ctx.input(|i| fresh_key(i, Key::Escape)) {
+        st.owner = KeyOwner::Overlay;
+    } else if let KeyOwner::Window(id) = st.owner {
+        if st.panels.contains(&id) && !st.typing && !st.numeric && ctx.input(|i| fresh_key(i, Key::Escape)) {
+            st.attention = false;
+            st.owner = KeyOwner::Canvas;
+        }
+    }
     let owner = st.owner;
     ctx.data_mut(|d| d.insert_temp(stack_id(), st));
     owner
+}
+
+/// Called each frame by a list drawn open that is no egui popup: Esc is then its own.
+pub fn hold_esc(ctx: &egui::Context) {
+    let mut st = stack(ctx);
+    st.list_open = Some(ctx.cumulative_pass_nr());
+    ctx.data_mut(|d| d.insert_temp(stack_id(), st));
 }
 
 /// Whether a modal or an open window (drawn this frame or the last) covers `r`. Canvas
@@ -910,6 +1194,7 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
     if hud {
         return Keys::default();
     }
+    ddc_ui::widgets::field::take_typed(ctx);
     let free = key_owner(ctx) == KeyOwner::Window(id);
     let pass = ctx.cumulative_pass_nr();
     let mut st = stack(ctx);
@@ -922,17 +1207,27 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
             st.items.push((id, pass));
             st.attention = true;
             st.typing = false;
+            st.own_field = false;
             st.numeric = false;
         }
     }
     let k = Keys {
         enter: free,
-        esc: free && !st.typing,
+        esc: free && !(st.typing && st.own_field),
         typing: st.typing,
         numeric: st.numeric,
     };
     ctx.data_mut(|d| d.insert_temp(stack_id(), st));
     k
+}
+
+fn note_panel(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| {
+        let st = d.get_temp_mut_or_default::<Stack>(stack_id());
+        if !st.panels.contains(&id) {
+            st.panels.push(id);
+        }
+    });
 }
 
 /// Whether the question `id` about `what` is open in a panel; `start` opens it. Call it in every
@@ -981,17 +1276,30 @@ fn numeric_field_focused(ctx: &egui::Context) -> bool {
         .is_some_and(|f| ctx.data(|d| d.get_temp::<String>(f).is_some()))
 }
 
-fn keys_end(ctx: &egui::Context, k: Keys) {
+fn keys_end(ctx: &egui::Context, k: Keys, layer: LayerId) {
+    if ddc_ui::widgets::field::take_typed(ctx) {
+        ctx.data_mut(|d| d.insert_temp(typed_id(layer.id), true));
+    }
     if !k.enter {
         return;
     }
     let empty_search = ctx.data(|d| d.get_temp::<Id>(Id::new("ddc.search.empty_focus")));
     let typing = focused_sense(ctx).is_some_and(|s| s.senses_drag())
         && empty_search != ctx.memory(|m| m.focused());
+    let field = ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f));
+    let own_field = field.is_some_and(|r| r.layer_id == layer);
     let numeric = numeric_field_focused(ctx);
+    // the field the dialog opened on keeps neither Enter nor Esc until something is typed
+    let auto = ctx.data(|d| d.get_temp::<Id>(auto_id(layer.id)));
+    let untouched = auto.is_some()
+        && auto == ctx.memory(|m| m.focused())
+        && ctx.data(|d| d.get_temp::<bool>(typed_id(layer.id))).is_none();
+    let (typing, own_field, numeric) =
+        (typing && !untouched, own_field && !untouched, numeric && !untouched);
     ctx.data_mut(|d| {
         let st = d.get_temp_mut_or_default::<Stack>(stack_id());
         st.typing = typing;
+        st.own_field = own_field;
         st.numeric = numeric;
     });
 }
@@ -1029,7 +1337,7 @@ pub fn free_enter(ctx: &egui::Context) -> bool {
 /// caller was not `busy` (an armed tool): egui drops the focus on Esc before anyone can look.
 pub fn card_esc(ctx: &egui::Context, id: Id, busy: bool) -> bool {
     let taken = busy
-        || ctx.memory(|m| m.focused().is_some())
+        || crate::shell::pane_focus::focused(ctx).is_some()
         || egui::Popup::is_any_open(ctx)
         || key_owner(ctx) != KeyOwner::Canvas;
     let pass = ctx.cumulative_pass_nr();
@@ -1088,8 +1396,10 @@ pub fn primary_button(
 ) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    crate::off_why::greyed(ui, enabled, |ui| Button::primary(text.text()).show(ui, &th))
-        .inner
+    let r = crate::off_why::greyed(ui, enabled, |ui| Button::primary(text.text()).show(ui, &th))
+        .inner;
+    note_button(ui.ctx(), &r);
+    r
 }
 
 fn primary(
@@ -1106,6 +1416,8 @@ fn primary(
         }
         None => {
             let r = r.on_hover_text("Enter");
+            let id = primary_id(ui.layer_id().id);
+            ui.ctx().data_mut(|d| d.insert_temp(id, true));
             r.clicked() || enter_pressed(ui, leave_field_first)
         }
     }
@@ -1160,16 +1472,19 @@ pub fn primary_action_table(
 pub fn cancel_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    Button::quiet(text.text())
-        .show(ui, &th)
-        .on_hover_text("Esc")
+    let r = Button::quiet(text.text()).show(ui, &th);
+    note_button(ui.ctx(), &r);
+    ui.ctx().data_mut(|d| d.insert_temp(safe_id(), r.id));
+    r.on_hover_text("Esc")
 }
 
 /// Outlined secondary action; click only, never bound to Enter.
 pub fn secondary_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    Button::secondary(text.text()).show(ui, &th)
+    let r = Button::secondary(text.text()).show(ui, &th);
+    note_button(ui.ctx(), &r);
+    r
 }
 
 /// As [`secondary_button`] for an action that takes the numbers of its window: it waits while a
@@ -1177,7 +1492,9 @@ pub fn secondary_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) ->
 pub fn apply_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    Button::secondary(text.text()).waits().show(ui, &th)
+    let r = Button::secondary(text.text()).waits().show(ui, &th);
+    note_button(ui.ctx(), &r);
+    r
 }
 
 /// Destructive action in a window: secondary shape, danger text, never bound to Enter. It goes
@@ -1198,6 +1515,7 @@ pub fn confirm_danger_button(
 
 fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
+    ui.ctx().data_mut(|d| d.insert_temp(danger_id(), true));
     crate::off_why::greyed(ui, enabled, |ui| {
         // egui clicks a focused button on Enter; a Tab-focused Discard must not take it
         let id = ui.next_auto_id();
@@ -1205,7 +1523,9 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
             ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
         }
         let b = if filled { Button::danger(&text) } else { Button::danger_text(&text) };
-        b.show(ui, &th)
+        let r = b.show(ui, &th);
+        note_button(ui.ctx(), &r);
+        r
     })
     .inner
 }
@@ -1213,11 +1533,125 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
 /// Footer row, right-aligned: the first widget added lands on the far right, so the primary
 /// action goes first, then Cancel, then the other secondary actions.
 pub fn dialog_footer<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    footer_rule(ui);
-    ui.horizontal(|ui| {
-        far_row(ui, add).inner
+    stuck(ui, |ui| {
+        footer_rule(ui);
+        ui.horizontal(|ui| far_row(ui, add).inner).inner
     })
-    .inner
+}
+
+fn footer_rect_id() -> Id {
+    Id::new("ddc.dialog.footer_rect")
+}
+
+fn note_footer(ctx: &egui::Context, rect: egui::Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(footer_rect_id(), (pass, rect)));
+}
+
+/// Where the footer of the window drawn last stands; the layout tests keep it on screen.
+pub fn footer_rect(ctx: &egui::Context) -> Option<egui::Rect> {
+    let last = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(footer_rect_id()));
+    last.filter(|(p, _)| p + 1 >= ctx.cumulative_pass_nr()).map(|(_, r)| r)
+}
+
+/// A body that scrolls because it outgrew the screen is being drawn.
+fn mark_scrolling(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(Id::new("ddc.dialog.scrolling"), on));
+}
+
+/// The widgets drawn so far in the layer of `ui`, in order.
+fn drawn(ui: &egui::Ui) -> Vec<Id> {
+    let layer = ui.layer_id();
+    ui.ctx().viewport(|v| v.this_pass.widgets.get_layer(layer).map(|w| w.id).collect())
+}
+
+/// The footer a window holds at the bottom edge of its scrolling body, kept per window so that
+/// one lying over another leaves that one's scroll alone.
+#[derive(Clone)]
+struct Held {
+    pass: u64,
+    rect: egui::Rect,
+    own: Vec<Id>,
+}
+
+fn held_id(layer: LayerId) -> Id {
+    Id::new(("ddc.dialog.footer_held", layer))
+}
+
+/// egui scrolls nothing for Tab: a control of a scrolling body that got the focus past its edge,
+/// or under its held footer, is brought into view. Title, footer and other windows stay put.
+fn following<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let before = drawn(ui).len();
+    let out = add(ui);
+    follow_focus(ui, before);
+    out
+}
+
+fn follow_focus(ui: &egui::Ui, before: usize) {
+    let Some(id) = ui.memory(|m| m.focused()) else { return };
+    // once a move: the wheel may scroll away from the focused control afterwards
+    let key = ui.id().with("ddc.focus.followed");
+    if ui.data(|d| d.get_temp::<Id>(key)) == Some(id) {
+        return;
+    }
+    ui.data_mut(|d| d.insert_temp(key, id));
+    if !drawn(ui).iter().skip(before).any(|w| *w == id) {
+        return;
+    }
+    let pass = ui.ctx().cumulative_pass_nr();
+    let held = ui.data(|d| d.get_temp::<Held>(held_id(ui.layer_id()))).filter(|h| h.pass + 1 >= pass);
+    if held.as_ref().is_some_and(|h| h.own.contains(&id)) {
+        return;
+    }
+    let Some(r) = ui.ctx().read_response(id) else { return };
+    let clip = ui.clip_rect();
+    let bottom = held.map_or(clip.bottom(), |h| h.rect.top().min(clip.bottom()));
+    if r.rect.top() < clip.top() || r.rect.bottom() > bottom {
+        let mut want = r.rect;
+        want.max.y += clip.bottom() - bottom;
+        ui.scroll_to_rect(want, None);
+        ui.ctx().request_repaint();
+    }
+}
+
+/// In such a body the footer stays at the bottom edge of the view: its buttons are never
+/// scrolled away. The scroll keeps the footer's own place, so the body's end stays reachable.
+fn stuck<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let scrolling = ui.ctx().data(|d| d.get_temp::<bool>(Id::new("ddc.dialog.scrolling"))).unwrap_or(false);
+    let key = ui.id().with("ddc.footer.stuck");
+    let h = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or_else(|| footer_room(ui));
+    let top = ui.cursor().top();
+    let edge = ui.clip_rect().bottom();
+    if !scrolling || !edge.is_finite() {
+        let full = ui.max_rect().x_range();
+        let out = add(ui);
+        let now = egui::Rect::from_x_y_ranges(full, top..=ui.min_rect().bottom());
+        note_footer(ui.ctx(), now.intersect(ui.min_rect()));
+        return out;
+    }
+    // one child both ways, so the buttons keep their ids when the footer comes off the edge
+    let y = top.min(edge - h);
+    let at = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), y..=y + h);
+    if y < top {
+        ui.painter().rect_filled(at, 0.0, ui.visuals().window_fill());
+        // nothing under the footer takes a click
+        ui.interact(at, key, egui::Sense::click());
+    }
+    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(at).layout(*ui.layout()));
+    let before = drawn(&foot).len();
+    let out = add(&mut foot);
+    note_footer(ui.ctx(), foot.min_rect());
+    let own = drawn(&foot).split_off(before);
+    let held = Held { pass: ui.ctx().cumulative_pass_nr(), rect: foot.min_rect(), own };
+    let slot = held_id(ui.layer_id());
+    ui.data_mut(|d| d.insert_temp(slot, held));
+    let now = foot.min_rect().height();
+    if (now - h).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(key, now));
+        ui.ctx().request_repaint();
+    }
+    ui.allocate_space(Vec2::new(foot.min_rect().width(), now));
+    out
 }
 
 /// Footer with a left side: `left` holds the destructive action (and nothing that closes),
@@ -1227,45 +1661,82 @@ pub fn dialog_footer_split<L, R>(
     left: impl FnOnce(&mut egui::Ui) -> L,
     right: impl FnOnce(&mut egui::Ui) -> R,
 ) -> (L, R) {
-    footer_rule(ui);
-    // widths of both groups last frame: when they do not fit one row the left group takes a
-    // row of its own under the right one, so no button is ever cut
-    let key = ui.id().with("ddc.footer.split");
-    let (lw, rw) = ui.data(|d| d.get_temp::<(f32, f32)>(key)).unwrap_or_default();
-    let gap = ddc_ui::theme::space::XL;
-    let one_row = lw + rw + gap <= ui.available_width();
-    let mut left = Some(left);
-    let mut l_out = None;
-    let mut lw_now = lw;
-    let (r_out, rw_now) = ui
-        .horizontal(|ui| {
-            if one_row {
-                if let Some(f) = left.take() {
-                    let g = ui.horizontal(f);
-                    lw_now = g.response.rect.width();
-                    l_out = Some(g.inner);
+    stuck(ui, |ui| {
+        footer_rule(ui);
+        // widths of both groups last frame: when they do not fit one row the left group takes a
+        // row of its own under the right one, so no button is ever cut
+        let key = ui.id().with("ddc.footer.split");
+        let (lw, rw) = ui.data(|d| d.get_temp::<(f32, f32)>(key)).unwrap_or_default();
+        let gap = ddc_ui::theme::space::XL;
+        let one_row = lw + rw + gap <= ui.available_width();
+        let mut left = Some(left);
+        let mut l_out = None;
+        let mut lw_now = lw;
+        let (r_out, rw_now) = ui
+            .horizontal(|ui| {
+                if one_row {
+                    if let Some(f) = left.take() {
+                        let g = ui.horizontal(f);
+                        lw_now = g.response.rect.width();
+                        l_out = Some(g.inner);
+                    }
                 }
-            }
-            let g = far_row(ui, right);
-            (g.inner, g.response.rect.width())
-        })
-        .inner;
-    if let Some(f) = left.take() {
-        let g = ui.horizontal(f);
-        lw_now = g.response.rect.width();
-        l_out = Some(g.inner);
-    }
-    if (lw_now, rw_now) != (lw, rw) {
-        ui.data_mut(|d| d.insert_temp(key, (lw_now, rw_now)));
-        ui.ctx().request_repaint();
-    }
-    let l = l_out.expect("the left group is drawn on one of the two rows");
-    (l, r_out)
+                let g = far_row(ui, right);
+                (g.inner, g.response.rect.width())
+            })
+            .inner;
+        if let Some(f) = left.take() {
+            let g = ui.horizontal(f);
+            lw_now = g.response.rect.width();
+            l_out = Some(g.inner);
+        }
+        if (lw_now, rw_now) != (lw, rw) {
+            ui.data_mut(|d| d.insert_temp(key, (lw_now, rw_now)));
+            ui.ctx().request_repaint();
+        }
+        let l = l_out.expect("the left group is drawn on one of the two rows");
+        (l, r_out)
+    })
+}
+
+/// Space over the rule of a footer, and what the rule itself takes.
+const RULE_GAP: f32 = 4.0;
+const RULE_H: f32 = 6.0;
+
+fn footer_id() -> Id {
+    Id::new("ddc.dialog.footer_drawn")
+}
+
+fn mark_footer(ui: &egui::Ui) {
+    let ctx = ui.ctx();
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(footer_id(), pass));
+}
+
+/// A window drew a footer in the last pass.
+pub fn footer_drawn(ctx: &egui::Context) -> bool {
+    let last = ctx.data(|d| d.get_temp::<u64>(footer_id()));
+    last.is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr())
 }
 
 fn footer_rule(ui: &mut egui::Ui) {
-    ui.add_space(4.0);
-    ui.separator();
+    mark_footer(ui);
+    ui.add_space(RULE_GAP);
+    ui.add(egui::Separator::default().spacing(RULE_H));
+}
+
+/// Height `dialog_footer` takes under a list, gaps included: a list that leaves less makes the
+/// window grow with every frame.
+pub fn footer_room(ui: &egui::Ui) -> f32 {
+    let control = ddc_ui::theme::of(ui.ctx()).d().control.max(ui.spacing().interact_size.y);
+    2.0 * ui.spacing().item_spacing.y + RULE_GAP + RULE_H + control
+}
+
+/// Height a line of `text` takes between a list and the footer, its gap included.
+pub fn note_room(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let g = ui.painter().layout(text.to_owned(), font, ui.visuals().text_color(), ui.available_width());
+    g.size().y + ui.spacing().item_spacing.y
 }
 
 /// Body that scrolls above a footer row that never scrolls away. `add(ui, false)` draws the
@@ -1274,21 +1745,40 @@ fn footer_rule(ui: &mut egui::Ui) {
 /// with `Dialog::stable()`.
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
     let mirrored = ui.layout().prefer_right_to_left();
+    footer_first(ui, |ui, footer| {
+        if footer {
+            return add(ui, true);
+        }
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        let out = scroll_from_side(ui, area, mirrored, |ui| following(ui, |ui| add(ui, false)));
+        super::mark_scroll(ui, &out);
+    });
+}
+
+/// `pinned_footer` over a body with a scroll of its own: the body's `available_height` is what
+/// the footer really left, so the window never grows by a guess at the footer's height.
+pub fn footer_first(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
+    // inside a scroll there is no bottom to start from
+    if !ui.available_height().is_finite() {
+        add(ui, false);
+        return dialog_footer(ui, |ui| add(ui, true));
+    }
+    mark_footer(ui);
+    let mirrored = ui.layout().prefer_right_to_left();
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
     let room = ui.available_rect_before_wrap();
     let key = ui.id().with("ddc.footer.pinned");
     let foot = foot_height(ui, key);
     let body = room.with_max_y((room.bottom() - foot).max(room.top()));
     ui.scope_builder(egui::UiBuilder::new().max_rect(body).layout(Layout::top_down(side)), |ui| {
-        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-        let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
-        super::mark_scroll(ui, &out);
+        add(ui, false);
     });
     ui.scope_builder(egui::UiBuilder::new().max_rect(room).layout(Layout::bottom_up(side)), |ui| {
         ui.horizontal(|ui| {
             far_row(ui, |ui| add(ui, true));
         });
         ui.separator();
+        note_footer(ui.ctx(), ui.min_rect());
         let now = room.bottom() - ui.available_rect_before_wrap().bottom();
         keep_foot_height(ui, key, foot, now);
     });
@@ -1305,7 +1795,7 @@ pub fn footer_in_sight(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, boo
         .auto_shrink([false, true])
         .min_scrolled_height(0.0)
         .max_height(most);
-    let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+    let out = scroll_from_side(ui, area, mirrored, |ui| following(ui, |ui| add(ui, false)));
     super::mark_scroll(ui, &out);
     // the window follows a grown body by a footer's height a frame: go on while it still moves
     let (want, got) = (out.content_size.y, out.inner_rect.height());
@@ -1383,7 +1873,24 @@ pub fn section_title(ui: &mut egui::Ui, text: impl Into<String>) {
 /// Empty list: what is missing and, when known, what to do.
 pub fn empty_note(ui: &mut egui::Ui, title: impl Into<String>, hint: Option<&str>) {
     let th = ddc_ui::theme::of(ui.ctx());
-    widgets::empty_state(ui, &th, None, &title.into(), hint.unwrap_or(""), None);
+    // the note stands at a share of the height it is given: with the footer's part in it the
+    // window would grow by that share every frame
+    let h = (ui.available_height() - footer_room(ui)).max(0.0);
+    ui.scope(|ui| {
+        ui.set_max_height(h);
+        widgets::empty_state(ui, &th, None, &title.into(), hint.unwrap_or(""), None);
+    });
+}
+
+/// [`empty_note`] with the first step as a button; true when it was pressed.
+pub fn empty_note_action(ui: &mut egui::Ui, title: impl Into<String>, action: &str) -> bool {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let h = (ui.available_height() - footer_room(ui)).max(0.0);
+    ui.scope(|ui| {
+        ui.set_max_height(h);
+        widgets::empty_state(ui, &th, None, &title.into(), "", Some(action))
+    })
+    .inner
 }
 
 /// Error line in plain words: internal texts pass through `ui_err::humanize`.
@@ -1604,6 +2111,10 @@ pub(crate) fn forget_geometry(key: &str) {
 }
 
 #[cfg(test)]
+#[path = "dialog_focus_tests.rs"]
+mod focus_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use egui::Modifiers;
@@ -1626,6 +2137,29 @@ mod tests {
         assert!(!DialogSize::Sheet.resizable());
         assert!(!header_shadow_visible(0.0));
         assert!(header_shadow_visible(12.0));
+    }
+
+    #[test]
+    fn esc_in_a_floating_panel_goes_on_to_the_canvas() {
+        for panel in [true, false] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            let mut got = vec![];
+            for f in 0..4 {
+                let events = if f == 3 { vec![key_event(Key::Escape, false, Modifiers::NONE)] } else { vec![] };
+                let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                    keys_frame_begin(c, false);
+                    got.push(canvas_owns_keys(c));
+                    let mut open = true;
+                    let d = Dialog::new("t.panel", "Panel", DialogSize::Tool).open(&mut open).esc_closes(false);
+                    let d = if panel { d.panel() } else { d };
+                    d.show(c, |ui| {
+                        ui.label("x");
+                    });
+                });
+            }
+            assert!(!got[2], "a new window has the keys: {got:?}");
+            assert_eq!(got[3], panel, "Esc: {got:?}");
+        }
     }
 
     #[test]
@@ -2035,11 +2569,100 @@ mod tests {
     }
 
     #[test]
+    fn a_window_dragged_by_its_corner_opens_at_that_size_again() {
+        let show = |ctx: &egui::Context, events: Vec<egui::Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1600.0, 1000.0))),
+                events,
+                ..Default::default()
+            };
+            let mut rect = egui::Rect::NOTHING;
+            let _ = ctx.run(raw, |ctx| {
+                let shown = Dialog::new("t.corner", "Corner", DialogSize::Workspace).show(ctx, |ui| {
+                    ui.label("body");
+                });
+                if let Some(r) = shown {
+                    rect = r.response.rect;
+                }
+            });
+            rect
+        };
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut was = show(&ctx, vec![]);
+        for _ in 0..3 {
+            was = show(&ctx, vec![]);
+        }
+        let from = was.right_bottom() - Vec2::splat(2.0);
+        let to = from - Vec2::new(120.0, 80.0);
+        let press = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let moved = egui::Event::PointerMoved;
+        let mid = from - Vec2::new(60.0, 40.0);
+        for events in [vec![moved(from)], vec![press(from, true)], vec![moved(mid)], vec![moved(to)], vec![], vec![press(to, false)]] {
+            show(&ctx, events);
+        }
+        let now = show(&ctx, vec![]);
+        assert!(now.width() < was.width() - 60.0, "{was:?} -> {now:?}");
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut again = show(&ctx, vec![]);
+        for _ in 0..3 {
+            again = show(&ctx, vec![]);
+        }
+        assert!((again.size() - now.size()).length() < 2.0, "{now:?} -> {again:?}");
+    }
+
+    #[test]
     fn only_big_classes_resize() {
         assert!(!DialogSize::Confirm.resizable());
         assert!(!DialogSize::Form.resizable());
         assert!(DialogSize::Tool.resizable());
         assert!(DialogSize::Workspace.resizable());
+    }
+
+    /// A field under the window (a table cell) does not cost the window its Esc; its own field does.
+    #[test]
+    fn esc_leaves_the_windows_own_field_first_and_no_other() {
+        for own in [false, true] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            let (mut open, mut text) = (true, String::from("9.9"));
+            let mut draw = |events: Vec<egui::Event>, first: bool| {
+                let _ = ctx.run(input(events), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        if !own {
+                            let r = ui.text_edit_singleline(&mut text);
+                            if first {
+                                r.request_focus();
+                            }
+                        }
+                    });
+                    if open {
+                        Dialog::new("t.over", "A", DialogSize::Form).open(&mut open).show(c, |ui| {
+                            if own {
+                                let r = ui.text_edit_singleline(&mut text);
+                                if first {
+                                    r.request_focus();
+                                }
+                            }
+                        });
+                    }
+                });
+                assert!(!first || ctx.memory(|m| m.focused().is_some()), "own {own}: a field has the focus");
+                open
+            };
+            for k in 0..3 {
+                assert!(draw(vec![], k == 0));
+            }
+            let esc = || vec![key_event(Key::Escape, false, Modifiers::NONE)];
+            assert_eq!(draw(esc(), false), own, "own {own}: the first Esc");
+            if own {
+                draw(vec![release(Key::Escape)], false);
+                assert!(!draw(esc(), false), "the second Esc closes the window");
+            }
+        }
     }
 
     #[test]
@@ -2090,6 +2713,62 @@ mod tests {
         }
         assert!(ok);
         assert!(!off);
+    }
+
+    /// An empty note over a footer keeps the window, and content that grows shows it at once in
+    /// its new size: no frame is painted on the way.
+    #[test]
+    fn a_window_is_painted_in_its_settled_size() {
+        use ddc_ui::theme::{Density, Mode, Theme};
+        for density in [Density::Compact, Density::Touch] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            Theme::new(Mode::Light, density).apply(&ctx);
+            let mut sizes = vec![];
+            for k in 0..40 {
+                let _ = ctx.run(input(vec![]), |ctx| {
+                    Dialog::new("t.settle", "T", DialogSize::Tool).show(ctx, |ui| {
+                        ui.allocate_space(Vec2::new(10.0, if k < 20 { 250.0 } else { 330.0 }));
+                        empty_note(ui, "Nothing here", Some("one line of text"));
+                        dialog_footer(ui, |ui| cancel_button(ui, "Close"));
+                    });
+                });
+                let area = egui::AreaState::load(&ctx, Id::new(("ddc.dialog", "t.settle"))).unwrap();
+                sizes.push(area.size.unwrap());
+            }
+            for (from, to) in [(2, 19), (20, 39)] {
+                let (a, b) = (sizes[from], sizes[to]);
+                assert!((a - b).abs().max_elem() < 0.5, "{density:?}: frame {from} {a:?}, frame {to} {b:?}");
+            }
+        }
+    }
+
+    /// A list with a note and a footer under it, in every density: the window stays as it came.
+    #[test]
+    fn a_list_over_a_footer_does_not_grow_its_window() {
+        use ddc_ui::theme::{Density, Mode, Theme};
+        for density in [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            Theme::new(Mode::Light, density).apply(&ctx);
+            let mut sizes = vec![];
+            for _ in 0..60 {
+                let _ = ctx.run(input(vec![]), |ctx| {
+                    Dialog::new("t.room", "T", DialogSize::Tool).show(ctx, |ui| {
+                        let note = "one line of text";
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .max_height(ui.available_height() - note_room(ui, note) - footer_room(ui))
+                            .show(ui, |ui| ui.allocate_space(Vec2::new(10.0, 5000.0)));
+                        ui.label(note);
+                        dialog_footer(ui, |ui| cancel_button(ui, "Close"));
+                    });
+                });
+                let area = egui::AreaState::load(&ctx, Id::new(("ddc.dialog", "t.room"))).unwrap();
+                sizes.push(area.size.unwrap());
+            }
+            assert!(footer_drawn(&ctx));
+            let (first, last) = (sizes[3], sizes[59]);
+            assert!((last - first).abs().max_elem() < 0.5, "{density:?}: {first:?} -> {last:?}");
+        }
     }
 
     fn width_after_frames(key: &str, stable: bool, long: bool) -> f32 {
@@ -2153,18 +2832,14 @@ mod tests {
     #[test]
     fn a_window_without_an_open_flag_ignores_esc() {
         let ctx = ddc_ui::theme::headless_ctx();
-        let mut shown = 0;
-        for i in [input(vec![]), input(vec![]), key_input(Key::Escape)] {
+        // one frame may take several passes: the window is there in every one of them
+        for (k, i) in [input(vec![]), input(vec![]), key_input(Key::Escape), input(vec![])].into_iter().enumerate() {
+            let mut shown = vec![];
             let _ = ctx.run(i, |c| {
-                if Dialog::new("t.noesc", "T", DialogSize::Confirm)
-                    .show(c, |_| {})
-                    .is_some()
-                {
-                    shown += 1;
-                }
+                shown.push(Dialog::new("t.noesc", "T", DialogSize::Confirm).show(c, |_| {}).is_some());
             });
+            assert!(!shown.is_empty() && shown.iter().all(|s| *s), "frame {k}: {shown:?}");
         }
-        assert_eq!(shown, 3);
     }
 
     /// Windows go through the scaffold; the floating inspector is a panel, not a dialog.
@@ -2252,5 +2927,201 @@ mod tests {
         }
         assert!(ctx.memory(|m| m.has_focus(id.unwrap())), "the button kept the focus");
         assert_eq!(clicked, [false, false, false, true], "Enter never, Space still clicks");
+    }
+}
+
+#[cfg(test)]
+mod stuck_footer_tests {
+    use super::*;
+
+    /// At 150 % on 1366x768 a tall window scrolls; its button stays on the screen.
+    #[test]
+    fn the_footer_of_a_tall_window_is_on_screen_at_once() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(911.0, 512.0));
+        let mut button = egui::Rect::NOTHING;
+        for _ in 0..6 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                keys_frame_begin(c, false);
+                let mut open = true;
+                Dialog::new("t.stuck", "T", DialogSize::Form).open(&mut open).show(c, |ui| {
+                    for i in 0..60 {
+                        ui.label(format!("row {i}"));
+                    }
+                    dialog_footer(ui, |ui| button = primary_button(ui, "Go", true).rect);
+                });
+            });
+        }
+        assert!(screen.contains_rect(button), "{button:?}");
+    }
+
+    /// Keyboard only, at 200 % on 1366x768: every Tab stop of a tall window is in sight.
+    #[test]
+    fn tab_brings_the_focused_control_into_a_scrolled_body() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        ctx.set_fonts(ddc_ui::theme::font_definitions());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(683.0, 384.0));
+        let mut time = 0.0;
+        let mut frame = |events: Vec<egui::Event>| {
+            // long enough for a scroll to finish
+            time += 0.5;
+            let input = egui::RawInput { screen_rect: Some(screen), time: Some(time), events, ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                keys_frame_begin(c, false);
+                let mut open = true;
+                Dialog::new("t.follow", "T", DialogSize::Form).open(&mut open).show(c, |ui| {
+                    for i in 0..30 {
+                        let _ = ui.button(format!("row {i}"));
+                    }
+                    dialog_footer(ui, |ui| {
+                        let _ = primary_button(ui, "Go", true);
+                    });
+                });
+            });
+        };
+        let tab = |pressed| egui::Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        (0..4).for_each(|_| frame(vec![]));
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..40 {
+            frame(vec![tab(true), tab(false)]);
+            (0..4).for_each(|_| frame(vec![]));
+            let Some(id) = ctx.memory(|m| m.focused()) else { continue };
+            let r = ctx.read_response(id).expect("the focused control is drawn");
+            assert!(r.interact_rect.height() > r.rect.height() - 4.0, "{:?} shows only {:?}", r.rect, r.interact_rect);
+            seen.insert(id);
+        }
+        assert!(seen.len() >= 30, "only {} stops", seen.len());
+    }
+
+    /// A footer of two rows is measured once and then rests, whole, on the bottom edge.
+    #[test]
+    fn a_tall_footer_comes_to_rest_on_the_screen() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        ctx.set_fonts(ddc_ui::theme::font_definitions());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(683.0, 384.0));
+        let mut low = egui::Rect::NOTHING;
+        for _ in 0..12 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                keys_frame_begin(c, false);
+                let mut open = true;
+                Dialog::new("t.two_rows", "T", DialogSize::Form).open(&mut open).show(c, |ui| {
+                    for i in 0..60 {
+                        ui.label(format!("row {i}"));
+                    }
+                    dialog_footer(ui, |ui| {
+                        ui.vertical(|ui| {
+                            let _ = ui.button("Upper");
+                            low = ui.button("Lower").rect;
+                        });
+                    });
+                });
+            });
+        }
+        assert!(screen.contains_rect(low), "{low:?}");
+        assert!(!ctx.has_requested_repaint(), "the footer never settles");
+    }
+
+    /// Thirty buttons and a footer at 683x384; `other` draws another window's footer first.
+    struct Tall {
+        ctx: egui::Context,
+        time: f64,
+        pinned: bool,
+        other: bool,
+        rows: Vec<(Id, egui::Rect)>,
+        go: Id,
+    }
+
+    impl Tall {
+        fn new(pinned: bool) -> Self {
+            let ctx = ddc_ui::theme::headless_ctx();
+            ctx.set_fonts(ddc_ui::theme::font_definitions());
+            let mut s = Tall { ctx, time: 0.0, pinned, other: false, rows: vec![], go: Id::NULL };
+            s.settle();
+            s
+        }
+
+        fn frame(&mut self) {
+            self.time += 0.5;
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(683.0, 384.0));
+            let input = egui::RawInput { screen_rect: Some(screen), time: Some(self.time), ..Default::default() };
+            let (pinned, other) = (self.pinned, self.other);
+            let (rows, go) = (&mut self.rows, &mut self.go);
+            let _ = self.ctx.run(input, |c| {
+                keys_frame_begin(c, false);
+                if other {
+                    egui::Area::new(Id::new("t.other")).fixed_pos(egui::pos2(0.0, 150.0)).show(c, |ui| {
+                        ui.set_min_width(683.0);
+                        dialog_footer(ui, |ui| {
+                            let _ = ui.button("Other");
+                        });
+                    });
+                }
+                let mut body = |ui: &mut egui::Ui| {
+                    rows.clear();
+                    for i in 0..30 {
+                        let r = ui.button(format!("row {i}"));
+                        rows.push((r.id, r.rect));
+                    }
+                };
+                let size = if pinned { DialogSize::Tool } else { DialogSize::Form };
+                let mut open = true;
+                let window = Dialog::new(if pinned { "t.pinned" } else { "t.held" }, "T", size).open(&mut open);
+                if pinned {
+                    window.stable().show(c, |ui| {
+                        pinned_footer(ui, |ui, footer| match footer {
+                            true => *go = ui.button("Go").id,
+                            false => body(ui),
+                        })
+                    });
+                } else {
+                    window.show(c, |ui| {
+                        body(ui);
+                        // a window without a footer of its own has nothing to stand in for it
+                        if !other {
+                            dialog_footer(ui, |ui| *go = ui.button("Go").id);
+                        }
+                    });
+                }
+            });
+        }
+
+        fn settle(&mut self) {
+            (0..5).for_each(|_| self.frame());
+        }
+
+        /// How far the body moves when `id` gets the focus.
+        fn moved_by_focusing(&mut self, id: Id) -> f32 {
+            let was = self.rows[0].1.top();
+            self.ctx.memory_mut(|m| m.request_focus(id));
+            self.settle();
+            (self.rows[0].1.top() - was).abs()
+        }
+    }
+
+    #[test]
+    fn a_footer_button_takes_the_focus_without_scrolling_the_body() {
+        for pinned in [true, false] {
+            let mut w = Tall::new(pinned);
+            let go = w.go;
+            assert!(w.moved_by_focusing(go) < 1.0, "pinned {pinned}");
+        }
+    }
+
+    #[test]
+    fn the_footer_of_another_window_does_not_scroll_this_one() {
+        let mut w = Tall::new(false);
+        w.other = true;
+        w.settle();
+        let seen = |r: &egui::Rect| r.top() > 200.0 && r.bottom() < 300.0;
+        let (id, _) = *w.rows.iter().find(|(_, r)| seen(r)).expect("a row in the lower half");
+        assert!(w.moved_by_focusing(id) < 1.0);
     }
 }

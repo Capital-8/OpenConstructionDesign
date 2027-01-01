@@ -108,7 +108,8 @@ fn stretches(st: &Stair, under: f64, top: f64, clear: f64, margin: f64) -> Vec<V
             out.push(grow(ccw(l.ring.clone()), margin));
         }
     }
-    // a spiral is one round opening, not a shaft per tread
+    // a spiral is one round opening, not a shaft per tread, and so is a turn: at its inner corner
+    // the hull opens the floor a little more than the winders take
     let round: Vec<V2> = st.winders.iter().filter(|l| hit(l.top)).flat_map(|l| l.ring.iter().copied()).collect();
     let round = hull(round);
     if round.len() >= 3 {

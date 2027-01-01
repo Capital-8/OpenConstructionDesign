@@ -27,5 +27,12 @@
  "cls.from_family": "ファミリのとおり",
  "cls.pick": "コードのない要素を選択",
  "cls.all_coded": "すべての要素にコードがあります",
- "cls.own_codes": "固有の異なるコードを維持する要素: {n}"
+ "cls.own_codes": "固有の異なるコードを維持する要素: {n}",
+ "cls.rules.title": "ルール付きコード表",
+ "cls.rules.load": "表を読み込む…",
+ "cls.rules.hint": "ご自身の CSV/XLSX ファイルで、1 コードにつき 1 行: コード; 名称; ルール。ルールはカテゴリ (wall, door) またはクエリです。コードのない要素だけに入力し、最初に一致した行が優先されます。",
+ "cls.rules.apply": "ルールを適用: {n}",
+ "cls.rules.done": "{n} 個の要素にコードを書き込みました。",
+ "cls.rules.bad": "ルールを解釈できません",
+ "cls.rules.file": "表を読み込めませんでした: {e}"
 }

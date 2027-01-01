@@ -2,6 +2,7 @@
  "tags.gone": "Das Kennzeichen existiert nicht mehr",
  "tags.readonly_wall": "Ein Wand-Kennzeichen zeigt den Typ und ist hier nicht bearbeitbar: Ändern Sie den Wandtyp",
  "tags.readonly_comp": "Ein Bauteil-Kennzeichen zeigt die Familie und ist hier nicht bearbeitbar: Ändern Sie den Typ",
+ "tags.readonly_rebar": "Ein Bewehrungsschild zeigt den Satz und wird hier nicht bearbeitet: ändern Sie den Satz",
  "tags.locked": "Das Element ist gesperrt: Entsperren Sie es, um das Kennzeichen zu bearbeiten",
  "tags.done": "Kennzeichenwert geschrieben",
  "tags.failed": "Kennzeichen nicht geändert: {e}",

@@ -1,0 +1,13 @@
+{
+ "llist.title": "נעילות וכללים",
+ "llist.empty": "שום דבר לא נעול או מוצמד.",
+ "llist.show": "הצגה",
+ "llist.pinned": "מוצמד: {what}",
+ "llist.value": "ערך נעול \"{name}\": {what}",
+ "llist.add_rule": "כלל מרחק חדש",
+ "llist.cancel": "ביטול",
+ "llist.pick_first": "לחצו על קיר בתוכנית.",
+ "llist.pick_second": "לחצו על ציר או על קיר מקביל.",
+ "llist.rule_grid": "{what} נשאר במרחק {d} מציר {grid}",
+ "llist.rule_wall": "{what} נשאר במרחק {d} מ: {other}"
+}

@@ -65,5 +65,9 @@
  "doctext.pack.failed": "A sabloncsomag nem lett alkalmazva: {error}",
  "doctext.pack.hint": "Az országnak megfelelő dokumentumcímeket és fejezetszövegeket állít be; a saját szövegei megmaradnak",
  "doctext.pack.none": "Válasszon sabloncsomagot",
- "doctext.sec.register": "Rajzok"
+ "doctext.sec.register": "Rajzok",
+ "doctext.pack.load": "Sablon betöltése…",
+ "doctext.pack.save": "Mentés sablonként…",
+ "doctext.pack.saved": "Sablon mentve: {path}",
+ "doctext.pack.empty": "Még nincs saját szöveg a mentéshez"
 }

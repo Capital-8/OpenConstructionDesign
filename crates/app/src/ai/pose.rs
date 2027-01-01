@@ -208,6 +208,8 @@ pub struct Facts {
     pub bounds: Option<[f64; 6]>,
     /// What the person's 3D view cuts away now.
     pub view_cut: ddc_render::Clip,
+    /// Zero of the scene `view_cut` is measured in.
+    pub view_zero: crate::scene_origin::SceneOrigin,
 }
 
 fn sql_rows<T>(
@@ -250,9 +252,11 @@ pub fn centroid(ring: &[[f64; 2]]) -> [f64; 2] {
     if n == 0 {
         return [0.0, 0.0];
     }
+    let o = ring[0];
+    let at = |i: usize| [ring[i % n][0] - o[0], ring[i % n][1] - o[1]];
     let (mut a2, mut cx, mut cy) = (0.0, 0.0, 0.0);
     for i in 0..n {
-        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let (p, q) = (at(i), at(i + 1));
         let w = p[0] * q[1] - q[0] * p[1];
         a2 += w;
         cx += (p[0] + q[0]) * w;
@@ -265,7 +269,7 @@ pub fn centroid(ring: &[[f64; 2]]) -> [f64; 2] {
             ring.iter().map(|p| p[1]).sum::<f64>() / k,
         ];
     }
-    [cx / (3.0 * a2), cy / (3.0 * a2)]
+    [o[0] + cx / (3.0 * a2), o[1] + cy / (3.0 * a2)]
 }
 
 /// What the poses need from the model, read in one pass over its tables.
@@ -477,6 +481,7 @@ pub fn facts_of(ed: &Editor) -> Facts {
         views,
         bounds,
         view_cut: ddc_render::Clip::default(),
+        view_zero: ed.scene_origin(),
     }
 }
 
@@ -637,7 +642,7 @@ pub fn parse_pose(a: &J, f: &Facts) -> Result<Pose, Refusal> {
                 return Err(unknown(
                     "room",
                     &a["room"].to_string(),
-                    "a room number from query_elements category room".to_string(),
+                    format!("a room number from {}", super::advice::rows_call("room")),
                 ));
             };
             let cut = num_of(a, "cut")?.unwrap_or(ROOM_CUT);
@@ -768,7 +773,7 @@ impl PoseResolved {
     }
 
     /// The person's cut, on a picture whose request brought no cut of its own.
-    fn take_cut(&mut self, cut: &ddc_render::Clip) {
+    fn take_cut(&mut self, cut: &ddc_render::Clip, zero: crate::scene_origin::SceneOrigin) {
         if self.section_box.is_some() || !self.level_dz.is_empty() {
             return;
         }
@@ -781,6 +786,24 @@ impl PoseResolved {
             let n = h.n.as_dvec3();
             [n.x, n.y, n.z, f64::from(h.d)]
         });
+        self.shift([zero.x, zero.y, zero.z]);
+    }
+
+    fn shift(&mut self, by: V3) {
+        let six = |b: [f64; 6]| std::array::from_fn(|i| b[i] + by[i % 3]);
+        self.section_box = self.section_box.map(six);
+        self.plane = self.plane.map(|[x, y, z, d]| [x, y, z, d + x * by[0] + y * by[1] + z * by[2]]);
+    }
+
+    /// The pose for drawing a scene with its zero at `zero`; `world_to_px` stays the model's.
+    pub(crate) fn in_scene(&self, zero: crate::scene_origin::SceneOrigin) -> PoseResolved {
+        let by = [-zero.x, -zero.y, -zero.z];
+        let mut p = self.clone();
+        p.eye = add(p.eye, by);
+        p.target = add(p.target, by);
+        p.bounds_world = std::array::from_fn(|i| p.bounds_world[i] + by[i % 3]);
+        p.shift(by);
+        p
     }
 
     /// Pixel, and depth along the view axis, of a world point; `None` behind the eye.
@@ -988,7 +1011,7 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
     let mut r = frame_of(f, p, size)?;
     // plans and sections are drawings: the cut of the 3D view is not theirs
     if !matches!(p, Pose::Plan { .. } | Pose::Section { .. }) {
-        r.take_cut(&f.view_cut);
+        r.take_cut(&f.view_cut, f.view_zero);
     }
     Ok(r)
 }
@@ -1357,6 +1380,7 @@ mod tests {
             views: vec![ViewFact { id: 7, name: "A-A".into(), a: [0.0, 2.0], b: [6.0, 2.0], depth: 2.0 }],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 9.0]),
             view_cut: ddc_render::Clip::default(),
+            view_zero: Default::default(),
         }
     }
 

@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuite",
+ "ce.board.boards": "Tablouri",
+ "ce.board.places": "Module",
+ "ce.board.spare": "Libere",
+ "ce.board.load": "Sarcină, W",
+ "ce.board.fed": "Alimentat din",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Planșă",
+ "ce.board.diagram": "Schema pe planșă",
+ "ce.board.no_sheet": "Adăugați întâi o planșă, apoi puneți pe ea schema tabloului.",
+ "ce.board.placed": "Schema pentru {board} este pe planșa {sheet}.",
+ "ce.board.sld_title": "Schemă monofilară",
+ "ce.board.hint": "Module: scrieți câți poli încap în tablou. Un tablou alimentat își adaugă sarcina la cel de deasupra.",
+ "mep.err.board_loop": "Tabloul ales este deja alimentat din acesta: alegeți altul.",
+ "mep.err.board_no_power": "Acest tablou nu are conector de putere și nu poate fi alimentat.",
+ "mep.err.board_places": "Un tablou are între 1 și 1000 de module.",
+ "mep.err.sld_no_board": "Acest tablou nu este în model.",
+ "mep.err.sld_placed": "Această planșă arată deja schema acestui tablou."
+}

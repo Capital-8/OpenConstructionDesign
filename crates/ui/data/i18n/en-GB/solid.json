@@ -55,6 +55,7 @@
  "solid.opt.rise": "Path rise",
  "hint.solid.hole": "Sketch a hole inside the profile and close it; Enter with no points to continue",
  "solid.opt.holes": "With holes",
+ "solid.opt.form_sketch": "Holes, axis, plane",
  "solid.opt.face": "On face",
  "solid.issue.no3d": "Solid {id}: the void is not cut from {what} in 3D (partial, not a prism, or on the boundary)",
  "solid.issue.host.wall": "walls",

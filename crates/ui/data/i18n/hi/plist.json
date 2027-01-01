@@ -1,0 +1,22 @@
+{
+ "plist.title": "सूचियाँ और तालिका",
+ "plist.empty": "भरने के लिए अभी कोई पैरामीटर नहीं है।",
+ "plist.param": "पैरामीटर",
+ "plist.values": "मान सूची (खाली: कोई भी पाठ)",
+ "plist.new_value": "नया मान",
+ "plist.add": "मान जोड़ें",
+ "plist.remove": "हटाएँ",
+ "plist.fill": "तालिका से भरें",
+ "plist.by": "तत्व खोजें",
+ "plist.by_number": "तत्व संख्या से",
+ "plist.paste": "हर तत्व की एक पंक्ति: कुंजी, टैब या अर्धविराम (;), मान",
+ "plist.preview": "बदलाव दिखाएँ",
+ "plist.apply": "मान लिखें",
+ "plist.matched": "मिली पंक्तियाँ: {n}",
+ "plist.to_write": "लिखे जाने वाले मान: {n}",
+ "plist.locked": "लॉक, अपरिवर्तित: {n}",
+ "plist.unmatched": "न मिली पंक्तियाँ: {n}",
+ "plist.refused": "अस्वीकृत पंक्तियाँ: {n}",
+ "plist.written": "लिखे गए मान: {n}",
+ "plist.not_in_list": "\"{text}\" मान सूची में नहीं है"
+}

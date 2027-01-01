@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Terug naar standaard",
+ "settings_keys.reset_named": "Terug naar standaard: {name}",
+ "settings_keys.reset_page": "Deze pagina herstellen",
+ "settings_keys.reset_done": "De instellingen staan weer op standaard.",
+ "settings_keys.this_project": "Opgeslagen in het projectbestand, niet bij de programma-instellingen.",
+ "settings_keys.scope_note": "Instellingen horen bij het programma op deze computer, tenzij een regel zegt dat hij in het projectbestand wordt opgeslagen.",
+ "settings_keys.motion": "Beweging",
+ "settings_keys.motion_desc": "Animaties in de interface. Systeem volgt de instelling van uw computer.",
+ "settings_keys.motion.reduced": "Beperkt",
+ "settings_keys.motion.full": "Volledig",
+ "settings_keys.transfer": "Instellingen naar een andere computer meenemen",
+ "settings_keys.transfer_desc": "Sla deze instellingen op in een bestand of neem ze over uit een bestand. Recente bestanden, mappen, namen en AI-verbindingen blijven hier.",
+ "settings_keys.exported": "Instellingen opgeslagen in {file}.",
+ "settings_keys.export_failed": "Kan {file} niet opslaan: {why}. Kies een andere map.",
+ "settings_keys.imported": "Instellingen overgenomen uit {file}. Gewijzigd: {n}.",
+ "settings_keys.import_bad": "{file} is geen instellingenbestand: er is niets gewijzigd. Kies een bestand dat met Exporteren is gemaakt.",
+ "settings_keys.kept": "Sommige waarden in {file} zijn niet begrepen. Het oorspronkelijke bestand is bewaard als {copy}.",
+ "settings_keys.handle": "Greep {i} van {n}",
+ "settings_keys.contrast": "Hoger contrast",
+ "settings_keys.contrast_desc": "Duidelijkere tekst en randen in het hele venster.",
+ "settings_keys.typed_lost": "De getypte tekst gaat verloren."
+}

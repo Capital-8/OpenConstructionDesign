@@ -4,7 +4,7 @@
 //! not per element, and the result is cached by the change journal. Editing an element recomputes
 //! only it and its openings; editing settings, types, properties and parameters recomputes the whole view.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::{params_from_iter, types::Value, Connection};
@@ -22,8 +22,9 @@ use crate::{Error, Model, ParamDef, ParamType};
 const CACHE_VIEWS: usize = 64;
 
 /// A write to any of these tables changes the values of many elements: the view is recomputed.
-const CONFIG: [&str; 15] = [
+const CONFIG: [&str; 16] = [
     "view_gfx",
+    "view_hidden",
     "view_template",
     "view_filter",
     "object_style",
@@ -381,6 +382,10 @@ impl Columns<'_> {
             }
             "name" | "\u{438}\u{43c}\u{44f}" => own(col, "name")?,
             "number" | "\u{43d}\u{43e}\u{43c}\u{435}\u{440}" => own(col, "number")?,
+            "area" if table == "room" => {
+                let sql = format!("SELECT e.id, q.area FROM room e JOIN room_qty q ON q.room=e.id{where_}");
+                fill(db, col, &sql, &[])?;
+            }
             "mark" | "\u{43c}\u{430}\u{440}\u{43a}\u{430}" => own(col, "mark")?,
             "type" | "\u{442}\u{438}\u{43f}" => {
                 if let Some((_, tt, tcol)) = ty {
@@ -500,6 +505,83 @@ struct Compiled<'a> {
     rules: Vec<(String, Prepared)>,
 }
 
+/// The text of `field` of every element of `table` that has a value, by id.
+pub(super) fn values(m: &Model, cat: &str, table: &str, field: &str) -> Result<BTreeMap<i64, String>, Error> {
+    let key = field.trim().to_lowercase();
+    let def = m.params()?.into_iter().find(|d| d.spec.name.trim().to_lowercase() == key);
+    let mut sources = Columns { db: &m.db, prop_keys: HashMap::new() };
+    let col = sources.column(def.as_ref(), &key, cat, table, None)?;
+    Ok(col
+        .into_iter()
+        .filter_map(|(id, c)| {
+            let text = c.text.trim();
+            (!text.is_empty()).then(|| (id, text.to_string()))
+        })
+        .collect())
+}
+
+fn key_of(p: &str) -> String {
+    p.trim().to_lowercase()
+}
+
+fn prepare(s: &ViewFilterSpec, defs: &HashMap<String, ParamDef>) -> Vec<(String, Prepared)> {
+    s.rules
+        .iter()
+        .map(|r| {
+            let k = key_of(&r.param);
+            let p = Prepared::new(r, defs.get(&k).map(|d| d.spec.ptype));
+            (k, p)
+        })
+        .collect()
+}
+
+fn hit(rules: &[(String, Prepared)], any: bool, cols: &HashMap<&str, Column>, id: i64) -> bool {
+    let one = |(k, r): &(String, Prepared)| r.test(cols.get(k.as_str()).and_then(|c| c.get(&id)));
+    if rules.is_empty() {
+        true
+    } else if any {
+        rules.iter().any(one)
+    } else {
+        rules.iter().all(one)
+    }
+}
+
+/// The elements a filter matches, of the whole model or of one element.
+pub(super) fn matching(m: &Model, spec: &ViewFilterSpec, only: Option<(&str, i64)>) -> Result<Vec<(&'static str, i64)>, Error> {
+    let defs: HashMap<String, ParamDef> =
+        m.params()?.into_iter().map(|d| (key_of(&d.spec.name), d)).collect();
+    let rules = prepare(spec, &defs);
+    let mut sources = Columns { db: &m.db, prop_keys: HashMap::new() };
+    let mut out = vec![];
+    for (cat, table) in GFX_CATEGORIES {
+        if !spec.applies_to(cat) || only.is_some_and(|o| o.0 != table) {
+            continue;
+        }
+        let one = only.map(|o| [o.1]);
+        let part: Option<&[i64]> = one.as_ref().map(<[i64; 1]>::as_slice);
+        let ids = category_ids(&m.db, cat, table, part)?;
+        if ids.is_empty() {
+            continue;
+        }
+        let mut cols: HashMap<&str, Column> = HashMap::new();
+        for (k, _) in &rules {
+            if !cols.contains_key(k.as_str()) {
+                let col = sources.column(defs.get(k), k, cat, table, part)?;
+                cols.insert(k.as_str(), col);
+            }
+        }
+        out.extend(ids.into_iter().filter(|id| hit(&rules, spec.any, &cols, *id)).map(|id| (table, id)));
+    }
+    Ok(out)
+}
+
+/// The name of an element's type, if its category has types.
+pub(super) fn type_name(m: &Model, cat: &str, table: &str, id: i64) -> Result<Option<String>, Error> {
+    let mut sources = Columns { db: &m.db, prop_keys: HashMap::new() };
+    let mut col = sources.column(None, "type", cat, table, Some(&[id]))?;
+    Ok(col.remove(&id).map(|c| c.text).filter(|t| !t.trim().is_empty()))
+}
+
 /// Evaluates the view's elements (`scope` limits to these) and puts those differing from the default into `out`.
 fn eval(m: &Model, g: &ViewGfx, scope: Option<&Dirty>, out: &mut Elems) -> Result<(), Error> {
     let db = &m.db;
@@ -518,21 +600,12 @@ fn eval(m: &Model, g: &ViewGfx, scope: Option<&Dirty>, out: &mut Elems) -> Resul
             .map(|d| (d.spec.name.trim().to_lowercase(), d))
             .collect()
     };
-    let key_of = |p: &str| p.trim().to_lowercase();
     let compiled: Vec<Compiled<'_>> = specs
         .iter()
         .map(|(u, s)| Compiled {
             using: *u,
             spec: s,
-            rules: s
-                .rules
-                .iter()
-                .map(|r| {
-                    let k = key_of(&r.param);
-                    let p = Prepared::new(r, defs.get(&k).map(|d| d.spec.ptype));
-                    (k, p)
-                })
-                .collect(),
+            rules: prepare(s, &defs),
         })
         .collect();
     let mut sources = Columns {
@@ -569,24 +642,14 @@ fn eval(m: &Model, g: &ViewGfx, scope: Option<&Dirty>, out: &mut Elems) -> Resul
         }
         for id in ids {
             let mut p = base;
-            let mut hit = GfxOverride::default();
+            let mut look = GfxOverride::default();
             for f in &fs {
-                let one = |(k, r): &(String, Prepared)| {
-                    r.test(cols.get(k.as_str()).and_then(|c| c.get(&id)))
-                };
-                let matched = if f.rules.is_empty() {
-                    true
-                } else if f.spec.any {
-                    f.rules.iter().any(one)
-                } else {
-                    f.rules.iter().all(one)
-                };
-                if matched {
+                if hit(&f.rules, f.spec.any, &cols, id) {
                     p.hidden |= !f.using.visible;
-                    hit = hit.or(f.using.over);
+                    look = look.or(f.using.over);
                 }
             }
-            p.over = hit.or(p.over);
+            p.over = look.or(p.over);
             if p != ElemPaint::default() {
                 out.insert((table, id), p);
             }
@@ -621,6 +684,7 @@ pub(super) fn full(m: &Model, v: ViewKey) -> Result<ViewPaint, Error> {
     let g = state(&m.db, v)?.effective;
     let mut elems = Elems::new();
     eval(m, &g, None, &mut elems)?;
+    crate::view_hidden::mark(&m.db, v, None, &mut elems)?;
     if elems.iter().any(|(k, e)| k.0 == "wall" && e.hidden) {
         let walls: Elems = elems
             .iter()
@@ -681,6 +745,13 @@ fn touch_of(db: &Connection, ch: &Changes) -> Result<Touch, Error> {
             dirty.entry("opening").or_default().extend(hosted);
         }
     }
+    // an area rule reads the computed areas
+    if ch.touched("room_qty") {
+        if ch.whole("room_qty") {
+            return Ok(Touch::Everything);
+        }
+        dirty.entry("room").or_default().extend(ch.ids("room_qty"));
+    }
     Ok(if dirty.is_empty() {
         Touch::Nothing
     } else {
@@ -698,6 +769,7 @@ fn patched(
     let g = state(&m.db, v)?.effective;
     let mut patch = Elems::new();
     eval(m, &g, Some(dirty), &mut patch)?;
+    crate::view_hidden::mark(&m.db, v, Some(dirty), &mut patch)?;
     if let Some(ops) = dirty.get("opening") {
         let wall_hidden = |w: i64| {
             let fresh = dirty.get("wall").is_some_and(|d| d.contains(&w));

@@ -55,6 +55,7 @@
  "solid.opt.rise": "Ridicarea traseului",
  "hint.solid.hole": "Schițați o gaură în interiorul profilului și închideți-o; Enter fără puncte continuă",
  "solid.opt.holes": "Cu găuri",
+ "solid.opt.form_sketch": "Goluri, axă, plan",
  "solid.opt.face": "Pe față",
  "solid.issue.no3d": "Solid {id}: golul nu este tăiat din {what} în 3D (parțial, nu este o prismă sau se află pe margine)",
  "solid.issue.host.wall": "pereții",

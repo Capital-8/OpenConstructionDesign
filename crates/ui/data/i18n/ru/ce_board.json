@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Группы",
+ "ce.board.boards": "Щиты",
+ "ce.board.places": "Мест",
+ "ce.board.spare": "Резерв",
+ "ce.board.load": "Нагрузка, Вт",
+ "ce.board.fed": "Питается от",
+ "ce.board.total": "Итого",
+ "ce.board.sheet": "Лист",
+ "ce.board.diagram": "Схему на лист",
+ "ce.board.no_sheet": "Сначала добавьте лист, затем поставьте на него схему щита.",
+ "ce.board.placed": "Схема {board} стоит на листе {sheet}.",
+ "ce.board.sld_title": "Однолинейная схема",
+ "ce.board.hint": "Мест: впишите, сколько полюсов вмещает щит. Нагрузка питаемого щита входит в вышестоящий.",
+ "mep.err.board_loop": "Выбранный щит сам питается от этого: выберите другой.",
+ "mep.err.board_no_power": "У этого щита нет силового коннектора, запитать его нельзя.",
+ "mep.err.board_places": "В щите от 1 до 1000 мест.",
+ "mep.err.sld_no_board": "Этого щита нет в модели.",
+ "mep.err.sld_placed": "На этом листе схема этого щита уже есть."
+}

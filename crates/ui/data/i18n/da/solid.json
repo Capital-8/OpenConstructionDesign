@@ -55,6 +55,7 @@
  "solid.opt.rise": "Stigning på sti",
  "hint.solid.hole": "Skitsér et hul inde i profilen og luk det; Enter uden punkter fortsætter",
  "solid.opt.holes": "Med huller",
+ "solid.opt.form_sketch": "Huller, akse, plan",
  "solid.opt.face": "På flade",
  "solid.issue.no3d": "Volumen {id}: hulrummet er ikke skåret ud af {what} i 3D (delvist, ikke et prisme, eller på grænsen)",
  "solid.issue.host.wall": "vægge",

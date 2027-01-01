@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Grupp av markerade apparater",
+ "ce.pick.board": "Central",
+ "ce.pick.delete": "Ta bort grupp",
+ "ce.pick.hint": "Markera uttag eller armaturer i modellen och skapa gruppen här.",
+ "ce.pick.no_board": "Placera först en elcentral.",
+ "mep.err.circuit_nothing": "Inget i markeringen drar ström: markera uttag, armaturer eller strömbrytare.",
+ "mep.err.circuit_mixed": "Belysning och uttag ligger på skilda grupper: markera en sort.",
+ "ce.pick.lost": "Osparade ändringar för den här gruppen går förlorade. Tryck på Ta bort igen för att ta bort den.",
+ "ce.pick.keep": "Behåll den"
+}

@@ -8,7 +8,7 @@
 use ddc_geom::component::plant::Organ;
 use ddc_geom::component::{Built, Family, Kind, Lod, Shape, Value};
 
-const LIBRARY: &str = include_str!("../../model/data/library.ddcf");
+use ddc_geom::component::LIBRARY;
 const LODS: [Lod; 3] = [Lod::Coarse, Lod::Medium, Lod::Fine];
 const RANDOM: usize = 3;
 

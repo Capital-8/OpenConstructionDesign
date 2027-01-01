@@ -4,5 +4,21 @@
  "room_place.placed": "Rum placeret: {n}. Områder der allerede havde et rum: {m}. Åbne løkker sprunget over: {k}",
  "room_place.all_had": "Intet placeret: alle {m} lukkede områder har allerede et rum. Åbne løkker sprunget over: {k}",
  "room_place.none": "Intet placeret: etagen har ingen lukkede vægområder",
- "room_place.none_open": "Intet placeret: etagen har ingen lukkede vægområder. Åbne løkker sprunget over: {k}"
+ "room_place.none_open": "Intet placeret: etagen har ingen lukkede vægområder. Åbne løkker sprunget over: {k}",
+ "room_number.along": "Nummerér langs en sti",
+ "room_number.hint": "Klik på rummene i rækkefølge, og tryk på Enter",
+ "room_number.done": "Nummererede rum: {n}",
+ "room_number.none": "Stien går ikke ind i noget rum",
+ "room_number.first": "Det første nummer skal slutte med cifre, f.eks. A-01.",
+ "room_number.per_level": "Entydig pr. etage",
+ "colour_plan.menu": "Farvelæg rum…",
+ "colour_plan.title": "Farvelæg rum efter",
+ "colour_plan.use": "Anvendelse (rumnavn)",
+ "colour_plan.area": "Areal",
+ "colour_plan.other": "Andre",
+ "colour_plan.none": "Ingen farver",
+ "colour_plan.word": "Farveplan",
+ "colour_plan.links": "Rum i linkede modeller farves ikke.",
+ "room.close_gap": "Luk hullet",
+ "room.close_gap_tip": "Tilføjer en rumskillelinje her"
 }

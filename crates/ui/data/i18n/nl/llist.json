@@ -1,0 +1,13 @@
+{
+ "llist.title": "Sloten en regels",
+ "llist.empty": "Niets is vergrendeld of vastgezet.",
+ "llist.show": "Tonen",
+ "llist.pinned": "Vastgezet: {what}",
+ "llist.value": "Vergrendelde waarde \"{name}\": {what}",
+ "llist.add_rule": "Nieuwe afstandsregel",
+ "llist.cancel": "Annuleren",
+ "llist.pick_first": "Klik op een wand in de plattegrond.",
+ "llist.pick_second": "Klik op een as of een evenwijdige wand.",
+ "llist.rule_grid": "{what} blijft {d} van as {grid}",
+ "llist.rule_wall": "{what} blijft {d} van {other}"
+}

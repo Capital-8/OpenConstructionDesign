@@ -54,6 +54,12 @@ impl Default for Form {
     }
 }
 
+/// The form of the next opening: text that was never sent stays, whatever closed the window.
+fn next_form(last: Form, sent: bool, shot: bool) -> Form {
+    let text = if sent { Form::default() } else { last };
+    Form { what: text.what, expected: text.expected, steps: text.steps, with_shot: shot, ..Form::default() }
+}
+
 impl Form {
     /// Buttons stay off until the first field has text.
     pub fn ready(&self) -> bool {
@@ -661,10 +667,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             let got = take_shot(ctx);
             if got.is_some() || st.pic != Pic::Done || n >= WAIT_FRAMES {
                 st.shot = got;
-                st.form = Form {
-                    with_shot: st.shot.is_some(),
-                    ..Form::default()
-                };
+                st.form = next_form(std::mem::take(&mut st.form), st.sent, st.shot.is_some());
                 st.error = None;
                 (st.tried, st.sent) = (false, false);
                 st.model_size = app
@@ -1001,6 +1004,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn typed_report_text_survives_closing_until_sent() {
+        let typed = Form { what: "a".into(), steps: "b".into(), with_model: true, ..Form::default() };
+        let kept = next_form(typed.clone(), false, false);
+        assert_eq!((kept.what.as_str(), kept.steps.as_str(), kept.with_model), ("a", "b", false));
+        assert_eq!(next_form(typed, true, true).what, "");
     }
 
     #[test]

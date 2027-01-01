@@ -2,6 +2,7 @@
  "tags.gone": "Wala na ang tag",
  "tags.readonly_wall": "Ipinapakita ng wall tag ang uri at hindi ito maie-edit dito: palitan ang uri ng pader",
  "tags.readonly_comp": "Ipinapakita ng component tag ang family at hindi ito maie-edit dito: palitan ang uri",
+ "tags.readonly_rebar": "Ipinapakita ng rebar tag ang set at hindi ito ine-edit dito: baguhin ang set",
  "tags.locked": "Naka-lock ang elemento: i-unlock ito para i-edit ang tag",
  "tags.done": "Naisulat ang halaga ng tag",
  "tags.failed": "Hindi nabago ang tag: {e}",

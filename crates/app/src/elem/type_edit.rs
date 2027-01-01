@@ -72,6 +72,9 @@ pub struct TypeEdit {
     /// Type parameters (name, value); an empty value removes one.
     pub params: Vec<(String, String)>,
     pub sizes: Vec<SizeIn>,
+    /// Stair types: what the winders of a new stair start with, mm; 0 clears one.
+    pub winders_walk_mm: Option<f64>,
+    pub winders_inner_mm: Option<f64>,
     /// Pinned instances may change with their type.
     pub allow_pinned: bool,
 }
@@ -97,6 +100,8 @@ pub struct Checked {
     at_ends: Option<Wrap>,
     params: Vec<(String, Option<Value>)>,
     sizes: Vec<MepResize>,
+    /// Walking line and least inner going, m; 0 clears one.
+    winders: [Option<f64>; 2],
 }
 
 fn e(x: Error) -> String {
@@ -277,7 +282,9 @@ pub fn check(m: &Model, target: Target, ed: &TypeEdit) -> Result<Checked, String
         at_ends: None,
         params: vec![],
         sizes: vec![],
+        winders: [None; 2],
     };
+    let winders = [("winders_walk_mm", ed.winders_walk_mm), ("winders_inner_mm", ed.winders_inner_mm)];
     let r = match target {
         Target::Mep(sys) => {
             let any = ed.duplicate_as.is_some()
@@ -285,9 +292,10 @@ pub fn check(m: &Model, target: Target, ed: &TypeEdit) -> Result<Checked, String
                 || ed.layers.is_some()
                 || ed.wrap_inserts.is_some()
                 || ed.wrap_ends.is_some()
-                || !ed.params.is_empty();
+                || !ed.params.is_empty()
+                || winders.iter().any(|w| w.1.is_some());
             if any {
-                return Err("an MEP system takes sizes only; duplicate_as, name, layers, wrap and params are for types".into());
+                return Err("an MEP system takes sizes only; duplicate_as, name, layers, wrap, params and winders are for types".into());
             }
             let known: i64 = m
                 .sql()
@@ -346,6 +354,16 @@ pub fn check(m: &Model, target: Target, ed: &TypeEdit) -> Result<Checked, String
         c.at_inserts = ed.wrap_inserts.as_deref().map(|s| wrap_of("wrap_inserts", s)).transpose()?;
         c.at_ends = ed.wrap_ends.as_deref().map(|s| wrap_of("wrap_ends", s)).transpose()?;
     }
+    for (slot, (word, v)) in c.winders.iter_mut().zip(winders) {
+        let Some(v) = v else { continue };
+        if r.kind != TypeKind::Stair {
+            return Err(format!("{word} is for stair types only"));
+        }
+        if !(0.0..=5000.0).contains(&v) {
+            return Err(format!("{word} is {v}; allowed 0 to 5000 mm, 0 clears it"));
+        }
+        *slot = Some(v / 1000.0);
+    }
     if ed.params.len() > MAX_PARAMS {
         return Err(format!("params: {} given; at most {MAX_PARAMS}", ed.params.len()));
     }
@@ -361,9 +379,10 @@ pub fn check(m: &Model, target: Target, ed: &TypeEdit) -> Result<Checked, String
         || c.layers.is_some()
         || c.at_inserts.is_some()
         || c.at_ends.is_some()
-        || !c.params.is_empty();
+        || !c.params.is_empty()
+        || c.winders.iter().any(Option::is_some);
     if !any {
-        return Err("nothing to change: give duplicate_as, name, layers, wrap_inserts, wrap_ends or params".into());
+        return Err("nothing to change: give duplicate_as, name, layers, wrap_inserts, wrap_ends, params, winders_walk_mm or winders_inner_mm".into());
     }
     let shapes = c.layers.is_some() || c.wraps.is_some() || c.at_inserts.is_some() || c.at_ends.is_some();
     if shapes && !ed.allow_pinned {
@@ -445,6 +464,11 @@ pub fn apply(m: &mut Model, c: &Checked) -> Result<Done, Error> {
             .map(|(k, v)| PropWrite { kind: table, id: t.id, key: k, value: v.clone().map(|v| (v, "")) })
             .collect();
         m.set_props(&sets)?;
+    }
+    if c.winders.iter().any(Option::is_some) {
+        let (walk, inner) = m.stair_type_wind(t.id)?;
+        let set = |new: Option<f64>, now| new.map_or(now, |v| Some(v).filter(|v| *v > 0.0));
+        m.set_stair_type_wind(t.id, set(c.winders[0], walk), set(c.winders[1], inner))?;
     }
     let instances = m.type_use_count(t)?;
     Ok(Done { target: Target::Type(t), created, instances, total_mm: total })

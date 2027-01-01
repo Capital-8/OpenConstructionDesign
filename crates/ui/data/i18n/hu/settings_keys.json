@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Vissza az alapértékre",
+ "settings_keys.reset_named": "Vissza az alapértékre: {name}",
+ "settings_keys.reset_page": "Oldal visszaállítása",
+ "settings_keys.reset_done": "A beállítások visszaálltak az alapértékre.",
+ "settings_keys.this_project": "A projektfájlba mentődik, nem a program beállításai közé.",
+ "settings_keys.scope_note": "A beállítások ezen a gépen a programhoz tartoznak, kivéve ahol a sor azt írja, hogy a projektfájlba mentődik.",
+ "settings_keys.motion": "Mozgás",
+ "settings_keys.motion_desc": "A felület animációi. A Rendszer a számítógép beállítását követi.",
+ "settings_keys.motion.reduced": "Csökkentett",
+ "settings_keys.motion.full": "Teljes",
+ "settings_keys.transfer": "Beállítások átvitele másik gépre",
+ "settings_keys.transfer_desc": "Mentse a beállításokat fájlba, vagy vegye át őket fájlból. A legutóbbi fájlok, mappák, nevek és MI-kapcsolatok itt maradnak.",
+ "settings_keys.exported": "Beállítások mentve: {file}.",
+ "settings_keys.export_failed": "Nem sikerült menteni: {file}: {why}. Válasszon másik mappát.",
+ "settings_keys.imported": "Beállítások átvéve: {file}. Módosítva: {n}.",
+ "settings_keys.import_bad": "A(z) {file} nem beállításfájl: semmi sem változott. Válasszon exportálással készült fájlt.",
+ "settings_keys.kept": "A(z) {file} néhány értéke nem értelmezhető. A korábbi fájl megmaradt: {copy}.",
+ "settings_keys.handle": "Fogópont: {i}/{n}",
+ "settings_keys.contrast": "Nagyobb kontraszt",
+ "settings_keys.contrast_desc": "Erősebb szöveg és körvonalak az egész ablakban.",
+ "settings_keys.typed_lost": "A beírt szöveg elvész."
+}

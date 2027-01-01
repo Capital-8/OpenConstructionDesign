@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Stromkreise",
+ "ce.board.boards": "Verteiler",
+ "ce.board.places": "Plätze",
+ "ce.board.spare": "Reserve",
+ "ce.board.load": "Last, W",
+ "ce.board.fed": "Eingespeist von",
+ "ce.board.total": "Summe",
+ "ce.board.sheet": "Blatt",
+ "ce.board.diagram": "Schema aufs Blatt",
+ "ce.board.no_sheet": "Zuerst ein Blatt anlegen, dann das Verteilerschema darauf setzen.",
+ "ce.board.placed": "Das Schema von {board} liegt auf Blatt {sheet}.",
+ "ce.board.sld_title": "Übersichtsschaltplan",
+ "ce.board.hint": "Plätze: Zahl der Pole eingeben, die der Verteiler aufnimmt. Ein Unterverteiler zählt seine Last beim übergeordneten mit.",
+ "mep.err.board_loop": "Der gewählte Verteiler wird schon von diesem gespeist: anderen wählen.",
+ "mep.err.board_no_power": "Dieser Verteiler hat keinen Leistungsanschluss und kann nicht gespeist werden.",
+ "mep.err.board_places": "Ein Verteiler hat 1 bis 1000 Plätze.",
+ "mep.err.sld_no_board": "Dieser Verteiler ist nicht im Modell.",
+ "mep.err.sld_placed": "Dieses Blatt zeigt das Schema dieses Verteilers bereits."
+}

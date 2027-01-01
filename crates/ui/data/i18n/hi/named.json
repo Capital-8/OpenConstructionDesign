@@ -1,0 +1,20 @@
+{
+ "named.title": "नामित मान",
+ "named.one": "नामित मान",
+ "named.empty": "अभी कोई नामित मान नहीं",
+ "named.empty_hint": "किसी माप को एक बार नाम दें, बताएँ कि वह क्या नियंत्रित करता है, और पूरी इमारत के लिए यहीं बदलें",
+ "named.field": "मान या सूत्र",
+ "named.help": "3500 जैसी लंबाई, या इन नामों वाला सूत्र: {names}",
+ "named.drives": "नियंत्रित करता है",
+ "named.storey": "{what} के ऊपर की मंज़िल",
+ "named.spacing": "ग्रिड दूरी {what}",
+ "named.width": "{what} की चौड़ाई",
+ "named.height": "{what} की ऊँचाई",
+ "named.sill": "{what} की सिल ऊँचाई",
+ "named.add_storey": "मंज़िल ऊँचाई जोड़ें",
+ "named.add_spacing": "ग्रिड दूरी जोड़ें",
+ "named.add_openings": "दरवाज़े या खिड़की के माप नियंत्रित करने के लिए उन्हें मॉडल में चुनें",
+ "named.release": "छोड़ें",
+ "named.new": "नया मान",
+ "named.used_by": "उपयोग: {list}"
+}

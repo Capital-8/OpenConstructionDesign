@@ -1,0 +1,13 @@
+{
+ "llist.title": "Sperren und Regeln",
+ "llist.empty": "Nichts ist gesperrt oder fixiert.",
+ "llist.show": "Zeigen",
+ "llist.pinned": "Fixiert: {what}",
+ "llist.value": "Gesperrter Wert „{name}“: {what}",
+ "llist.add_rule": "Neue Abstandsregel",
+ "llist.cancel": "Abbrechen",
+ "llist.pick_first": "Klicken Sie eine Wand im Plan an.",
+ "llist.pick_second": "Klicken Sie eine Achse oder eine parallele Wand an.",
+ "llist.rule_grid": "{what} bleibt {d} von Achse {grid}",
+ "llist.rule_wall": "{what} bleibt {d} von {other}"
+}

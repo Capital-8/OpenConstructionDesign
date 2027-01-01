@@ -10,5 +10,11 @@
  "energy.stage.build": "Muodostetaan energiamallia",
  "fmenu.export.gbxml": "gbXML-energiamalli (.gbxml)",
  "fmenu.export.idf": "EnergyPlus-energiamalli (.idf)",
- "api.cmd.export_energy": "Vie energiamalli gbXML- tai EnergyPlus-muotoon"
+ "api.cmd.export_energy": "Vie energiamalli gbXML- tai EnergyPlus-muotoon",
+ "energy.preview.outside": "Ulkopuoli",
+ "energy.preview.ground": "Maa",
+ "energy.preview.between": "Huoneiden välissä",
+ "energy.preview.attention": "Tarkistettava",
+ "energy.preview.missing": "Puuttuu ennen tiedoston kirjoittamista",
+ "energy.preview.notes": "Pois jätetty tai oletettu"
 }

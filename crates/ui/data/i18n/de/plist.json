@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listen und Tabelle",
+ "plist.empty": "Es gibt noch keine Parameter zum Ausfüllen.",
+ "plist.param": "Parameter",
+ "plist.values": "Werteliste (leer: beliebiger Text)",
+ "plist.new_value": "Neuer Wert",
+ "plist.add": "Wert hinzufügen",
+ "plist.remove": "Entfernen",
+ "plist.fill": "Aus Tabelle ausfüllen",
+ "plist.by": "Elemente finden über",
+ "plist.by_number": "Elementnummer",
+ "plist.paste": "Eine Zeile je Element: Schlüssel, Tabulator oder Semikolon, Wert",
+ "plist.preview": "Änderungen anzeigen",
+ "plist.apply": "Werte schreiben",
+ "plist.matched": "Zugeordnete Zeilen: {n}",
+ "plist.to_write": "Zu schreibende Werte: {n}",
+ "plist.locked": "Gesperrt und beibehalten: {n}",
+ "plist.unmatched": "Nicht zugeordnete Zeilen: {n}",
+ "plist.refused": "Abgelehnte Zeilen: {n}",
+ "plist.written": "Geschriebene Werte: {n}",
+ "plist.not_in_list": "„{text}“ steht nicht in der Werteliste"
+}

@@ -1,0 +1,13 @@
+{
+ "llist.title": "Замки и правила",
+ "llist.empty": "Ничего не заблокировано и не закреплено.",
+ "llist.show": "Показать",
+ "llist.pinned": "Закреплено: {what}",
+ "llist.value": "Заблокировано значение «{name}»: {what}",
+ "llist.add_rule": "Новое правило расстояния",
+ "llist.cancel": "Отмена",
+ "llist.pick_first": "Щёлкните стену на плане.",
+ "llist.pick_second": "Щёлкните ось или параллельную стену.",
+ "llist.rule_grid": "{what} держится в {d} от оси {grid}",
+ "llist.rule_wall": "{what} держится в {d} от: {other}"
+}

@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Ережеге сай басқыш",
  "stair.tread_auto_tip": "Теріңген басқышты алып тастап, оны 2R + T ережесі белгілесін",
+ "stair.inner_going": "Ішкі жақтағы төсем",
  "stair.broken": "Бұл баспалдақ өз деңгейлеріне сәйкес келмейді",
  "railing.host_stair": "#{id} баспалдағына орналасқан",
  "railing.host_path": "Эскиз бойынша қоршау",
