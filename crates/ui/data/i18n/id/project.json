@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” terbuka di jendela OpenConstructionDesign lain, sehingga tidak dapat ditulis. Tutup di sana atau pilih nama lain.",
  "project.newer.title": "File dari versi yang lebih baru",
  "project.newer.body": "Proyek ini disimpan oleh versi OpenConstructionDesign yang lebih baru (format {found}, versi ini membaca hingga {supported}). Perbarui program untuk membukanya. File tidak diubah.",
+ "project.newer.page": "File ini disimpan oleh versi yang lebih baru. Muat ulang halaman untuk membukanya. File tidak diubah.",
  "project.damaged.title": "File rusak",
  "project.damaged.body": "Proyek tidak dapat dibaca: {detail}. File tidak diubah.",
  "project.damaged.prev": "Salinan sebelumnya: {name}, disimpan {date}. Dibuka hanya-baca; Simpan akan meminta nama baru.",

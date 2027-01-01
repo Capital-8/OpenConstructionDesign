@@ -26,7 +26,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "author_scene": ("edit", False, False, 5),
     "brace_frame": ("edit", False, False, 2),
     "build_state": ("query", True, False, 1),
-    "changeset_abort": ("session", True, False, 1),
+    "changeset_abort": ("session", False, True, 1),
     "changeset_begin": ("session", False, False, 2),
     "changeset_commit": ("session", False, True, 1),
     "check_connections": ("query", True, False, 1),
@@ -68,10 +68,10 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "describe_generator": ("query", True, False, 1),
     "design_plant": ("edit", False, False, 2),
     "dimension_view": ("edit", False, True, 1),
-    "discard_draft": ("session", True, False, 1),
+    "discard_draft": ("session", False, True, 1),
     "discard_option": ("edit", False, True, 1),
     "distribute_openings": ("edit", False, True, 1),
-    "draft_status": ("session", True, False, 1),
+    "draft_status": ("session", True, False, 2),
     "drop_item": ("session", False, False, 1),
     "edit_boundary_links": ("edit", False, True, 1),
     "edit_circuit": ("edit", False, True, 1),
@@ -135,6 +135,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "list_params": ("query", True, False, 1),
     "list_rules": ("query", True, False, 1),
     "list_types": ("query", True, False, 2),
+    "list_unused": ("query", True, False, 1),
     "list_versions": ("query", True, False, 1),
     "load_family": ("edit", False, False, 3),
     "load_requirements": ("edit", False, False, 1),
@@ -180,6 +181,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "pointcloud_toggle": ("view", True, False, 1),
     "power_devices": ("edit", False, False, 2),
     "project_info": ("query", True, False, 1),
+    "purge_unused": ("edit", False, True, 1),
     "quantities": ("query", True, False, 4),
     "query_elements": ("query", True, False, 3),
     "query_relations": ("query", True, False, 2),
@@ -196,7 +198,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "replace_text": ("edit", False, True, 1),
     "replace_type": ("edit", False, True, 2),
     "replan_items": ("session", False, False, 1),
-    "request_apply": ("session", True, False, 1),
+    "request_apply": ("session", False, False, 1),
     "requirements_report": ("query", True, False, 1),
     "rerun_recipe": ("edit", False, True, 3),
     "reset_view": ("view", True, False, 1),
@@ -316,7 +318,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "discard_draft": (frozenset([]), frozenset([])),
     "discard_option": (frozenset(["id"]), frozenset(["id"])),
     "distribute_openings": (frozenset(["count", "opening", "title"]), frozenset(["count", "linked", "margin", "opening", "spacing", "title", "why"])),
-    "draft_status": (frozenset([]), frozenset([])),
+    "draft_status": (frozenset([]), frozenset(["resume"])),
     "drop_item": (frozenset(["item"]), frozenset(["item"])),
     "edit_boundary_links": (frozenset(["action", "host", "title"]), frozenset(["action", "edges", "host", "title", "walls", "why"])),
     "edit_circuit": (frozenset(["number", "panel", "title"]), frozenset(["ambient_c", "breaker_a", "cable_mm2", "cos_phi", "grouped", "load_type", "loads", "max_drop_pct", "name", "number", "panel", "poles", "rcd", "title", "why"])),
@@ -380,6 +382,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "list_params": (frozenset([]), frozenset(["cat"])),
     "list_rules": (frozenset([]), frozenset(["changed", "group", "project", "q"])),
     "list_types": (frozenset([]), frozenset(["cat", "offset"])),
+    "list_unused": (frozenset([]), frozenset([])),
     "list_versions": (frozenset([]), frozenset([])),
     "load_family": (frozenset(["title"]), frozenset(["def", "draft", "place", "title", "why"])),
     "load_requirements": (frozenset(["text"]), frozenset(["path", "rows", "sheet", "text"])),
@@ -425,6 +428,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "pointcloud_toggle": (frozenset(["visible"]), frozenset(["cloud", "visible"])),
     "power_devices": (frozenset(["panel", "title"]), frozenset(["level", "panel", "room", "title", "to", "variant", "why"])),
     "project_info": (frozenset([]), frozenset([])),
+    "purge_unused": (frozenset(["items", "title"]), frozenset(["items", "title", "why"])),
     "quantities": (frozenset([]), frozenset(["group_by", "target"])),
     "query_elements": (frozenset(["filter"]), frozenset(["color", "fields", "filter", "limit", "offset", "show"])),
     "query_relations": (frozenset(["ref", "rel"]), frozenset(["limit", "offset", "ref", "rel"])),
@@ -787,7 +791,7 @@ class Tools:
     def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -1089,7 +1093,7 @@ class Tools:
         return self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
-        """Plan: create elements of one category. Call describe_category first.
+        """Plan: create elements of one category, all of them in one call. Call describe_category once per category first.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -1422,7 +1426,7 @@ class Tools:
     def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("discard_draft", {})
 
@@ -1454,12 +1458,16 @@ class Tools:
         """
         return self._run("distribute_openings", {"count": count, "opening": opening, "title": title, "linked": linked, "margin": margin, "spacing": spacing, "why": why})
 
-    def draft_status(self) -> Any:
+    def draft_status(self, *, resume: int | None = None) -> Any:
         """Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: True; registry version 2.
+
+        Args:
+            resume: Number of an unfinished draft of an earlier connection of yours, as
+            other_drafts lists it: this connection goes on with it
         """
-        return self._run("draft_status", {})
+        return self._run("draft_status", {"resume": resume})
 
     def drop_item(self, *, item: int) -> Any:
         """Plan: remove an item from the plan.
@@ -2331,6 +2339,13 @@ class Tools:
         """
         return self._run("list_types", {"cat": cat, "offset": offset})
 
+    def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return self._run("list_unused", {})
+
     def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
 
@@ -2846,7 +2861,7 @@ class Tools:
             page: PDF page, 1-based
             plan: Your reading, in metres: origin at the axis of the lower-left outer
             corner, x right, y up
-            px_per_m: Picture pixels per metre of the building
+            px_per_m: Picture pixels (DXF, DWG: drawing units) per metre of the building
             rooms: Room labels read on the picture
             scale: N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned
             picture
@@ -2978,6 +2993,19 @@ class Tools:
         """
         return self._run("project_info", {})
 
+    def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -2992,7 +3020,7 @@ class Tools:
         return self._run("quantities", {"group_by": group_by, "target": target})
 
     def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
-        """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
+        """Find elements: totals and facets, then rows and a frozen set id to target. One side of the building: cat=window facade=north. Large model: find by place with query_spatial near or inside, not paging ids.
 
         Kind: query; read only: True; registry version 3.
 
@@ -3204,7 +3232,7 @@ class Tools:
     def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("request_apply", {})
 
@@ -3705,8 +3733,8 @@ class Tools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side
@@ -3941,7 +3969,7 @@ class Tools:
         """
         return self._run("trim_lines", {"a": a, "a_at": a_at, "b": b, "b_at": b_at, "title": title, "why": why})
 
-    def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -3952,10 +3980,11 @@ class Tools:
             level: Level id; the current level when left out
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "scale": scale, "why": why})
+        return self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     def underlay_on_sheets(self, *, look: Literal["grey", "drawn"] | None = None, name: str | None = None, on: bool | None = None) -> Any:
         """List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.
@@ -3970,7 +3999,7 @@ class Tools:
         """
         return self._run("underlay_on_sheets", {"look": look, "name": name, "on": on})
 
-    def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Parallel line pairs become walls with their measured thickness and the nearest wall type. Doors and windows the drawing shows go on those walls and room labels become rooms, each kind its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -3982,10 +4011,11 @@ class Tools:
             min_confidence: Skip walls traced with less confidence, 0..1 (default 0.5)
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "scale": scale, "why": why})
+        return self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     def undo_step(self, *, step: int, person_step: bool | None = None) -> Any:
         """Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.
@@ -4369,7 +4399,7 @@ class AsyncTools:
     async def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -4671,7 +4701,7 @@ class AsyncTools:
         return await self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     async def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
-        """Plan: create elements of one category. Call describe_category first.
+        """Plan: create elements of one category, all of them in one call. Call describe_category once per category first.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -5004,7 +5034,7 @@ class AsyncTools:
     async def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("discard_draft", {})
 
@@ -5036,12 +5066,16 @@ class AsyncTools:
         """
         return await self._run("distribute_openings", {"count": count, "opening": opening, "title": title, "linked": linked, "margin": margin, "spacing": spacing, "why": why})
 
-    async def draft_status(self) -> Any:
+    async def draft_status(self, *, resume: int | None = None) -> Any:
         """Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: True; registry version 2.
+
+        Args:
+            resume: Number of an unfinished draft of an earlier connection of yours, as
+            other_drafts lists it: this connection goes on with it
         """
-        return await self._run("draft_status", {})
+        return await self._run("draft_status", {"resume": resume})
 
     async def drop_item(self, *, item: int) -> Any:
         """Plan: remove an item from the plan.
@@ -5913,6 +5947,13 @@ class AsyncTools:
         """
         return await self._run("list_types", {"cat": cat, "offset": offset})
 
+    async def list_unused(self) -> Any:
+        """Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.
+
+        Kind: query; read only: True; registry version 1.
+        """
+        return await self._run("list_unused", {})
+
     async def list_versions(self) -> Any:
         """Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.
 
@@ -6428,7 +6469,7 @@ class AsyncTools:
             page: PDF page, 1-based
             plan: Your reading, in metres: origin at the axis of the lower-left outer
             corner, x right, y up
-            px_per_m: Picture pixels per metre of the building
+            px_per_m: Picture pixels (DXF, DWG: drawing units) per metre of the building
             rooms: Room labels read on the picture
             scale: N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned
             picture
@@ -6560,6 +6601,19 @@ class AsyncTools:
         """
         return await self._run("project_info", {})
 
+    async def purge_unused(self, *, items: list[str], title: str, why: str | None = None) -> Any:
+        """Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            items: What to remove, each as list_unused gives it: wall_type:3,
+            comp_family:7
+            title: Item title, shown to the person
+            why: One-sentence reason, for the history
+        """
+        return await self._run("purge_unused", {"items": items, "title": title, "why": why})
+
     async def quantities(self, *, group_by: Literal["material", "level", "type", "cat", "category", "cost", "use", "phase"] | None = None, target: str | dict[str, Any] | None = None) -> Any:
         """Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.
 
@@ -6574,7 +6628,7 @@ class AsyncTools:
         return await self._run("quantities", {"group_by": group_by, "target": target})
 
     async def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
-        """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
+        """Find elements: totals and facets, then rows and a frozen set id to target. One side of the building: cat=window facade=north. Large model: find by place with query_spatial near or inside, not paging ids.
 
         Kind: query; read only: True; registry version 3.
 
@@ -6786,7 +6840,7 @@ class AsyncTools:
     async def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("request_apply", {})
 
@@ -7287,8 +7341,8 @@ class AsyncTools:
 
         Args:
             title: Item title, shown to the person
-            view: A view: 3d, a level name or level:ID for its plan, a section or
-            elevation name or view:ID; not 3d
+            view: A level name or level:ID for its plan, or a section or elevation name
+            or view:ID; the 3D view has no crop
             clear: true removes the crop region; give crop, clear or far
             crop: [x0, y0, x1, y1] in metres, view coordinates (on a plan the model x
             and y); at least 0.1 m a side
@@ -7523,7 +7577,7 @@ class AsyncTools:
         """
         return await self._run("trim_lines", {"a": a, "a_at": a_at, "b": b, "b_at": b_at, "title": title, "why": why})
 
-    async def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    async def underlay_detail(self, *, id: int, title: str, level: int | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -7534,10 +7588,11 @@ class AsyncTools:
             level: Level id; the current level when left out
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return await self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "scale": scale, "why": why})
+        return await self._run("underlay_detail", {"id": id, "title": title, "level": level, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     async def underlay_on_sheets(self, *, look: Literal["grey", "drawn"] | None = None, name: str | None = None, on: bool | None = None) -> Any:
         """List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.
@@ -7552,7 +7607,7 @@ class AsyncTools:
         """
         return await self._run("underlay_on_sheets", {"look": look, "name": name, "on": on})
 
-    async def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, scale: float | None = None, why: str | None = None) -> Any:
+    async def underlay_trace(self, *, id: int, title: str, level: int | None = None, min_confidence: float | None = None, offset: list[float] | None = None, page: int | None = None, px_per_m: float | None = None, scale: float | None = None, why: str | None = None) -> Any:
         """Plan: trace walls, doors, windows and rooms from the lines of an attached drawing (dxf, dwg, or a vector PDF page) and draft them on a level. Parallel line pairs become walls with their measured thickness and the nearest wall type. Doors and windows the drawing shows go on those walls and room labels become rooms, each kind its own draft item. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves the traced walls in metres. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 1.
@@ -7564,10 +7619,11 @@ class AsyncTools:
             min_confidence: Skip walls traced with less confidence, 0..1 (default 0.5)
             offset: [x, y] shift in metres
             page: PDF page, 1-based
+            px_per_m: DXF, DWG only: drawing units in a metre, when the guessed unit is wrong
             scale: N of the sheet scale 1:N (PDF only)
             why: One-sentence reason, for the history
         """
-        return await self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "scale": scale, "why": why})
+        return await self._run("underlay_trace", {"id": id, "title": title, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "px_per_m": px_per_m, "scale": scale, "why": why})
 
     async def undo_step(self, *, step: int, person_step: bool | None = None) -> Any:
         """Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.

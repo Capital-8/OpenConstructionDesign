@@ -497,7 +497,8 @@ fn take_rows(
     snaps: &mut Snapshots,
     rep: &mut MergeReport,
 ) -> Result<(), Error> {
-    for t in &s.tables {
+    for (i, t) in s.tables.iter().enumerate() {
+        super::step(3, i, s.tables.len())?;
         let rows = act_rows(db, &t.name, &TAKE.to_string())?;
         if rows.is_empty() {
             continue;
@@ -505,6 +506,7 @@ fn take_rows(
         let mut changed_kids =
             db.prepare("SELECT c FROM temp.mg_cd WHERE side='t' AND k=?1 AND o=?2")?;
         for (b, mine) in &rows {
+            super::stop()?;
             snaps.save(db, &t.name, "id", *mine)?;
             set_cols(db, t, &t.cols, *b, *mine)?;
             let kids: Vec<i64> = changed_kids
@@ -538,6 +540,7 @@ fn field_takes(
 ) -> Result<(), Error> {
     let s = &a.schema;
     for k in &a.takes {
+        super::stop()?;
         let t = &s.tables[k.table];
         let theirs = picks.get(&(t.name.clone(), k.mine)).copied() == Some(Pick::Theirs);
         let mut cols = k.cols.clone();
@@ -572,7 +575,8 @@ fn field_takes(
 }
 
 fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), Error> {
-    for t in &s.tables {
+    for (i, t) in s.tables.iter().enumerate() {
+        super::step(4, i, s.tables.len())?;
         let n = &t.name;
         let nq = q(n);
         let total: i64 =
@@ -686,8 +690,10 @@ pub(crate) fn apply(
     let own_defaults = default_tag_types(db)?;
     picks_to_acts(db, a, picks, &mut rep)?;
 
-    for t in s.tables.iter().rev() {
+    for (i, t) in s.tables.iter().rev().enumerate() {
+        super::step(2, i, s.tables.len())?;
         for (_, mine) in act_rows(db, &t.name, &format!("{DELETE},{DELETE_CASCADE}"))? {
+            super::stop()?;
             rep.deleted += drop_row(db, s, snaps, &t.name, mine)?;
         }
     }

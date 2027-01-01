@@ -4,6 +4,7 @@
 //! applying (added / changed / deleted, cell list, errors with addresses like `Sheet!A1`).
 //! Live link: while the window is open the workbook is polled once a second; once it is saved
 //! the preview is rebuilt, no wizard. Unknown columns become parameter suggestions.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -172,10 +173,12 @@ pub(crate) fn writable_default() -> PathBuf {
 }
 
 /// The file "Save to..." writes: none on cancel or when the pick is the book itself; `.xlsx`
-/// added when the name has no extension. A taken name is refused by the job, never replaced.
+/// added when the name does not end as a workbook. A taken name is refused by the job, never replaced.
 pub(super) fn elsewhere_target(book: &Path, picked: Option<PathBuf>) -> Option<PathBuf> {
     let p = picked?;
-    let p = if p.extension().is_none() { p.with_extension("xlsx") } else { p };
+    // any other dot is part of the name (Book 2.1, Book v2.b)
+    let book_file = p.extension().is_some_and(|e| ["xlsx", "xlsm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let p = if book_file { p } else { crate::mesh_io::with_ext(p, "xlsx") };
     (p != book).then_some(p)
 }
 
@@ -367,7 +370,7 @@ fn apply_begin_with(
             return Err(e);
         }
         // the step is written (and undoable), only the view reload failed
-        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed")));
+        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed"), e = e.in_words()));
     }
     // conflicts the user left on the model value stay in the book through the re-export
     let kept = std::mem::take(&mut pv.report.kept);
@@ -1146,7 +1149,7 @@ fn pick(
             {
                 p
             } else {
-                p.with_extension("xlsx")
+                crate::mesh_io::with_ext(p, "xlsx")
             }
         })
     } else {
@@ -5757,5 +5760,16 @@ mod tests {
         let quiet = body.matches("Button::quiet(").count();
         assert_eq!(quiet, 2, "error row helper, show-in-folder");
         assert!(body.contains("widgets::segmented(") && body.contains("widgets::checkbox("));
+    }
+}
+
+#[cfg(test)]
+mod dotted_name_tests {
+    #[test]
+    fn a_number_after_a_dot_is_part_of_the_workbook_name() {
+        let got = super::elsewhere_target(std::path::Path::new("Book.xlsx"), Some("Book 2.1".into()));
+        assert_eq!(got, Some("Book 2.1.xlsx".into()));
+        let got = super::elsewhere_target(std::path::Path::new("Book.xlsx"), Some("Book v2.b".into()));
+        assert_eq!(got, Some("Book v2.b.xlsx".into()));
     }
 }
