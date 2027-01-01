@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” boshqa OpenConstructionDesign oynasida ochiq, shuning uchun unga yozib bo'lmaydi. U yerda yoping yoki boshqa nom tanlang.",
  "project.newer.title": "Yangiroq versiya fayli",
  "project.newer.body": "Bu loyihani OpenConstructionDesignning yangiroq versiyasi saqlagan (format {found}, bu versiya {supported} gacha o'qiydi). Uni ochish uchun dasturni yangilang. Fayl o'zgartirilmadi.",
+ "project.newer.page": "Bu faylni yangiroq versiya saqlagan. Uni ochish uchun sahifani qayta yuklang. Fayl oʻzgartirilmadi.",
  "project.damaged.title": "Fayl shikastlangan",
  "project.damaged.body": "Loyihani o'qib bo'lmadi: {detail}. Fayl o'zgartirilmadi.",
  "project.damaged.prev": "Oldingi nusxa: {name}, saqlangan {date}. U faqat o'qish uchun ochiladi; Saqlash yangi nom so'raydi.",

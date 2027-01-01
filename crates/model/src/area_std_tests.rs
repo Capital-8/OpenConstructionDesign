@@ -104,3 +104,51 @@ fn plan_room_tags_carry_the_floor_finish() {
         .collect();
     assert_eq!(f, [Some("carpet_tile".to_string())]);
 }
+
+/// A 12 x 10 ring of 0.2 walls around a 4 x 4 courtyard (wall faces 4 x 4 clear): by hand, gross
+/// is 120 - 16 = 104, inside the outer and courtyard walls 104 - (8.64 + 3.36) walls.
+#[test]
+fn a_courtyard_is_in_no_area() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let wt = m.add_wall_type("W", &[crate::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let wall = |a, b| crate::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(0.0) };
+    // both loops turn so that the walls grow away from the faces named: outer inward, inner outward
+    let outer = [(0.0, 0.0), (12.0, 0.0), (12.0, 10.0), (0.0, 10.0)];
+    let yard = [(4.0, 3.0), (4.0, 7.0), (8.0, 7.0), (8.0, 3.0)];
+    let specs: Vec<_> = (0..4)
+        .map(|k| wall(outer[k], outer[(k + 1) % 4]))
+        .chain((0..4).map(|k| wall(yard[k], yard[(k + 1) % 4])))
+        .collect();
+    m.add_walls(&specs).unwrap();
+    let room = |name: &str, number: &str, point| crate::RoomSpec { level: lv, name: name.into(), number: number.into(), point, height: 3.0 };
+    m.add_room(&room("Office", "1", (2.0, 5.0))).unwrap();
+    m.add_room(&room("Courtyard", "2", (6.0, 5.0))).unwrap();
+    let r = m.area_report(&pack("generic")).unwrap();
+    let s = &r.storeys[0];
+    // the office: 11.6 x 9.6 inside, less the courtyard with its walls 4.4 x 4.4
+    let net = 11.6 * 9.6 - 4.4 * 4.4;
+    assert!((s.net - net).abs() < 1e-6, "{}", s.net);
+    assert!((s.gross.unwrap() - 104.0).abs() < 1e-6, "{:?}", s.gross);
+    assert!((s.gross_internal.unwrap() - net).abs() < 1e-6, "{:?}", s.gross_internal);
+    assert_eq!(r.rooms.len(), 1);
+    let d = m.area_plan_report().unwrap();
+    assert!((d.total.bgf.unwrap() - 104.0).abs() < 1e-6 && (d.total.nrf() - net).abs() < 1e-6);
+    assert_eq!((d.total.rooms, d.total.uncounted), (1, 0));
+}
+
+/// A name takes a room out only when it is the word itself, and every room taken out is listed.
+#[test]
+fn a_room_is_left_out_by_a_whole_word_and_listed() {
+    assert_eq!(class_by_words(" Void B"), OPEN);
+    assert_eq!(class_by_words("Courtyard 2"), OPEN);
+    for name in ["Courtyard office", "Courtyard cafe", "Balcony over courtyard", "Voids", "Дворовый вход", "Дворецкая"] {
+        assert_ne!(class_by_words(name), OPEN, "{name}");
+    }
+    let (m, _) = room_6x4(&[("Brick", 0.2)]);
+    assert!(m.rooms_not_counted().unwrap().is_empty());
+    m.sql().execute("UPDATE room SET name='Void'", []).unwrap();
+    let out = m.rooms_not_counted().unwrap();
+    assert_eq!(out.len(), 1);
+    assert!(out[0].name == "Void" && (out[0].area - 5.6 * 3.6).abs() < 1e-6, "{out:?}");
+}

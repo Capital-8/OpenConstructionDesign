@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}” nyitva van egy másik OpenConstructionDesign ablakban, ezért nem írható. Zárja be ott, vagy válasszon másik nevet.",
  "project.newer.title": "Újabb verzióban készült fájl",
  "project.newer.body": "A projektet a OpenConstructionDesign egy újabb verziója mentette (formátum: {found}, ez a verzió eddig olvassa: {supported}). A megnyitáshoz frissítse a programot. A fájl nem változott.",
+ "project.newer.page": "Ezt a fájlt egy újabb verzió mentette. A megnyitásához töltse újra az oldalt. A fájl nem változott.",
  "project.damaged.title": "A fájl sérült",
  "project.damaged.body": "A projektet nem lehetett beolvasni: {detail}. A fájl nem változott.",
  "project.damaged.prev": "Korábbi másolat: {name}, mentve: {date}. Csak olvasásra nyílik; a Mentés új nevet fog kérni.",
