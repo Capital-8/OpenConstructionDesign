@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Back to default",
+ "settings_keys.reset_named": "Back to default: {name}",
+ "settings_keys.reset_page": "Reset this page",
+ "settings_keys.reset_done": "Settings are back to default.",
+ "settings_keys.this_project": "Saved in the project file, not with the program settings.",
+ "settings_keys.scope_note": "Settings belong to the program on this computer, unless a row says it is saved in the project file.",
+ "settings_keys.motion": "Motion",
+ "settings_keys.motion_desc": "Animations in the interface. System follows the setting of your computer.",
+ "settings_keys.motion.reduced": "Reduced",
+ "settings_keys.motion.full": "Full",
+ "settings_keys.transfer": "Move settings to another computer",
+ "settings_keys.transfer_desc": "Save these settings to a file, or take them from one. Recent files, folders, names and AI connections stay here.",
+ "settings_keys.exported": "Settings saved to {file}.",
+ "settings_keys.export_failed": "Could not save {file}: {why}. Pick another folder.",
+ "settings_keys.imported": "Settings taken from {file}. Changed: {n}.",
+ "settings_keys.import_bad": "{file} is not a settings file: nothing was changed. Pick a file made with Export.",
+ "settings_keys.kept": "Some values in {file} were not understood. The file as it was is kept as {copy}."
+}

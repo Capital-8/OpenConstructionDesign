@@ -710,6 +710,7 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<crate::Issue>, Error> {
 mod tests {
     use super::{density, hull};
     use crate::footings::FootingSpec;
+    use crate::{Mass, MassDensity};
     use ddc_geom::footing::Step;
     use crate::Model;
     use ddc_geom::v2;

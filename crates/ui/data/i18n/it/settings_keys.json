@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Torna al predefinito",
+ "settings_keys.reset_named": "Torna al predefinito: {name}",
+ "settings_keys.reset_page": "Reimposta questa pagina",
+ "settings_keys.reset_done": "Le impostazioni sono tornate ai valori predefiniti.",
+ "settings_keys.this_project": "Salvato nel file di progetto, non con le impostazioni del programma.",
+ "settings_keys.scope_note": "Le impostazioni appartengono al programma su questo computer, salvo che una riga dica che è salvata nel file di progetto.",
+ "settings_keys.motion": "Movimento",
+ "settings_keys.motion_desc": "Animazioni dell'interfaccia. Sistema segue l'impostazione del computer.",
+ "settings_keys.motion.reduced": "Ridotto",
+ "settings_keys.motion.full": "Completo",
+ "settings_keys.transfer": "Sposta le impostazioni su un altro computer",
+ "settings_keys.transfer_desc": "Salva queste impostazioni in un file o riprendile da un file. File recenti, cartelle, nomi e connessioni IA restano qui.",
+ "settings_keys.exported": "Impostazioni salvate in {file}.",
+ "settings_keys.export_failed": "Impossibile salvare {file}: {why}. Scegli un'altra cartella.",
+ "settings_keys.imported": "Impostazioni riprese da {file}. Modificate: {n}.",
+ "settings_keys.import_bad": "{file} non è un file di impostazioni: non è stato cambiato nulla. Scegli un file creato con Esporta.",
+ "settings_keys.kept": "Alcuni valori in {file} non sono stati compresi. Il file com'era è conservato come {copy}."
+}

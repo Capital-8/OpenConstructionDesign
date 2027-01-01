@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Piilotettu tässä näkymässä",
+ "view_why.by_hand": "Käsin piilotettu: {n}",
+ "view_why.category": "{name} pois päältä: {n}",
+ "view_why.filter": "Suodatin ”{name}” piilottaa: {n}",
+ "view_why.phase": "Vaihesuodattimen piilottamat: {n}",
+ "view_why.other_phase": "Rakennettu näkymän vaiheen jälkeen tai purettu sitä ennen: {n}",
+ "view_why.wall": "Sen seinä on piilotettu",
+ "view_why.selected": "Valittu elementti",
+ "view_why.look_filter": "Ulkoasu suodattimesta ”{name}”",
+ "view_why.look_category": "Ulkoasu asetuksista: {name}",
+ "view_why.look_phase": "Ulkoasu vaihesuodattimesta",
+ "view_why.none": "Mikään näkymäasetus ei piilota tai muuta sitä. Jos se puuttuu, tarkista näkymäalue ja rajaus.",
+ "view_why.filter_from_sel": "Uusi suodatin valitusta elementistä",
+ "view_why.matches": "Vastaa nyt: {n}",
+ "view_why.will_change": "Mitä käyttöönotto muuttaa",
+ "view_why.no_change": "ei muutosta"
+}

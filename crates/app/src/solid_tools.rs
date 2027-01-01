@@ -5,6 +5,9 @@
 //! (vertices, move, depth/height/angle; Tab picks the next solid under the cursor), properties,
 //! 3D meshes (voids as ghosts) and wall cuts. Each action is one `run_op`.
 
+use crate::edit3d::plane::WorkPlane;
+use crate::fault::Said as _;
+use crate::interact::{Prim, Style};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -18,7 +21,7 @@ use crate::wall_tool::{Event, Key, Mode};
 use ddc_geom::arc::{edge_mid, BulgeRing};
 use ddc_geom::gsolid;
 use ddc_geom::{v2, v3, V2, V3};
-use ddc_model::{Model, SolidForm, SolidFrame, SolidPath, SolidSection, SolidSpec};
+use ddc_model::{Form as MassForm, MassSpec, Model, SolidForm, SolidFrame, SolidPath, SolidSection, SolidSpec};
 use ddc_ui::i18n::{Catalog, Lang};
 use egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
 
@@ -27,9 +30,6 @@ pub const SOLID_BASE: u32 = 0x2000_0000;
 pub const SOLID_SPAN: u32 = 0x0800_0000;
 /// tan(π/8): bulge of a 90° arc.
 const QUARTER: f64 = 0.414_213_562_373_095_1;
-/// Plan cut plane above the level, m.
-const PLAN_CUT: f64 = 1.2;
-const BAR_H: f32 = 32.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -108,7 +108,7 @@ pub struct Opts {
     pub material: String,
     /// After the outline, sketch the holes (extrude, revolve, sweep).
     pub holes: bool,
-    /// Face work plane (plan points are carried onto it vertically); None — the level's plane.
+    /// Picked work plane the sketch is drawn on, in its coordinates; None — the level's plane.
     pub plane: Option<SolidFrame>,
 }
 
@@ -143,6 +143,18 @@ pub struct Draft {
     pub opts: Opts,
     cat: Catalog,
     level: i64,
+    /// Cursor, snap distance and face outlines of a sketch on a picked plane, in its coordinates.
+    hover: V2,
+    tol: f64,
+    guides: Vec<[V2; 2]>,
+    /// The person switched the picked plane off for this sketch.
+    off: bool,
+    /// The sketch makes a massing form, not a solid element.
+    mass: bool,
+    /// Number of this sketch: a form that arrives empties only its own.
+    id: u64,
+    /// The form has been sent to be built.
+    sent: bool,
 }
 
 impl Draft {
@@ -199,14 +211,16 @@ struct Bufs {
 #[derive(Default)]
 struct State {
     draft: Option<Draft>,
+    /// Number of the last sketch armed.
+    seq: u64,
+    /// The sketch whose form arrived while it was in a handler's hands.
+    built: Option<u64>,
     sel: Option<i64>,
     drag: Option<Drag>,
     plan: Option<((u64, i64), Vec<Item>)>,
     buf: Bufs,
     /// Last selection click: point, solids under it, current one (Tab — next).
     cycle: Option<(V2, Vec<i64>, usize)>,
-    /// Face plane for the next sketch.
-    plane: Option<SolidFrame>,
     lang: Option<Lang>,
 }
 
@@ -221,7 +235,59 @@ pub fn drawn() -> bool {
 
 /// The points of the solid being drawn (its own chain).
 pub fn chain() -> Option<Vec<V2>> {
-    with(|s| s.draft.as_ref().map(|d| d.pts.clone()))
+    // points of a picked plane are not plan points: the sketch draws them itself
+    with(|s| s.draft.as_ref().map(|d| if d.opts.plane.is_some() { vec![] } else { d.pts.clone() }))
+}
+
+/// A sketch on a picked work plane takes the 3D pointer itself.
+pub fn on_work_plane() -> bool {
+    with(|s| s.draft.as_ref().is_some_and(|d| d.opts.plane.is_some()))
+}
+
+/// Takes the work plane the person picked in 3D (a face, a level, three points); `zero` is the
+/// plan point of the scene's origin.
+fn pick_plane(picked: Option<(WorkPlane, (f64, f64))>) {
+    let frame = picked.map(|(w, zero)| {
+        let t = |p: ddc_render::glam::Vec3| v3(f64::from(p.x), f64::from(p.y), f64::from(p.z));
+        let o = t(w.origin);
+        SolidFrame { o: v3(o.x + zero.0, o.y + zero.1, o.z), x: t(w.u), y: t(w.v), z: t(w.n) }
+    });
+    let changed = with(|s| s.draft.as_ref().is_some_and(|d| !d.off && d.opts.plane != frame));
+    if !changed {
+        return;
+    }
+    set_work_plane(frame);
+    with(|s| {
+        if let Some(d) = &mut s.draft {
+            d.reset();
+            d.guides.clear();
+        }
+    });
+}
+
+/// The 3D view of a sketch on a picked plane: snaps and places points on it. Returns the click
+/// when the sketch did not take it.
+pub fn after_show_3d(
+    ed: &mut Editor,
+    view: &crate::viewport::Viewport,
+    click: Option<Option<u32>>,
+    picked: Option<(WorkPlane, (f64, f64))>,
+    free: bool,
+    edges: &mut dyn FnMut(&WorkPlane) -> Vec<[V2; 2]>,
+) -> Option<Option<u32>> {
+    pick_plane(picked);
+    let Some((w, _)) = picked.filter(|_| free && on_work_plane()) else { return click };
+    let hit = |p: Pos2| view.ray_at(p).and_then(|r| w.hit(&r));
+    let Some((at, here)) = view.pointer.and_then(|p| Some((hit(p)?, hit(p + Vec2::new(12.0, 0.0))?))) else {
+        return click;
+    };
+    let (u, v) = w.to_uv(at);
+    let Some(mut d) = with(|s| s.draft.take()) else { return click };
+    // corners and edges of walls, floors, roofs and forms that lie in the plane
+    d.guides = edges(&w);
+    plane_pointer(ed, &mut d, v2(f64::from(u), f64::from(v)), f64::from((here - at).length()), click.is_some());
+    put_back(d);
+    None
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -260,10 +326,21 @@ fn take(ed: &mut Editor, id: i64) {
     ed.selection = vec![sel_of(id)];
 }
 
+/// Returns the sketch after an event; one whose form arrived meanwhile starts anew.
+fn put_back(mut d: Draft) {
+    with(|s| {
+        if s.built.take() == Some(d.id) {
+            d.reset();
+        }
+        s.draft = Some(d);
+    });
+}
+
 /// Reset the sketch and drag state (tool change).
 pub fn cancel() {
     with(|s| {
         s.draft = None;
+        s.built = None;
         s.drag = None;
         s.cycle = None;
     });
@@ -279,6 +356,11 @@ pub fn armed_command(ed: &Editor) -> Option<(&'static str, bool)> {
         .map(|(k, v, first)| (k.command(v), first))
 }
 
+/// For the hint card: the stage of the armed sketch and whether it waits for its first point.
+pub fn armed_stage() -> Option<(&'static str, bool)> {
+    with(|s| s.draft.as_ref().map(|d| (d.stage.key(), d.pts.is_empty())))
+}
+
 /// A body is being dragged (`interact::Scope::Moving`).
 pub fn dragging() -> bool {
     with(|s| s.drag.is_some())
@@ -291,6 +373,9 @@ pub fn busy() -> bool {
 
 /// Undo during a sketch cancels the sketch (as with walls); true — the undo was absorbed.
 pub fn undo_draft(ed: &mut Editor) -> bool {
+    if drawn() {
+        ed.wall_draft_mut().input.clear();
+    }
     let drawing = with(|s| {
         s.drag = None;
         match &mut s.draft {
@@ -329,10 +414,9 @@ pub fn on_model_reset(ed: &Editor) {
     });
 }
 
-/// Work plane for the next sketches (from a 3D face); None — the level plane.
+/// Work plane of the sketch being drawn; None — the level plane.
 pub fn set_work_plane(f: Option<SolidFrame>) {
     with(|s| {
-        s.plane = f;
         if let Some(d) = &mut s.draft {
             d.opts.plane = f;
         }
@@ -345,11 +429,62 @@ fn lang() -> Lang {
 
 // ---------- commands ----------
 
+/// The depth the next solid starts with, m.
+pub fn set_size(h: f64) {
+    with(|s| {
+        if let Some(d) = &mut s.draft {
+            (d.opts.end, d.opts.height) = (h, h);
+        }
+    });
+}
+
+/// The same sketch (holes, axis, angle, plane) ending in a massing form.
+pub fn arm_mass(ed: &mut Editor, kind: Kind, void: bool, lang: Lang) {
+    arm(ed, kind, void, lang);
+    with(|s| {
+        if let Some(d) = &mut s.draft {
+            d.mass = true;
+        }
+    });
+}
+
+/// A plain upright extrusion on the level stays the mass kind it is elsewhere; every other
+/// body keeps its solid form and frame.
+fn as_mass(s: SolidSpec, name: String) -> MassSpec {
+    let flat = match &s.form {
+        SolidForm::Extrusion { profile, start, end }
+            if profile.holes.is_empty()
+                && profile.outer.bulges.iter().all(|b| *b == 0.0)
+                && s.frame == SolidFrame::level(s.frame.o.z) =>
+        {
+            let ring = profile.outer.pts.iter().map(|p| (p.x + s.frame.o.x, p.y + s.frame.o.y)).collect();
+            Some(MassForm::Extrude {
+                ring: crate::mass_tools::ccw(ring),
+                z0: s.frame.o.z + start.min(*end),
+                h: (end - start).abs(),
+                ids: vec![],
+            })
+        }
+        _ => None,
+    };
+    MassSpec {
+        level: s.level,
+        name,
+        void: s.void,
+        inplace: false,
+        form: flat.unwrap_or(MassForm::Solid { def: s.form, frame: s.frame }),
+    }
+}
+
 pub fn arm(ed: &mut Editor, kind: Kind, void: bool, lang: Lang) {
     // arm through the session: the wall stays unarmed, the selection goes
     ed.set_mode(Mode::Select);
     ed.selection.clear();
     crate::interact::sessions::model_tool::stop(ed);
+    let id = with(|s| {
+        s.seq += 1;
+        s.seq
+    });
     let d = Draft {
         kind,
         void,
@@ -361,11 +496,19 @@ pub fn arm(ed: &mut Editor, kind: Kind, void: bool, lang: Lang) {
         top: None,
         cur: v2(0.0, 0.0),
         opts: Opts {
-            plane: with(|s| s.plane),
+            // the 3D view hands the picked plane to each new sketch; none is remembered
+            plane: None,
             ..Opts::new(ed.height)
         },
         cat: Catalog::new(lang),
         level: ed.level,
+        hover: v2(0.0, 0.0),
+        tol: 1e-3,
+        guides: vec![],
+        off: false,
+        mass: false,
+        id,
+        sent: false,
     };
     ed.say(Severity::Info, d.hint());
     with(|s| {
@@ -418,7 +561,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             return false;
         }
         if step(ed, &mut d, e) {
-            with(|s| s.draft = Some(d));
+            put_back(d);
         } else {
             ed.set_mode(Mode::Select);
             ed.status = None;
@@ -432,19 +575,42 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
 }
 
 fn step(ed: &mut Editor, d: &mut Draft, e: Event) -> bool {
+    // the plan shows a picked plane from above: its pointer is carried onto the plane
+    if let (Some(f), Event::Move(p) | Event::Click(p)) = (d.opts.plane, &e) {
+        let click = matches!(e, Event::Click(_));
+        match crate::solid_scene::onto(&f, *p) {
+            Some(q) => plane_pointer(ed, d, q, ed.tool.radius, click),
+            None if click => ed.say(Severity::Refusal, d.cat.t("solid.err.face")),
+            None => {}
+        }
+        return true;
+    }
     match e {
         Event::Move(p) => track(ed, d, p),
         Event::Click(p) => {
             track(ed, d, p);
-            let q = d.cur;
-            click(ed, d, q);
+            typed_click(ed, d);
+        }
+        Event::Char(c) if !d.pts.is_empty() && crate::units::typed_char(&ed.wall_draft().input, c) => {
+            ed.wall_draft_mut().input.push(c);
+            aim(ed, d);
         }
         Event::Press(_) | Event::Release(_) | Event::Char(_) => {}
+        // the typed text goes before the points: Enter places it, Backspace and Esc take it back
+        Event::Key(Key::Enter | Key::Close) if !ed.wall_draft().input.is_empty() => typed_click(ed, d),
+        Event::Key(Key::Backspace) if !ed.wall_draft().input.is_empty() => {
+            ed.wall_draft_mut().input.pop();
+            aim(ed, d);
+        }
+        Event::Key(Key::Escape) if !ed.wall_draft().input.is_empty() => {
+            ed.wall_draft_mut().input.clear();
+            aim(ed, d);
+        }
         Event::Key(Key::Tab) => {
             if !ed.tool.snaps.is_empty() {
                 ed.tool.snap_idx = (ed.tool.snap_idx + 1) % ed.tool.snaps.len();
             }
-            d.cur = ed.wall_snapped();
+            d.cur = cursor(ed, d);
         }
         Event::Key(Key::Backspace) => {
             d.pts.pop();
@@ -482,12 +648,114 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event) -> bool {
 fn track(ed: &mut Editor, d: &mut Draft, p: V2) {
     let z = ed.tool.snap_state.z;
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&d.pts, z, true));
-    d.cur = ed.wall_snapped();
+    aim(ed, d);
+}
+
+/// A face corner, else a face edge, else the axes through the last point, else a centimetre.
+fn snap_on_plane(d: &Draft, q: V2) -> V2 {
+    let near = |a: V2| (a - q).len() <= d.tol;
+    let corners = d.guides.iter().flatten().copied().chain(d.pts.first().copied());
+    if let Some(c) = corners.into_iter().filter(|c| near(*c)).min_by(|a, b| (*a - q).len().total_cmp(&(*b - q).len())) {
+        return c;
+    }
+    for &[a, b] in &d.guides {
+        let l2 = (b - a).dot(b - a);
+        if l2 > 0.0 {
+            let foot = a + (b - a) * ((q - a).dot(b - a) / l2).clamp(0.0, 1.0);
+            if near(foot) {
+                return foot;
+            }
+        }
+    }
+    let round = |v: f64| (v * 100.0).round() / 100.0;
+    let mut p = v2(round(q.x), round(q.y));
+    if let Some(l) = d.pts.last() {
+        if (q.x - l.x).abs() <= d.tol {
+            p.x = l.x;
+        }
+        if (q.y - l.y).abs() <= d.tol {
+            p.y = l.y;
+        }
+    }
+    p
+}
+
+/// A pointer at `q` of the picked plane.
+fn plane_pointer(ed: &mut Editor, d: &mut Draft, q: V2, tol: f64, click: bool) {
+    d.tol = tol.max(1e-3);
+    d.hover = snap_on_plane(d, q);
+    aim(ed, d);
+    if click {
+        typed_click(ed, d);
+    }
+}
+
+/// The side typed from the last point, or why it cannot be read; None: nothing is typed.
+fn typed_side(ed: &Editor, d: &Draft) -> Option<Result<V2, String>> {
+    let text = ed.wall_draft().input.as_str();
+    let last = *d.pts.last().filter(|_| !text.is_empty())?;
+    Some(crate::wall_tool::typed_side(text, ed.tool.units, ed.tool.mark, last, cursor(ed, d)))
+}
+
+/// The point the next click places: the end of the typed side, else the snapped one.
+fn aim(ed: &Editor, d: &mut Draft) {
+    d.cur = typed_side(ed, d).and_then(Result::ok).unwrap_or_else(|| cursor(ed, d));
+}
+
+/// The snapped cursor: of the picked plane, or of the plan.
+fn cursor(ed: &Editor, d: &Draft) -> V2 {
+    match d.opts.plane {
+        Some(_) => d.hover,
+        None => ed.wall_snapped(),
+    }
+}
+
+/// Places the shown point; a text that cannot be read stays, with the reason.
+/// A sketch that waits for its form takes nothing more.
+fn waiting(ed: &mut Editor, d: &mut Draft) -> bool {
+    d.sent &= ed.heavy.is_some();
+    if d.sent {
+        ed.say(Severity::Refusal, crate::tr("job.busy_heavy", &[]));
+    }
+    d.sent
+}
+
+/// Two axis points stay after a cancelled build: the next one replaces the second.
+fn drop_axis_end(d: &mut Draft) {
+    if d.stage == Stage::Axis && d.pts.len() == 2 {
+        d.pts.pop();
+        d.bulges.truncate(1);
+    }
+}
+
+fn typed_click(ed: &mut Editor, d: &mut Draft) {
+    if waiting(ed, d) {
+        return;
+    }
+    if let Some(Err(why)) = typed_side(ed, d) {
+        return ed.say(Severity::Refusal, why);
+    }
+    drop_axis_end(d);
+    aim(ed, d);
+    ed.wall_draft_mut().input.clear();
+    let q = d.cur;
+    click(ed, d, q);
+}
+
+/// Next point of the solid being drawn while a side is typed.
+pub fn typed_to(ed: &Editor) -> Option<V2> {
+    let typed = !ed.wall_draft().input.is_empty();
+    with(|s| s.draft.as_ref().filter(|d| typed && !d.pts.is_empty()).map(|d| d.cur))
 }
 
 fn click(ed: &mut Editor, d: &mut Draft, q: V2) {
+    if waiting(ed, d) {
+        return;
+    }
+    drop_axis_end(d);
     let ring = matches!(d.stage, Stage::Profile | Stage::Top | Stage::Hole);
-    if ring && d.pts.len() >= 3 && (q - d.pts[0]).len() <= ed.tool.radius.max(1e-3) {
+    let close = if d.opts.plane.is_some() { d.tol } else { ed.tool.radius.max(1e-3) };
+    if ring && d.pts.len() >= 3 && (q - d.pts[0]).len() <= close {
         return enter(ed, d);
     }
     if d.pts
@@ -520,11 +788,31 @@ fn after_profile(ed: &mut Editor, d: &mut Draft) {
 }
 
 fn enter(ed: &mut Editor, d: &mut Draft) {
+    if waiting(ed, d) {
+        return;
+    }
+    // a form that was not built (busy, cancelled, refused) is sent again
+    let again = d.mass
+        && match d.stage {
+            Stage::Profile => d.pts.is_empty() && d.profile.is_some(),
+            Stage::Top => d.pts.is_empty() && d.top.is_some(),
+            Stage::Axis => d.pts.len() == 2,
+            _ => false,
+        };
+    if again {
+        return finish(ed, d);
+    }
     match d.stage {
         Stage::Hole if d.pts.is_empty() => after_profile(ed, d),
         Stage::Profile | Stage::Top | Stage::Hole => {
             if d.pts.len() < 3 {
                 ed.say(Severity::Refusal, d.cat.t("tool.err.open_loop"));
+                return;
+            }
+            // a self-crossing outline has no single inside; the points stay for Backspace
+            let line: Vec<_> = bulged(&d.pts, &d.bulges, true).iter().map(|p| (p.x, p.y)).collect();
+            if ddc_model::outline_crossing(&line).is_some() {
+                ed.say(Severity::Refusal, d.cat.t("topo.err.cross"));
                 return;
             }
             let ring = BulgeRing {
@@ -599,22 +887,6 @@ fn centered(r: &BulgeRing) -> BulgeRing {
     shifted(r, center(r))
 }
 
-/// Plan ring on the face work plane (winding is counter-clockwise again).
-fn on_plane(f: &SolidFrame, r: &BulgeRing) -> Option<BulgeRing> {
-    let pts = r
-        .pts
-        .iter()
-        .map(|p| crate::solid_scene::onto(f, *p))
-        .collect::<Option<Vec<_>>>()?;
-    Some(
-        BulgeRing {
-            pts,
-            bulges: r.bulges.clone(),
-        }
-        .ccw(),
-    )
-}
-
 fn path_of(d: &Draft) -> SolidPath {
     let n = d.pts.len();
     let total: f64 = (1..n).map(|i| (d.pts[i] - d.pts[i - 1]).len()).sum();
@@ -629,10 +901,7 @@ fn path_of(d: &Draft) -> SolidPath {
         } else {
             0.0
         };
-        let q = match &d.opts.plane {
-            Some(f) => crate::solid_scene::onto(f, d.pts[i]).unwrap_or(d.pts[i]),
-            None => d.pts[i],
-        };
+        let q = d.pts[i];
         pts.push(v3(q.x, q.y, z));
     }
     SolidPath {
@@ -646,28 +915,12 @@ fn path_of(d: &Draft) -> SolidPath {
 fn build(d: &Draft) -> Result<SolidSpec, String> {
     let o = &d.opts;
     let none = || d.cat.t("tool.err.open_loop");
-    let mut prof = d.profile.clone().ok_or_else(none)?;
-    let mut holes = d.holes.clone();
-    let mut top = d.top.clone();
-    // face: the plan sketch is carried onto it (an upright revolve builds its own plane)
-    let face = o.plane.filter(|_| !(d.kind == Kind::Revolve && o.upright));
-    let lv = match &face {
-        Some(f) => {
-            let bad = || d.cat.t("solid.err.face");
-            prof = on_plane(f, &prof).ok_or_else(bad)?;
-            holes = holes
-                .iter()
-                .map(|h| on_plane(f, h))
-                .collect::<Option<Vec<_>>>()
-                .ok_or_else(bad)?;
-            top = match top {
-                Some(t) => Some(on_plane(f, &t).ok_or_else(bad)?),
-                None => None,
-            };
-            *f
-        }
-        None => SolidFrame::level(o.base),
-    };
+    let prof = d.profile.clone().ok_or_else(none)?;
+    let holes = d.holes.clone();
+    let top = d.top.clone();
+    // on a picked work plane the sketch is drawn in the plane's own coordinates
+    let face = o.plane;
+    let lv = face.unwrap_or_else(|| SolidFrame::level(o.base));
     let (frame, form) = match d.kind {
         Kind::Extrusion => (
             lv,
@@ -691,7 +944,7 @@ fn build(d: &Draft) -> Result<SolidSpec, String> {
                 _ => return Err(d.cat.t("tool.err.short")),
             };
             let end = o.angle_deg.to_radians();
-            if o.upright {
+            if o.upright && face.is_none() {
                 let dd = (b - a) * (1.0 / (b - a).len());
                 let n = v2(dd.y, -dd.x);
                 // (s, t) = (w·n, w·d): det = 1, winding is preserved
@@ -719,13 +972,6 @@ fn build(d: &Draft) -> Result<SolidSpec, String> {
                     },
                 )
             } else {
-                let (a, b) = match &face {
-                    Some(f) => {
-                        let p = |q: V2| crate::solid_scene::onto(f, q).unwrap_or(q);
-                        (p(a), p(b))
-                    }
-                    None => (a, b),
-                };
                 (
                     lv,
                     SolidForm::Revolve {
@@ -771,28 +1017,45 @@ fn build(d: &Draft) -> Result<SolidSpec, String> {
 
 fn finish(ed: &mut Editor, d: &mut Draft) {
     let r = build(d);
-    d.reset();
     let spec = match r {
         Ok(s) => s,
         Err(m) => {
+            d.reset();
             ed.say(Severity::Refusal, m);
             return;
         }
     };
-    let op = OpFn(Arc::new(move |m: &mut Model| {
-        m.add_solid(&spec).map(|_| ())
-    }));
+    let mass = d.mass.then(|| {
+        let key = if spec.void { "name.mass.void" } else { "name.mass.form" };
+        as_mass(spec.clone(), d.cat.t(key))
+    });
+    let done = d.cat.tf("tool.done", &[("what", &d.cat.t(&format!("solid.kind.{}", d.kind.key())))]);
+    if let Some(mass) = mass {
+        // the kernel runs on a worker, under the card with Cancel; the sketch stays until it is in
+        let warm = vec![(mass.form.clone(), None)];
+        let r = crate::tools::Rec::new("undo.mass.add", move |m| {
+            m.add_mass(&mass)?;
+            Ok(1)
+        });
+        let id = d.id;
+        d.sent = crate::mass_tools::commit_heavy(ed, r, warm, move |ed| {
+            // run at once, the draft is still in the hands of `handle`
+            with(|s| match &mut s.draft {
+                Some(d) if d.id == id => d.reset(),
+                Some(_) => {}
+                None => s.built = Some(id),
+            });
+            ed.say(Severity::Info, done);
+        });
+        return;
+    }
+    d.reset();
+    let op = OpFn(Arc::new(move |m: &mut Model| m.add_solid(&spec).map(|_| ())));
     match ed.run_op(op) {
-        Ok(()) => ed.say(
-            Severity::Info,
-            d.cat.tf(
-                "tool.done",
-                &[("what", &d.cat.t(&format!("solid.kind.{}", d.kind.key())))],
-            ),
-        ),
+        Ok(()) => ed.say(Severity::Info, done),
         Err(e) => ed.say(
             Severity::Error,
-            format!("{}: {e}", d.cat.t("tool.err.model")),
+            format!("{}: {e}", d.cat.t("tool.err.model"), e = e.in_words()),
         ),
     }
 }
@@ -823,7 +1086,7 @@ fn inside(p: V2, r: &[V2]) -> bool {
 }
 
 fn build_items(ed: &Editor) -> Vec<Item> {
-    let z = ed.elevation + PLAN_CUT;
+    let z = ed.elevation + ed.model.plan_view_range(ed.level).cut;
     let Ok(all) = ed.model.solids(Some(ed.level)) else {
         return vec![];
     };
@@ -1633,9 +1896,17 @@ pub fn paint(
         return;
     };
     let st = Stroke::new(1.5, t.ov().preview);
-    let id = |q: V2| q;
+    // points of a picked plane are seen from above
+    let plane = d.opts.plane;
+    let at = move |q: V2| match plane {
+        Some(f) => {
+            let w = f.at(v3(q.x, q.y, 0.0));
+            v2(w.x, w.y)
+        }
+        None => q,
+    };
     for r in d.profile.iter().chain(&d.holes).chain(d.top.iter()) {
-        ring_line(p, r, st, &id, to_s);
+        ring_line(p, r, st, &at, to_s);
     }
     let mut pts = d.pts.clone();
     let mut bs = d.bulges.clone();
@@ -1645,23 +1916,49 @@ pub fn paint(
     if d.stage == Stage::Axis {
         if let [a, ..] = d.pts.as_slice() {
             p.add(egui::Shape::dashed_line(
-                &[to_s(*a), to_s(d.cur)],
+                &[to_s(at(*a)), to_s(at(d.cur))],
                 st,
                 8.0,
                 4.0,
             ));
         }
     } else {
+        let open: Vec<V2> = open.iter().map(|q| at(*q)).collect();
         line(p, &open, st, to_s);
     }
     for q in &d.pts {
-        p.circle_filled(to_s(*q), 3.0, t.ov().preview);
+        p.circle_filled(to_s(at(*q)), 3.0, t.ov().preview);
     }
     with(|s| {
         if s.draft.is_none() {
             s.draft = Some(d);
         }
     });
+}
+
+/// The solid being drawn as the shared tool preview at elevation `z`, for the views that are not
+/// the plan: its finished rings and the open chain to the cursor.
+pub fn prims(z: f64) -> Vec<Prim> {
+    with(|s| {
+        let Some(d) = &s.draft else { return vec![] };
+        let at = |q: &V2| match &d.opts.plane {
+            Some(f) => {
+                let w = f.at(v3(q.x, q.y, 0.0));
+                v3(w.x, w.y, z + w.z)
+            }
+            None => v3(q.x, q.y, z),
+        };
+        let line = |pts: Vec<V2>| Prim::Polyline { pts: pts.iter().map(at).collect(), closed: false, style: Style::Line };
+        let rings = d.profile.iter().chain(&d.holes).chain(d.top.iter());
+        let mut out: Vec<Prim> = rings.map(|r| line(bulged(&r.pts, &r.bulges, true))).collect();
+        if !d.pts.is_empty() {
+            let (mut pts, mut bs) = (d.pts.clone(), d.bulges.clone());
+            pts.push(d.cur);
+            bs.push(0.0);
+            out.push(line(bulged(&pts, &bs, false)));
+        }
+        out
+    })
 }
 
 /// Solid outlines in the plan (level work plane — the profile; otherwise the path/axis projection).
@@ -1717,47 +2014,22 @@ impl PlanPath for SolidPath {
     }
 }
 
-fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64, hi: f64) {
-    use crate::units::{active_units, Units};
-    ui.label(label);
-    let feet = unit != "°" && active_units() == Units::Imperial;
-    ui.add(if feet {
-        crate::ui_kit::length_drag(v, Units::Imperial, lo, hi)
-    } else {
-        crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.01).suffix(format!(" {unit}")), lo, hi)
-    });
-}
-
-/// The option bar of the solid being drawn, drawn last in a plan as `tools::options` is.
-pub fn options(ui: &mut egui::Ui, rect: Rect, t: &Tokens) {
-    let Some(mut d) = with(|s| s.draft.take()) else { return };
-    options_bar(ui, rect, &mut d, t);
+/// The option bar of the solid being drawn, drawn last in a view as `tools::options` is. Returns
+/// its height; `None`: no solid is drawn.
+pub fn options(ui: &mut egui::Ui, rect: Rect, u: Units, t: &Tokens) -> Option<f32> {
+    let mut d = with(|s| s.draft.take())?;
+    let h = crate::tools::options_bar(ui, rect, t, |ui| options_row(ui, &mut d, u, t));
     with(|s| {
         if s.draft.is_none() {
             s.draft = Some(d);
         }
     });
+    Some(h)
 }
 
-fn options_bar(ui: &mut egui::Ui, rect: Rect, d: &mut Draft, t: &Tokens) {
-    let bar = Rect::from_min_size(rect.min, Vec2::new(rect.width(), BAR_H));
-    let p = ui.painter_at(bar);
-    p.rect_filled(bar, 0.0, t.panel);
-    p.line_segment(
-        [bar.left_bottom(), bar.right_bottom()],
-        Stroke::new(1.0, t.border),
-    );
-    let mut cu = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(bar.shrink2(Vec2::new(10.0, 4.0)))
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-    );
-    crate::ui_kit::bar_row(&mut cu, "solid_opts_scroll", |ui| options_row(ui, d, t));
-}
-
-fn options_row(ui: &mut egui::Ui, d: &mut Draft, t: &Tokens) {
-    ui.spacing_mut().item_spacing.x = 6.0;
-    let m = d.cat.t("unit.m");
+fn options_row(ui: &mut egui::Ui, d: &mut Draft, u: Units, t: &Tokens) {
+    use crate::tools::opt_field::{angle, len, toggle};
+    const FAR: (f64, f64) = (-1.0e4, 1.0e4);
     let what = d.cat.t(&format!(
         "{}.{}",
         if d.void {
@@ -1771,32 +2043,47 @@ fn options_row(ui: &mut egui::Ui, d: &mut Draft, t: &Tokens) {
     ui.separator();
     let c = &d.cat;
     let o = &mut d.opts;
-    num(ui, &c.t("solid.base"), &mut o.base, &m, -1.0e4, 1.0e4);
+    // on a picked plane the sketch itself says where the form stands
+    if o.plane.is_none() {
+        len(ui, &c.t("solid.base"), &mut o.base, FAR, u);
+    }
     match d.kind {
         Kind::Extrusion => {
-            num(ui, &c.t("solid.start"), &mut o.start, &m, -1.0e4, 1.0e4);
-            num(ui, &c.t("solid.end"), &mut o.end, &m, -1.0e4, 1.0e4);
+            len(ui, &c.t("solid.start"), &mut o.start, FAR, u);
+            len(ui, &c.t("solid.end"), &mut o.end, FAR, u);
         }
-        Kind::Blend => num(ui, &c.t("solid.height"), &mut o.height, &m, 0.001, 1.0e4),
+        Kind::Blend => {
+            len(ui, &c.t("solid.height"), &mut o.height, (0.001, 1.0e4), u);
+        }
         Kind::Revolve => {
-            num(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, "°", 0.1, 360.0);
-            ui.checkbox(&mut o.upright, c.t("solid.opt.upright"));
+            angle(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, (0.1, 360.0));
+            if o.plane.is_none() {
+                toggle(ui, &c.t("solid.opt.upright"), &mut o.upright);
+            }
         }
-        Kind::Sweep | Kind::SweptBlend => num(ui, &c.t("solid.opt.rise"), &mut o.rise, &m, -1.0e4, 1.0e4),
+        Kind::Sweep | Kind::SweptBlend => {
+            len(ui, &c.t("solid.opt.rise"), &mut o.rise, FAR, u);
+        }
     }
     if takes_holes(d.kind) {
-        ui.checkbox(&mut o.holes, c.t("solid.opt.holes"));
+        toggle(ui, &c.t("solid.opt.holes"), &mut o.holes);
     }
     if o.plane.is_some() {
         let mut on = true;
-        ui.checkbox(&mut on, c.t("solid.opt.face"));
+        toggle(ui, &c.t("solid.opt.face"), &mut on);
         if !on {
             o.plane = None;
-            with(|s| s.plane = None);
+            d.off = true;
+            // the placed points are coordinates of the plane left behind
+            (d.stage, d.profile, d.top) = (Stage::Profile, None, None);
+            (d.pts, d.bulges, d.holes) = (vec![], vec![], vec![]);
         }
     }
-    ui.label(c.t("solid.material"));
-    ui.add(egui::TextEdit::singleline(&mut o.material).desired_width(110.0));
+    // a mass form carries no material of its own: its faces are painted
+    if !d.mass {
+        ui.label(c.t("solid.material"));
+        ui.add(egui::TextEdit::singleline(&mut o.material).desired_width(110.0));
+    }
     ui.separator();
     ui.label(egui::RichText::new(d.hint()).color(t.text_dim));
 }
@@ -1918,6 +2205,111 @@ mod tests {
         assert_eq!(cut.len(), 1);
         assert!(cut[0].z1 > cut[0].z0);
         e.handle(Event::Key(Key::Escape));
+    }
+
+    #[test]
+    fn a_mass_sketched_with_a_hole_is_one_closed_form_and_one_undo_step() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm_mass(&mut e, Kind::Extrusion, false, Lang::En);
+        with(|s| {
+            let d = s.draft.as_mut().unwrap();
+            (d.opts.end, d.opts.holes) = (2.0, true);
+        });
+        sketch(&mut e, &[v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 4.0), v2(0.0, 4.0)]);
+        sketch(&mut e, &[v2(1.0, 1.0), v2(2.0, 1.0), v2(2.0, 2.0), v2(1.0, 2.0)]);
+        e.handle(Event::Key(Key::Enter));
+        assert!(e.model.solids(None).unwrap().is_empty(), "no solid element");
+        let id = e.model.masses().unwrap()[0];
+        let v = e.model.mass_measures().unwrap().iter().find(|m| m.mass == id).unwrap().volume;
+        assert!(close(v, 30.0), "{v}");
+        e.handle(Event::Key(Key::Escape));
+        e.undo();
+        assert!(e.model.masses().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_sketch_left_while_its_form_is_built_does_not_empty_the_next_one() {
+        let mut e = Editor::new_in_memory().unwrap();
+        e.bg = true;
+        arm_mass(&mut e, Kind::Extrusion, false, Lang::En);
+        sketch(&mut e, &[v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 4.0), v2(0.0, 4.0)]);
+        assert!(e.heavy.is_some());
+        e.handle(Event::Click(v2(6.0, 6.0)));
+        assert!(chain().unwrap().is_empty(), "the waiting sketch takes nothing");
+        e.set_mode(Mode::Select);
+        let started = std::time::Instant::now();
+        while e.pump_heavy().is_none() {
+            assert!(started.elapsed().as_secs() < 60);
+            std::thread::yield_now();
+        }
+        assert_eq!(e.model.masses().unwrap().len(), 1);
+        arm_mass(&mut e, Kind::Extrusion, false, Lang::En);
+        e.handle(Event::Click(v2(10.0, 0.0)));
+        handle(&mut e, Event::Char('4'));
+        assert_eq!(chain().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_revolve_left_with_two_axis_points_is_built_by_the_next_click() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm_mass(&mut e, Kind::Revolve, false, Lang::En);
+        sketch(&mut e, &[v2(1.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(1.0, 1.0)]);
+        // as a cancelled build leaves it
+        with(|s| {
+            let d = s.draft.as_mut().unwrap();
+            (d.pts, d.bulges) = (vec![v2(0.0, 0.0), v2(0.0, 2.0)], vec![0.0, 0.0]);
+        });
+        e.handle(Event::Click(v2(0.0, 4.0)));
+        assert_eq!(e.model.masses().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_mass_drawn_on_an_upright_work_plane_stands_on_it_with_typed_sides() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm_mass(&mut e, Kind::Extrusion, false, Lang::En);
+        with(|s| s.draft.as_mut().unwrap().opts.end = 2.0);
+        // an upright plane along x: u is +x, v is up, the normal is -y
+        let w = WorkPlane::vertical(0, (0.0, 0.0), (1.0, 0.0)).unwrap();
+        pick_plane(Some((w, (0.0, 0.0))));
+        let click = |e: &mut Editor, q: V2| {
+            let mut d = with(|s| s.draft.take()).unwrap();
+            plane_pointer(e, &mut d, q, 0.05, true);
+            with(|s| s.draft = Some(d));
+        };
+        click(&mut e, v2(0.0, 0.0));
+        for c in "4000".chars() {
+            handle(&mut e, Event::Char(c));
+        }
+        click(&mut e, v2(3.7, 0.0));
+        click(&mut e, v2(4.02, 3.0));
+        click(&mut e, v2(0.0, 3.0));
+        handle(&mut e, Event::Key(Key::Enter));
+        let id = e.model.masses().unwrap()[0];
+        let v = e.model.mass_measures().unwrap()[0].volume;
+        assert!(close(v, 24.0), "{v}");
+        let faces = e.model.mass_faces(id).unwrap();
+        let pts: Vec<_> = faces.iter().flat_map(|f| f.outline.iter().flatten()).collect();
+        assert!(pts.iter().all(|p| p.0 > -1e-6 && p.0 < 4.0 + 1e-6 && p.1 > -2.0 - 1e-6 && p.1 < 1e-6));
+        assert!(pts.iter().any(|p| (p.2 - e.elevation - 3.0).abs() < 1e-6), "height is drawn on the plane");
+        // a face corner, then a face edge, takes the point
+        let d = with(|s| s.draft.take()).unwrap();
+        let d = Draft { tol: 0.05, guides: vec![[v2(0.0, 3.0), v2(4.0, 3.0)]], pts: vec![], ..d };
+        assert_eq!(snap_on_plane(&d, v2(3.98, 2.97)), v2(4.0, 3.0));
+        assert_eq!(snap_on_plane(&d, v2(1.234, 2.97)), v2(1.234, 3.0));
+    }
+
+    #[test]
+    fn a_self_crossing_mass_outline_is_refused_and_keeps_its_points() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm_mass(&mut e, Kind::Extrusion, false, Lang::En);
+        let mut d = with(|s| s.draft.take()).unwrap();
+        let star = [(0.0, 10.0), (-5.9, -8.1), (9.5, 3.1), (-9.5, 3.1), (5.9, -8.1)];
+        d.pts = star.iter().map(|p| v2(p.0, p.1)).collect();
+        d.bulges = vec![0.0; 5];
+        enter(&mut e, &mut d);
+        assert!(e.model.masses().unwrap().is_empty());
+        assert_eq!(d.pts.len(), 5);
+        assert_eq!(e.status, Some(Catalog::new(Lang::En).t("topo.err.cross")));
     }
 
     #[test]

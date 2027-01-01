@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Nascosto in questa vista",
+ "view_why.by_hand": "Nascosti a mano: {n}",
+ "view_why.category": "{name} disattivato: {n}",
+ "view_why.filter": "Il filtro \"{name}\" nasconde: {n}",
+ "view_why.phase": "Nascosti dal filtro fasi: {n}",
+ "view_why.other_phase": "Costruiti dopo o demoliti prima della fase della vista: {n}",
+ "view_why.wall": "Il suo muro è nascosto",
+ "view_why.selected": "Elemento selezionato",
+ "view_why.look_filter": "Aspetto dato dal filtro \"{name}\"",
+ "view_why.look_category": "Aspetto dato dalle impostazioni di {name}",
+ "view_why.look_phase": "Aspetto dato dal filtro fasi",
+ "view_why.none": "Nessuna impostazione della vista lo nasconde o lo modifica. Se manca, controllare intervallo di vista e ritaglio.",
+ "view_why.filter_from_sel": "Nuovo filtro dall'elemento selezionato",
+ "view_why.matches": "Corrispondono ora: {n}",
+ "view_why.will_change": "Cosa cambierà con l'applicazione",
+ "view_why.no_change": "nessuna modifica"
+}

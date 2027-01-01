@@ -1938,6 +1938,27 @@ mod tests {
     }
 
     #[test]
+    fn a_more_opaque_material_hides_more_of_what_is_behind() {
+        use crate::scene::{tag_rgb, tag_see};
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2.0, 0.0, 0.0), max: Vec3::new(2.0, 1.2, 3.0) }, 1.5);
+        let shot = |opacity: f32| {
+            let look = Look { quality: Quality::Off, ..Look::default() };
+            let pane = slab_of(1, tag_see([220, 30, 30], opacity), [-2.0, 0.0, 0.0, 2.0, 0.1, 3.0]);
+            let wall = slab_of(2, tag_rgb([30, 30, 220], false), [-2.0, 1.0, 0.0, 2.0, 1.1, 3.0]);
+            render_rgba(&Scene::new(vec![pane, wall]), &cam, (192, 128), &look)
+        };
+        let (Ok(low), Ok(mid), Ok(high)) = (shot(0.1), shot(0.5), shot(0.9)) else {
+            return gpu_skipped(NO_PICTURE);
+        };
+        let blue = |i: &Image| {
+            let p = px(i, 96, 64);
+            i32::from(p[2]) - i32::from(p[0])
+        };
+        assert!(blue(&low) > blue(&mid) + 15 && blue(&mid) > blue(&high) + 15, "{} {} {}", blue(&low), blue(&mid), blue(&high));
+    }
+
+    #[test]
     fn panes_are_ghosts_room_volumes_are_not_and_the_selection_is_marked() {
         use crate::renderer::with_cat;
         use crate::scene::{tag_rgb, TAG_GLASS};
@@ -2622,7 +2643,7 @@ mod tests {
     /// that of a wall painted all over, along every edge and diagonal of its triangles.
     #[test]
     fn a_wall_face_cut_into_triangles_stays_even() {
-        use crate::anchor::{publish, AnchorSet, ELEM_BASE, TURN};
+        use crate::anchor::{publish, AnchorSet, AWAY_BASE, ELEM_BASE, TURN};
         use crate::scene::tag_rgb;
         const E: u32 = ELEM_BASE + 700;
         let holes = [[1.0_f32, 2.0, 1.0, 2.0], [3.0, 4.0, 0.0, 2.1], [4.6, 5.4, 1.0, 2.0]];
@@ -2650,13 +2671,15 @@ mod tests {
         }
         // the same wall painted all over in the finish of the side that is looked at
         let plain = Scene::new(vec![SceneMesh { tag: tag_rgb([200, 30, 30], false), ..m.clone() }]);
-        let s = Scene::new(vec![m]);
+        let own = Scene::new(vec![m.clone()]);
+        let away = Scene::new(vec![SceneMesh { element: AWAY_BASE + 700, ..m }]);
         let cam = OrbitCamera { target: Vec3::new(3., 0., 1.5), yaw: -0.9, pitch: 0.2, distance: 7.5, scene_radius: 4.0, ..Default::default() };
         let size = (512_u32, 320_u32);
         let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
         let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-        let items = vec![(E, [0.0_f32; 3], 0.0_f32)];
-        for looks in [true, false] {
+        // a wall of a storey that is not active is finished like one of the active storey
+        for (looks, e, s) in [(true, E, &own), (false, E, &own), (true, AWAY_BASE + 700, &away)] {
+            let items = vec![(e, [0.0_f32; 3], 0.0_f32)];
             let shot = |s: &Scene, finishes| {
                 publish(AnchorSet { items: items.clone(), finishes, ..Default::default() });
                 let mut v = Views::new(s, 1, size)?;
@@ -2664,7 +2687,7 @@ mod tests {
                 Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
             };
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
-            let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
+            let (done, bare, raw) = match (shot(s, vec![(e, 0.15, tags)]), shot(&plain, vec![]), shot(s, vec![])) {
                 (Ok(a), Ok(b), Ok(c)) => (a, b, c),
                 (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return gpu_skipped(&e),
             };
@@ -2703,6 +2726,98 @@ mod tests {
             }
         }
         publish(AnchorSet::default());
+    }
+
+    /// The sides of a reveal part where the frame of its opening stands, not in the middle of the
+    /// wall; a side that the layers of the wall return to shows the layer.
+    #[test]
+    fn a_reveal_is_parted_at_the_frame_of_its_opening() {
+        use crate::anchor::{publish, AnchorSet, Parting, AWAY_BASE, ELEM_BASE, TURN};
+        use crate::scene::tag_rgb;
+        // the jamb at x = 1 of a hole 1 m wide and high in a wall 0.3 m thick, and the wall beside it
+        let quads = [
+            [[0.0_f32, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 3.0], [0.0, 0.0, 3.0]],
+            [[1.0, 0.0, 1.0], [1.0, 0.0, 2.0], [1.0, 0.3, 2.0], [1.0, 0.3, 1.0]],
+        ];
+        let cam = OrbitCamera { target: Vec3::new(1.0, 0.15, 1.5), yaw: -0.7, pitch: 0.1, distance: 2.0, scene_radius: 2.0, ..Default::default() };
+        let size = (384_u32, 384_u32);
+        let vp = cam.view_proj(1.0);
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for (looks, e) in [(true, ELEM_BASE + 3), (true, AWAY_BASE + 3)] {
+            let s = Scene::new(vec![SceneMesh {
+                element: e,
+                tag: tag_rgb([200, 198, 190], false),
+                positions: quads.concat(),
+                triangles: vec![[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]],
+            }]);
+            let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
+            let shot = |mid: Option<f32>, openings| {
+                let finishes = mid.map(|m| (e, m, tags)).into_iter().collect();
+                publish(AnchorSet { items: vec![(e, [0.0; 3], 0.0)], finishes, openings, ..Default::default() });
+                let mut v = Views::new(&s, 1, size)?;
+                v.fx = Some(crate::graphics::FrameFx { edges: false, textures: true, looks, ..realistic_fx(1, false) });
+                Ok::<_, String>(v.frame(std::slice::from_ref(&cam)).remove(0))
+            };
+            let window = |z: f32, built| vec![Parting { element: e, at: [1.5, 0.15, z], half: [0.5, 0.5], line: 0.06, built }];
+            // a wall parted at 0.06 as a whole is what the reveal must look like
+            let shots = [
+                shot(Some(0.06), vec![]),
+                shot(Some(0.15), vec![]),
+                shot(None, vec![]),
+                shot(Some(0.15), window(1.5, [false; 2])),
+                shot(Some(0.15), window(1.5, [true, false])),
+                shot(Some(0.15), window(4.5, [true, true])),
+            ];
+            let [framed, middle, raw, got, built, above]: [Vec<u8>; 6] = match shots.into_iter().collect::<Result<Vec<_>, _>>() {
+                Ok(v) => v.try_into().unwrap_or_else(|_| panic!("six pictures")),
+                Err(e) => return gpu_skipped(&e),
+            };
+            let far = |a: &[u8], b: &[u8], y: f32| {
+                let c = vp * Vec3::new(1.0, y, 1.5).extend(1.0);
+                let (px, py) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                let k = (py as usize * size.0 as usize + px as usize) * 4;
+                (0..3).map(|c| a[k + c].abs_diff(b[k + c])).max().unwrap()
+            };
+            // 0.03 before the frame, 0.10 behind it and before the middle, 0.25 behind both
+            for (y, moved) in [(0.03, false), (0.10, true), (0.25, false)] {
+                assert!(far(&got, &framed, y) <= 2, "{e:x}: at {y} m the frame does not part the sides");
+                assert_eq!(far(&got, &middle, y) > 25, moved, "{e:x}: at {y} m against the middle");
+                assert!(far(&above, &middle, y) <= 2, "{e:x}: an opening above has no say at {y} m");
+            }
+            assert!(far(&built, &raw, 0.03) <= 2 && far(&built, &got, 0.10) <= 2, "{e:x}: layers returned on one side");
+        }
+        publish(AnchorSet::default());
+    }
+
+    /// Bare steel keeps the lightness of its colour: next to the same colour as paint it is
+    /// hardly darker.
+    #[test]
+    fn a_bare_metal_is_not_black_in_the_realistic_style() {
+        use crate::texture::{publish, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let rgb = [0x8A, 0x90, 0x98];
+        let mut seen = vec![];
+        for metallic in [0.0, 1.0] {
+            publish(TextureSet { layers: vec![TexLayer::look("metal", rgb, 0.5, 0.5, metallic).unwrap()], faces: vec![Some(rgb)], paint: vec![] });
+            let m = SceneMesh {
+                element: 5,
+                tag: crate::scene::tag_rgb(rgb, false),
+                positions: vec![[0., 0., 0.], [3., 0., 0.], [3., 0., 3.], [0., 0., 3.]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            };
+            let s = Scene::new(vec![m]);
+            let cam = OrbitCamera { target: Vec3::new(1.5, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 2.0, scene_radius: 3.0, ..Default::default() };
+            let mut v = match Views::new(&s, 1, (128, 128)) {
+                Ok(v) => v,
+                Err(e) => return gpu_skipped(&e),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+            let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+            let sum: u64 = (32..96).flat_map(|y| (32..96).map(move |x| (y * 128 + x) * 4)).map(|k| u64::from(px[k]) + u64::from(px[k + 1]) + u64::from(px[k + 2])).sum();
+            seen.push(sum as f64 / (64.0 * 64.0 * 3.0));
+        }
+        publish(TextureSet::default());
+        assert!(seen[1] > 0.82 * seen[0] && seen[1] < 1.4 * seen[0], "paint and bare metal: {seen:?}");
     }
 
     /// The grain of a wooden post runs up the post, whether the number of its colour is odd or even.

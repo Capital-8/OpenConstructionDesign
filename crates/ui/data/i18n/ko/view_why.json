@@ -1,0 +1,18 @@
+{
+ "view_why.title": "이 뷰에서 숨김",
+ "view_why.by_hand": "직접 숨김: {n}",
+ "view_why.category": "{name} 꺼짐: {n}",
+ "view_why.filter": "\"{name}\" 필터가 숨김: {n}",
+ "view_why.phase": "단계 필터가 숨김: {n}",
+ "view_why.other_phase": "뷰 단계 이후에 시공되었거나 이전에 철거됨: {n}",
+ "view_why.wall": "벽이 숨겨져 있음",
+ "view_why.selected": "선택한 요소",
+ "view_why.look_filter": "\"{name}\" 필터에 의한 표시",
+ "view_why.look_category": "{name} 설정에 의한 표시",
+ "view_why.look_phase": "단계 필터에 의한 표시",
+ "view_why.none": "숨기거나 바꾸는 뷰 설정이 없습니다. 보이지 않으면 뷰 범위와 자르기를 확인하세요.",
+ "view_why.filter_from_sel": "선택한 요소로 새 필터",
+ "view_why.matches": "현재 일치: {n}",
+ "view_why.will_change": "적용하면 바뀌는 항목",
+ "view_why.no_change": "변경 없음"
+}

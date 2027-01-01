@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Astmepind reegli järgi",
  "stair.tread_auto_tip": "Loobu sisestatud astmepinnast ja lase reeglil 2R + T see määrata",
+ "stair.inner_going": "Astme laius siseküljel",
  "stair.broken": "See trepp ei sobi oma tasemetega",
  "railing.host_stair": "Kinnitatud trepile #{id}",
  "railing.host_path": "Joonistatud piire",

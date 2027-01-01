@@ -24,6 +24,11 @@ pub(super) fn ftext(v: &str) -> String {
     format!("IFCTEXT({})", text(v))
 }
 
+/// GlobalId of the storey written for a level; empty when there is none.
+pub(super) fn storey_guid(c: &mut Ctx, level: Option<i64>) -> String {
+    level.map_or(String::new(), |l| c.g.get("storey", l).trim_matches('\'').to_string())
+}
+
 pub(super) fn level_name(model: &Model, id: i64) -> String {
     model
         .sql()
@@ -80,8 +85,11 @@ pub(super) fn part_placement(c: &mut Ctx, parent: u32) -> u32 {
     c.placement(Some(parent), ax)
 }
 
-fn predefined(shape: &Shape) -> &'static str {
+/// The predefined type of the stair; `wound`: winders take the place of its landing.
+fn predefined(shape: &Shape, wound: bool) -> &'static str {
     match shape {
+        Shape::L { .. } if wound => ".QUARTER_WINDING_STAIR.",
+        Shape::U { .. } if wound => ".HALF_WINDING_STAIR.",
         Shape::Straight => ".STRAIGHT_RUN_STAIR.",
         Shape::L { .. } => ".QUARTER_TURN_STAIR.",
         Shape::U { .. } => ".HALF_TURN_STAIR.",
@@ -116,9 +124,9 @@ pub(super) fn stairs(
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(g.storey_pl), ax);
         // meshes come per flight (then its stringers), then the landings, winders, the stringers
-        // round the landing and the post
+        // round the landing or the turn and the post
         let per = 1 + l.stringers_per_flight();
-        let round = l.landing_stringers().len();
+        let round = l.landing_stringers().len() + l.turn_stringers();
         let flights = l.flights.len();
         let split = parts.len() == flights * per + l.landings.len() + l.winders.len() + round + l.has_post() as usize;
         let own = if split {
@@ -132,7 +140,7 @@ pub(super) fn stairs(
             "stair",
             id,
             &format!("Stair {id}"),
-            &[s(NONE), r(pl), own, s(NONE), s(predefined(&l.shape))],
+            &[s(NONE), r(pl), own, s(NONE), s(predefined(&l.shape, l.turn.is_some()))],
         );
         let mut all = vec![ent];
         const COMMON: &str = "Pset_StairCommon.";
@@ -182,11 +190,17 @@ pub(super) fn stairs(
                         (
                             "IFCMEMBER",
                             "stair-stringer",
-                            format!("Landing stringer {}", k + round + 1 - parts.len()),
+                            format!("{} stringer {}", if l.turn.is_some() { "Turn" } else { "Landing" }, k + round + 1 - parts.len()),
                             vec![s(".STRINGER.")],
                         )
                     } else if l.has_post() && k + 1 == parts.len() {
                         ("IFCMEMBER", "stair-post", "Post".to_string(), vec![s(".POST.")])
+                    } else if l.turn.is_some() {
+                        let i = k - flights * per;
+                        // the last riser of the first flight goes up to the first winder
+                        let risers = usize::from(i > 0).to_string();
+                        let rest = vec![risers, 1.to_string(), real(l.riser), real(l.tread), s(".WINDER.")];
+                        ("IFCSTAIRFLIGHT", "stair-winder", format!("Winder {}", i + 1), rest)
                     } else {
                         // a spiral's treads: one winder flight each, after the landings
                         (
@@ -199,12 +213,15 @@ pub(super) fn stairs(
                 let mut args = vec![s(NONE), r(ppl), pds, s(NONE)];
                 args.extend(rest);
                 let kid = c.rooted(class, &format!("{kind}/{k}"), id, &label, &args);
-                if class == "IFCSTAIRFLIGHT" {
-                    let vol = part.volume().abs();
-                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
-                    let key = format!("{kind}-qto{k}");
-                    super::qto(c, g, &key, id, "Qto_StairFlightBaseQuantities", kid, &q);
-                }
+                // every part carries its volume, so their sum is the stair's in the schedule
+                let set = match class {
+                    "IFCSTAIRFLIGHT" => "Qto_StairFlightBaseQuantities",
+                    "IFCSLAB" => "Qto_SlabBaseQuantities",
+                    _ => "Qto_MemberBaseQuantities",
+                };
+                let vol = part.volume().abs();
+                let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                super::qto(c, g, &format!("{kind}-qto{k}"), id, set, kid, &q);
                 if kind == "stair-flight" {
                     flight_ents.push((kid, l.flights[k / per].risers));
                 }
@@ -242,10 +259,13 @@ pub(super) fn stairs(
                 ],
             );
         }
+        let wind = sp.turn_wind();
+        // a shape of its own: a reader that knows no winders must not build the landing
+        let word = |plain, wound| if wind.is_some() { wound } else { plain };
         let (kind, left, first, gap) = match sp.shape {
             Shape::Straight => ("straight", false, None, 0.0),
-            Shape::L { left, first } => ("l", left, first, 0.0),
-            Shape::U { left, first, gap } => ("u", left, first, gap),
+            Shape::L { left, first } => (word("l", "l-winders"), left, first, 0.0),
+            Shape::U { left, first, gap } => (word("u", "u-winders"), left, first, gap),
             Shape::Spiral { .. } => ("spiral", false, None, 0.0),
         };
         let (radius, core, turn) = match sp.shape {
@@ -277,6 +297,7 @@ pub(super) fn stairs(
             ("Core", ftext(&num(core))),
             ("Turn", ftext(&num(turn))),
             ("TopLevel", ftext(&level_name(model, sp.top_level))),
+            ("TopStorey", ftext(&storey_guid(c, Some(sp.top_level)))),
             ("Material", ftext(&sp.material)),
             ("Risers", format!("IFCINTEGER({})", q.risers)),
             ("Treads", format!("IFCINTEGER({})", q.treads)),
@@ -287,6 +308,9 @@ pub(super) fn stairs(
         ];
         if sp.post {
             f.push(("Post", ftext("1")));
+        }
+        if let Some(w) = wind {
+            f.push(("Winders", ftext(&format!("{} {} {}", w.steps, opt(w.walk), opt(w.inner)))));
         }
         pset(c, "stair-pset", id, "DDC_Stair", ent, f);
         elems.push(ent);

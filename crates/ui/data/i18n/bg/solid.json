@@ -55,6 +55,7 @@
  "solid.opt.rise": "Наклон на пътеката",
  "hint.solid.hole": "Начертайте отвор в профила и го затворете; Enter без точки продължава",
  "solid.opt.holes": "С отвори",
+ "solid.opt.form_sketch": "Отвори, ос, равнина",
  "solid.opt.face": "На повърхност",
  "solid.issue.no3d": "Тяло {id}: празнината не е изрязана от {what} в 3D (частично, не е призма или е на границата)",
  "solid.issue.host.wall": "стените",

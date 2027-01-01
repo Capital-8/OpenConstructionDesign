@@ -57,7 +57,7 @@
  "rebar.host.wall": "Devor",
  "rebar.host.slab": "Plita",
  "rebar.host.footing": "Poydevor",
- "rebar.host.raft": "Plita poydevor",
+ "rebar.host.raft": "Asos plitasi",
  "rebar.host.strip_footing": "Tasmali poydevor",
  "rebar.host.pile": "Qoziq",
  "rebar.host.brace": "Bog'lovchi",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "erkin element uchi",
  "rebar.an.issue.short": "element juda qisqa",
  "rebar.an.issue.close_nodes": "tugunlar yaqin, lekin birlashtirilmagan",
- "rebar.an.issue.unsupported": "tayanchga yo'l yo'q"
+ "rebar.an.issue.unsupported": "tayanchga yo'l yo'q",
+ "rebar.type.new": "Yangi sterjen turi",
+ "rebar.type.mandrel": "Egish o‘qi Ø, × d",
+ "rebar.type.save": "Sterjen turini saqlash"
 }

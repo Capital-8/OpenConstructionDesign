@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Masqué dans cette vue",
+ "view_why.by_hand": "Masqués à la main : {n}",
+ "view_why.category": "{name} désactivé : {n}",
+ "view_why.filter": "Le filtre « {name} » masque : {n}",
+ "view_why.phase": "Masqués par le filtre de phases : {n}",
+ "view_why.other_phase": "Construits après ou démolis avant la phase de la vue : {n}",
+ "view_why.wall": "Son mur est masqué",
+ "view_why.selected": "Élément sélectionné",
+ "view_why.look_filter": "Aspect donné par le filtre « {name} »",
+ "view_why.look_category": "Aspect donné par les réglages de {name}",
+ "view_why.look_phase": "Aspect donné par le filtre de phases",
+ "view_why.none": "Aucun réglage de la vue ne le masque ni ne le modifie. S'il manque, vérifiez la plage de la vue et le cadrage.",
+ "view_why.filter_from_sel": "Nouveau filtre d'après l'élément sélectionné",
+ "view_why.matches": "Correspondances : {n}",
+ "view_why.will_change": "Ce que l'application modifiera",
+ "view_why.no_change": "aucun changement"
+}

@@ -8,6 +8,7 @@
  "stair.comfort": "2 ع + ن",
  "stair.tread_auto": "النجلة حسب القاعدة",
  "stair.tread_auto_tip": "تجاهل النجلة المكتوبة ودع قاعدة (2 ع + ن) تحددها",
+ "stair.inner_going": "النائمة عند الجانب الداخلي",
  "stair.broken": "هذا الدرج لا يتطابق مع مستوياته",
  "railing.host_stair": "مستضاف على الدرج رقم #{id}",
  "railing.host_path": "رسم درابزين",

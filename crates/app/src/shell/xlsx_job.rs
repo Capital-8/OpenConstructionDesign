@@ -3,6 +3,7 @@
 //! XLSX export and re-export on a worker: the model is read through its own connection and
 //! is never changed; the book is written beside the target and moved into place only when
 //! the run was not cancelled, so a cancel or a failure leaves no partial file.
+use crate::fault::Said as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -265,7 +266,7 @@ impl XlsxJob {
             let _cleanup = Cleanup(own.then(|| db.clone()));
             let out = match ddc_model::Model::open_copy(&db) {
                 Ok(m) => run(&m, &t, u, &locale, &c, &s, &p, &opts),
-                Err(e) => Outcome::Failed(e.to_string()),
+                Err(e) => Outcome::Failed(e.in_words()),
             };
             // the link write after the export finds the new book's fingerprint cached
             match &out {
@@ -527,7 +528,7 @@ fn place(
     // replacing the book itself: an unreadable book would lose the user's own columns and sheets
     if from == dest {
         if let Err(e) = ddc_model::fs::File::open(dest) {
-            return Outcome::Failed(e.to_string());
+            return Outcome::Failed(e.in_words());
         }
     }
     // a read-only book is not replaced, moved aside or half written: nothing is created
@@ -656,7 +657,7 @@ fn place(
     // the part is on the disk before the old book moves
     if let Err(e) = ddc_io::fsutil::sync_file(&part) {
         let _ = ddc_model::fs::remove_file(&part);
-        return Outcome::Failed(e.to_string());
+        return Outcome::Failed(e.in_words());
     }
     let replacing = from == dest;
     let old = if replacing { backup_of(dest) } else { from.to_path_buf() };

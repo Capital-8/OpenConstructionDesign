@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Áramkör a kijelölt eszközökből",
+ "ce.pick.board": "Elosztó",
+ "ce.pick.delete": "Áramkör törlése",
+ "ce.pick.hint": "Jelöljön ki aljzatokat vagy lámpatesteket a modellben, majd itt hozza létre az áramkört.",
+ "ce.pick.no_board": "Először helyezzen el egy elosztót.",
+ "mep.err.circuit_nothing": "A kijelölésben semmi nem fogyaszt áramot: jelöljön ki aljzatokat, lámpatesteket vagy kapcsolókat.",
+ "mep.err.circuit_mixed": "A világítás és az aljzatok külön áramkörre kerülnek: csak egy fajtát jelöljön ki."
+}

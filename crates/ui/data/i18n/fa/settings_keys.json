@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "بازگشت به پیش‌فرض",
+ "settings_keys.reset_named": "بازگشت به پیش‌فرض: {name}",
+ "settings_keys.reset_page": "بازنشانی این صفحه",
+ "settings_keys.reset_done": "تنظیمات به حالت پیش‌فرض برگشت.",
+ "settings_keys.this_project": "در فایل پروژه ذخیره می‌شود، نه همراه تنظیمات برنامه.",
+ "settings_keys.scope_note": "تنظیمات متعلق به برنامه روی این رایانه است، مگر سطری بگوید در فایل پروژه ذخیره می‌شود.",
+ "settings_keys.motion": "حرکت",
+ "settings_keys.motion_desc": "پویانمایی‌های رابط. سیستم از تنظیم رایانه پیروی می‌کند.",
+ "settings_keys.motion.reduced": "کاهش‌یافته",
+ "settings_keys.motion.full": "کامل",
+ "settings_keys.transfer": "انتقال تنظیمات به رایانه دیگر",
+ "settings_keys.transfer_desc": "این تنظیمات را در فایل ذخیره کنید یا از فایل بگیرید. فایل‌های اخیر، پوشه‌ها، نام‌ها و اتصال‌های هوش مصنوعی همین‌جا می‌مانند.",
+ "settings_keys.exported": "تنظیمات در {file} ذخیره شد.",
+ "settings_keys.export_failed": "ذخیره {file} ممکن نشد: {why}. پوشه دیگری انتخاب کنید.",
+ "settings_keys.imported": "تنظیمات از {file} گرفته شد. تغییرکرده: {n}.",
+ "settings_keys.import_bad": "{file} فایل تنظیمات نیست: چیزی تغییر نکرد. فایلی را انتخاب کنید که با برون‌بری ساخته شده است.",
+ "settings_keys.kept": "برخی مقدارهای {file} فهمیده نشد. فایل پیشین با نام {copy} نگه داشته شد."
+}

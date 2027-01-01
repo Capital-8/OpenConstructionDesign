@@ -1,0 +1,18 @@
+{
+ "view_why.title": "此视图中隐藏",
+ "view_why.by_hand": "手动隐藏：{n}",
+ "view_why.category": "{name}已关闭：{n}",
+ "view_why.filter": "过滤器“{name}”隐藏：{n}",
+ "view_why.phase": "被阶段过滤器隐藏：{n}",
+ "view_why.other_phase": "晚于视图阶段建造或早于其拆除：{n}",
+ "view_why.wall": "其墙体已隐藏",
+ "view_why.selected": "所选构件",
+ "view_why.look_filter": "外观由过滤器“{name}”决定",
+ "view_why.look_category": "外观由{name}的设置决定",
+ "view_why.look_phase": "外观由阶段过滤器决定",
+ "view_why.none": "没有视图设置隐藏或改变它。若看不到，请检查视图范围和裁剪。",
+ "view_why.filter_from_sel": "按所选构件新建过滤器",
+ "view_why.matches": "当前匹配：{n}",
+ "view_why.will_change": "应用后将更改",
+ "view_why.no_change": "无更改"
+}

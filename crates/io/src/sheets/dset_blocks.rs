@@ -74,6 +74,9 @@ impl Units {
 
 /// A block by key; None: not a key of this module.
 pub(super) fn block(m: &Model, key: &str, ctx: &Ctx) -> Result<Option<Table>, SheetError> {
+    if let Some(kind) = key.strip_prefix(super::dset_services::LISTS) {
+        return super::dset_services::table(m, kind, ctx).map(Some);
+    }
     if let Some(rest) = key.strip_prefix(super::assembly::PARTS) {
         return super::assembly::parts_table(m, rest, ctx).map(Some);
     }
@@ -425,8 +428,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
             ('\u{b2}', sum("SELECT COALESCE(sum(q.area),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 2),
             ('\u{b3}', sum("SELECT COALESCE(sum(q.volume),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 3),
         ],
-        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='door'")?, 2)],
-        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='window'")?, 2)],
+        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='door'")?, 2)],
+        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='window'")?, 2)],
         _ => vec![],
     };
     for (unit, v, dim) in sums {
@@ -439,7 +442,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
         let pack = super::dset_area::project_pack(m, ctx.text)?;
         let all = m.room_finishes(&pack).map_err(me)?;
         let per = if ctx.units == LengthUnits::Imperial { FT.powi(-2) } else { 1.0 };
-        let areas = [all.iter().map(|f| f.floor_area).sum::<f64>(), all.iter().map(|f| f.wall_area).sum::<f64>()];
+        let sum = |of: fn(&ddc_model::RoomFinish) -> f64| all.iter().map(of).sum::<f64>();
+        let areas = [sum(|f| f.floor_area), sum(|f| f.wall_area), sum(|f| f.openings_area), sum(|f| f.wall_area - f.openings_area)];
         let mut cols = t.header.iter().enumerate().filter(|(_, h)| h.contains('\u{b2}')).map(|c| c.0);
         for v in areas {
             if let Some(j) = cols.next() {

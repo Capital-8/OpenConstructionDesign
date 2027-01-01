@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Ascuns în această vedere",
+ "view_why.by_hand": "Ascunse manual: {n}",
+ "view_why.category": "{name} dezactivat: {n}",
+ "view_why.filter": "Filtrul „{name}” ascunde: {n}",
+ "view_why.phase": "Ascunse de filtrul de faze: {n}",
+ "view_why.other_phase": "Construite mai târziu sau demolate mai devreme decât faza vederii: {n}",
+ "view_why.wall": "Peretele său este ascuns",
+ "view_why.selected": "Element selectat",
+ "view_why.look_filter": "Aspect dat de filtrul „{name}”",
+ "view_why.look_category": "Aspect dat de setările pentru {name}",
+ "view_why.look_phase": "Aspect dat de filtrul de faze",
+ "view_why.none": "Nicio setare a vederii nu îl ascunde sau modifică. Dacă lipsește, verificați domeniul vederii și decupajul.",
+ "view_why.filter_from_sel": "Filtru nou din elementul selectat",
+ "view_why.matches": "Corespund acum: {n}",
+ "view_why.will_change": "Ce va schimba aplicarea",
+ "view_why.no_change": "nicio schimbare"
+}

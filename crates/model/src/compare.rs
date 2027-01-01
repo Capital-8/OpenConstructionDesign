@@ -482,8 +482,16 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
         .iter()
         .map(String::as_str)
         .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    // a file read before its upgrade has not all of these yet
+    let mut later = vec![];
+    for n in ["view_hidden", "fab_rule", "fab_piece", "fab_spool"] {
+        let sql = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";
+        if db.query_row(sql, [n], |r| r.get::<_, i64>(0))? > 0 {
+            later.push(n);
+        }
+    }
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
-    for n in names {
+    for n in names.chain(later) {
         let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
         let width = st.column_count();
         let mut rows = st.query([])?;

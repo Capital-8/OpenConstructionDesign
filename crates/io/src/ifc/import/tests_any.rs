@@ -6,6 +6,8 @@
 use super::*;
 use std::fmt::Write as _;
 
+mod clip;
+mod old_units;
 mod open_time;
 mod queries;
 
@@ -3316,4 +3318,121 @@ fn a_foreign_footing_keeps_its_guid_name_tag_and_properties_on_export() {
     assert_eq!((count(&back, "iso_footing"), count(&back, "strip_footing")), (3, 1));
     let volume = |m: &Model| -> f64 { m.struct_part_bodies(None).unwrap().iter().map(|p| p.volume).sum() };
     assert!((volume(&back) - volume(&m)).abs() < 0.01 * volume(&m), "{} {}", volume(&back), volume(&m));
+}
+
+/// `text` of a built file that also declares `units` and assigns those listed in `assigned`.
+fn declared_in(text: &str, units: &str, assigned: &str) -> String {
+    text.replace("IFCUNITASSIGNMENT((#1,#5))", &format!("IFCUNITASSIGNMENT((#1,#5,{assigned}))"))
+        .replace("#99=", &format!("{units}\n#99="))
+}
+
+/// A chair with set `Pset_U` of `props` and a quantity set of `qtys`, in a file that declares
+/// `units` (entities from #900) and assigns those listed in `assigned`.
+fn declared_unit_file(units: &str, assigned: &str, props: &[&str], qtys: &[&str]) -> String {
+    let mut b = B::new();
+    let t = b.tri_cube();
+    let fe = b.body("IFCFURNISHINGELEMENT", "Chair", [0.0; 3], &[t], ",'T1',.CHAIR.");
+    let set = |b: &mut B, class: &str, name: &str, items: &[&str]| {
+        if items.is_empty() {
+            return;
+        }
+        let ids: Vec<String> = items.iter().map(|p| format!("#{}", b.add(p))).collect();
+        let g = b.guid();
+        let extra = if class == "IFCELEMENTQUANTITY" { "$,$" } else { "$" };
+        let ps = b.add(&format!("{class}({g},$,'{name}',{extra},({}))", ids.join(",")));
+        let g = b.guid();
+        b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{fe}),#{ps})"));
+    };
+    set(&mut b, "IFCPROPERTYSET", "Pset_U", props);
+    set(&mut b, "IFCELEMENTQUANTITY", "Q", qtys);
+    let m = b.add("IFCMATERIAL('Alloy',$,$)");
+    let d = b.add("IFCPROPERTYSINGLEVALUE('MassDensity',$,IFCMASSDENSITYMEASURE(7.85),$)");
+    b.add(&format!("IFCMATERIALPROPERTIES('Pset_MaterialCommon',$,(#{d}),#{m})"));
+    declared_in(&b.finish("IFC4"), units, assigned)
+}
+
+/// The chair's properties as the project and the plan of [`declared_unit_file`] hold them.
+fn declared_unit_props(units: &str, assigned: &str, props: &[&str], qtys: &[&str]) -> (PMap, Plan) {
+    let text = declared_unit_file(units, assigned, props, qtys);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    let id = m.imported_meshes(None).unwrap()[0].id;
+    let props = m.props("mesh", id).unwrap().into_iter().map(|(k, v, u)| (k, (v, u))).collect();
+    (props, plan_of(&text))
+}
+
+/// Litres a second, degrees Celsius, kilowatts, W/(m2 K) of centimetres, g/cm3 and hours.
+const DECLARED: &str = "#900=IFCSIUNIT(*,.VOLUMEUNIT.,.DECI.,.CUBIC_METRE.);
+#901=IFCSIUNIT(*,.TIMEUNIT.,$,.SECOND.);
+#902=IFCDERIVEDUNITELEMENT(#900,1);
+#903=IFCDERIVEDUNITELEMENT(#901,-1);
+#904=IFCDERIVEDUNIT((#902,#903),.VOLUMETRICFLOWRATEUNIT.,$,$);
+#905=IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.DEGREE_CELSIUS.);
+#906=IFCSIUNIT(*,.POWERUNIT.,.KILO.,.WATT.);
+#907=IFCSIUNIT(*,.MASSUNIT.,$,.GRAM.);
+#908=IFCSIUNIT(*,.LENGTHUNIT.,.CENTI.,.METRE.);
+#909=IFCDERIVEDUNITELEMENT(#907,1);
+#910=IFCDERIVEDUNITELEMENT(#908,-3);
+#911=IFCDERIVEDUNIT((#909,#910),.MASSDENSITYUNIT.,$,$);
+#912=IFCDIMENSIONALEXPONENTS(0,0,1,0,0,0,0);
+#913=IFCMEASUREWITHUNIT(IFCTIMEMEASURE(3600.),#901);
+#914=IFCCONVERSIONBASEDUNIT(#912,.TIMEUNIT.,'HOUR',#913);
+#915=IFCDERIVEDUNITELEMENT(#908,3);
+#916=IFCDERIVEDUNITELEMENT(#914,-1);
+#917=IFCDERIVEDUNIT((#915,#916),.VOLUMETRICFLOWRATEUNIT.,$,$);
+#918=IFCDIMENSIONALEXPONENTS(0,0,0,0,1,0,0);
+#919=IFCSIUNIT(*,.THERMODYNAMICTEMPERATUREUNIT.,$,.KELVIN.);
+#920=IFCMEASUREWITHUNIT(IFCTHERMODYNAMICTEMPERATUREMEASURE(0.5555555555555556),#919);
+#921=IFCCONVERSIONBASEDUNITWITHOFFSET(#918,.THERMODYNAMICTEMPERATUREUNIT.,'FAHRENHEIT',#920,-459.67);";
+
+#[test]
+fn measures_in_the_units_the_file_declares_are_read_in_si() {
+    let (p, plan) = declared_unit_props(
+        DECLARED,
+        "#904,#905,#906,#911,#914",
+        &[
+            "IFCPROPERTYSINGLEVALUE('Flow',$,IFCVOLUMETRICFLOWRATEMEASURE(300.),$)",
+            "IFCPROPERTYSINGLEVALUE('Room',$,IFCTHERMODYNAMICTEMPERATUREMEASURE(21.5),$)",
+            "IFCPROPERTYSINGLEVALUE('Load',$,IFCPOWERMEASURE(2.4),$)",
+            "IFCPROPERTYSINGLEVALUE('Lag',$,IFCTIMEMEASURE(1.5),$)",
+            "IFCPROPERTYSINGLEVALUE('Pressure',$,IFCPRESSUREMEASURE(120.),$)",
+        ],
+        &["IFCQUANTITYTIME('Work',$,$,0.5,$)"],
+    );
+    let near = |k: &str, v: f64, unit: &str| {
+        let (x, u) = real_of(&p, k);
+        assert!((x - v).abs() < 1e-9 * v.abs().max(1.0), "{k}: {x}, expected {v}");
+        assert_eq!(u, unit, "{k}");
+    };
+    // 300 l/s, 2.4 kW, 1.5 h, 0.5 h; 7.85 g/cm3
+    near("Pset_U.Flow", 0.3, "m3/s");
+    near("Pset_U.Room", 21.5, "\u{b0}C");
+    near("Pset_U.Load", 2400.0, "W");
+    near("Pset_U.Lag", 5400.0, "s");
+    near("Q.Work", 1800.0, "s");
+    // no unit declared: the number stands
+    assert_eq!(real_of(&p, "Pset_U.Pressure").0, 120.0);
+    let alloy = plan.materials.iter().find(|m| m.name == "Alloy").unwrap();
+    assert!((alloy.density.unwrap() - 7850.0).abs() < 1e-6, "{:?}", alloy.density);
+}
+
+#[test]
+fn a_measure_that_names_its_derived_unit_is_read_in_si() {
+    let (p, _) = declared_unit_props(
+        DECLARED,
+        "#904",
+        &[
+            "IFCPROPERTYSINGLEVALUE('Drip',$,IFCVOLUMETRICFLOWRATEMEASURE(7200000.),#917)",
+            "IFCPROPERTYSINGLEVALUE('Room',$,IFCTHERMODYNAMICTEMPERATUREMEASURE(68.),#921)",
+            "IFCPROPERTYSINGLEVALUE('Kelvin',$,IFCTHERMODYNAMICTEMPERATUREMEASURE(293.15),#919)",
+        ],
+        &["IFCQUANTITYLENGTH('Run',$,#908,250.,$)"],
+    );
+    // 7 200 000 cm3/h = 7.2 m3 in 3600 s; 68 F = 20 C; 250 cm in a file in metres
+    let near = |k: &str, v: f64| assert!((real_of(&p, k).0 - v).abs() < 1e-9, "{k}: {:?}", real_of(&p, k));
+    near("Pset_U.Drip", 0.002);
+    near("Pset_U.Room", 20.0);
+    assert_eq!(real_of(&p, "Pset_U.Room").1, "\u{b0}C");
+    near("Pset_U.Kelvin", 293.15);
+    near("Q.Run", 2.5);
 }

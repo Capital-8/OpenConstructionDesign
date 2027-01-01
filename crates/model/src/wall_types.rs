@@ -1162,6 +1162,7 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
     if !has_table(&db, "wall_type")? || !has_table(&db, "wall_type_layer")? {
         return bad("the file holds no wall types");
     }
+    crate::schema::refuse_newer(&db)?;
     let ids: Vec<(i64, String)> = {
         let mut st = db.prepare("SELECT id, name FROM wall_type ORDER BY name COLLATE NOCASE, id")?;
         let v = st

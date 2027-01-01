@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "构件端部自由",
  "rebar.an.issue.short": "构件过短",
  "rebar.an.issue.close_nodes": "节点距离很近但未合并",
- "rebar.an.issue.unsupported": "无通往支座的路径"
+ "rebar.an.issue.unsupported": "无通往支座的路径",
+ "rebar.type.new": "新建钢筋类型",
+ "rebar.type.mandrel": "弯芯直径，× d",
+ "rebar.type.save": "保存钢筋类型"
 }

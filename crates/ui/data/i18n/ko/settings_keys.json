@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "기본값으로",
+ "settings_keys.reset_named": "기본값으로: {name}",
+ "settings_keys.reset_page": "이 페이지 초기화",
+ "settings_keys.reset_done": "설정을 기본값으로 되돌렸습니다.",
+ "settings_keys.this_project": "프로그램 설정이 아니라 프로젝트 파일에 저장됩니다.",
+ "settings_keys.scope_note": "프로젝트 파일에 저장된다고 적힌 줄을 제외하면 설정은 이 컴퓨터의 프로그램에 속합니다.",
+ "settings_keys.motion": "움직임",
+ "settings_keys.motion_desc": "화면 애니메이션. 시스템은 컴퓨터 설정을 따릅니다.",
+ "settings_keys.motion.reduced": "줄임",
+ "settings_keys.motion.full": "전체",
+ "settings_keys.transfer": "설정을 다른 컴퓨터로 옮기기",
+ "settings_keys.transfer_desc": "설정을 파일로 저장하거나 파일에서 가져옵니다. 최근 파일, 폴더, 이름, AI 연결은 여기에 남습니다.",
+ "settings_keys.exported": "설정을 {file}에 저장했습니다.",
+ "settings_keys.export_failed": "{file}을(를) 저장할 수 없습니다: {why}. 다른 폴더를 고르세요.",
+ "settings_keys.imported": "{file}에서 설정을 가져왔습니다. 변경: {n}.",
+ "settings_keys.import_bad": "{file}은(는) 설정 파일이 아닙니다. 아무것도 바뀌지 않았습니다. 내보내기로 만든 파일을 고르세요.",
+ "settings_keys.kept": "{file}의 일부 값을 이해하지 못했습니다. 이전 파일은 {copy}(으)로 보관했습니다."
+}

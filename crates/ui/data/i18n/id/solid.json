@@ -55,6 +55,7 @@
  "solid.opt.rise": "Kemiringan jalur",
  "hint.solid.hole": "Sketsakan lubang di dalam profil dan tutup; Enter tanpa titik untuk melanjutkan",
  "solid.opt.holes": "Dengan lubang",
+ "solid.opt.form_sketch": "Lubang, sumbu, bidang",
  "solid.opt.face": "Pada bidang",
  "solid.issue.no3d": "Solid {id}: void tidak terpotong dari {what} dalam 3D (sebagian, bukan prisma, atau di batas)",
  "solid.issue.host.wall": "dinding",

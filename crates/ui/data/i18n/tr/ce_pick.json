@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Seçili cihazlardan devre",
+ "ce.pick.board": "Pano",
+ "ce.pick.delete": "Devreyi sil",
+ "ce.pick.hint": "Modelde prizleri veya armatürleri seçin, sonra devreyi burada oluşturun.",
+ "ce.pick.no_board": "Önce bir dağıtım panosu yerleştirin.",
+ "mep.err.circuit_nothing": "Seçimde güç çeken bir şey yok: priz, armatür veya anahtar seçin.",
+ "mep.err.circuit_mixed": "Aydınlatma ve prizler ayrı devrelere gider: tek bir tür seçin."
+}

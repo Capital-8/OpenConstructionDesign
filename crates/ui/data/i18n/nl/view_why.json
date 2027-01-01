@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Verborgen in deze weergave",
+ "view_why.by_hand": "Met de hand verborgen: {n}",
+ "view_why.category": "{name} uitgeschakeld: {n}",
+ "view_why.filter": "Filter \"{name}\" verbergt: {n}",
+ "view_why.phase": "Verborgen door het fasefilter: {n}",
+ "view_why.other_phase": "Later gebouwd of eerder gesloopt dan de fase van de weergave: {n}",
+ "view_why.wall": "De wand ervan is verborgen",
+ "view_why.selected": "Geselecteerd element",
+ "view_why.look_filter": "Weergave bepaald door filter \"{name}\"",
+ "view_why.look_category": "Weergave bepaald door instellingen van {name}",
+ "view_why.look_phase": "Weergave bepaald door het fasefilter",
+ "view_why.none": "Geen weergave-instelling verbergt of wijzigt het. Ontbreekt het, controleer dan het zichtbereik en de uitsnede.",
+ "view_why.filter_from_sel": "Nieuw filter van het geselecteerde element",
+ "view_why.matches": "Komt nu overeen: {n}",
+ "view_why.will_change": "Wat toepassen wijzigt",
+ "view_why.no_change": "geen wijziging"
+}

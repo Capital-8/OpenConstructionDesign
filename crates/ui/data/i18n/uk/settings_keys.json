@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Повернути типове",
+ "settings_keys.reset_named": "Повернути типове: {name}",
+ "settings_keys.reset_page": "Скинути цю сторінку",
+ "settings_keys.reset_done": "Налаштування повернуто до типових.",
+ "settings_keys.this_project": "Зберігається у файлі проєкту, а не в налаштуваннях програми.",
+ "settings_keys.scope_note": "Налаштування належать програмі на цьому комп'ютері, якщо в рядку не сказано, що він зберігається у файлі проєкту.",
+ "settings_keys.motion": "Рух",
+ "settings_keys.motion_desc": "Анімація інтерфейсу. Система — як налаштовано на комп'ютері.",
+ "settings_keys.motion.reduced": "Зменшений",
+ "settings_keys.motion.full": "Повний",
+ "settings_keys.transfer": "Перенести налаштування на інший комп'ютер",
+ "settings_keys.transfer_desc": "Зберегти ці налаштування у файл або взяти з файлу. Недавні файли, теки, імена та підключення ШІ залишаються тут.",
+ "settings_keys.exported": "Налаштування збережено у {file}.",
+ "settings_keys.export_failed": "Не вдалося зберегти {file}: {why}. Виберіть іншу теку.",
+ "settings_keys.imported": "Налаштування взято з {file}. Змінено: {n}.",
+ "settings_keys.import_bad": "{file} не є файлом налаштувань: нічого не змінено. Виберіть файл, створений експортом.",
+ "settings_keys.kept": "Деякі значення у {file} не розпізнано. Попередній файл збережено як {copy}."
+}

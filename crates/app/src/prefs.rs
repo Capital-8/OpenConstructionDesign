@@ -62,6 +62,12 @@ pub struct Prefs {
     pub told_values: Vec<String>,
     /// Family types placed last, "Family : Type", newest first (`fam_pick`).
     pub recent_families: Vec<String>,
+    /// Families marked with a star in the library, oldest first.
+    pub fav_families: Vec<String>,
+    /// Pinned rows of the Properties, see `ui_kit::pins`.
+    pub props_pins: Vec<String>,
+    /// Groups over the views of the project browser that are folded: `fav`, `recent`.
+    pub tree_closed: Vec<String>,
     /// The family picker of the Properties panel is folded.
     pub fam_pick_closed: bool,
     /// Commands pinned to the title bar's quick access toolbar, in pin order.
@@ -86,6 +92,9 @@ pub struct Prefs {
     pub autosave_edits: u32,
     pub autosave_keep: usize,
     pub autosave_dir: String,
+    /// The person's name in the lock of an open project: `None` until they answered.
+    pub lock_name_show: Option<bool>,
+    pub lock_name: String,
     pub remind_min: u32,
     /// Remembered layout: browser width, folded docks, table height (0 — by layout), ribbon.
     pub browser_width: f32,
@@ -176,6 +185,10 @@ pub struct Prefs {
     pub ai_pictures: crate::ai::picture_consent::Answers,
     /// How much the assistant asks before it acts; a project may override it (`ai::ask_level`).
     pub ai_ask_level: crate::ai::ask_level::AskLevel,
+    /// "auto" (follow the system), "reduced" or "full" motion.
+    pub motion: String,
+    /// Lines this version does not understand: written back, so a newer version finds them.
+    pub extra: Vec<String>,
     /// Where to save; `None` keeps settings in memory only (screenshots, tests).
     pub path: Option<PathBuf>,
     /// The last write of the settings files failed: not a setting, never written or compared.
@@ -253,6 +266,9 @@ impl Default for Prefs {
             recent_projects: Vec::new(),
             told_values: Vec::new(),
             recent_families: Vec::new(),
+            fav_families: Vec::new(),
+            props_pins: Vec::new(),
+            tree_closed: Vec::new(),
             fam_pick_closed: false,
             quick_pins: Vec::new(),
             layout: "classic".into(),
@@ -271,6 +287,8 @@ impl Default for Prefs {
             autosave_edits: 100,
             autosave_keep: 5,
             autosave_dir: String::new(),
+            lock_name_show: None,
+            lock_name: String::new(),
             remind_min: 30,
             browser_width: crate::shell::dock_ui::BROWSER_W,
             browser_open: true,
@@ -314,6 +332,8 @@ impl Default for Prefs {
             ai_reach: String::new(),
             ai_pictures: Default::default(),
             ai_ask_level: Default::default(),
+            motion: "auto".into(),
+            extra: Vec::new(),
             path: None,
             write_fail: WriteFail::default(),
         }
@@ -368,6 +388,7 @@ impl Prefs {
                 "layout.compact" => p.compact_default = v == "1",
                 "layout.browser_own" => p.browser_own = v == "1",
                 "layout.props_own" => p.props_own = v == "1",
+                "props.pins" => p.props_pins = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "ai_panel_w" => p.ai_panel_w = v.parse().unwrap_or(p.ai_panel_w),
                 "ai_panel_open" => p.ai_panel_open = v == "1",
                 "ai_profile" => p.ai_profile = v.to_string(),
@@ -483,6 +504,8 @@ impl Prefs {
                 "autosave.edits" => p.autosave_edits = v.parse().unwrap_or(p.autosave_edits),
                 "autosave.keep" => p.autosave_keep = v.parse().unwrap_or(p.autosave_keep),
                 "autosave.dir" => p.autosave_dir = v.into(),
+                "lock_name.show" => p.lock_name_show = Some(v == "1"),
+                "lock_name" => p.lock_name = v.into(),
                 "autosave.remind" => p.remind_min = v.parse().unwrap_or(p.remind_min),
                 "recent" => {
                     p.recent = v
@@ -500,6 +523,15 @@ impl Prefs {
                         .map(String::from)
                         .collect()
                 }
+                "families.fav" => {
+                    p.fav_families = v
+                        .split('|')
+                        .filter(|s| !s.is_empty())
+                        .take(crate::shell::panels::library_fav::FAV_MAX)
+                        .map(String::from)
+                        .collect()
+                }
+                "families.tree_closed" => p.tree_closed = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "families.closed" => p.fam_pick_closed = v == "1",
                 "recent.projects" => {
                     p.recent_projects = v
@@ -518,7 +550,13 @@ impl Prefs {
                         }
                     }
                 }
-                key => p.star.read(key, v),
+                "motion" if ["auto", "reduced", "full"].contains(&v) => p.motion = v.into(),
+                key => {
+                    // an empty value carries nothing («start.units=» is written before a choice)
+                    if !v.is_empty() && !p.star.read(key, v) && p.extra.len() < EXTRA_MAX {
+                        p.extra.push(format!("{key}={v}", key = k.trim()));
+                    }
+                }
             }
         }
         let d = Self::default();
@@ -576,6 +614,17 @@ impl Prefs {
     }
 
     pub fn text(&self) -> String {
+        let mut text = self.known_text();
+        let kept: String = {
+            let written: std::collections::HashSet<&str> = text.lines().map(key_of).collect();
+            self.extra.iter().filter(|l| !written.contains(key_of(l))).map(|l| format!("{l}\n")).collect()
+        };
+        text.push_str(&kept);
+        text
+    }
+
+    /// The settings this version writes itself.
+    fn known_text(&self) -> String {
         let auto = format!(
             "autosave={}\nautosave.min={}\nautosave.edits={}\nautosave.keep={}\nautosave.dir={}\nautosave.remind={}\n",
             u8::from(self.autosave),
@@ -585,6 +634,14 @@ impl Prefs {
             self.autosave_dir.replace('\n', " "),
             self.remind_min
         );
+        // no line at all until the person answered
+        let auto = match self.lock_name_show {
+            Some(on) => {
+                let name = self.lock_name.replace(['\n', '\r'], " ");
+                format!("{auto}lock_name.show={}\nlock_name={name}\n", u8::from(on))
+            }
+            None => auto,
+        };
         let shell = format!(
             "panel.browser_place={}\npanel.props_place={}\nui.ctx_bar={}\n",
             self.browser_place.replace('\n', " "),
@@ -604,7 +661,9 @@ impl Prefs {
         );
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
             + &format!("values.told={}\n", self.told_values.join("|"))
-            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
+            + &format!("families.fav={}\nprops.pins={}\n", self.fav_families.join("|"), self.props_pins.join("|"))
+            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed))
+            + &format!("families.tree_closed={}\n", self.tree_closed.join("|"));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
@@ -668,6 +727,7 @@ look.icons={}
               u8::from(self.props_own)
           )
           + &format!("ui.mode={}\n", self.ui_mode)
+          + &format!("motion={}\n", self.motion)
           + &format!("start.units={}\n", self.start_units)
           + &format!(
             "first_card.done={}\nui_tour.done={}\nhelp.open={}\nhelp.float={}\n",
@@ -676,6 +736,79 @@ look.icons={}
             u8::from(self.help_open),
             u8::from(self.help_float)
         )
+    }
+
+    /// Whether motion is reduced, `system` telling what the system asks for.
+    pub fn motion_reduced(&self, system: impl FnOnce() -> bool) -> bool {
+        match self.motion.as_str() {
+            "reduced" => true,
+            "full" => false,
+            _ => system(),
+        }
+    }
+
+    /// Whether any of `keys` differs from its default; see `key_in`.
+    pub fn differs(&self, keys: &[&str]) -> bool {
+        differing(&self.known_text(), &Self::default().known_text(), keys)
+    }
+
+    /// `keys` back to their defaults, everything else as it is.
+    pub fn reset_keys(&mut self, keys: &[&str]) {
+        *self = self.with_lines(keys, &Self::default().known_text());
+    }
+
+    /// The settings with the lines of `keys` taken from `from`.
+    fn with_lines(&self, keys: &[&str], from: &str) -> Self {
+        let mine = self.text();
+        let kept = mine.lines().filter(|l| !key_in(key_of(l), keys));
+        let taken = from.lines().filter(|l| key_in(key_of(l), keys));
+        let all: String = kept.chain(taken).filter(|l| !l.is_empty()).map(|l| format!("{l}\n")).collect();
+        let mut next = Self::parse(&all);
+        next.path = self.path.clone();
+        next.write_fail = self.write_fail.clone();
+        // folded for the assistant is not in the file: the panel stays as it is on screen
+        if self.browser_folded {
+            (next.browser_open, next.browser_folded) = (self.browser_open, true);
+        }
+        if self.props_folded {
+            (next.props_open, next.props_folded) = (self.props_open, true);
+        }
+        next
+    }
+
+    /// The text of a settings file for another computer: only `keys`, under a marking line.
+    pub fn export_text(&self, keys: &[&str]) -> String {
+        let lines: String = self.known_text().lines().filter(|l| key_in(key_of(l), keys)).map(|l| format!("{l}\n")).collect();
+        format!("{EXPORT_MARK}\n{lines}")
+    }
+
+    /// Takes `keys` from an exported file; `None` when it is not one (nothing changes), else
+    /// the number of lines that changed.
+    pub fn import_text(&mut self, text: &str, keys: &[&str]) -> Option<usize> {
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        if text.lines().next().map(str::trim) != Some(EXPORT_MARK) {
+            return None;
+        }
+        // a key the file does not name keeps the value of this computer
+        // so does a key whose value this version cannot read
+        let unread = Self::parse(text).extra;
+        let plain = Self::default().known_text();
+        let number = |line: &str| line.split_once('=').is_some_and(|(_, v)| v.trim().parse::<f64>().is_ok());
+        let garbled = |line: &str| !number(line) && plain.lines().any(|d| key_of(d) == key_of(line) && number(d));
+        let named: Vec<&str> = text
+            .lines()
+            .skip(1)
+            .filter(|l| !garbled(l) && !unread.iter().any(|u| u == l))
+            .map(key_of)
+            .filter(|k| key_in(k, keys))
+            .collect();
+        let readable: String = text.lines().filter(|l| named.contains(&key_of(l))).map(|l| format!("{l}\n")).collect();
+        let next = self.with_lines(&named, &readable);
+        let (was, now) = (self.known_text(), next.known_text());
+        let old: std::collections::HashSet<&str> = was.lines().collect();
+        let changed = now.lines().filter(|l| !l.is_empty() && !old.contains(l)).count();
+        *self = next;
+        Some(changed)
     }
 
     /// File opened or imported: move to the front of the recent list.
@@ -723,6 +856,9 @@ look.icons={}
                 crate::safe_file::load_text(p, &|t| t.ends_with('\n') && t.contains('='))
             })
             .unwrap_or_default();
+        if let Some(p) = &path {
+            keep_unread(p, &s);
+        }
         // a real file that does not exist yet: the first start, the card says how to move
         let first_start = path.is_some() && s.is_empty();
         let mut p = Self {
@@ -769,6 +905,49 @@ look.icons={}
     }
 }
 
+/// First line of an exported settings file.
+const EXPORT_MARK: &str = "# OpenConstructionDesign settings";
+/// Most unknown lines carried along.
+const EXTRA_MAX: usize = 500;
+
+fn key_of(line: &str) -> &str {
+    line.split_once('=').map_or("", |(k, _)| k.trim())
+}
+
+/// Whether `key` is one of `keys`; a name ending in '.' takes every key under it.
+fn key_in(key: &str, keys: &[&str]) -> bool {
+    keys.iter().any(|k| *k == key || (k.ends_with('.') && key.starts_with(k)))
+}
+
+/// Whether the lines of `keys` in the two texts differ.
+pub fn differing(a: &str, b: &str, keys: &[&str]) -> bool {
+    let pick = |t: &str| {
+        let mut v: Vec<String> = t.lines().filter(|l| key_in(key_of(l), keys)).map(String::from).collect();
+        v.sort();
+        v
+    };
+    pick(a) != pick(b)
+}
+
+/// A value of a known key that this version cannot read is replaced at the next save: the file
+/// as it was is copied next to it first, and the person is told.
+fn keep_unread(path: &std::path::Path, text: &str) {
+    let p = Prefs::parse(text);
+    let known = p.known_text();
+    let written: std::collections::HashSet<&str> = known.lines().map(key_of).collect();
+    if !p.extra.iter().any(|l| written.contains(key_of(l))) {
+        return;
+    }
+    let copy = path.with_extension("kept.txt");
+    if std::fs::read_to_string(&copy).is_ok_and(|old| old == text) {
+        return;
+    }
+    if crate::safe_file::write_atomic(&copy, text.as_bytes()).is_ok() {
+        let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        crate::safe_file::queue(crate::safe_file::Notice::Kept { file: name(path), copy: name(&copy) });
+    }
+}
+
 /// Key of the settings in a browser's storage, for a page without a data folder.
 pub const WEB_KEY: &str = "ddc.prefs";
 
@@ -785,6 +964,8 @@ fn prefs_round_trip_and_clamp() {
         ai_reach: "large".into(),
         ai_pictures: [("https://a.test".to_string(), true), ("mcp:agent".to_string(), false)].into(),
         ai_ask_level: crate::ai::ask_level::AskLevel::AskMore,
+        motion: "reduced".into(),
+        extra: Vec::new(),
         length_decimals: 2,
         area_decimals: 1,
         volume_decimals: 4,
@@ -801,6 +982,9 @@ fn prefs_round_trip_and_clamp() {
         recent_projects: vec!["C:/a.ddc".into(), "D:/b.ddc".into()],
         told_values: vec!["C:/a.ddc".into()],
         recent_families: vec!["Desk : Standard".into()],
+        fav_families: vec!["Desk".into(), "Bench".into()],
+        props_pins: vec!["props.wall.props.instance>props.height".into(), ">=Fire %7C class".into()],
+        tree_closed: vec!["recent".into()],
         fam_pick_closed: true,
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),
@@ -815,6 +999,8 @@ fn prefs_round_trip_and_clamp() {
         autosave_edits: 0,
         autosave_keep: 7,
         autosave_dir: "D:/snaps".into(),
+        lock_name_show: Some(true),
+        lock_name: "Anna".into(),
         remind_min: 0,
         browser_width: 310.0,
         browser_open: false,
@@ -1287,4 +1473,58 @@ fn only_a_new_profile_takes_the_small_screen_layout() {
     assert!(Prefs::parse(&Prefs::default().text()).compact_default);
     let p = Prefs::parse("layout.compact=1\nlayout.props_own=1\nprops_width=260\n");
     assert_eq!((p.props_width, p.props_own), (260.0, true));
+}
+
+#[cfg(test)]
+#[test]
+fn a_newer_settings_file_loses_nothing() {
+    // what this version writes it also reads
+    assert_eq!(Prefs::parse(&Prefs::default().text()).extra, Vec::<String>::new());
+    // red before: unknown keys and values were dropped by the next save
+    let p = Prefs::parse("theme=sepia\nfuture.key=7\nui_scale=1.25\n");
+    let t = p.text();
+    assert!(t.contains("future.key=7\n"), "{t}");
+    // the value of this version wins for a key it writes itself
+    assert!(t.contains("theme=system\n") && !t.contains("theme=sepia"), "{t}");
+    assert_eq!(Prefs::parse(&t).extra, vec!["future.key=7".to_string()]);
+}
+
+#[cfg(test)]
+#[test]
+fn unreadable_values_keep_a_copy_of_the_file() {
+    let dir = std::env::temp_dir().join(format!("ddc-prefs-kept-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("prefs.txt");
+    std::fs::write(&path, "theme=sepia\nui_scale=1.25\n").unwrap();
+    Prefs::read_from(Some(path)).save();
+    assert_eq!(std::fs::read_to_string(dir.join("prefs.kept.txt")).unwrap(), "theme=sepia\nui_scale=1.25\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(test)]
+#[test]
+fn reset_takes_one_setting_and_leaves_the_rest() {
+    let mut p = Prefs { theme: "dark".into(), ui_scale: 1.5, ..Prefs::default() };
+    assert!(p.differs(&["theme"]) && !p.differs(&["density"]));
+    p.reset_keys(&["theme"]);
+    assert_eq!((p.theme.as_str(), p.ui_scale), ("system", 1.5));
+}
+
+#[cfg(test)]
+#[test]
+fn settings_travel_without_private_lines() {
+    let keys = ["theme", "ui_scale", "motion"];
+    let from = Prefs { theme: "dark".into(), ui_scale: 1.5, recent: vec!["C:/secret.ddc".into()], ..Prefs::default() };
+    let text = from.export_text(&keys);
+    assert!(!text.contains("secret"), "{text}");
+    let mut to = Prefs { area_decimals: 4, ..Prefs::default() };
+    assert_eq!(to.import_text(&text, &keys), Some(2));
+    assert_eq!((to.theme.as_str(), to.ui_scale, to.area_decimals), ("dark", 1.5, 4));
+    let before = to.clone();
+    assert_eq!(to.import_text("theme=light\n", &keys), None);
+    assert!(to == before);
+    // a value this version cannot read leaves the local one
+    let odd = "# OpenConstructionDesign settings\ntheme=sepia\nui_scale=big\n";
+    assert_eq!(to.import_text(odd, &keys), Some(0));
+    assert!(to == before);
 }

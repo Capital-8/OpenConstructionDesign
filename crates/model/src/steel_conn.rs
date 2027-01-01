@@ -392,6 +392,43 @@ pub(crate) fn sync(db: &Connection, members: &[Built]) -> Result<Inv, Error> {
 /// [`sync`] of the connections `ids` alone (rows an operation wrote; the others' members did
 /// not change): their issues are replaced, and the solids written or deleted go to `touched`,
 /// with what their quantities need when `measure` (the caller refreshes them).
+/// A connection stands on the level of one of its members: when the edit that wrote `wrote`
+/// rows left none of them on it, it moves to the first member's level in the same undo step.
+pub(crate) fn follow_levels(db: &Connection, wrote: &HashMap<String, HashSet<i64>>) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if wrote.is_empty() || !crate::rebar::has_table(db, "steel_conn")? || count(db)? == 0 {
+        return Ok(inv);
+    }
+    let table = |kind: &str| match kind {
+        "column" => "col",
+        "beam" => "beam",
+        _ => "brace",
+    };
+    for (id, s) in rows_each(db, None)?.into_iter().flatten() {
+        let touched = s.members.iter().any(|(k, i)| {
+            wrote.get(table(k)).is_some_and(|ids| ids.contains(i) || ids.contains(&crate::changes::WHOLE))
+        });
+        if !touched {
+            continue;
+        }
+        let mut of = vec![];
+        for (k, i) in &s.members {
+            let q = format!("SELECT level FROM {} WHERE id=?1", table(k));
+            let level: Option<i64> = db.prepare_cached(&q)?.query_row([i], |r| r.get(0)).optional()?;
+            of.extend(level);
+        }
+        // a lost member is an issue of the joint, not a move
+        if of.len() != s.members.len() || of.contains(&s.level) {
+            continue;
+        }
+        if let Some(&level) = of.first() {
+            inv = inv.restore(db, "steel_conn", "id", id)?;
+            db.execute("UPDATE steel_conn SET level=?2 WHERE id=?1", params![id, level])?;
+        }
+    }
+    Ok(inv)
+}
+
 pub(crate) fn sync_ids(
     db: &Connection,
     members: &[Built],
@@ -1233,22 +1270,7 @@ impl Model {
     pub fn steel_conn_preview(&self, mut spec: SteelConnSpec) -> Result<SteelConnReport, Error> {
         crate::conn_suggest::fill_mats(&self.db, &mut spec)?;
         let built = conn_members(&self.db)?;
-        Ok(match build_on(&index(&built), &spec) {
-            Ok((c, ms)) => SteelConnReport {
-                findings: check(&c, &ms),
-                status: verdict(&c),
-                conn: Some(c),
-                error: None,
-                spec,
-            },
-            Err(e) => SteelConnReport {
-                spec,
-                conn: None,
-                error: Some(e),
-                findings: vec![],
-                status: Verdict::NotChecked,
-            },
-        })
+        Ok(report_on(&index(&built), spec))
     }
 
     /// Bolt, weld and plate schedule of all connections (or of `ids`).
@@ -1261,6 +1283,64 @@ impl Model {
             .filter_map(|(_, s)| build_on(&idx, &s).ok().map(|x| x.0))
             .collect();
         Ok(schedule(conns.iter()))
+    }
+
+    /// Joints that fit these one or two members, the one the geometry suggests first, each ready
+    /// for [`Self::add_steel_conn`]. Members already joined give none.
+    pub fn steel_conn_options(&self, members: &[(String, i64)]) -> Result<Vec<SteelConnSpec>, Error> {
+        let built = conn_members(&self.db)?;
+        options_on(&self.db, &built, members)
+    }
+
+    /// The reports of the joints `placed` and of every joint that fits `members`, with the
+    /// structure built once for all of them.
+    pub fn steel_conn_view(
+        &self,
+        members: &[(String, i64)],
+        placed: &[SteelConnSpec],
+    ) -> Result<(Vec<SteelConnReport>, Vec<SteelConnReport>), Error> {
+        let built = conn_members(&self.db)?;
+        let offers = options_on(&self.db, &built, members)?;
+        let idx = index(&built);
+        let report = |s: &SteelConnSpec| {
+            let mut s = s.clone();
+            crate::conn_suggest::fill_mats(&self.db, &mut s)?;
+            Ok::<_, Error>(report_on(&idx, s))
+        };
+        Ok((
+            placed.iter().map(report).collect::<Result<_, _>>()?,
+            offers.iter().map(report).collect::<Result<_, _>>()?,
+        ))
+    }
+
+    /// `spec` and every free node that takes the same joint: its type, and with its parameters
+    /// the same plates and bolts. `spec` comes first unless its members are joined already.
+    pub fn steel_conn_like(&self, spec: &SteelConnSpec) -> Result<Vec<SteelConnSpec>, Error> {
+        let mut first = spec.clone();
+        crate::conn_suggest::fill_mats(&self.db, &mut first)?;
+        let built = conn_members(&self.db)?;
+        let idx = index(&built);
+        let have = have(&self.db, None)?;
+        let mats = crate::conn_suggest::mats(&self.db)?;
+        let Ok((c, _)) = build_on(&idx, &first) else { return Ok(vec![]) };
+        let want = parts_key(&c);
+        let mut seen = HashSet::from([sorted(&first.members)]);
+        let mut out = vec![];
+        if !have.contains_key(&sorted(&first.members)) {
+            out.push(first);
+        }
+        for mut s in candidates(&built, Some(spec.kind), None) {
+            s.params = Params { mat: s.params.mat.take(), ..spec.params.clone() };
+            crate::conn_suggest::fill_from(&mats, &mut s);
+            if !seen.insert(sorted(&s.members)) || spec_check_on(&self.db, &idx, &have, &s).is_err() {
+                continue;
+            }
+            if build_once(&idx, &s).is_ok_and(|(c, _)| parts_key(&c) == want) {
+                out.push(s);
+            }
+        }
+        CHECKED.with(|c| c.borrow_mut().clear());
+        Ok(out)
     }
 
     /// Connections the members suggest that the model does not have yet, of `kind` (all
@@ -1291,6 +1371,72 @@ impl Model {
         brace_nodes(&built, None, None, &mut skips);
         Ok(skips)
     }
+}
+
+/// [`Model::steel_conn_preview`] on members built already.
+fn report_on(idx: &HashMap<(&'static str, i64), &Member>, spec: SteelConnSpec) -> SteelConnReport {
+    match build_on(idx, &spec) {
+        Ok((c, ms)) => SteelConnReport {
+            findings: check(&c, &ms),
+            status: verdict(&c),
+            conn: Some(c),
+            error: None,
+            spec,
+        },
+        Err(e) => SteelConnReport {
+            spec,
+            conn: None,
+            error: Some(e),
+            findings: vec![],
+            status: Verdict::NotChecked,
+        },
+    }
+}
+
+fn options_on(db: &Connection, built: &[Built], members: &[(String, i64)]) -> Result<Vec<SteelConnSpec>, Error> {
+    let of = |m: &(String, i64)| built.iter().find(|b| m.0 == b.kind && m.1 == b.id);
+    let Some(level) = members.first().and_then(of).map(|b| b.level) else { return Ok(vec![]) };
+    // the suggestion looks at the picked members alone: the whole structure costs too much here
+    let own: Vec<Built> = members
+        .iter()
+        .filter_map(of)
+        .map(|b| Built { kind: b.kind, id: b.id, level: b.level, m: b.m.clone(), cut: b.cut, structural: b.structural })
+        .collect();
+    let idx = index(built);
+    let have = have(db, None)?;
+    let mats = crate::conn_suggest::mats(db)?;
+    let want = sorted(members);
+    let mut tries = candidates(&own, None, None);
+    tries.retain(|s| sorted(&s.members) == want);
+    let mut orders = vec![members.to_vec()];
+    if members.len() == 2 {
+        orders.push(vec![members[1].clone(), members[0].clone()]);
+    }
+    for kind in ConnKind::ALL {
+        for m in &orders {
+            tries.push(SteelConnSpec { level, kind, members: m.clone(), params: Params::default() });
+        }
+    }
+    let mut out: Vec<SteelConnSpec> = vec![];
+    for mut s in tries {
+        if out.iter().any(|x| x.kind == s.kind) {
+            continue;
+        }
+        crate::conn_suggest::fill_from(&mats, &mut s);
+        if spec_check_on(db, &idx, &have, &s).is_ok() {
+            out.push(s);
+        }
+    }
+    CHECKED.with(|c| c.borrow_mut().clear());
+    Ok(out)
+}
+
+/// The plates and bolts of a joint as text: equal for joints that are made alike.
+fn parts_key(c: &Conn) -> String {
+    let s = schedule([c]);
+    let plates = s.plates.iter().map(|p| format!("{} {} {}", p.role.key(), p.mark, p.count));
+    let bolts = s.bolts.iter().map(|b| format!("{} {} {:.0} {}", b.size, b.class, b.length * 1000.0, b.count));
+    plates.chain(bolts).collect::<Vec<_>>().join(";")
 }
 
 /// A candidate left out: the member ends of the spec that lie closest together mark the node.

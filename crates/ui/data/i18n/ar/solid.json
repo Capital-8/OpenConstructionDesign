@@ -55,6 +55,7 @@
  "solid.opt.rise": "ارتفاع المسار",
  "hint.solid.hole": "ارسم فتحة داخل المقطع وأغلقها؛ Enter بلا نقاط للمتابعة",
  "solid.opt.holes": "مع فتحات",
+ "solid.opt.form_sketch": "فتحات ومحور ومستوى",
  "solid.opt.face": "على وجه",
  "solid.issue.no3d": "المجسم {id}: الفراغ لا يقطع {what} في ثلاثي الأبعاد (جزئيًا، أو ليس موشورًا، أو على الحد)",
  "solid.issue.host.wall": "الجدران",

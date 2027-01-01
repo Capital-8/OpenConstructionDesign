@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Circuit à partir des appareils sélectionnés",
+ "ce.pick.board": "Tableau",
+ "ce.pick.delete": "Supprimer le circuit",
+ "ce.pick.hint": "Sélectionnez des prises ou des luminaires dans le modèle, puis créez le circuit ici.",
+ "ce.pick.no_board": "Placez d'abord un tableau de distribution.",
+ "mep.err.circuit_nothing": "Rien dans la sélection ne consomme de courant : sélectionnez des prises, luminaires ou interrupteurs.",
+ "mep.err.circuit_mixed": "Éclairage et prises vont sur des circuits séparés : sélectionnez un seul type."
+}

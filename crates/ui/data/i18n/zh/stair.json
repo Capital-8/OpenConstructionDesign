@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "按规则确定踏面",
  "stair.tread_auto_tip": "忽略输入的踏面，由 2R + T 规则确定",
+ "stair.inner_going": "内侧踏面",
  "stair.broken": "此楼梯与其标高不匹配",
  "railing.host_stair": "依附于楼梯 #{id}",
  "railing.host_path": "草绘栏杆",

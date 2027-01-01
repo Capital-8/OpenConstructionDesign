@@ -197,6 +197,7 @@ impl Model {
                 stringer: d.stringer,
                 material: "Steel".into(),
                 post: false,
+                wind: None,
             })?;
             out.stairs.push(id);
             let mut r = RailingSpec::new(level, RailingHost::Stair { stair: id, side: 0 });

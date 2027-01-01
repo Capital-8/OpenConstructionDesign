@@ -55,6 +55,7 @@
  "solid.opt.rise": "경로 상승",
  "hint.solid.hole": "프로파일 안에 구멍을 스케치하고 닫으세요. 점 없이 Enter를 누르면 계속합니다",
  "solid.opt.holes": "구멍 포함",
+ "solid.opt.form_sketch": "구멍, 축, 평면",
  "solid.opt.face": "면 위에",
  "solid.issue.no3d": "솔리드 {id}: 3D에서 {what}에 공극이 잘리지 않음 (부분적, 프리즘 아님, 또는 경계에 있음)",
  "solid.issue.host.wall": "벽",

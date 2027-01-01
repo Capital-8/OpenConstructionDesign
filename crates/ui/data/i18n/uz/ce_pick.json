@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Tanlangan qurilmalardan zanjir",
+ "ce.pick.board": "Shchit",
+ "ce.pick.delete": "Zanjirni oʻchirish",
+ "ce.pick.hint": "Modelda rozetka yoki chiroqlarni tanlang, soʻng zanjirni shu yerda yarating.",
+ "ce.pick.no_board": "Avval taqsimlash shchitini joylashtiring.",
+ "mep.err.circuit_nothing": "Tanlovda tok isteʼmol qiladigan narsa yoʻq: rozetka, chiroq yoki oʻchirgichlarni tanlang.",
+ "mep.err.circuit_mixed": "Yoritish va rozetkalar alohida zanjirlarda boʻladi: bitta turini tanlang."
+}

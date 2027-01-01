@@ -55,6 +55,7 @@
  "solid.opt.rise": "Stoupání dráhy",
  "hint.solid.hole": "Nakreslete otvor uvnitř profilu a uzavřete jej; Enter bez bodů pokračuje",
  "solid.opt.holes": "S otvory",
+ "solid.opt.form_sketch": "Otvory, osa, rovina",
  "solid.opt.face": "Na ploše",
  "solid.issue.no3d": "Těleso {id}: dutina není ve 3D vyříznuta z {what} (částečně, není hranol nebo leží na hranici)",
  "solid.issue.host.wall": "stěny",

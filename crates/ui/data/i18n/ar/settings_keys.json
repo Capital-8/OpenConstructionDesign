@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "العودة إلى الافتراضي",
+ "settings_keys.reset_named": "العودة إلى الافتراضي: {name}",
+ "settings_keys.reset_page": "إعادة ضبط هذه الصفحة",
+ "settings_keys.reset_done": "عادت الإعدادات إلى قيمها الافتراضية.",
+ "settings_keys.this_project": "يُحفظ في ملف المشروع وليس مع إعدادات البرنامج.",
+ "settings_keys.scope_note": "الإعدادات تخص البرنامج على هذا الحاسوب، ما لم يذكر السطر أنه يُحفظ في ملف المشروع.",
+ "settings_keys.motion": "الحركة",
+ "settings_keys.motion_desc": "حركات الواجهة. خيار النظام يتبع إعداد حاسوبك.",
+ "settings_keys.motion.reduced": "مخففة",
+ "settings_keys.motion.full": "كاملة",
+ "settings_keys.transfer": "نقل الإعدادات إلى حاسوب آخر",
+ "settings_keys.transfer_desc": "احفظ هذه الإعدادات في ملف أو خذها من ملف. تبقى الملفات الأخيرة والمجلدات والأسماء واتصالات الذكاء الاصطناعي هنا.",
+ "settings_keys.exported": "حُفظت الإعدادات في {file}.",
+ "settings_keys.export_failed": "تعذر حفظ {file}: {why}. اختر مجلدًا آخر.",
+ "settings_keys.imported": "أُخذت الإعدادات من {file}. المتغير: {n}.",
+ "settings_keys.import_bad": "{file} ليس ملف إعدادات: لم يتغير شيء. اختر ملفًا أُنشئ بالتصدير.",
+ "settings_keys.kept": "بعض القيم في {file} لم تُفهم. حُفظ الملف السابق باسم {copy}."
+}

@@ -626,7 +626,7 @@
           }
         ]
       },
-      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
+      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. One side of the building: cat=window facade=north. Large model: find by place with query_spatial near or inside, not paging ids.",
       "surface": "all",
       "text": "api.cmd.query_elements",
       "version": 3
@@ -989,7 +989,7 @@
             "additionalProperties": false,
             "properties": {
               "pitch": {
-                "description": "Degrees, -89 to 89",
+                "description": "-89 to 89",
                 "type": "number"
               },
               "preset": {
@@ -1016,8 +1016,12 @@
             "minimum": 16,
             "type": "integer"
           },
+          "picture": {
+            "description": "No labels, e.g. \"1280x720 transparent\"",
+            "type": "string"
+          },
           "target": {
-            "description": "\"all\" or {\"refs\": [\"wall:12\", \"comp:3\"]}: what the frame must contain",
+            "description": "\"all\" or {\"refs\": [\"wall:12\"]}",
             "oneOf": [
               {
                 "enum": [
@@ -1106,7 +1110,7 @@
       "summary": "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.",
       "surface": "all",
       "text": "api.cmd.render_3d",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -5920,7 +5924,7 @@
           }
         ]
       },
-      "summary": "Plan: create elements of one category. Call describe_category first.",
+      "summary": "Plan: create elements of one category, all of them in one call. Call describe_category once per category first.",
       "surface": "all",
       "text": "api.cmd.create_elements",
       "version": 3
@@ -5956,6 +5960,10 @@
             "maximum": 100000,
             "minimum": 1,
             "type": "integer"
+          },
+          "px_per_m": {
+            "description": "DXF, DWG only: drawing units in a metre, when the guessed unit is wrong",
+            "type": "number"
           },
           "scale": {
             "description": "N of the sheet scale 1:N (PDF only)",
@@ -6106,6 +6114,10 @@
             "maximum": 100000,
             "minimum": 1,
             "type": "integer"
+          },
+          "px_per_m": {
+            "description": "DXF, DWG only: drawing units in a metre, when the guessed unit is wrong",
+            "type": "number"
           },
           "scale": {
             "description": "N of the sheet scale 1:N (PDF only)",
@@ -6434,7 +6446,7 @@
             "type": "object"
           },
           "px_per_m": {
-            "description": "Picture pixels per metre of the building",
+            "description": "Picture pixels (DXF, DWG: drawing units) per metre of the building",
             "type": "number"
           },
           "rooms": {
@@ -17489,11 +17501,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other",
+            "description": "join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other; one_wall: wall pieces of one line or one circle become one wall, the first one listed",
             "enum": [
               "join",
               "unjoin",
-              "switch"
+              "switch",
+              "one_wall"
             ],
             "type": "string"
           },
@@ -17683,7 +17696,7 @@
       "summary": "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.",
       "surface": "all",
       "text": "api.cmd.join_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -23846,6 +23859,209 @@
     },
     {
       "destructive": false,
+      "id": "list_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.",
+      "surface": "all",
+      "text": "api.cmd.list_unused",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "purge_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "What to remove, each as list_unused gives it: wall_type:3, comp_family:7",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.",
+      "surface": "all",
+      "text": "api.cmd.purge_unused",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "list_groups",
       "input": {
         "additionalProperties": false,
@@ -24901,7 +25117,7 @@
             "type": "string"
           },
           "view": {
-            "description": "A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d",
+            "description": "A level name or level:ID for its plan, or a section or elevation name or view:ID; the 3D view has no crop",
             "maxLength": 120,
             "type": "string"
           },
@@ -25332,7 +25548,7 @@
             "type": "boolean"
           },
           "duplicate_as": {
-            "description": "Edit a copy of the type under this name (1 to 128 characters)",
+            "description": "Edit a copy of the type under this name",
             "maxLength": 128,
             "type": "string"
           },
@@ -25364,7 +25580,7 @@
                   "type": "number"
                 },
                 "wrap": {
-                  "description": "Wall layers only: the layer wraps at inserts and ends",
+                  "description": "Walls only: wraps at inserts and ends",
                   "type": "boolean"
                 }
               },
@@ -25378,12 +25594,12 @@
             "type": "array"
           },
           "name": {
-            "description": "New name of the edited type (1 to 128 characters, any script)",
+            "description": "New name of the edited type",
             "maxLength": 128,
             "type": "string"
           },
           "params": {
-            "description": "Type parameters to set, up to 50",
+            "description": "Type parameters to set",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -25408,17 +25624,17 @@
             "type": "array"
           },
           "ref": {
-            "description": "Instead of type: an element such as wall:12 whose type is edited",
+            "description": "Instead of type: an element such as wall:12",
             "maxLength": 80,
             "type": "string"
           },
           "sizes": {
-            "description": "mep_system only: route sizes to change, up to 50",
+            "description": "mep_system only: route sizes to change",
             "items": {
               "additionalProperties": false,
               "properties": {
                 "domain": {
-                  "description": "Route domain as the system lists it, such as duct or pipe",
+                  "description": "Route domain, such as duct or pipe",
                   "maxLength": 40,
                   "type": "string"
                 },
@@ -25467,8 +25683,16 @@
             "maxLength": 300,
             "type": "string"
           },
+          "winders_inner_mm": {
+            "description": "Stair types: least inner going, 0 clears",
+            "type": "number"
+          },
+          "winders_walk_mm": {
+            "description": "Stair types: walking line of new winders, 0 clears",
+            "type": "number"
+          },
           "wrap_ends": {
-            "description": "Wall types: layers wrap at free ends",
+            "description": "Walls: wrap at free ends",
             "enum": [
               "none",
               "ext",
@@ -25478,7 +25702,7 @@
             "type": "string"
           },
           "wrap_inserts": {
-            "description": "Wall types: layers wrap at doors and windows",
+            "description": "Walls: wrap at doors and windows",
             "enum": [
               "none",
               "ext",
@@ -25589,10 +25813,10 @@
           }
         ]
       },
-      "summary": "Plan: edit a system type, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the type changes. Sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.",
+      "summary": "Plan: edit a system type: duplicate_as (edit a copy, instances keep the original), name, all layers (walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, the winders new stairs start with (drawn stairs stay), or route sizes of an MEP system. Every instance of the type changes. Sizes in millimetres. Pinned instances stop a layer change unless allow_pinned or duplicate_as is set.",
       "surface": "all",
       "text": "api.cmd.edit_type",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -32970,7 +33194,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "changeset_abort",
       "input": {
         "additionalProperties": false,
@@ -32986,7 +33210,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33051,7 +33275,14 @@
       "id": "draft_status",
       "input": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "resume": {
+            "description": "Number of an unfinished draft of an earlier connection of yours, as other_drafts lists it: this connection goes on with it",
+            "maximum": 1000000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -33114,10 +33345,10 @@
       "summary": "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.",
       "surface": "agent",
       "text": "api.cmd.draft_status",
-      "version": 1
+      "version": 2
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "discard_draft",
       "input": {
         "additionalProperties": false,
@@ -33126,7 +33357,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33196,7 +33427,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {

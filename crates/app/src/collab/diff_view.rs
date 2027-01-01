@@ -6,6 +6,7 @@
 //! element key. Filters narrow the list; added and changed elements can be tinted in the views
 //! (removed ones have no body here and stay boxes), and the views can show the changes only.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -84,6 +85,11 @@ fn slot<T: PartialEq>(all: &[T], x: &T) -> usize {
 }
 
 pub fn passes(e: &ElementDiff, f: &Filter) -> bool {
+    passes_named(e, f, &str::to_string)
+}
+
+/// [`passes`] with the search also looking at the name a kind is shown under.
+fn passes_named(e: &ElementDiff, f: &Filter, kind: &dyn Fn(&str) -> String) -> bool {
     if !f.kinds[slot(&KINDS, &e.kind)] || f.table.as_ref().is_some_and(|t| *t != e.table) {
         return false;
     }
@@ -99,6 +105,7 @@ pub fn passes(e: &ElementDiff, f: &Filter) -> bool {
     }
     let has = |s: &str| s.to_lowercase().contains(&q);
     has(&e.table)
+        || has(&kind(&e.table))
         || has(&e.id.to_string())
         || e.key.as_deref().is_some_and(has)
         || e.changes.iter().any(|c| {
@@ -356,7 +363,7 @@ fn poll(w: &mut DiffWin, a: &EditorApp, ctx: &egui::Context) {
         // in-memory model: compare on its own connection
         Ok((_, Some(copy), label)) => match a.ed.model.compare_version(&copy) {
             Ok(d) => shown(a, source, label, d, None),
-            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.to_string())])),
+            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.in_words())])),
         },
         Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e)])),
     };
@@ -444,13 +451,13 @@ fn role(k: DiffKind) -> u8 {
     }
 }
 
-fn corners(s: &Spot) -> ([f32; 3], [f32; 3]) {
+fn corners(s: &Spot, o: crate::scene_origin::SceneOrigin) -> ([f32; 3], [f32; 3]) {
     let pad = 0.1;
     (
-        [(s.min[0] - pad) as f32, (s.min[1] - pad) as f32, s.z as f32],
+        [(s.min[0] - o.x - pad) as f32, (s.min[1] - o.y - pad) as f32, s.z as f32],
         [
-            (s.max[0] + pad) as f32,
-            (s.max[1] + pad) as f32,
+            (s.max[0] - o.x + pad) as f32,
+            (s.max[1] - o.y + pad) as f32,
             (s.z + BOX_H) as f32,
         ],
     )
@@ -488,7 +495,7 @@ fn set_marks(a: &mut EditorApp, s: &Shown) {
         .filter_map(|e| e.spot.map(|sp| (e, sp)))
         .take(MARKS_3D)
         .map(|(e, sp)| {
-            let (lo, hi) = corners(&sp);
+            let (lo, hi) = corners(&sp, a.ed.plan_origin);
             box_mesh(MARK + u32::from(role(e.kind)), 0, lo, hi)
         })
         .collect();
@@ -503,7 +510,7 @@ fn zoom(a: &mut EditorApp, sp: &Spot) {
     let span = (sp.max[0] - sp.min[0]).max(sp.max[1] - sp.min[1]).max(1.0);
     a.plan.center = v2(c[0], c[1]);
     a.plan.scale = (320.0 / span).clamp(20.0, 2000.0);
-    let (lo, hi) = corners(sp);
+    let (lo, hi) = corners(sp, a.ed.plan_origin);
     a.clash.fit = Some(Aabb {
         min: Vec3::from(lo),
         max: Vec3::from(hi),
@@ -585,7 +592,7 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
             .as_deref()
             .and_then(|t| tables.iter().position(|x| *x == t))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, th, "ddc.diff.table", &mut sel, &items, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&c.t("sch.col.category"), || widgets::dropdown(ui, th, "ddc.diff.table", &mut sel, &items, None)).changed() {
             s.filter.table = sel.checked_sub(1).and_then(|i| tables.get(i)).map(|t| t.to_string());
             changed = true;
         }
@@ -602,7 +609,9 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
         }
     });
     if changed {
-        s.visible = visible(&s.diff, &s.filter);
+        let kind = |t: &str| kind_label(a, t);
+        let shown = |&i: &usize| passes_named(&s.diff.elements[i], &s.filter, &kind);
+        s.visible = (0..s.diff.elements.len()).filter(shown).collect();
         if s.pick.is_some_and(|p| !s.visible.contains(&p)) {
             s.pick = None;
         }
@@ -788,12 +797,18 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
 /// counted from copies, the open model's file included. `false` when the person cancelled.
 fn start_report(a: &EditorApp, s: &mut Shown) -> bool {
     let c = &a.sh.cat;
-    let Some(path) = crate::file_pick::Dlg::new()
-        .add_filter("XLSX", &["xlsx"])
-        .add_filter("PDF", &["pdf"])
-        .set_file_name(format!("{}.xlsx", c.t("diff.report_file")))
-        .save_file()
-    else {
+    let name = format!("{}.xlsx", c.t("diff.report_file"));
+    let Some(path) = crate::file_pick::save_checked(&name, &["xlsx", "pdf"], |at| {
+        let at = Path::new(at);
+        let mut d = crate::file_pick::Dlg::new().add_filter("XLSX", &["xlsx"]).add_filter("PDF", &["pdf"]);
+        if let Some(dir) = at.parent().filter(|d| d.is_dir()) {
+            d = d.set_directory(dir);
+        }
+        if let Some(n) = at.file_name() {
+            d = d.set_file_name(n.to_string_lossy());
+        }
+        d.save_file()
+    }) else {
         return false;
     };
     let side = |p: &Path| ddc_model::versions::kept_at(p).map_or_else(|| file_label(p), super::versions_win::time_text);
@@ -807,7 +822,11 @@ fn start_report(a: &EditorApp, s: &mut Shown) -> bool {
         None if revision::is_revision(&s.source) => None,
         None => a.ed.model.db_path().map(|m| (s.source.clone(), PathBuf::from(m))),
     };
-    let diff = s.diff.clone();
+    // the report names the kinds as the window does
+    let mut diff = s.diff.clone();
+    for e in &mut diff.elements {
+        e.table = kind_label(a, &e.table);
+    }
     let out = path.clone();
     let work = work_dir("report");
     let dir = work.clone();
@@ -1027,6 +1046,16 @@ mod tests {
     }
 
     #[test]
+    fn a_version_of_a_newer_format_is_refused_with_the_format_it_needs() {
+        let d = scratch("newer");
+        let (mine, other) = version(&d);
+        let next = crate::collab::claim_newer(&rusqlite::Connection::open(&other).unwrap());
+        let got = worker(&other, &d.join("work"), mine.to_str(), &Cancel::default());
+        let e = got.expect("not cancelled").err().expect("refused");
+        assert!(e.contains(&crate::collab::newer_words(next)), "{e}");
+    }
+
+    #[test]
     fn diff_cancel_while_working_closes_and_ignores_result() {
         let d = scratch("cancel");
         let (mine, other) = version(&d);
@@ -1178,5 +1207,32 @@ mod tests {
         let (_, copy, label) = got.expect("not cancelled").expect("readable revision");
         assert_eq!(label.as_deref(), Some("R7"));
         assert!(copy.is_some_and(|p| p.is_file()));
+    }
+
+    #[test]
+    fn the_search_finds_a_kind_by_the_name_it_is_shown_under() {
+        let e = ElementDiff {
+            table: "wall".into(),
+            id: 5,
+            kind: DiffKind::HereOnly,
+            key: None,
+            other: None,
+            fields: vec![],
+            changes: vec![],
+            spot: None,
+        };
+        let f = Filter { text: "w\u{e4}nde".into(), ..Filter::default() };
+        assert!(passes_named(&e, &f, &|_| "W\u{e4}nde".into()));
+        assert!(!passes(&e, &f));
+    }
+
+    #[test]
+    fn a_compared_spot_is_framed_in_a_scene_with_its_own_zero() {
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        a.ed.plan_origin = crate::scene_origin::SceneOrigin { x: 500_000.0, y: 5_500_000.0, z: 0.0 };
+        let spot = Spot { min: [500_001.0, 5_500_002.0], max: [500_002.0, 5_500_003.0], level: None, z: 0.0 };
+        zoom(&mut a, &spot);
+        let fit = a.clash.fit.expect("framed");
+        assert!((fit.min.x - 0.9).abs() < 1e-3 && (fit.max.y - 3.1).abs() < 1e-3, "{fit:?}");
     }
 }

@@ -29,6 +29,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   mcp-on            the agent server on, its token in memory only and not shown
 //!   motion-demo       a door, a sliding panel and a post, the clash window with the path check running
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
@@ -70,8 +71,14 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
+//!   panel-demo NAME [ARG]  the browser, the properties, the library or a type window in a state: fill, big N, width browser|props N|min,
+//!                     shelves [none], pins [none], feet, expand, find TEXT, find-prop, select-wall, wall-type, member-type, replace, replace-pinned, names, drag,
+//!                     library cards|size|fav|recent, close
 //!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
 //!                     panel or card on made-up data; `-ask`: at its question before something is lost
+//!   shot NAME.png windows KofN   every command on the sample project, part K of N: those that open a
+//!                     window are pictured as NAME-<command>.png, and NAME.txt lists windows that
+//!                     stand off the screen or do not close on Esc
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
@@ -115,7 +122,9 @@ use crate::RenderState;
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
+mod panels_demo;
 mod windows_demo;
+mod windows_sweep;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -215,6 +224,7 @@ const ACTIONS: &[&str] = &[
     "ai-mode",
     "ai-demo",
     "motion-demo",
+    "mcp-on",
     "ai-state",
     "task-demo",
     "ai-ask",
@@ -236,6 +246,7 @@ const ACTIONS: &[&str] = &[
     "fidelity-demo",
     "area-plan",
     "window-demo",
+    "panel-demo",
     "area-cat",
     "area-sheet",
     "focus",
@@ -320,10 +331,10 @@ fn look(cam: &mut ddc_render::OrbitCamera, eye: ddc_render::glam::Vec3, target: 
 }
 
 /// `X,Y,Z` in model metres as a scene point (the scene sits `elevation` below the model's z).
-fn point3(s: &Step, elevation: f64) -> Result<ddc_render::glam::Vec3, String> {
+fn point3(s: &Step, zero: crate::scene_origin::SceneOrigin) -> Result<ddc_render::glam::Vec3, String> {
     let v: Vec<f64> = s.arg.split(',').filter_map(|t| t.trim().parse().ok()).collect();
     match v[..] {
-        [x, y, z] => Ok(ddc_render::glam::Vec3::new(x as f32, y as f32, (z - elevation) as f32)),
+        [x, y, z] => Ok(zero.to_scene([x, y, z])),
         _ => Err(format!("line {}: {} X,Y,Z", s.line, s.verb)),
     }
 }
@@ -502,6 +513,13 @@ pub fn run(
     base: &Path,
 ) -> Result<Vec<PathBuf>, String> {
     let steps = parse(text)?;
+    // before the first EditorApp reads anything
+    if let Some(dir) = windows_sweep::own_home(&steps) {
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        std::env::remove_var(crate::complib::USER_DIR_ENV);
+    }
     let path = |a: &str| {
         let p = PathBuf::from(a);
         if p.is_absolute() {
@@ -634,7 +652,7 @@ pub fn run(
                     let f: f32 = s.arg.parse().ok().filter(|f: &f32| *f > 0.0).ok_or_else(|| err("zoom F"))?;
                     cam.distance = (cam.distance / f).clamp(0.05, 1.0e6);
                 } else {
-                    let p = point3(s, app.ed.elevation).map_err(|e| e.to_string())?;
+                    let p = point3(s, app.ed.scene_origin()).map_err(|e| e.to_string())?;
                     let (eye, tgt) = if s.verb == "eye" { (p, cam.target) } else { (cam.eye(), p) };
                     look(cam, eye, tgt);
                 }
@@ -832,7 +850,7 @@ pub fn run(
                 }
             }
             "tap3d" => {
-                let at = app.view.screen_of(point3(s, app.ed.elevation)?).ok_or_else(|| err("that point is not in the 3D view"))?;
+                let at = app.view.screen_of(point3(s, app.ed.scene_origin())?).ok_or_else(|| err("that point is not in the 3D view"))?;
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
             }
             // the pointer leaves the window: nothing is hovered in the next picture
@@ -949,7 +967,7 @@ pub fn run(
                     return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
                 }
                 let (e, t) = s.arg.split_once(char::is_whitespace).ok_or_else(|| err("cam EX,EY,EZ TX,TY,TZ"))?;
-                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
+                let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.scene_origin());
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
@@ -1380,6 +1398,7 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "motion-demo" => crate::shell::clash_win::motion_demo(&mut app).map_err(|e| err(&e))?,
+            "mcp-on" => crate::ai::mcp_bridge::demo_on().map_err(|e| err(&e))?,
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ai-state" => {
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
@@ -1494,6 +1513,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "window-demo" => windows_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
+            "panel-demo" => panels_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
             "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
             "area-cat" => {
                 app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;
@@ -1530,6 +1550,13 @@ pub fn run(
                 #[cfg(not(target_arch = "wasm32"))]
                 std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
                 r.pass(&mut app, vec![], 2);
+            }
+            "shot" if s.arg.contains(" windows ") => {
+                let (file, part) = s.arg.split_once(" windows ").ok_or_else(|| err("shot NAME.png windows KofN"))?;
+                let (k, n) = windows_sweep::part(part).ok_or_else(|| err("windows KofN"))?;
+                let stem = path(file.trim_end_matches(".png")).to_string_lossy().into_owned();
+                let at = windows_sweep::Part { k, n, stem, backend: &backend };
+                out.extend(windows_sweep::run(&r, &mut app, &fresh, at).map_err(|e| err(&e))?);
             }
             _ => {
                 if let Some((file, n)) = s.arg.split_once(" ai") {
@@ -1569,7 +1596,7 @@ pub fn run(
                 let mut size = r.size;
                 if canvas {
                     let at = crate::ai::session::view_rect().ok_or_else(|| err("shot canvas: no drawing area on screen"))?;
-                    let at = crate::report_shot::below_tabs(at);
+                    let at = if app.chrome_clean() { at } else { crate::report_shot::below_tabs(at) };
                     let px_rect = egui::Rect::from_min_max((at.min.to_vec2() * r.scale).to_pos2(), (at.max.to_vec2() * r.scale).to_pos2());
                     (px, size) = crate::report_shot::crop(&px, size, px_rect);
                     if size.0 == 0 || size.1 == 0 {
@@ -1925,8 +1952,11 @@ shot b.png").unwrap_err().contains("line 2"));
         look(&mut cam, old, t2);
         assert!((cam.eye() - old).length() < 1e-3 && (cam.target - t2).length() < 1e-6);
         let s = Step { line: 4, verb: "eye".into(), arg: "1, 2, 13".into() };
-        assert_eq!(point3(&s, 3.0).unwrap(), Vec3::new(1.0, 2.0, 10.0));
-        assert!(point3(&Step { arg: "1,2".into(), ..s }, 0.0).unwrap_err().contains("line 4"));
+        let zero = crate::scene_origin::SceneOrigin { z: 3.0, ..Default::default() };
+        assert_eq!(point3(&s, zero).unwrap(), Vec3::new(1.0, 2.0, 10.0));
+        let far = crate::scene_origin::SceneOrigin { x: 1000.0, y: -2000.0, z: 3.0 };
+        assert_eq!(point3(&s, far).unwrap(), Vec3::new(-999.0, 2002.0, 10.0));
+        assert!(point3(&Step { arg: "1,2".into(), ..s }, Default::default()).unwrap_err().contains("line 4"));
     }
 
     #[test]
@@ -2168,7 +2198,7 @@ mod hide_cats_tests {
     #[test]
     fn a_step_names_categories_as_people_write_them() {
         let got = super::step_cats("roofs, walls pipe").unwrap();
-        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["mep", "other", "wall"]);
+        assert_eq!(got.into_iter().collect::<Vec<_>>(), ["mep", "roof", "wall"]);
         assert!(super::step_cats("none").unwrap().is_empty());
         assert!(super::step_cats("teapot").is_err());
     }

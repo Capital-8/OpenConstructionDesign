@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Демейкиге кайтаруу",
+ "settings_keys.reset_named": "Демейкиге кайтаруу: {name}",
+ "settings_keys.reset_page": "Бул бетти баштапкы абалга келтирүү",
+ "settings_keys.reset_done": "Жөндөөлөр демейкиге кайтарылды.",
+ "settings_keys.this_project": "Программанын жөндөөлөрүндө эмес, долбоор файлында сакталат.",
+ "settings_keys.scope_note": "Сапта долбоор файлында сакталат деп жазылбаса, жөндөөлөр ушул компьютердеги программага таандык.",
+ "settings_keys.motion": "Кыймыл",
+ "settings_keys.motion_desc": "Интерфейс анимациясы. Система компьютердин жөндөөсүнө ээрчийт.",
+ "settings_keys.motion.reduced": "Азайтылган",
+ "settings_keys.motion.full": "Толук",
+ "settings_keys.transfer": "Жөндөөлөрдү башка компьютерге көчүрүү",
+ "settings_keys.transfer_desc": "Бул жөндөөлөрдү файлга сактаңыз же файлдан алыңыз. Акыркы файлдар, папкалар, аттар жана ЖИ туташуулары бул жерде калат.",
+ "settings_keys.exported": "Жөндөөлөр {file} файлына сакталды.",
+ "settings_keys.export_failed": "{file} сакталган жок: {why}. Башка папканы тандаңыз.",
+ "settings_keys.imported": "Жөндөөлөр {file} файлынан алынды. Өзгөрдү: {n}.",
+ "settings_keys.import_bad": "{file} жөндөө файлы эмес: эч нерсе өзгөргөн жок. Экспорт менен түзүлгөн файлды тандаңыз.",
+ "settings_keys.kept": "{file} ичиндеги айрым маанилер түшүнүксүз. Мурунку файл {copy} катары сакталды."
+}

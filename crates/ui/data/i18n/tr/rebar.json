@@ -57,7 +57,7 @@
  "rebar.host.wall": "Duvar",
  "rebar.host.slab": "Döşeme",
  "rebar.host.footing": "Temel",
- "rebar.host.raft": "Radye temel",
+ "rebar.host.raft": "Radye döşeme",
  "rebar.host.strip_footing": "Sürekli temel",
  "rebar.host.pile": "Kazık",
  "rebar.host.brace": "Çapraz",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "serbest eleman ucu",
  "rebar.an.issue.short": "eleman çok kısa",
  "rebar.an.issue.close_nodes": "düğümler yakın ama birleştirilmemiş",
- "rebar.an.issue.unsupported": "mesnete giden yol yok"
+ "rebar.an.issue.unsupported": "mesnete giden yol yok",
+ "rebar.type.new": "Yeni donatı tipi",
+ "rebar.type.mandrel": "Mandrel Ø, × d",
+ "rebar.type.save": "Donatı tipini kaydet"
 }

@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Skjult i denne visningen",
+ "view_why.by_hand": "Skjult for hånd: {n}",
+ "view_why.category": "{name} slått av: {n}",
+ "view_why.filter": "Filteret «{name}» skjuler: {n}",
+ "view_why.phase": "Skjult av fasefilteret: {n}",
+ "view_why.other_phase": "Bygget senere eller revet før visningens fase: {n}",
+ "view_why.wall": "Veggen er skjult",
+ "view_why.selected": "Valgt element",
+ "view_why.look_filter": "Utseende fra filteret «{name}»",
+ "view_why.look_category": "Utseende fra innstillinger for {name}",
+ "view_why.look_phase": "Utseende fra fasefilteret",
+ "view_why.none": "Ingen visningsinnstilling skjuler eller endrer det. Mangler det, sjekk visningsområde og beskjæring.",
+ "view_why.filter_from_sel": "Nytt filter fra valgt element",
+ "view_why.matches": "Passer nå: {n}",
+ "view_why.will_change": "Hva bruken endrer",
+ "view_why.no_change": "ingen endring"
+}

@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Осы көріністе жасырылған",
+ "view_why.by_hand": "Қолмен жасырылған: {n}",
+ "view_why.category": "{name} өшірулі: {n}",
+ "view_why.filter": "«{name}» сүзгісі жасырады: {n}",
+ "view_why.phase": "Кезең сүзгісі жасырған: {n}",
+ "view_why.other_phase": "Көрініс кезеңінен кейін салынған немесе бұрын бұзылған: {n}",
+ "view_why.wall": "Оның қабырғасы жасырылған",
+ "view_why.selected": "Таңдалған элемент",
+ "view_why.look_filter": "Көрінісі «{name}» сүзгісінен",
+ "view_why.look_category": "Көрінісі {name} баптауларынан",
+ "view_why.look_phase": "Көрінісі кезең сүзгісінен",
+ "view_why.none": "Көрініс баптауларының ешбірі оны жасырмайды да, өзгертпейді де. Көрінбесе, көрініс ауқымы мен қиюды тексеріңіз.",
+ "view_why.filter_from_sel": "Таңдалған элементтен жаңа сүзгі",
+ "view_why.matches": "Қазір сәйкес: {n}",
+ "view_why.will_change": "Қолдану нені өзгертеді",
+ "view_why.no_change": "өзгеріс жоқ"
+}

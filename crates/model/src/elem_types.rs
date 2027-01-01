@@ -127,6 +127,28 @@ impl Model {
         })
     }
 
+    /// What winders of a new stair of type `ty` start with: the walking line from the inner side
+    /// and the least going there, m.
+    pub fn stair_type_wind(&self, ty: i64) -> Result<(Option<f64>, Option<f64>), Error> {
+        let q = "SELECT wind_walk, wind_inner FROM elem_type WHERE id=?1 AND kind='stair'";
+        let v = self.db.query_row(q, [ty], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        v.ok_or_else(|| Error::Invalid(format!("no such stair type {ty}")))
+    }
+
+    /// Sets what [`Self::stair_type_wind`] gives; stairs already drawn keep their own.
+    pub fn set_stair_type_wind(&mut self, ty: i64, walk: Option<f64>, inner: Option<f64>) -> Result<(), Error> {
+        let fits = |v: Option<f64>| v.is_none_or(|v| v.is_finite() && v > 0.0);
+        if !fits(walk) || !fits(inner) {
+            return Err(Error::Invalid("the sizes of winders are above 0".into()));
+        }
+        self.stair_type_wind(ty)?;
+        self.op("elem_type_wind", |db| {
+            let inv = Inv::default().restore(db, "elem_type", "id", ty)?;
+            db.execute("UPDATE elem_type SET wind_walk=?2, wind_inner=?3 WHERE id=?1", params![ty, walk, inner])?;
+            Ok(((), ty, inv))
+        })
+    }
+
     /// Sets (or with `None` clears) the type of one element.
     pub fn set_elem_type(&mut self, kind: &str, id: i64, ty: Option<i64>) -> Result<(), Error> {
         let kind = kind_ok(kind)?;
@@ -212,6 +234,29 @@ mod tests {
         assert_eq!(m.elem_types("stair").unwrap()[0].count, 1);
         m.undo().unwrap();
         assert_eq!(m.elem_types("stair").unwrap()[0].name, "Egress");
+    }
+
+    #[test]
+    fn a_stair_type_holds_the_start_of_its_winders() {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.elem_type_add("stair", "A").unwrap();
+        let rail = m.elem_type_add("railing", "A").unwrap();
+        assert_eq!(m.stair_type_wind(t).unwrap(), (None, None));
+        m.set_stair_type_wind(t, Some(0.5), Some(0.1)).unwrap();
+        assert!(m.set_stair_type_wind(t, Some(0.0), None).is_err());
+        assert!(m.set_stair_type_wind(t, None, Some(f64::NAN)).is_err());
+        assert!(m.set_stair_type_wind(rail, Some(0.5), None).is_err(), "a railing has no winders");
+        m.elem_type_rename(t, "B").unwrap();
+        let copy = m.duplicate_type_ref(crate::TypeRef::new(crate::TypeKind::Stair, t), "C").unwrap().id;
+        for id in [t, copy] {
+            assert_eq!(m.stair_type_wind(id).unwrap(), (Some(0.5), Some(0.1)));
+        }
+        m.undo().unwrap();
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.stair_type_wind(t).unwrap(), (None, None));
+        m.redo().unwrap();
+        assert_eq!(m.stair_type_wind(t).unwrap(), (Some(0.5), Some(0.1)));
     }
 
     #[test]

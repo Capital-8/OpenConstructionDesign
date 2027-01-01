@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Về mặc định",
+ "settings_keys.reset_named": "Về mặc định: {name}",
+ "settings_keys.reset_page": "Đặt lại trang này",
+ "settings_keys.reset_done": "Cài đặt đã về mặc định.",
+ "settings_keys.this_project": "Lưu trong tệp dự án, không lưu cùng cài đặt chương trình.",
+ "settings_keys.scope_note": "Cài đặt thuộc về chương trình trên máy này, trừ khi dòng ghi rằng nó được lưu trong tệp dự án.",
+ "settings_keys.motion": "Chuyển động",
+ "settings_keys.motion_desc": "Hoạt ảnh của giao diện. Hệ thống theo cài đặt của máy tính.",
+ "settings_keys.motion.reduced": "Giảm",
+ "settings_keys.motion.full": "Đầy đủ",
+ "settings_keys.transfer": "Chuyển cài đặt sang máy khác",
+ "settings_keys.transfer_desc": "Lưu các cài đặt này vào tệp hoặc lấy từ tệp. Tệp gần đây, thư mục, tên và kết nối AI ở lại đây.",
+ "settings_keys.exported": "Đã lưu cài đặt vào {file}.",
+ "settings_keys.export_failed": "Không lưu được {file}: {why}. Hãy chọn thư mục khác.",
+ "settings_keys.imported": "Đã lấy cài đặt từ {file}. Đã đổi: {n}.",
+ "settings_keys.import_bad": "{file} không phải tệp cài đặt: không có gì thay đổi. Chọn tệp tạo bằng Xuất.",
+ "settings_keys.kept": "Một số giá trị trong {file} không đọc được. Tệp cũ được giữ lại là {copy}."
+}

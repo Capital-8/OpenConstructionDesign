@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Tread ayon sa rule",
  "stair.tread_auto_tip": "Alisin ang tinype na tread at hayaang itakda ito ng 2R + T rule",
+ "stair.inner_going": "Apakan sa loob na gilid",
  "stair.broken": "Hindi bagay sa mga antas nito ang hagdan na ito",
  "railing.host_stair": "Nakakabit sa hagdan #{id}",
  "railing.host_path": "Sketch na railing",

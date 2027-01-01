@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Zpět na výchozí",
+ "settings_keys.reset_named": "Zpět na výchozí: {name}",
+ "settings_keys.reset_page": "Obnovit tuto stránku",
+ "settings_keys.reset_done": "Nastavení je zpět na výchozích hodnotách.",
+ "settings_keys.this_project": "Ukládá se do souboru projektu, ne s nastavením programu.",
+ "settings_keys.scope_note": "Nastavení patří programu na tomto počítači, pokud řádek neříká, že se ukládá do souboru projektu.",
+ "settings_keys.motion": "Pohyb",
+ "settings_keys.motion_desc": "Animace rozhraní. Systém se řídí nastavením počítače.",
+ "settings_keys.motion.reduced": "Omezený",
+ "settings_keys.motion.full": "Plný",
+ "settings_keys.transfer": "Přenést nastavení na jiný počítač",
+ "settings_keys.transfer_desc": "Uložte toto nastavení do souboru nebo je ze souboru převezměte. Poslední soubory, složky, jména a připojení AI zůstávají zde.",
+ "settings_keys.exported": "Nastavení uloženo do {file}.",
+ "settings_keys.export_failed": "{file} nelze uložit: {why}. Vyberte jinou složku.",
+ "settings_keys.imported": "Nastavení převzato z {file}. Změněno: {n}.",
+ "settings_keys.import_bad": "{file} není soubor nastavení: nic se nezměnilo. Vyberte soubor vytvořený exportem.",
+ "settings_keys.kept": "Některým hodnotám v {file} nebylo porozuměno. Původní soubor je uložen jako {copy}."
+}

@@ -9,6 +9,7 @@
 //! perpendicular from the start point, surface point and iso-curves.
 //! Point clouds add the scan point under the cursor and the face fitted through the scan there.
 
+use ddc_geom::{v2, V2};
 use ddc_render::glam::Vec3;
 use ddc_render::pick::{ray_aabb, ray_triangle};
 use ddc_render::{Aabb, Scene};
@@ -149,6 +150,8 @@ pub struct Snap {
     pub px: f32,
     /// Element and feature the point lies on (walls: the same refs as a plan hit).
     pub refs: [Option<SnapRef>; 2],
+    /// The element whose body the point was taken from; `None`: no element of this model.
+    pub of: Option<super::pick::Target>,
 }
 
 impl Snap {
@@ -220,6 +223,31 @@ fn crossings(mut hits: Vec<(f32, bool)>) -> usize {
     } else {
         at.iter().map(|h| usize::from(h.1) + usize::from(h.2)).sum()
     }
+}
+
+/// Edges of everything shown that lie in the plane `w`, in its coordinates.
+pub fn edges_on(bodies: &mut Bodies, scene: &Scene, w: &WorkPlane) -> Vec<[V2; 2]> {
+    let mut out = vec![];
+    for i in 0..bodies.list.len() {
+        let b = &bodies.list[i];
+        if b.rank != 0 || b.target.is_some_and(super::pick::is_grid) || bodies.is_unseen(i) {
+            continue;
+        }
+        // a box the plane does not reach has no edge in it: its features are not worked out
+        let (c, h) = ((b.aabb.min + b.aabb.max) * 0.5, (b.aabb.max - b.aabb.min) * 0.5);
+        if (c - w.origin).dot(w.n).abs() > w.n.abs().dot(h) + 2e-3 {
+            continue;
+        }
+        for e in &bodies.feature(i, scene).edges {
+            if e.iter().all(|p| (*p - w.origin).dot(w.n).abs() < 2e-3) {
+                out.push(e.map(|p| {
+                    let (u, v) = w.to_uv(p);
+                    v2(f64::from(u), f64::from(v))
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// All candidates under the cursor by priority.
@@ -295,7 +323,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         }
         let px = cam.px_dist(p, inp.pos);
         if px <= inp.radius {
-            out.push(Snap { kind, p, px, refs: [None, None] });
+            out.push(Snap { kind, p, px, refs: [None, None], of: None });
         }
     };
 
@@ -342,9 +370,11 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     let mut edges: Vec<[Vec3; 2]> = vec![];
     for &(_, i) in &near {
         let wall = bodies.list[i].target.filter(|t| t.cat == Cat::Wall).map(|t| t.id);
+        let of = bodies.list[i].target;
         let tag = |out: &mut Vec<Snap>, from: usize, feat: Feat| {
-            if let Some(id) = wall {
-                for s in &mut out[from..] {
+            for s in &mut out[from..] {
+                s.of = of;
+                if let Some(id) = wall {
                     s.refs[0] = Some(SnapRef { target: ddc_model::Target::Wall(id), feat });
                 }
             }
@@ -489,7 +519,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 kind: SnapKind::Face,
                 p: h.point,
                 px: 0.0,
-                refs: [None, None],
+                refs: [None, None], of: None,
             });
         }
     }
@@ -504,7 +534,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 kind: SnapKind::Plane,
                 p,
                 px: cam.px_dist(p, inp.pos),
-                refs: [None, None],
+                refs: [None, None], of: None,
             });
         }
     }
@@ -525,8 +555,7 @@ fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) ->
     // the scan is searched in project coordinates, the snaps go back to the scene's
     let o = crate::pointcloud::scene_to_abs(ray.origin.to_array().map(f64::from));
     let dd = d.to_array().map(f64::from);
-    let z0 = crate::pointcloud::scene_z0();
-    let v3 = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - z0) as f32);
+    let v3 = |p: [f64; 3]| Vec3::from_array(crate::pointcloud::abs_to_scene(p).map(|v| v as f32));
     let keep = |p: [f64; 3]| visible(v3(p));
     let Some(p) = crate::pointcloud::ray_pick(o, dd, reach, &keep) else {
         return;
@@ -535,7 +564,7 @@ fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) ->
     if inp.mask.has(SnapKind::Cloud) {
         let px = cam.px_dist(pv, inp.pos);
         if px <= inp.radius {
-            out.push(Snap { kind: SnapKind::Cloud, p: pv, px, refs: [None, None] });
+            out.push(Snap { kind: SnapKind::Cloud, p: pv, px, refs: [None, None], of: None });
         }
     }
     if !inp.mask.has(SnapKind::CloudFace) {
@@ -553,7 +582,7 @@ fn cloud_snaps(inp: &Input<'_>, ray: &ddc_render::Ray, visible: &dyn Fn(Vec3) ->
     let q = v3([o[0] + dd[0] * t, o[1] + dd[1] * t, o[2] + dd[2] * t]);
     // the cursor meets the plane near the scan it came from, not far along a grazing ray
     if t > 0.0 && f64::from((q - pv).length()) <= rad * 2.0 && visible(q) {
-        out.push(Snap { kind: SnapKind::CloudFace, p: q, px: 0.0, refs: [None, None] });
+        out.push(Snap { kind: SnapKind::CloudFace, p: q, px: 0.0, refs: [None, None], of: None });
     }
 }
 
@@ -629,6 +658,17 @@ mod tests {
     use crate::edit3d::pick::{bar, Body, Cat, Target};
     use egui::{pos2, vec2, Rect};
 
+    #[test]
+    fn a_wall_face_gives_its_edges_to_a_sketch_on_its_plane() {
+        let (pos, tris) = bar(Vec3::new(0.0, 0.0, 1.5), Vec3::new(4.0, 0.0, 1.5), 0.2, 3.0, Vec3::Z);
+        let mut b = Bodies::from_list(vec![Body::own(Target::new(Cat::Wall, 12), pos, tris, 0)]);
+        let face = WorkPlane::vertical(0, (0.0, -0.1), (1.0, -0.1)).unwrap();
+        let found = edges_on(&mut b, &Scene::default(), &face);
+        assert_eq!(found.len(), 4, "{found:?}");
+        let corner = ddc_geom::v2(4.0, 3.0);
+        assert!(found.iter().flatten().any(|p| (*p - corner).len() < 1e-5), "{found:?}");
+    }
+
     fn setup() -> (Bodies, Cam) {
         let (pos, tris) = bar(Vec3::ZERO, Vec3::Z, 1.0, 1.0, Vec3::X);
         let b = Bodies::from_list(vec![Body::own(Target::new(Cat::Column, 1), pos, tris, 0)]);
@@ -679,7 +719,7 @@ mod tests {
         // the shared plan hit keeps the refs and the plan kind; 3D-only kinds have none
         let h = mid.plan_hit().expect("plan hit");
         assert_eq!((h.kind, h.refs[0]), (crate::snap::SnapKind::Midpoint, mid.refs[0]));
-        assert!(Snap { kind: SnapKind::Plane, p: Vec3::ZERO, px: 0.0, refs: [None, None] }.plan_hit().is_none());
+        assert!(Snap { kind: SnapKind::Plane, p: Vec3::ZERO, px: 0.0, refs: [None, None], of: None }.plan_hit().is_none());
         // a column carries no wall refs
         let (pos, tris) = bar(Vec3::ZERO, Vec3::Z, 1.0, 1.0, Vec3::X);
         let mut col = Bodies::from_list(vec![Body::own(Target::new(Cat::Column, 1), pos, tris, 0)]);
@@ -1010,19 +1050,19 @@ mod tests {
                 kind: SnapKind::Edge,
                 p,
                 px: 1.0,
-                refs: [None, None],
+                refs: [None, None], of: None,
             },
             Snap {
                 kind: SnapKind::Vertex,
                 p,
                 px: 3.0,
-                refs: [None, None],
+                refs: [None, None], of: None,
             },
             Snap {
                 kind: SnapKind::Plane,
                 p: Vec3::ZERO,
                 px: 0.0,
-                refs: [None, None],
+                refs: [None, None], of: None,
             },
         ];
         order(&mut v);

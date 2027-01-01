@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Gaz po pravilu",
  "stair.tread_auto_tip": "Odbaci upisani gaz i prepusti pravilu 2R + T da ga postavi",
+ "stair.inner_going": "Gazište na unutarnjoj strani",
  "stair.broken": "Ove stepenice ne odgovaraju njihovim razinama",
  "railing.host_stair": "Vezano na stepenice #{id}",
  "railing.host_path": "Ograda skicom",

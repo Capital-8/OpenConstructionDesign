@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Przywróć domyślne",
+ "settings_keys.reset_named": "Przywróć domyślne: {name}",
+ "settings_keys.reset_page": "Przywróć tę stronę",
+ "settings_keys.reset_done": "Ustawienia wróciły do domyślnych.",
+ "settings_keys.this_project": "Zapisywane w pliku projektu, nie z ustawieniami programu.",
+ "settings_keys.scope_note": "Ustawienia należą do programu na tym komputerze, chyba że wiersz mówi, że jest zapisywany w pliku projektu.",
+ "settings_keys.motion": "Ruch",
+ "settings_keys.motion_desc": "Animacje interfejsu. System stosuje ustawienie komputera.",
+ "settings_keys.motion.reduced": "Ograniczony",
+ "settings_keys.motion.full": "Pełny",
+ "settings_keys.transfer": "Przenieś ustawienia na inny komputer",
+ "settings_keys.transfer_desc": "Zapisz te ustawienia do pliku lub wczytaj je z pliku. Ostatnie pliki, foldery, nazwy i połączenia AI zostają tutaj.",
+ "settings_keys.exported": "Ustawienia zapisane w {file}.",
+ "settings_keys.export_failed": "Nie można zapisać {file}: {why}. Wybierz inny folder.",
+ "settings_keys.imported": "Ustawienia wczytane z {file}. Zmienione: {n}.",
+ "settings_keys.import_bad": "{file} nie jest plikiem ustawień: nic nie zmieniono. Wybierz plik utworzony przez Eksport.",
+ "settings_keys.kept": "Niektóre wartości w {file} nie zostały zrozumiane. Poprzedni plik zachowano jako {copy}."
+}

@@ -196,6 +196,9 @@ pub(crate) fn skipped(n: &str) -> bool {
                 | "merge_map"
                 | "view_phase"
                 | "view_option"
+                | "fab_rule"
+                | "fab_piece"
+                | "fab_spool"
                 | "mesh_material"
                 | "material_image"
                 // per-project settings: a merge keeps this side's locks as they are

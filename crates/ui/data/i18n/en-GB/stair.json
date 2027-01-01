@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Tread by rule",
  "stair.tread_auto_tip": "Drop the typed tread and let the 2R + T rule set it",
+ "stair.inner_going": "Going at the inner side",
  "stair.broken": "This stair does not fit its levels",
  "railing.host_stair": "Hosted on stair #{id}",
  "railing.host_path": "Sketch railing",

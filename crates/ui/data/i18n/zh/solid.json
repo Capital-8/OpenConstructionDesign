@@ -55,6 +55,7 @@
  "solid.opt.rise": "路径升高",
  "hint.solid.hole": "在轮廓内绘制孔洞并闭合；不输入点按 Enter 继续",
  "solid.opt.holes": "带孔洞",
+ "solid.opt.form_sketch": "孔洞、轴、工作面",
  "solid.opt.face": "位于表面上",
  "solid.issue.no3d": "实体 {id}：空心未能在三维中从{what}切除（部分切除、非棱柱体或位于边界上）",
  "solid.issue.host.wall": "墙体",

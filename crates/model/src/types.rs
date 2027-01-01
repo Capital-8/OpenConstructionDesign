@@ -666,7 +666,8 @@ impl Model {
             | TypeKind::StripFooting
             | TypeKind::Raft => self.op("elem_type_dup", |db| {
                 db.execute(
-                    "INSERT INTO elem_type(kind, name) SELECT kind, ?2 FROM elem_type WHERE id=?1",
+                    "INSERT INTO elem_type(kind, name, wind_walk, wind_inner) \
+                     SELECT kind, ?2, wind_walk, wind_inner FROM elem_type WHERE id=?1",
                     params![t.id, name],
                 )?;
                 let new = db.last_insert_rowid();

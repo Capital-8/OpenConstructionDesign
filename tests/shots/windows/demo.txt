@@ -1,0 +1,42 @@
+# Windows that need a file or a state no command sets up, for the same review sheet.
+frames 2
+window-demo dwg
+frames 20
+shot dwg.png
+reset
+window-demo dwg-ask
+frames 20
+shot dwg-ask.png
+reset
+window-demo tags
+frames 20
+shot tags.png
+reset
+window-demo tags-ask
+frames 20
+shot tags-ask.png
+reset
+window-demo share
+frames 20
+shot share.png
+reset
+window-demo numbers
+frames 20
+shot numbers.png
+reset
+window-demo dimstyle
+frames 20
+shot dimstyle.png
+reset
+window-demo dimstyle-ask
+frames 20
+shot dimstyle-ask.png
+reset
+window-demo scheme
+frames 20
+shot scheme.png
+reset
+window-demo scheme-ask
+frames 20
+shot scheme-ask.png
+reset

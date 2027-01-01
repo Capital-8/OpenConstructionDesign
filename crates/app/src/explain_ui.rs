@@ -281,7 +281,7 @@ fn set_rule(ed: &mut Editor, key: &'static str, v: f64, step: &str) {
     match ed.run_op(f) {
         Ok(()) if ed.pushes > pushes => ed.name_top_step(step.to_string()),
         Ok(()) => {}
-        Err(e) => ed.status = Some(e.to_string()),
+        Err(e) => ed.status = Some(crate::said(&e)),
     }
 }
 

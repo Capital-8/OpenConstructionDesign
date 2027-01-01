@@ -5,6 +5,7 @@
 
 use crate::editor::Editor;
 use ddc_render::glam::Vec3;
+use ddc_render::Aabb;
 
 /// Largest |x| or |y| of the model centre that keeps the world frame, metres.
 const NEAR: f64 = 8_000.0;
@@ -21,7 +22,20 @@ pub struct SceneOrigin {
     pub z: f64,
 }
 
+/// `x,y` in metres as a scene zero.
+fn forced(v: &str) -> Option<SceneOrigin> {
+    let (x, y) = v.split_once(',')?;
+    Some(SceneOrigin { x: x.trim().parse().ok()?, y: y.trim().parse().ok()?, z: 0.0 })
+}
+
 impl SceneOrigin {
+    /// The zero a new editor starts with. Debug builds read `OCD_TEST_SCENE_ZERO=x,y`, so that a
+    /// whole test run can be repeated with the zero moved.
+    pub fn start() -> SceneOrigin {
+        let set = cfg!(debug_assertions).then(|| std::env::var("OCD_TEST_SCENE_ZERO").ok()).flatten();
+        set.and_then(|v| forced(&v)).unwrap_or_default()
+    }
+
     pub fn to_scene(self, p: [f64; 3]) -> Vec3 {
         Vec3::new((p[0] - self.x) as f32, (p[1] - self.y) as f32, (p[2] - self.z) as f32)
     }
@@ -38,6 +52,18 @@ impl SceneOrigin {
 
     pub fn to_world(self, p: Vec3) -> [f64; 3] {
         [f64::from(p.x) + self.x, f64::from(p.y) + self.y, f64::from(p.z) + self.z]
+    }
+
+    /// A box of the world in the scene.
+    pub fn box_to_scene(self, b: &Aabb) -> Aabb {
+        let at = |p: Vec3| self.to_scene([f64::from(p.x), f64::from(p.y), f64::from(p.z)]);
+        Aabb { min: at(b.min), max: at(b.max) }
+    }
+
+    /// A box of the scene in the world.
+    pub fn box_to_world(self, b: &Aabb) -> Aabb {
+        let at = |p: Vec3| Vec3::from_array(self.to_world(p).map(|v| v as f32));
+        Aabb { min: at(b.min), max: at(b.max) }
     }
 
     /// The origin for a model whose plan centre is `centre`, with `self` in use now. It moves
@@ -80,6 +106,15 @@ mod tests {
 
     fn at(x: f64, y: f64) -> SceneOrigin {
         SceneOrigin { x, y, z: 0.0 }
+    }
+
+    #[test]
+    fn the_test_switch_moves_the_zero_of_a_new_editor() {
+        assert_eq!(super::forced("1000, -2000"), Some(SceneOrigin { x: 1000.0, y: -2000.0, z: 0.0 }));
+        assert_eq!(super::forced("1000"), None);
+        assert_eq!(super::forced("a,b"), None);
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        assert_eq!(ed.plan_origin, SceneOrigin::start());
     }
 
     #[test]

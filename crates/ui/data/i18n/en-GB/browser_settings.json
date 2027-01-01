@@ -65,6 +65,8 @@
  "start.open_sub": "A project or a file to import",
  "start.sample": "Open sample",
  "start.sample_sub": "A ready model to look around",
+ "start.template": "New from a template",
+ "start.template_sub": "A project of yours, opened as a new one",
  "start.tpl.metric": "Metric",
  "start.tpl.imperial": "Imperial",
  "start.drop": "Drop a file here",
@@ -191,5 +193,6 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "browser.level.insert": "Insert storey above"
 }

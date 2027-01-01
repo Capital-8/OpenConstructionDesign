@@ -231,7 +231,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let want = ddc_ui::widgets::field::dropdown_want(ui, th, &refs, 0.0);
             let room = ui.available_width();
             whole = want <= room;
-            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room)));
+            let r = ddc_ui::widgets::field::in_row_named(&cat.t("calc.modal.mode"), || ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room))));
             let _ = r.on_hover_text(cat.t("calc.modal.mode_tip"));
         });
         if !whole {
@@ -370,7 +370,7 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
 
 /// [`overlay3d`] over the main 3D viewport drawn into `rect`, whichever layout shows it.
 pub fn over_view(ed: &crate::editor::Editor, view: &crate::viewport::Viewport, ui: &mut egui::Ui, rect: Rect) {
-    let project = |a: [f64; 3]| view.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32));
+    let project = |a: [f64; 3]| view.screen_of(ed.plan_origin.at(a[0], a[1], a[2] as f32));
     overlay3d(ed, ui, rect, &project);
 }
 

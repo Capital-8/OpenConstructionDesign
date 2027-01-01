@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Auf Standard zurück",
+ "settings_keys.reset_named": "Auf Standard zurück: {name}",
+ "settings_keys.reset_page": "Diese Seite zurücksetzen",
+ "settings_keys.reset_done": "Die Einstellungen stehen wieder auf Standard.",
+ "settings_keys.this_project": "Wird in der Projektdatei gespeichert, nicht mit den Programmeinstellungen.",
+ "settings_keys.scope_note": "Einstellungen gelten für das Programm auf diesem Computer, außer eine Zeile sagt, dass sie in der Projektdatei gespeichert wird.",
+ "settings_keys.motion": "Bewegung",
+ "settings_keys.motion_desc": "Animationen der Oberfläche. System folgt der Einstellung Ihres Computers.",
+ "settings_keys.motion.reduced": "Reduziert",
+ "settings_keys.motion.full": "Voll",
+ "settings_keys.transfer": "Einstellungen auf einen anderen Computer mitnehmen",
+ "settings_keys.transfer_desc": "Diese Einstellungen in eine Datei speichern oder aus einer übernehmen. Zuletzt verwendete Dateien, Ordner, Namen und KI-Verbindungen bleiben hier.",
+ "settings_keys.exported": "Einstellungen in {file} gespeichert.",
+ "settings_keys.export_failed": "{file} konnte nicht gespeichert werden: {why}. Wählen Sie einen anderen Ordner.",
+ "settings_keys.imported": "Einstellungen aus {file} übernommen. Geändert: {n}.",
+ "settings_keys.import_bad": "{file} ist keine Einstellungsdatei: nichts wurde geändert. Wählen Sie eine mit Export erstellte Datei.",
+ "settings_keys.kept": "Einige Werte in {file} wurden nicht verstanden. Die Datei im bisherigen Stand liegt als {copy} vor."
+}

@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Вернуть по умолчанию",
+ "settings_keys.reset_named": "Вернуть по умолчанию: {name}",
+ "settings_keys.reset_page": "Сбросить эту страницу",
+ "settings_keys.reset_done": "Настройки возвращены к значениям по умолчанию.",
+ "settings_keys.this_project": "Сохраняется в файле проекта, а не в настройках программы.",
+ "settings_keys.scope_note": "Настройки относятся к программе на этом компьютере, если в строке не сказано, что она сохраняется в файле проекта.",
+ "settings_keys.motion": "Движение",
+ "settings_keys.motion_desc": "Анимация интерфейса. Система — как настроено на компьютере.",
+ "settings_keys.motion.reduced": "Уменьшенное",
+ "settings_keys.motion.full": "Полное",
+ "settings_keys.transfer": "Перенести настройки на другой компьютер",
+ "settings_keys.transfer_desc": "Сохранить эти настройки в файл или взять из файла. Недавние файлы, папки, имена и подключения ИИ остаются здесь.",
+ "settings_keys.exported": "Настройки сохранены в {file}.",
+ "settings_keys.export_failed": "Не удалось сохранить {file}: {why}. Выберите другую папку.",
+ "settings_keys.imported": "Настройки взяты из {file}. Изменено: {n}.",
+ "settings_keys.import_bad": "{file} не является файлом настроек: ничего не изменено. Выберите файл, созданный экспортом.",
+ "settings_keys.kept": "Некоторые значения в {file} не распознаны. Прежний файл сохранён как {copy}."
+}

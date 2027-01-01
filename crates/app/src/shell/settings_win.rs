@@ -6,6 +6,7 @@
 mod branding;
 
 use super::{licenses_win, looks_ui, EditorApp};
+use crate::prefs::Prefs;
 use ddc_ui::theme::UiFont;
 use crate::units::Units;
 use ddc_ui::theme::{space, Role, SCALE_STEPS};
@@ -53,6 +54,8 @@ pub struct SettingsUi {
     pub(crate) focus_layout_name: bool,
     /// Preview and state of the company logo page.
     pub(crate) logo: branding::LogoState,
+    /// What a reset or an import said, and the settings before it: one step back.
+    undo: Option<(String, Box<Prefs>)>,
 }
 
 /// Index of the appearance, interface and about pages in `PAGES`.
@@ -79,6 +82,11 @@ enum Out {
     Ribbon(ddc_ui::looks::RibbonLook),
     SaveLayout(String),
     UseLayout(String),
+    /// Some settings back to their defaults.
+    Reset(Vec<String>),
+    Undo,
+    Export,
+    Import,
     /// The open project's design depth: one undo step in the model.
     Depth(ddc_model::DepthSettings),
     LogoPick,
@@ -181,6 +189,16 @@ struct Form {
     page: String,
     page_shown: bool,
     rows: usize,
+    /// The settings now and by default, as their file lines.
+    now: String,
+    default: String,
+    /// Keys of the next row, when it differs from its default.
+    offered: Vec<String>,
+    /// «Back to default» and its name for a screen reader, `{name}` the setting.
+    reset_text: (String, String),
+    /// Keys of every changed row drawn on this page, and of the row asked to reset.
+    page_keys: Vec<String>,
+    reset: Vec<String>,
 }
 
 impl Form {
@@ -190,7 +208,19 @@ impl Form {
             page: String::new(),
             page_shown: false,
             rows: 0,
+            now: String::new(),
+            default: String::new(),
+            offered: Vec::new(),
+            reset_text: Default::default(),
+            page_keys: Vec::new(),
+            reset: Vec::new(),
         }
+    }
+
+    /// The next row edits `keys`.
+    fn offer(&mut self, keys: &[&str]) {
+        let changed = crate::prefs::differing(&self.now, &self.default, keys);
+        self.offered = if changed { keys.iter().map(|k| k.to_string()).collect() } else { Vec::new() };
     }
 
     fn searching(&self) -> bool {
@@ -227,11 +257,13 @@ fn row(
     desc: &str,
     add: impl FnOnce(&mut egui::Ui),
 ) {
+    let offered = std::mem::take(&mut f.offered);
     if !f.hit(label, desc) {
         return;
     }
     f.title(ui, th);
     f.rows += 1;
+    f.page_keys.extend(offered.iter().cloned());
     let control_w = ui.available_width() * CONTROL_SHARE;
     let label_w = (ui.available_width() - control_w - ui.spacing().item_spacing.x).max(0.0);
     let line = th.d().control;
@@ -258,6 +290,15 @@ fn row(
                     .wrap(),
                 );
             }
+            if !offered.is_empty() {
+                let link = crate::ui_kit::link(ui, f.reset_text.0.clone());
+                // which setting, for a screen reader that walks the controls one by one
+                let name = f.reset_text.1.replace("{name}", label);
+                ui.ctx().accesskit_node_builder(link.id, |n| n.set_label(name.clone()));
+                if link.clicked() {
+                    f.reset = offered.clone();
+                }
+            }
         });
         // controls sit on the right edge; the first one added is the rightmost
         // the band is one control high and centres what it holds: a field, a button, a
@@ -271,7 +312,7 @@ fn row(
         );
         side.set_min_height(line);
         side.spacing_mut().interact_size.y = line;
-        add(&mut side);
+        widgets::field::in_row_named(label, || add(&mut side));
         ui.allocate_rect(side.min_rect(), Sense::hover());
     });
     ui.add_space(space::MD);
@@ -281,6 +322,62 @@ fn row(
 #[derive(Clone, Copy)]
 struct K(&'static str, &'static str);
 
+/// Settings that belong to the person's work, not to this computer: what «Export» writes.
+/// Connections, permissions, folders, names and addresses stay where they are.
+const PORTABLE: &[&str] = &[
+    "theme", "ui_scale", "density", "look", "look.accent", "look.font", "look.text_size", "look.icons", "motion",
+    "ui.mode", "ribbon_small", "xlsx_open_after", "full_axes", "rooms_3d", "nav.scheme", "nav.touchpad",
+    "start_screen", "share.agent_note", "snap.px", "angle_step", "lang", "area_decimals", "volume_decimals",
+    "length_decimals", "frac_denominator", "small_area_in2", "autosave", "autosave.min", "autosave.edits",
+    "autosave.keep", "autosave.remind", "gfx_level",
+];
+
+/// The settings file keys the row of `label` edits; empty for a row with nothing to reset.
+fn keys_of(label: &str) -> &'static [&'static str] {
+    match label {
+        "settings.theme" => &["theme"],
+        "settings.scale" => &["ui_scale"],
+        "settings.density" => &["density"],
+        "theme.accent" => &["look.accent"],
+        "theme.font" => &["look.font"],
+        "theme.text_size" => &["look.text_size"],
+        "theme.icons" => &["look.icons"],
+        "settings_keys.motion" => &["motion"],
+        "ui_mode.title" => &["ui.mode"],
+        "theme.ribbon" => &["ribbon_small"],
+        "settings.spreadsheet" => &["xlsx_open_after"],
+        "settings.axes_full" => &["full_axes"],
+        "settings.rooms3d" => &["rooms_3d"],
+        "settings.nav_scheme" => &["nav.scheme"],
+        "settings.nav_touchpad" => &["nav.touchpad"],
+        "settings.start_screen" => &["start_screen"],
+        "settings.agent_note" => &["share.agent_note"],
+        "settings.lock_name" => &["lock_name.show", "lock_name"],
+        "erp.settings" => &["erp_link"],
+        "erp_panel.settings" => &["erp_hello_closed"],
+        "site_map.svc_search" => &["map.search", "map.search_url"],
+        "site_map.svc_tiles" => &["map.tiles", "map.tiles_url"],
+        "snap_refine.settings.snap_px" => &["snap.px"],
+        "snap_refine.settings.angle_step" => &["angle_step"],
+        "settings.lang" => &["lang"],
+        "settings.area_decimals" => &["area_decimals"],
+        "settings.volume_decimals" => &["volume_decimals"],
+        "settings.length_decimals" => &["length_decimals"],
+        "settings.frac" => &["frac_denominator"],
+        "settings.small_area" => &["small_area_in2"],
+        "autosave.title" => &["autosave"],
+        "autosave.interval" => &["autosave.min"],
+        "autosave.after_edits" => &["autosave.edits"],
+        "autosave.keep" => &["autosave.keep"],
+        "autosave.folder" => &["autosave.dir"],
+        "autosave.remind" => &["autosave.remind"],
+        "settings.gfx_level" => &["gfx_level"],
+        _ => &[],
+    }
+}
+
+const MOTION: K = K("settings_keys.motion", "settings_keys.motion_desc");
+const TRANSFER: K = K("settings_keys.transfer", "settings_keys.transfer_desc");
 const THEME: K = K("settings.theme", "settings.theme_desc");
 const SCALE: K = K("settings.scale", "settings.scale_desc");
 const DENSITY: K = K("settings.density", "settings.density_desc");
@@ -304,6 +401,7 @@ const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const TOUCHPAD: K = K("settings.nav_touchpad", "settings.nav_touchpad_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const NOTE: K = K("settings.agent_note", "settings.agent_note_desc");
+const LOCK_NAME: K = K("settings.lock_name", "settings.lock_name_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
 const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
@@ -346,6 +444,8 @@ const ALL_ROWS: &[K] = &[
     FONT,
     TEXT_SIZE,
     ICONS,
+    MOTION,
+    TRANSFER,
     LOOK_RESET,
     ONBOARD,
     MODE_LAYOUT,
@@ -367,6 +467,7 @@ const ALL_ROWS: &[K] = &[
     TOUCHPAD,
     START,
     NOTE,
+    LOCK_NAME,
     RESET_PANELS,
     SNAP,
     ANGLE,
@@ -409,6 +510,7 @@ fn row_k(
     k: K,
     add: impl FnOnce(&mut egui::Ui),
 ) {
+    f.offer(keys_of(k.0));
     row(ui, th, f, &c.t(k.0), &c.t(k.1), add);
 }
 
@@ -422,7 +524,7 @@ fn drop_down(
     items: &[String],
 ) -> bool {
     let v: Vec<&str> = items.iter().map(String::as_str).collect();
-    let r = widgets::dropdown(ui, th, id, sel, &v, None);
+    let r = ddc_ui::widgets::field::in_row_named(name, || widgets::dropdown(ui, th, id, sel, &v, None));
     // the list is named by its row, so a screen reader says what it picks
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
     r.changed()
@@ -566,6 +668,15 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             p.icon_set = sets[sel].id.into();
         }
     });
+    row_k(ui, th, c, f, MOTION, |ui| {
+        pick_str(
+            ui,
+            th,
+            c,
+            &mut p.motion,
+            &[("auto", "settings.theme.system"), ("reduced", "settings_keys.motion.reduced"), ("full", "settings_keys.motion.full")],
+        );
+    });
     row_k(ui, th, c, f, UI_MODE, |ui| {
         use super::ui_mode::UiMode;
         let names: Vec<String> = UiMode::ALL.iter().map(|m| c.t(&m.label_key())).collect();
@@ -634,6 +745,20 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, NOTE, |ui| {
         widgets::toggle_bare(ui, th, &mut p.star.agent_note, &c.t("settings.agent_note_on"));
+    });
+    row_k(ui, th, c, f, LOCK_NAME, |ui| {
+        let mut on = p.lock_name_show == Some(true);
+        if widgets::toggle_bare(ui, th, &mut on, &c.t("settings.lock_name_on")).changed() {
+            crate::project_ui::lock_name::choose(p, on);
+        }
+        if on {
+            let id = egui::Id::new(LOCK_NAME.0);
+            ddc_ui::widgets::field::TextField::new(&mut p.lock_name)
+                .id(id)
+                .labelled_by(id.with("lbl"), &c.t("lock_name.field"))
+                .width(FIELD_W)
+                .show(ui, th);
+        }
     });
     #[cfg(feature = "link")]
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {
@@ -819,12 +944,18 @@ pub(super) fn lang_pick(ui: &mut egui::Ui, th: &Theme, c: &Catalog, id: &str, cu
     })
 }
 
+/// A row's description with the line that says its value is saved in the project file.
+fn in_project(c: &Catalog, desc: &str) -> String {
+    format!("{}\n{}", c.t(desc), c.t("settings_keys.this_project"))
+}
+
 fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
     let u = app.ed.tool.units;
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     let p = &mut app.prefs;
-    row_k(ui, th, c, f, UNITS, |ui| {
+    let units_desc = in_project(c, UNITS.1);
+    row(ui, th, f, &c.t(UNITS.0), &units_desc, |ui| {
         let labels = [c.t("settings.units.metric"), c.t("settings.units.imperial")];
         let sel = usize::from(u == Units::Imperial);
         if let Some(i) = seg(ui, th, &labels, sel) {
@@ -905,6 +1036,7 @@ fn autosave(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<
         widgets::toggle_bare(ui, th, &mut p.autosave, &c.t("autosave.enable"));
     });
     let mut host = |ui: &mut egui::Ui, keys: [&'static str; 2], add: &mut dyn FnMut(&mut egui::Ui)| {
+        f.offer(keys_of(keys[0]));
         row(ui, th, f, &c.t(keys[0]), &c.t(keys[1]), |ui| add(ui));
     };
     let r = crate::ui_kit::autosave_section(ui, th, c, p, on, &mut host);
@@ -941,6 +1073,7 @@ fn performance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut V
         c.t(&format!("settings.gfx.{}.desc", p.gfx_level)),
         c.t(GFX.1)
     );
+    f.offer(keys_of(GFX.0));
     row(ui, th, f, &c.t(GFX.0), &level_desc, |ui| {
         let before = p.gfx_level.clone();
         pick_str(
@@ -1037,6 +1170,7 @@ fn limit_rows(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form) {
             Unit::MiB => c.t("ai_limits.unit_mb"),
             _ => String::new(),
         };
+        f.offer(&[&format!("ai.limit.{}", l.key)]);
         row(ui, th, f, &label, &desc, |ui| {
             let mut v = p.ai_limits.get(l.key).copied().unwrap_or(l.value) as f64;
             let salt = format!("ddc.settings.ai_limit.{}", l.key);
@@ -1060,7 +1194,7 @@ fn depth_rows(app: &EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Ou
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     let mut s = app.ed.model.depth_settings().unwrap_or_default();
-    let (label, desc) = (c.t(DEPTH.0), c.t(DEPTH.1));
+    let (label, desc) = (c.t(DEPTH.0), in_project(c, DEPTH.1));
     let summary = crate::depth_ui::chip_text(c, &s);
     row(ui, th, f, &label, &desc, |ui| {
         ui.add(
@@ -1173,6 +1307,16 @@ fn about(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out
             out.push(Out::Assoc(true));
         }
     });
+    if !crate::web_files::in_browser() {
+        row_k(ui, th, c, f, TRANSFER, |ui| {
+            if widgets::Button::secondary(&c.t("theme.layout.export_btn")).show(ui, th).clicked() {
+                out.push(Out::Export);
+            }
+            if widgets::Button::secondary(&c.t("theme.layout.import_btn")).show(ui, th).clicked() {
+                out.push(Out::Import);
+            }
+        });
+    }
     if let Some(dir) = crate::gfx::data_dir() {
         let desc = format!("{}\n{}", c.t(DATA_DIR.1), dir.display());
         row(ui, th, f, &c.t(DATA_DIR.0), &desc, |ui| {
@@ -1206,7 +1350,7 @@ fn library(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<O
             out.push(Out::Run("mgr.library"));
         }
     });
-    if let Some(dir) = crate::complib::user_dir() {
+    if let Some(dir) = crate::complib::user_dir().filter(|_| !crate::web_library::active()) {
         let desc = format!("{}
 {}", c.t(LIB_DIR.1), dir.display());
         row(ui, th, f, &c.t(LIB_DIR.0), &desc, |ui| {
@@ -1283,10 +1427,84 @@ fn nav_row(
     let x = if turned { r.right() - 32.0 - g.size().x } else { r.left() + 32.0 };
     let pos = egui::pos2(x, r.center().y - g.size().y / 2.0);
     ui.painter().galley(pos, g, col);
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, enabled, on, text));
     resp
 }
 
 impl EditorApp {
+    /// The window with the snap row alone; a click on a page in the list shows all of it.
+    pub(super) fn snap_settings(&mut self) {
+        self.open_settings(PAGE_INTERFACE);
+        self.chrome.settings.query = self.sh.cat.t(SNAP.0);
+    }
+
+    /// The units are the project's (sheets and exports read them), so the switch stores them there.
+    pub(super) fn settings_units(&mut self, u: Units) {
+        self.ed.set_project_units(u);
+    }
+
+    /// A new motion choice shows in this frame, «System» included.
+    fn apply_motion(&mut self, was: &Prefs) {
+        if self.prefs.motion != was.motion {
+            self.sh.theme.reduced_motion = self.prefs.motion_reduced(crate::win::reduced_motion);
+        }
+    }
+
+    /// Whole new settings, on screen and saved at once; `said` with one step back.
+    fn settings_replace(&mut self, next: Prefs, said: String) {
+        let was = std::mem::replace(&mut self.prefs, next);
+        self.prefs.apply();
+        self.prefs.save();
+        self.apply_motion(&was);
+        if self.prefs.lang != was.lang {
+            self.lang_changed();
+        }
+        if self.prefs.ui_scale != was.ui_scale {
+            self.sh.theme.set_scale(self.prefs.ui_scale);
+        }
+        if self.prefs.gfx_level != was.gfx_level {
+            let l = ddc_render::PerfLevel::parse(&self.prefs.gfx_level).unwrap_or_default();
+            self.view.gfx.apply_level(l);
+        }
+        if self.prefs.ribbon_small != was.ribbon_small {
+            self.sh.ribbon.small = self.prefs.ribbon_small;
+        }
+        self.chrome.settings.undo = Some((said, Box::new(was)));
+    }
+
+    /// Writes the portable settings to `path` and says where.
+    pub(crate) fn settings_export(&mut self, path: &std::path::Path) {
+        let file = path.display().to_string();
+        match crate::safe_file::write_atomic(path, self.prefs.export_text(PORTABLE).as_bytes()) {
+            Ok(()) => {
+                let msg = self.sh.cat.tf("settings_keys.exported", &[("file", &file)]);
+                self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+            }
+            Err(e) => {
+                let msg = self.sh.cat.tf("settings_keys.export_failed", &[("file", &file), ("why", &e.to_string())]);
+                self.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
+            }
+        }
+    }
+
+    /// Takes the portable settings of `path`; anything else changes nothing and says so.
+    pub(crate) fn settings_import(&mut self, path: &std::path::Path) {
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut next = self.prefs.clone();
+        let taken = std::fs::read_to_string(path).ok().and_then(|t| next.import_text(&t, PORTABLE));
+        match taken {
+            Some(n) => {
+                let said = self.sh.cat.tf("settings_keys.imported", &[("file", &file), ("n", &n.to_string())]);
+                self.settings_replace(next, said);
+            }
+            None => {
+                let msg = self.sh.cat.tf("settings_keys.import_bad", &[("file", &file)]);
+                self.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
+            }
+        }
+    }
+
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         let mut open = true;
         let before = self.prefs.clone();
@@ -1349,12 +1567,16 @@ impl EditorApp {
                         let (hint, tip) = (c.t("settings.search"), c.t("browser.reset_search"));
                         let id = egui::Id::new("settings.search");
                         let glyph = space::SM;
+                        let text_x = glyph + ICON_SM + space::SM;
+                        // the whole hint in every language, as far as the row has room
+                        let need = text_x + ddc_ui::widgets::form::text_w(ui, th, &hint) + th.d().pad_x + space::SM;
+                        let field_w = need.ceil().max(FIELD_W).min(ui.available_width());
                         let out = ddc_ui::widgets::field::TextField::new(q)
                             .id(id)
                             .hint(&hint)
                             .labelled_by(id.with("lbl"), &hint)
-                            .width(FIELD_W)
-                            .search("find", glyph, glyph + ICON_SM + space::SM, &tip)
+                            .width(field_w)
+                            .search("find", glyph, text_x, &tip)
                             .show(ui, th);
                         if first {
                             out.response.request_focus();
@@ -1366,6 +1588,9 @@ impl EditorApp {
             ui.add_space(space::SM);
             let query = self.chrome.settings.query.clone();
             let mut form = Form::new(&query);
+            form.now = self.prefs.text();
+            form.default = Prefs::default().text();
+            form.reset_text = (self.sh.cat.t("settings_keys.reset_one"), self.sh.cat.t("settings_keys.reset_named"));
             let body_w = (w - nav_w - space::MD).max(1.0);
             // the head (title, search, rule) is measured, so the window keeps the class height
             let head = ui.cursor().top() - ui.min_rect().top();
@@ -1382,19 +1607,33 @@ impl EditorApp {
                             self.chrome.settings.query.clear();
                         }
                     }
+                    ui.add_space(space::MD);
+                    let note = RichText::new(s.cat.t("settings_keys.scope_note"))
+                        .font(s.theme.font(Role::Caption))
+                        .color(s.theme.c("text.secondary"));
+                    ui.add(egui::Label::new(note).wrap());
                 });
                 ui.add_space(space::MD);
                 crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     let th = self.sh.theme.clone();
-                    // a short page ends the window under its last row; past the cap it scrolls
+                    if let Some((said, _)) = &self.chrome.settings.undo {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(said).font(th.font(Role::Body)).color(th.c("text.primary")));
+                            if crate::ui_kit::link(ui, self.sh.cat.t("cmd.edit.undo")).clicked() {
+                                out.push(Out::Undo);
+                            }
+                        });
+                        ui.add_space(space::SM);
+                    }
+                    // every page has the class height, so the window stays put; a long one scrolls
                     let shown = egui::ScrollArea::vertical()
                         .id_salt("settings.body")
                         .max_height(h)
                         // a long page scrolls at the class height, not at what the window area
                         // had free on its first frame (that cut the second row of cards)
                         .min_scrolled_height(h)
-                        .auto_shrink([false, true])
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             // what the bar's gutter leaves, never under the bar
                             ui.set_max_width(ui.available_width().min(body_w));
@@ -1421,6 +1660,16 @@ impl EditorApp {
                                 let i = usize::from(self.settings_page).min(BODIES.len() - 1);
                                 form.enter(self.sh.cat.t(PAGES[i].0));
                                 BODIES[i](self, ui, &mut form, &mut out);
+                                if !form.page_keys.is_empty()
+                                    && widgets::Button::secondary(&self.sh.cat.t("settings_keys.reset_page"))
+                                        .show(ui, &self.sh.theme)
+                                        .clicked()
+                                {
+                                    form.reset = form.page_keys.clone();
+                                }
+                            }
+                            if !form.reset.is_empty() {
+                                out.push(Out::Reset(std::mem::take(&mut form.reset)));
                             }
                         });
                     crate::ui_kit::mark_scroll(ui, &shown);
@@ -1434,7 +1683,10 @@ impl EditorApp {
             open = false;
         }
         if self.prefs != before {
+            // a change made by hand after a reset or an import is not undone with it
+            self.chrome.settings.undo = None;
             self.prefs.apply();
+            self.apply_motion(&before);
             self.prefs.save();
         }
         for o in out {
@@ -1450,6 +1702,29 @@ impl EditorApp {
                 Out::AiPanel => {
                     open = false;
                     crate::ai::ui::open_panel(self);
+                }
+                Out::Reset(keys) => {
+                    let mut next = self.prefs.clone();
+                    next.reset_keys(&keys.iter().map(String::as_str).collect::<Vec<_>>());
+                    let said = self.sh.cat.t("settings_keys.reset_done");
+                    self.settings_replace(next, said);
+                }
+                Out::Undo => {
+                    if let Some((_, was)) = self.chrome.settings.undo.take() {
+                        self.settings_replace(*was, String::new());
+                        self.chrome.settings.undo = None;
+                    }
+                }
+                Out::Export => {
+                    let dlg = crate::file_pick::Dlg::new().add_filter("TXT", &["txt"]).set_file_name("ocd-settings.txt");
+                    if let Some(p) = dlg.save_file() {
+                        self.settings_export(&p);
+                    }
+                }
+                Out::Import => {
+                    if let Some(p) = crate::file_pick::Dlg::new().add_filter("TXT", &["txt"]).pick_file() {
+                        self.settings_import(&p);
+                    }
                 }
                 Out::Depth(s) => {
                     if let Err(e) = crate::depth_ui::apply(&mut self.ed, s) {
@@ -1475,7 +1750,7 @@ impl EditorApp {
                     }
                 }
                 Out::UseLayout(n) => self.chrome.settings.use_layout = Some(n),
-                Out::Units(u) => self.ed.set_units(u),
+                Out::Units(u) => self.settings_units(u),
                 Out::Lang => self.lang_changed(),
                 Out::Scale => self.sh.theme.set_scale(self.prefs.ui_scale),
                 Out::Degrade => {
@@ -1503,7 +1778,7 @@ impl EditorApp {
                 }
                 Out::Reveal(dir) => {
                     if open_folder(&dir).is_err() {
-                        let text = self.sh.cat.t("save.warn.open_folder");
+                        let text = format!("{}: {}", self.sh.cat.t("save.warn.open_folder"), dir.display());
                         self.sh
                             .toasts
                             .push(ddc_ui::notify::Level::Warning, text, None);
@@ -1514,6 +1789,7 @@ impl EditorApp {
         self.chrome.settings.was_open = open;
         if !open {
             self.chrome.settings.query.clear();
+            self.chrome.settings.undo = None;
         }
         self.settings_open = open;
     }
@@ -1549,6 +1825,9 @@ pub(crate) fn layout_frame(app: &mut EditorApp, ctx: &egui::Context, page: u8, q
 }
 
 fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
+    if crate::file_pick::refuse_in_browser() {
+        return Ok(());
+    }
     let tool = if cfg!(windows) {
         "explorer"
     } else {
@@ -1590,6 +1869,15 @@ pub fn step_scale(cur: f32, up: bool) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_units_switch_is_stored_in_the_project() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.settings_units(crate::units::Units::Imperial);
+        assert_eq!(a.ed.model.display_units().unwrap().as_deref(), Some("imperial"));
+        a.settings_units(crate::units::Units::Metric);
+        crate::units::set_active_units(crate::units::Units::Metric);
+    }
+
     #[test]
     fn system_language_of_a_mac_and_of_linux() {
         use super::{lang_from_apple, lang_from_env};
@@ -1880,5 +2168,109 @@ mod tests {
         assert!(at(1).ends_with("234.6 mm"), "{}", at(1));
         assert!(at(2).ends_with("234.57 mm"), "{}", at(2));
         assert!(at(3).ends_with("234.568 mm"), "{}", at(3));
+    }
+}
+
+#[cfg(test)]
+mod page_folder_tests {
+    #[test]
+    fn opening_the_settings_folder_says_why_in_a_page() {
+        crate::web_files::play(true);
+        crate::file_pick::refused();
+        assert!(super::open_folder(std::path::Path::new("x")).is_ok());
+        let said = crate::file_pick::refused();
+        crate::web_files::play(false);
+        assert!(said);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editor::Editor;
+
+    fn app() -> (EditorApp, egui::Context) {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.prefs = Prefs::default();
+        let ctx = crate::layout_contract::font_ctx();
+        ctx.enable_accesskit();
+        (a, ctx)
+    }
+
+    /// Names of the nodes of the settings window alone, after it settled.
+    fn names(a: &mut EditorApp, ctx: &egui::Context) -> Vec<String> {
+        let mut names = vec![];
+        for _ in 0..4 {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                ..Default::default()
+            };
+            let out = ctx.run(raw, |c| {
+                // the first pass of a context has no fonts yet
+                if a.sh.theme.apply(c) {
+                    a.settings_window(c);
+                }
+            });
+            if let Some(u) = out.platform_output.accesskit_update {
+                names = u.nodes.iter().filter_map(|(_, n)| n.label().or_else(|| n.value()).map(String::from)).collect();
+            }
+        }
+        names
+    }
+
+    /// Red without `widget_info` on the page list: a screen reader heard nothing there.
+    #[test]
+    fn every_settings_page_is_named_in_the_list() {
+        let (mut a, ctx) = app();
+        a.open_settings(PAGE_APPEARANCE);
+        let seen = names(&mut a, &ctx);
+        for (key, _) in PAGES {
+            let want = a.sh.cat.t(key);
+            assert!(seen.contains(&want), "{want} is not named: {seen:?}");
+        }
+    }
+
+    #[test]
+    fn a_changed_setting_offers_the_way_back_and_names_itself() {
+        let (mut a, ctx) = app();
+        a.prefs.angle_step = 30.0;
+        a.open_settings(PAGE_INTERFACE);
+        let seen = names(&mut a, &ctx);
+        let want = a.sh.cat.tf("settings_keys.reset_named", &[]).replace("{name}", &a.sh.cat.t(ANGLE.0));
+        assert!(seen.contains(&want), "{want}: {seen:?}");
+        assert!(seen.contains(&a.sh.cat.t("settings_keys.reset_page")), "{seen:?}");
+    }
+
+    #[test]
+    fn a_reset_and_an_import_are_one_step_back() {
+        let (mut a, _) = app();
+        let dir = std::env::temp_dir().join(format!("ddc-settings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("s.txt");
+        a.prefs.theme = "dark".into();
+        a.settings_export(&file);
+        a.prefs.theme = "light".into();
+        a.settings_import(&file);
+        assert_eq!(a.prefs.theme, "dark");
+        let (_, was) = a.chrome.settings.undo.take().expect("one step back");
+        assert_eq!(was.theme, "light");
+        std::fs::write(&file, "theme=light\n").unwrap();
+        a.settings_import(&file);
+        assert_eq!(a.prefs.theme, "dark", "a file without the mark changes nothing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every portable key is one a row edits and a settings file writes.
+    #[test]
+    fn portable_keys_are_rows_of_the_window() {
+        let written = Prefs::default().text();
+        for k in PORTABLE {
+            assert!(written.lines().any(|l| l.split('=').next() == Some(k)), "{k} is not written");
+        }
+        for (label, _) in ALL_ROWS.iter().map(|k| (k.0, k.1)) {
+            for k in keys_of(label) {
+                assert!(!k.starts_with("ai."), "{label}");
+            }
+        }
     }
 }

@@ -30,6 +30,7 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan, warnings:
     let mut known: HashSet<&str> = pl.elems.iter().map(|e| e.guid.as_str()).collect();
     known.extend([pl.project_guid.as_str(), pl.site_guid.as_str(), pl.building_guid.as_str()]);
     known.extend(pl.meps.iter().map(|m| m.system_guid.as_str()));
+    known.extend(pl.mep_ports.iter().filter(|p| p.kind.is_some()).map(|p| p.system_guid.as_str()));
     known.extend(pl.loads.done.iter().map(String::as_str));
     let mine: BTreeMap<u32, String> = f
         .iter()

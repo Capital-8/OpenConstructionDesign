@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Groep van geselecteerde toestellen",
+ "ce.pick.board": "Verdeler",
+ "ce.pick.delete": "Groep verwijderen",
+ "ce.pick.hint": "Selecteer wandcontactdozen of armaturen in het model en maak hier de groep.",
+ "ce.pick.no_board": "Plaats eerst een verdeelkast.",
+ "mep.err.circuit_nothing": "Niets in de selectie gebruikt stroom: selecteer contactdozen, armaturen of schakelaars.",
+ "mep.err.circuit_mixed": "Verlichting en contactdozen komen op aparte groepen: selecteer één soort."
+}

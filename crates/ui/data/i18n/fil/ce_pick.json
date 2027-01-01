@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Circuit mula sa mga napiling device",
+ "ce.pick.board": "Panel",
+ "ce.pick.delete": "Burahin ang circuit",
+ "ce.pick.hint": "Piliin ang mga saksakan o ilaw sa modelo, saka gumawa ng circuit dito.",
+ "ce.pick.no_board": "Maglagay muna ng distribution board.",
+ "mep.err.circuit_nothing": "Walang kumukonsumo ng kuryente sa napili: pumili ng saksakan, ilaw o switch.",
+ "mep.err.circuit_mixed": "Magkahiwalay ang circuit ng ilaw at saksakan: isang uri lang ang piliin."
+}

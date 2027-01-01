@@ -470,3 +470,60 @@ fn a_plate_is_found_among_many_members() {
     println!("a part of a joint among 5000 members: {:.1} ms", t0.elapsed().as_secs_f64() * 1e3 / part.len() as f64);
     assert_eq!(found, 1);
 }
+
+#[test]
+fn parts_follow_their_member_to_another_level() {
+    let mut g = gazebo();
+    let base = SteelConnSpec {
+        level: g.l0,
+        kind: ConnKind::FootPlate,
+        members: vec![("column".into(), g.cols[0])],
+        params: Default::default(),
+    };
+    let id = g.m.add_steel_conn(&base).unwrap();
+    let parts = g.m.steel_conn_parts(id).unwrap().len() as i64;
+    let on = |m: &Model, level: i64| -> i64 {
+        let q = "SELECT count(*) FROM solid s JOIN steel_conn_part p ON p.solid=s.id WHERE p.conn=?1 AND s.level=?2";
+        m.sql().query_row(q, [id, level], |r| r.get(0)).unwrap()
+    };
+    assert!(parts > 0);
+    assert_eq!(on(&g.m, g.l0), parts);
+    let stored = |m: &Model| m.steel_conns().unwrap()[0].1.level;
+    let l1 = g.m.add_level("L1", 4.0).unwrap();
+    let l2 = g.m.add_level("L2", 8.0).unwrap();
+    let mut col = g.m.column(g.cols[0]).unwrap();
+    col.level = l1;
+    g.m.update_column(g.cols[0], &col).unwrap();
+    assert_eq!((stored(&g.m), on(&g.m, l1)), (l1, parts));
+    g.m.undo().unwrap();
+    assert_eq!((stored(&g.m), on(&g.m, g.l0)), (g.l0, parts));
+    g.m.update_column(g.cols[0], &col).unwrap();
+    col.level = l2;
+    g.m.update_column(g.cols[0], &col).unwrap();
+    g.m.delete_level(l1).unwrap();
+    assert_eq!((stored(&g.m), on(&g.m, l2)), (l2, parts));
+}
+
+#[test]
+fn two_picked_members_offer_joints_and_one_goes_to_every_like_node() {
+    let mut g = gazebo();
+    let all = g.m.steel_conn_candidates(Some(ConnKind::Pinned), Some(g.l0)).unwrap();
+    let spec = all[0].clone();
+    let pair = [spec.members[1].clone(), spec.members[0].clone()];
+    let options = g.m.steel_conn_options(&pair).unwrap();
+    assert_eq!(options.first().map(|s| s.kind), Some(ConnKind::Pinned), "{options:#?}");
+    let foot = g.m.steel_conn_options(&[("column".to_string(), g.cols[0])]).unwrap();
+    assert!(foot.iter().any(|s| s.kind == ConnKind::FootPlate), "{foot:#?}");
+    let (placed, offers) = g.m.steel_conn_view(&pair, &[]).unwrap();
+    assert!(placed.is_empty());
+    assert_eq!(offers.len(), options.len());
+    assert!(offers[0].conn.is_some() && offers[0].error.is_none(), "{:?}", offers[0].error);
+    let like = g.m.steel_conn_like(&options[0]).unwrap();
+    assert_eq!(like.len(), 8, "{like:#?}");
+    assert_eq!(like[0].members, options[0].members);
+    g.m.add_steel_conns(&like).unwrap();
+    assert_eq!(g.m.steel_conns().unwrap().len(), 8);
+    assert!(g.m.steel_conn_options(&pair).unwrap().is_empty(), "the pair is joined");
+    g.m.undo().unwrap();
+    assert!(g.m.steel_conns().unwrap().is_empty(), "one undo step");
+}

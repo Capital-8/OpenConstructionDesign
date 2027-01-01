@@ -1,0 +1,19 @@
+{
+ "settings_keys.reset_one": "Voltar ao padrão",
+ "settings_keys.reset_named": "Voltar ao padrão: {name}",
+ "settings_keys.reset_page": "Repor esta página",
+ "settings_keys.reset_done": "As definições voltaram ao padrão.",
+ "settings_keys.this_project": "Guardado no ficheiro do projeto, não com as definições do programa.",
+ "settings_keys.scope_note": "As definições pertencem ao programa neste computador, salvo se uma linha indicar que é guardada no ficheiro do projeto.",
+ "settings_keys.motion": "Movimento",
+ "settings_keys.motion_desc": "Animações da interface. Sistema segue a definição do seu computador.",
+ "settings_keys.motion.reduced": "Reduzido",
+ "settings_keys.motion.full": "Completo",
+ "settings_keys.transfer": "Passar as definições para outro computador",
+ "settings_keys.transfer_desc": "Guarde estas definições num ficheiro ou obtenha-as de um. Ficheiros recentes, pastas, nomes e ligações de IA ficam aqui.",
+ "settings_keys.exported": "Definições guardadas em {file}.",
+ "settings_keys.export_failed": "Não foi possível guardar {file}: {why}. Escolha outra pasta.",
+ "settings_keys.imported": "Definições obtidas de {file}. Alteradas: {n}.",
+ "settings_keys.import_bad": "{file} não é um ficheiro de definições: nada foi alterado. Escolha um ficheiro criado com Exportar.",
+ "settings_keys.kept": "Alguns valores de {file} não foram compreendidos. O ficheiro como estava foi guardado como {copy}."
+}

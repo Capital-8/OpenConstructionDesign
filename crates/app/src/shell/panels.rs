@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Shell panels as components: title bar, command surfaces, project browser, tool options,
 //! inspector, view area, data table, status bar. `arrange()` decides which ones show and where.
+use crate::fault::Said as _;
 use super::*;
 
 use super::prop_multi;
@@ -22,8 +23,12 @@ pub(crate) mod browser;
 pub(crate) mod library_ai;
 #[path = "library_card.rs"]
 pub(crate) mod library_card;
+#[path = "library_fav.rs"]
+pub(crate) mod library_fav;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
+#[path = "live_preview.rs"]
+pub(crate) mod live_preview;
 #[path = "opt_ctx.rs"]
 pub(super) mod opt_ctx;
 #[path = "param_editor.rs"]
@@ -34,8 +39,14 @@ pub(crate) mod replace_type;
 mod tool_opts;
 #[path = "type_catalog_view.rs"]
 pub(crate) mod type_catalog_view;
+#[path = "type_diff.rs"]
+mod type_diff;
+#[path = "layer_draft.rs"]
+pub(crate) mod layer_draft;
 #[path = "type_dialog.rs"]
 pub(crate) mod type_dialog;
+#[path = "type_drag.rs"]
+pub(crate) mod type_drag;
 #[path = "type_items.rs"]
 pub(crate) mod type_items;
 #[path = "type_library.rs"]
@@ -188,6 +199,9 @@ impl EditorApp {
                 let tone = widgets::MenuTone::Normal;
                 let resp = widgets::menu_item_icon(ui, &th, Some(*icon), &r.0, &r.1, tone, off.is_none());
                 let desc = &crate::web_files::tip(id, desc);
+                if off.is_some() {
+                    crate::web_files::desktop_mark(ui, &th, &resp);
+                }
                 if widgets::rich_tooltip(resp, &th, &r.0, desc, "").clicked() {
                     fire.push((*id).into());
                     ui.close();
@@ -388,6 +402,7 @@ impl EditorApp {
                     .kit_show(ui, |ui| {
                         // rows sit edge to edge: one pitch in every section
                         ui.spacing_mut().item_spacing.y = 0.0;
+                        let shelves = browser::shelves(ui, &s.theme, &mut s.icons, &s.cat, &mut self.ed);
                         let mut row =
                             |ui: &mut egui::Ui, icon: &str, text: &str, right: &str, on: bool| {
                                 // one row system for every section; long names end in an ellipsis
@@ -403,7 +418,7 @@ impl EditorApp {
                                     egui::Sense::click(),
                                 )
                             };
-                        let mut hits = 0usize;
+                        let mut hits = usize::from(shelves);
                         let f2 = ui.input(|i| i.key_pressed(egui::Key::F2));
                         let plan_on = !self.view3d
                             && active.is_none()
@@ -732,6 +747,7 @@ impl EditorApp {
         if clear_query {
             browser::clear_search();
         }
+        browser::narrow_view_pick(self);
         if let Some(t) = cur_row {
             self.chrome.tree.row = t;
         }
@@ -831,8 +847,11 @@ impl EditorApp {
         let active = self.active_command();
         let tool_active = !(select_on && active.is_none());
         let kind = opt_ctx::bar(tool_active, self.ed.selection.len());
+        let ru = self.sh.cat.lang == Lang::Ru;
+        let sketch = self.ed.sketch.as_ref().map(|m| crate::sketch_mode::bar_texts(m, ru, self.ed.tool.units).0);
         let name = active
             .map(|id| self.label(id))
+            .or(sketch)
             .unwrap_or_else(|| self.sh.cat.t("opt.select"));
         let short = name.split(" (").next().unwrap_or(&name).to_string();
         let select_tip = self.sh.cat.t("opt.select_tip");
@@ -843,19 +862,7 @@ impl EditorApp {
             .get("mod.isolate")
             .map(|c| c.icon.clone())
             .unwrap_or_default();
-        // wall options only for walls and selection; other tools have their own option bars
-        let wall_opts = self.ed.model_tool().is_none()
-            && !crate::interact::sessions::modify::running(&self.ed)
-            && self.plan.b.dim.is_none()
-            && !crate::annot_text::armed()
-            && !tool_opts::other_tool_owns_bar(&self.ed);
-        let opening = self.ed.opening_mode.then_some(self.ed.otool.ty.kind);
-        let mut groups = tool_opts::opt_groups(
-            self.ed.wall_mode(),
-            self.ed.tool.curtain,
-            opening,
-            wall_opts,
-        );
+        let mut groups = tool_opts::tool_groups(&self.ed);
         if self.plan.b.dim.is_some() {
             groups.insert(0, tool_opts::dim_group());
         }
@@ -970,6 +977,14 @@ impl EditorApp {
     }
 
     pub(super) fn props(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        // the recovery copy takes along what is typed here
+        let ctx = ui.ctx().clone();
+        ddc_ui::widgets::field::keep_typing(&ctx, true);
+        self.props_rows(ui, t);
+        ddc_ui::widgets::field::keep_typing(&ctx, false);
+    }
+
+    fn props_rows(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         self.ed.big.lang = Some(self.sh.cat.lang);
         let fold_keys = self.fold_keys(fold::CMD_PROPS);
         let erp_keys = self.fold_keys(crate::erp_panel::CMD_PANEL);
@@ -1063,6 +1078,7 @@ impl EditorApp {
                 }
             });
         }
+        crate::ui_kit::find::slot(ui, c);
         fold |= hit.double_clicked() && !float;
         if let Some(m) = moved {
             self.move_panel(Which::Props, m);
@@ -1111,6 +1127,10 @@ impl EditorApp {
         if !matches!(ed.selection.as_slice(), [Sel::Room(id)] if Some(*id) == edited) {
             self.chrome.room_edit = None;
         }
+        if crate::mep_panel::pending(ui, ed) {
+            ui_kit::hint_footer(ui);
+            return;
+        }
         if ed.selection.len() > 1 {
             let ru = c.lang == Lang::Ru;
             if !crate::elem::multi::show(ui, ed) {
@@ -1149,12 +1169,12 @@ impl EditorApp {
                 ui,
                 &[
                     (c.t("props.in_wall"), o.wall.to_string()),
-                    (c.t("props.area"), crate::unit_text::area_ui(o.width * o.height)),
+                    (c.t("props.area"), crate::unit_text::area_ui(ed.model.shaped_opening_areas().ok().and_then(|a| a.get(&o.id).copied()).unwrap_or(o.width * o.height))),
                 ],
             );
             if o.kind != Kind::Void {
                 let ru = c.lang == Lang::Ru;
-                let rows = ed.model.opening_types(o.kind.model_name()).unwrap_or_default();
+                let rows = type_items::opening_type_rows(&ed.model, o.kind.model_name());
                 let items = type_items::opening_items(&rows, u, c.lang);
                 let cur = ed.model.opening_type(o.id).ok().flatten();
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
@@ -1260,9 +1280,8 @@ impl EditorApp {
                     new_type = Some(id);
                 }
                 edit_type = edit;
-                if !open {
-                    return;
-                }
+                let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.size") else { return };
+                let ui = rows_ui.ui();
                 if straight {
                     let id = egui::Id::new(("props.wall.length", w.id));
                     new_len = ui_kit::kv_opt(ui, id, &c.t("props.length"), Some(len), kind, 0.02, crate::units::MAX_LEN, unit_label(u), &tip, "");
@@ -1282,7 +1301,8 @@ impl EditorApp {
                     (k_layers.as_str(), t.layers.len().to_string()),
                 ]
             });
-            if open {
+            if let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.more") {
+                let ui = rows_ui.ui();
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
                 crate::wall_ext_ui::show_top(ui, ed, w.id);
@@ -1316,7 +1336,8 @@ impl EditorApp {
                     ],
                 );
             }
-            if ui_kit::heading(ui, &c.t("props.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.instance")) {
+                let ui = rows_ui.ui();
                 let rev = ed.revision;
                 let (_, _, mut num, mut name) = match self.chrome.room_edit.take() {
                     Some(b) if b.0 == r.id && b.1 == rev => b,
@@ -1428,6 +1449,7 @@ impl EditorApp {
         crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
         crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
+        crate::conn_ui::props(ui, &self.sh.cat, &mut self.ed);
         crate::joint_calc_ui::panel(ui, self);
         // whole-model totals only when nothing is selected: a selection shows its own figures
         if self.ed.selection.is_empty() {
@@ -1692,7 +1714,7 @@ impl EditorApp {
             return;
         }
         self.table.lang = self.sh.cat.lang;
-        self.table.sync(&self.ed);
+        let current = crate::schedule::ui::work::ready(self);
         self.table_view_head();
         let u = self.ed.tool.units;
         let th = &self.sh.theme;
@@ -1720,6 +1742,10 @@ impl EditorApp {
             )
             .show(ctx, |ui| {
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "data.table");
+                // the former table stays, marked, until the new one is ready
+                if !current {
+                    self.table.show_renewing(ui, th);
+                }
                 acts = self.table.show(ui, th, &self.ed.selection, u);
             });
         let held = ctx.input(|i| i.pointer.any_down());
@@ -1743,9 +1769,38 @@ impl EditorApp {
             acts.push(crate::schedule::ui::Action::Fill);
         }
         use crate::schedule::ui::Action;
+        let (acts, refused) = self.table.gate(current, acts);
+        if refused {
+            let wait = format!("{}. {}", crate::tr("job.title.view", &[]), crate::tr("refusal.busy", &[]));
+            self.sh.toasts.push(Level::Warning, wait, None);
+        }
+        self.run_table_acts(ctx, acts);
+    }
+
+    /// Every frame: files chosen while the table was renewed are written once it is current,
+    /// also with the table folded or closed.
+    pub(super) fn pump_table_files(&mut self, ctx: &egui::Context) {
+        if self.table.has_waiting() {
+            if crate::schedule::ui::work::ready(self) {
+                let (acts, _) = self.table.gate(true, vec![]);
+                self.run_table_acts(ctx, acts);
+            } else if self.table.build_ended() {
+                self.table.drop_waiting();
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        for what in std::mem::take(&mut self.table.lost) {
+            let text = crate::tr("data_export.left.items", &[("what", &what)]);
+            self.sh.toasts.push(Level::Warning, text, None);
+        }
+    }
+
+    pub(crate) fn run_table_acts(&mut self, ctx: &egui::Context, acts: Vec<crate::schedule::ui::Action>) {
+        use crate::schedule::ui::Action;
+        let u = self.ed.tool.units;
         for a in acts {
             match a {
-                Action::Select(s) => self.ed.selection = s,
+                Action::Select(s) => self.select_rows(s),
                 Action::Show(s) => self.show_rows(s),
                 Action::SaveView => self.save_table_view(),
                 Action::UpdateView(k) => self.update_table_view(&k),
@@ -1753,10 +1808,19 @@ impl EditorApp {
                 Action::Fold => {
                     panel_fold::toggle(self, "table");
                 }
+                Action::Edit(r, _, text) if !self.table.row_lives(&self.ed, r) => {
+                    let gone = crate::tr("data_export.left.items", &[("what", &text)]);
+                    self.sh.toasts.push(Level::Warning, gone, None);
+                }
                 Action::Edit(r, c, text) => {
+                    // the journal, not the cache key: a refused value on another level moves that too
+                    let before = self.ed.model.op_top().ok();
                     if let Some(tb) = self.table.table.take() {
                         crate::schedule::apply_edit(&mut self.ed, &tb, r, c, &text);
                         self.table.table = Some(tb);
+                    }
+                    if self.ed.model.op_top().ok() != before {
+                        self.table.echo(r, c, &text, u);
                     }
                 }
                 Action::Paste(t) => {
@@ -1834,7 +1898,7 @@ impl EditorApp {
                         ),
                         Some(Err(e)) => (
                             Level::Warning,
-                            crate::tr("type_dialog.panels.not_saved", &[("e", e.to_string().as_str())]),
+                            crate::tr("type_dialog.panels.not_saved", &[("e", e.in_words().as_str())]),
                         ),
                         None => (Level::Warning, crate::tr("type_dialog.panels.not_saved_empty", &[])),
                     };
@@ -1845,7 +1909,7 @@ impl EditorApp {
     }
 
     /// Parts of the 3D picture are still on their way.
-    fn loading_3d(&self) -> bool {
+    pub(super) fn loading_3d(&self) -> bool {
         self.opening.is_some()
             || self.warm.is_some()
             || self.ed.big.storeys.unfinished()
@@ -1858,6 +1922,7 @@ impl EditorApp {
         // `opening` too: with 3D never shown, the scene read at start would stay
         (self.paged, self.warm, self.opening) = (None, None, None);
         self.view.nav.deco = Default::default();
+        self.view.nav.late.drop_waiting();
         let parts = self.view.e3.release_model();
         let big = self.ed.big.release();
         let parked = self.panes.release_model();
@@ -1892,6 +1957,7 @@ impl EditorApp {
         let lane = &mut self.plan.b;
         lane.vis = Default::default();
         (lane.ms, lane.hot_tag, lane.tag_edit, lane.drag) = (None, None, None, None);
+        crate::view_back::forget(self);
         self.view.forget_element_state();
         self.panes.forget_element_state();
         self.mep_browser.forget_element_state();
@@ -1904,8 +1970,8 @@ impl EditorApp {
         vis.phase = crate::phase_ui::layer_3d(&self.ed);
         vis.gfx = crate::view_gfx_ui::layer(&self.ed, ddc_model::ViewKey::ThreeD);
         vis.range = None;
-        // provider bodies are dropped by this filter only: a saved view's set reaches them here
-        vis.hidden.extend(self.view.nav.view_hidden.iter().filter(|s| matches!(s, crate::editor::Sel::Body(..) | crate::editor::Sel::Ext(..))));
+        // provider bodies and other storeys are dropped by this filter only: a saved view's set reaches them here
+        vis.hidden.extend(self.view.nav.view_hidden.iter().copied());
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
@@ -2067,7 +2133,7 @@ impl EditorApp {
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
                         let _span = ddc_model::perf::span("frame3d.paint");
-                        let sc = crate::edit3d::scene3d::filter(&vis, &self.ed, sc, &ext);
+                        let sc = crate::edit3d::scene3d::filter_all(&vis, &self.ed, sc, &ext, &self.view.e3.cache);
                         let sc = crate::view_gfx_ui::paint_scene(&vis.gfx, &self.ed, sc, &ext);
                         self.view.e3.set_ext(ext);
                         self.host_base = Some(crate::links_ui::HostBase::of(&sc));
@@ -2132,6 +2198,7 @@ impl EditorApp {
             self.ed.rooms3d_pref = self.prefs.rooms_3d;
             self.ed.revision += 1;
         }
+        self.run_late_3d();
         let span = ddc_model::perf::span("frame3d.sync");
         crate::view3d::sync(self, rs, t);
         drop(span);
@@ -2171,6 +2238,9 @@ impl EditorApp {
             .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
         view.reveal = self.reveal.as_mut().map(|p| p.current());
+        let back = self.sh.theme.c("canvas.bg.top");
+        let count = self.scene.element_boxes().len();
+        view.dim = crate::shell::highlight::frame(&self.ed, self.scene.serial(), count, t.accent, back);
         view.follow = self.reveal.as_ref().and_then(|p| p.follow_data());
         view.dark = self.sh.theme.mode == ddc_ui::Mode::Dark;
         view.bg = crate::report_shot::paper().map_or_else(
@@ -2213,6 +2283,9 @@ impl EditorApp {
                 self.view.nav.style = self.panes.panes[i].style;
             }
         }
+        crate::view_cmds::note_split(
+            matches!(ws.views, workspace::ViewArrangement::SplitPlan3d { .. }) && !pl.view_tabs,
+        );
         let split = match ws.views {
             _ if panes_on => None,
             workspace::ViewArrangement::SplitPlan3d { ratio, .. }
@@ -2231,13 +2304,20 @@ impl EditorApp {
         // before 3D composes: a scene composed now is not taken for the gone one
         crate::view3d::scene::release_gone(rs, &self.scene);
         let panes_3d = panes_on && self.panes.shows_3d();
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.view.nav.late.drop_waiting();
+        }
+        self.view.nav.late.beside = ai_3d || (!panes_on && split.is_some() && section.is_none());
         if panes_3d || (!panes_on && (self.view3d || (split.is_some() && section.is_none())))
             || ai_3d
         {
             self.prepare_3d(rs, t);
         } else {
             self.ed.big.storeys.pause();
+            self.view.nav.late.drop_waiting();
         }
+        self.tell_late_3d();
+        crate::annot_text::veil(self.plan.b.vis.hidden_annos());
         let mut titles: Vec<(i64, String)> = self
             .tabs
             .iter()
@@ -2294,14 +2374,20 @@ impl EditorApp {
         let mut d3_rect = egui::Rect::NOTHING;
         let mut compass = false;
         let mut ai_lay = None;
+        let clean = super::fold::clean_now(ctx) && !crate::ai::render_off::capturing();
         let area = ui_kit::viewport_panel(ctx, t, |ui| {
-            // the bar is always there: it carries the AI tabs
-            let (r, a) = view_tabs(ui, t, cat, icons, &plan_title, &titles, cur, ai.map(|a| a.0));
+            // the bar carries the AI tabs too; only the clean screen goes without it
+            let (r, a) = if clean {
+                (ui.max_rect(), None)
+            } else {
+                view_tabs(ui, t, cat, icons, &plan_title, &titles, cur, ai.map(|a| a.0))
+            };
             act = a;
             if let Some((_, preview, ratio)) = ai {
                 let lay = ai_modes::layout(r, ratio, ai_fold);
                 ai_lay = Some(lay);
                 let v = lay.view;
+                crate::view_cmds::note_preview(v.is_positive());
                 if !v.is_positive() {
                     return;
                 }
@@ -2377,6 +2463,28 @@ impl EditorApp {
                 } else {
                     plan_rect = r;
                     plan.show(ui, ed, t);
+                }
+                if sheet.is_none() && drafting.is_none() {
+                    let view = match section {
+                        _ if cur == Tab::D3 => ddc_model::ViewKey::ThreeD,
+                        Some(id) => ddc_model::ViewKey::Section(id),
+                        None => ddc_model::ViewKey::Plan(ed.level),
+                    };
+                    // each half of a split or of the panes speaks for its own view
+                    let plan_key = ddc_model::ViewKey::Plan(ed.level);
+                    let marks = if panes_on {
+                        [(plan_rect, plan_key), (d3_rect, ddc_model::ViewKey::ThreeD)]
+                    } else if split.is_some() {
+                        let right = egui::Rect::from_min_max(egui::pos2(plan_rect.max.x, r.min.y), r.max);
+                        [(plan_rect, plan_key), (right, section.map_or(ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Section))]
+                    } else {
+                        [(r, view), (egui::Rect::NOTHING, view)]
+                    };
+                    for (at, key) in marks {
+                        if at.is_positive() && !clean {
+                            crate::isolate::hidden_mark(ui.ctx(), at, ed, &mut plan.b.vis, key);
+                        }
+                    }
                 }
                 plan.b.tag_all_window(ui, ed);
                 crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
@@ -2501,6 +2609,8 @@ impl EditorApp {
             .fixed_pos(area.center_bottom() - egui::vec2(0.0, 16.0))
             .constrain_to(area)
             .show(ctx, |ui| {
+                // the area offers the width of the last frame: the bar would creep to its size
+                ui.set_max_width(area.width() - 2.0 * 16.0);
                 frame.show(ui, |ui| {
                     ui.set_min_height(28.0);
                     ui.horizontal_centered(|ui| self.tool_bar(ui, t, fire));
@@ -2523,6 +2633,7 @@ impl EditorApp {
             let r = ui_kit::Dialog::new(dock_place::FOCUS_KEY, &title, ui_kit::DialogSize::Tool)
                 .open(&mut open)
                 .esc_closes(false)
+                .panel()
                 .size(egui::vec2(self.prefs.props_width.max(tool.x * 0.5), tool.y))
                 .min_size(egui::vec2(ui_kit::PROPS_MIN_W, dock_place::BOTTOM_MIN_H))
                 .show(ctx, |ui| {
@@ -3047,7 +3158,25 @@ pub fn edit_openings(ed: &mut Editor, ids: &[i64], dims: [Option<f64>; 3]) -> bo
     if edits.is_empty() {
         return false;
     }
-    let (edits, refused) = crate::multi_edit::screen_openings(ed, edits);
+    let (edits, mut refused) = crate::multi_edit::screen_openings(ed, edits);
+    // a typed size stops at the wall across, as a drag does
+    let edits = edits
+        .into_iter()
+        .filter(|e| {
+            let ddc_model::Edit::Opening { id, wall, spec } = e else {
+                return true;
+            };
+            let Some(o) = ed.opening(*id) else {
+                return true;
+            };
+            let was = ddc_model::OpeningSpec { along: o.along, width: o.width, sill: o.sill, ..spec.clone() };
+            let Ok(Some(other)) = crate::grips_opening::butt_of(&ed.model, *wall, &was, spec) else {
+                return true;
+            };
+            refused.push((*id, crate::opening_tool::PlaceError::Butts { wall: other }));
+            false
+        })
+        .collect();
     let c = crate::multi_edit::apply(ed, edits, &refused, "type_dialog.status.openings_changed");
     c.is_ok_and(|c| c.changed > 0)
 }
@@ -3076,16 +3205,37 @@ fn props_multi(
     icons: &mut ddc_ui::icons::IconCache,
 ) {
     let ru = c.lang == Lang::Ru;
-    let cats = sel_categories(&ed.selection, ru);
     let want = browser::with(|s| s.multi_cat);
-    let key = prop_multi::active(&ed.selection, want, c.lang);
+    // what every frame would otherwise read off the whole selection
+    let walk = crate::selection::kept(ui, "props_multi", (c.lang, want), &ed.selection, || {
+        let cats = sel_categories(&ed.selection, ru);
+        let key = prop_multi::active(&ed.selection, want, c.lang);
+        let chips = prop_multi::chips(&ed.selection, c.lang);
+        let cat = cats.iter().find(|x| x.0 == key).unwrap_or(&cats[0]).0;
+        let of_cat: Vec<Sel> = ed.selection.iter().filter(|s| cat_of(s) == cat).copied().collect();
+        let ids: Vec<i64> = of_cat
+            .iter()
+            .filter_map(|s| match s {
+                Sel::Wall(i)
+                | Sel::Opening(i)
+                | Sel::Slab(i)
+                | Sel::Room(i)
+                | Sel::Curtain(i)
+                | Sel::Mass(i)
+                | Sel::Body(_, i) => Some(*i),
+                Sel::Panel(..) | Sel::Mep(_) | Sel::Comp(_) | Sel::Ext(..) | Sel::Anno(_) => None,
+            })
+            .collect();
+        let panel = of_cat.iter().copied().find(|s| matches!(s, Sel::Panel(..)));
+        (cats, key, chips, of_cat, ids, panel)
+    });
+    let (cats, key, chips, of_cat, ids, panel) = &*walk;
     let cat = cats
         .iter()
-        .find(|x| x.0 == key)
+        .find(|x| x.0 == *key)
         .unwrap_or(&cats[0])
         .clone();
-    let chips = prop_multi::chips(&ed.selection, c.lang);
-    let act = prop_multi::header(ui, th, c, ed.selection.len(), &cat.1, &chips, cat.0);
+    let act = prop_multi::header(ui, th, c, ed.selection.len(), &cat.1, chips, cat.0);
     match act {
         Some(prop_multi::Act::Narrow(k)) => {
             let label = chips.iter().find(|x| x.cat == k).map_or("", |x| x.label.as_str());
@@ -3110,21 +3260,6 @@ fn props_multi(
         }
         None => {}
     }
-    let ids: Vec<i64> = ed
-        .selection
-        .iter()
-        .filter(|s| cat_of(s) == cat.0)
-        .filter_map(|s| match s {
-            Sel::Wall(i)
-            | Sel::Opening(i)
-            | Sel::Slab(i)
-            | Sel::Room(i)
-            | Sel::Curtain(i)
-            | Sel::Mass(i)
-            | Sel::Body(_, i) => Some(*i),
-            Sel::Panel(..) | Sel::Mep(_) | Sel::Comp(_) | Sel::Ext(..) | Sel::Anno(_) => None,
-        })
-        .collect();
     let u = ed.tool.units;
     let tip = crate::tr_str(ru, "type_dialog.panels.enter_apply_to_all");
     let various = show_common(Some(None), ru);
@@ -3139,7 +3274,8 @@ fn props_multi(
             let ch = vals.common_height.clone();
             let (mut new_t, mut new_h) = (None, None);
             let mut edit_type = false;
-            if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+                let ui = rows_ui.ui();
                 ui_kit::props(ui, "sel.multi", |ui| {
                     let rows = type_items::items(&ed.types, u, ru);
                     let (pick, edit) = type_items::props_type_row(
@@ -3185,7 +3321,8 @@ fn props_multi(
                 ),
             ];
             let affects = ct.and_then(|id| type_affects(ui, ed, id));
-            if ui_kit::heading(ui, &c.t("props.type_head")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.type_head")) {
+                let ui = rows_ui.ui();
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             if edit_type {
@@ -3232,18 +3369,14 @@ fn props_multi(
             if new.iter().any(Option::is_some) {
                 edit_openings(ed, &ids, new);
             }
+            if ids.len() >= 3 && shell_kit::secondary(ui, th, &c.t("opening_grips.space")).clicked() {
+                crate::grips_opening::space_selected(ed, &ids);
+            }
         }
         "room" => {}
         _ => {
-            let sels: Vec<Sel> = ed
-                .selection
-                .iter()
-                .filter(|s| cat_of(s) == cat.0)
-                .copied()
-                .collect();
-            let panel = sels.iter().copied().find(|s| matches!(s, Sel::Panel(..)));
-            let shared = crate::geom_props::show_multi(ui, ed, &sels);
-            match panel {
+            let shared = crate::geom_props::show_multi(ui, ed, of_cat);
+            match *panel {
                 _ if shared => {}
                 Some(first) => {
                     // panels have no shared rows yet: say so and offer the way to one panel
@@ -3257,9 +3390,7 @@ fn props_multi(
             }
         }
     }
-    let of_cat: Vec<Sel> =
-        ed.selection.iter().filter(|s| cat_of(s) == cat.0).copied().collect();
-    crate::params_multi::show(ui, ed, ru, &of_cat);
+    crate::params_multi::show(ui, ed, ru, of_cat);
     if cat.0 != "curtain" {
         crate::query::props_bulk(ui, ru, ed, cat.0);
     }
@@ -3570,5 +3701,29 @@ mod title_double_click_tests {
             acts.push(frame(vec![button(pressed)]).0);
         }
         assert!(matches!(acts.last(), Some(Some(Tab::Rename(7)))));
+    }
+}
+
+#[cfg(test)]
+mod opening_props_tests {
+    use crate::editor::Sel;
+
+    #[test]
+    fn the_properties_of_a_door_take_the_kept_type_list() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        let o = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let door = a.ed.model.add_opening(a.ed.walls[0].id, &o).unwrap();
+        a.ed.reload().unwrap();
+        a.ed.selection = vec![Sel::Opening(door)];
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let id = egui::Id::new("ddc.props.opening.probe");
+        let ran = ddc_model::perf::scoped(|| {
+            for _ in 0..8 {
+                crate::layout_contract::pass_on(&ctx, &mut th, id, (1280.0, 720.0), vec![], &mut |c| a.ui(c, None));
+            }
+        });
+        let reads: u64 = ran.1.iter().filter(|p| p.name == "props.opening_types").map(|p| p.calls).sum();
+        assert_eq!(reads, 1, "read by the panel, once in eight frames");
     }
 }

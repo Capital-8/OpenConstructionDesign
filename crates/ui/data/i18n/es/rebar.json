@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "extremo de barra libre",
  "rebar.an.issue.short": "la barra es demasiado corta",
  "rebar.an.issue.close_nodes": "hay nudos próximos sin fusionar",
- "rebar.an.issue.unsupported": "sin camino hasta un apoyo"
+ "rebar.an.issue.unsupported": "sin camino hasta un apoyo",
+ "rebar.type.new": "Nuevo tipo de barra",
+ "rebar.type.mandrel": "Ø del mandril, × d",
+ "rebar.type.save": "Guardar tipo de barra"
 }

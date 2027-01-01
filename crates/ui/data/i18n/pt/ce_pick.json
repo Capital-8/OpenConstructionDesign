@@ -1,0 +1,9 @@
+{
+ "ce.pick.new": "Circuito a partir dos aparelhos selecionados",
+ "ce.pick.board": "Quadro",
+ "ce.pick.delete": "Eliminar circuito",
+ "ce.pick.hint": "Selecione tomadas ou luminárias no modelo e crie aqui o circuito.",
+ "ce.pick.no_board": "Coloque primeiro um quadro de distribuição.",
+ "mep.err.circuit_nothing": "Nada na seleção consome energia: selecione tomadas, luminárias ou interruptores.",
+ "mep.err.circuit_mixed": "Iluminação e tomadas vão em circuitos separados: selecione um só tipo."
+}

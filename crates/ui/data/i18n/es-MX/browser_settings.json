@@ -18,7 +18,7 @@
  "browser.rename": "Renombrar",
  "browser.level.open": "Abrir planta",
  "browser.level.edit": "Nombre y cota…",
- "browser.level.new": "Nueva planta…",
+ "browser.level.new": "Nuevo nivel…",
  "browser.reset_search": "Borrar búsqueda",
  "props.title": "Propiedades",
  "props.instance": "Instancia",
@@ -65,6 +65,8 @@
  "start.open_sub": "Un proyecto o un archivo para importar",
  "start.sample": "Abrir ejemplo",
  "start.sample_sub": "Un modelo listo para explorar",
+ "start.template": "Nuevo desde una plantilla",
+ "start.template_sub": "Un proyecto suyo, abierto como nuevo",
  "start.tpl.metric": "Métrico",
  "start.tpl.imperial": "Imperial",
  "start.drop": "Suelte un archivo aquí",
@@ -191,5 +193,6 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipo"
+ "props.type_head": "Tipo",
+ "browser.level.insert": "Insertar planta encima"
 }

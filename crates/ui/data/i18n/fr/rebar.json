@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "extrémité de barre libre",
  "rebar.an.issue.short": "la barre est trop courte",
  "rebar.an.issue.close_nodes": "des nœuds sont proches mais non fusionnés",
- "rebar.an.issue.unsupported": "aucun chemin jusqu'à un appui"
+ "rebar.an.issue.unsupported": "aucun chemin jusqu'à un appui",
+ "rebar.type.new": "Nouveau type de barre",
+ "rebar.type.mandrel": "Ø du mandrin, × d",
+ "rebar.type.save": "Enregistrer le type"
 }

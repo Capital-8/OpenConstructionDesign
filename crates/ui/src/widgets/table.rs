@@ -351,6 +351,9 @@ impl<'a> Table<'a> {
                     Sense::hover()
                 };
                 let resp = ui.interact(r, id.with(("head", i)), sense);
+                if c.sortable {
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, c.title));
+                }
                 if c.sortable && resp.clicked() {
                     *sort = next_sort(*sort, i);
                     out.sort_changed = true;
