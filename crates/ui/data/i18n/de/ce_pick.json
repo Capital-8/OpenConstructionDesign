@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Stromkreis aus ausgewählten Geräten",
+ "ce.pick.board": "Verteiler",
+ "ce.pick.delete": "Stromkreis löschen",
+ "ce.pick.hint": "Steckdosen oder Leuchten im Modell auswählen und hier den Stromkreis anlegen.",
+ "ce.pick.no_board": "Zuerst einen Verteiler platzieren.",
+ "mep.err.circuit_nothing": "Nichts in der Auswahl nimmt Strom auf: Steckdosen, Leuchten oder Schalter auswählen.",
+ "mep.err.circuit_mixed": "Licht und Steckdosen gehören auf getrennte Stromkreise: nur eine Art auswählen.",
+ "ce.pick.lost": "Nicht gespeicherte Änderungen dieses Stromkreises gehen verloren. Zum Entfernen erneut auf Löschen klicken.",
+ "ce.pick.keep": "Behalten"
+}

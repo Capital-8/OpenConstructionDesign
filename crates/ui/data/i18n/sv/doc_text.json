@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Mallpaketet tillämpades inte: {error}",
  "doctext.pack.hint": "Ställer in dokumenttitlar och kapiteltexter för landet; dina egna texter behålls",
  "doctext.pack.none": "Välj ett mallpaket",
- "doctext.sec.register": "Ritningar"
+ "doctext.sec.register": "Ritningar",
+ "doctext.pack.load": "Läs in mall…",
+ "doctext.pack.save": "Spara som mall…",
+ "doctext.pack.saved": "Mallen sparad: {path}",
+ "doctext.pack.empty": "Det finns ännu inga egna texter att spara"
 }

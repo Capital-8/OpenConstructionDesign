@@ -1,0 +1,13 @@
+{
+ "llist.title": "Blokady i reguły",
+ "llist.empty": "Nic nie jest zablokowane ani przypięte.",
+ "llist.show": "Pokaż",
+ "llist.pinned": "Przypięte: {what}",
+ "llist.value": "Zablokowana wartość „{name}”: {what}",
+ "llist.add_rule": "Nowa reguła odległości",
+ "llist.cancel": "Anuluj",
+ "llist.pick_first": "Kliknij ścianę na rzucie.",
+ "llist.pick_second": "Kliknij oś lub ścianę równoległą.",
+ "llist.rule_grid": "{what} pozostaje {d} od osi {grid}",
+ "llist.rule_wall": "{what} pozostaje {d} od: {other}"
+}

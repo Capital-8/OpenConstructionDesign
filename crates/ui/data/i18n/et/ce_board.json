@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Ahelad",
+ "ce.board.boards": "Kilbid",
+ "ce.board.places": "Kohad",
+ "ce.board.spare": "Vabad",
+ "ce.board.load": "Koormus, W",
+ "ce.board.fed": "Toide kilbist",
+ "ce.board.total": "Kokku",
+ "ce.board.sheet": "Leht",
+ "ce.board.diagram": "Skeem lehele",
+ "ce.board.no_sheet": "Lisage kõigepealt leht ja pange siis sellele kilbi skeem.",
+ "ce.board.placed": "Kilbi {board} skeem on lehel {sheet}.",
+ "ce.board.sld_title": "Ühejooneskeem",
+ "ce.board.hint": "Kohad: sisestage, mitu poolust kilpi mahub. Toidetav kilp lisab oma koormuse ülemisele.",
+ "mep.err.board_loop": "Valitud kilp saab juba toite sellest kilbist: valige teine.",
+ "mep.err.board_no_power": "Sellel kilbil pole toiteühendust, seega ei saa seda toita.",
+ "mep.err.board_places": "Kilbis on 1 kuni 1000 kohta.",
+ "mep.err.sld_no_board": "Seda kilpi mudelis pole.",
+ "mep.err.sld_placed": "Sellel lehel on selle kilbi skeem juba olemas."
+}

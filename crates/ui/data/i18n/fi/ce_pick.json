@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Ryhmä valituista laitteista",
+ "ce.pick.board": "Keskus",
+ "ce.pick.delete": "Poista ryhmä",
+ "ce.pick.hint": "Valitse mallista pistorasiat tai valaisimet ja luo ryhmä tässä.",
+ "ce.pick.no_board": "Sijoita ensin jakokeskus.",
+ "mep.err.circuit_nothing": "Valinnassa ei ole sähköä käyttäviä laitteita: valitse pistorasioita, valaisimia tai kytkimiä.",
+ "mep.err.circuit_mixed": "Valaistus ja pistorasiat kuuluvat eri ryhmiin: valitse yksi laji.",
+ "ce.pick.lost": "Tämän ryhmän tallentamattomat muutokset menetetään. Poista painamalla Poista uudelleen.",
+ "ce.pick.keep": "Säilytä"
+}

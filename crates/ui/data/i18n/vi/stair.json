@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Bản bậc theo quy tắc",
  "stair.tread_auto_tip": "Bỏ bản bậc đã nhập và để quy tắc 2R + T tự tính",
+ "stair.inner_going": "Mặt bậc ở phía trong",
  "stair.broken": "Cầu thang này không khớp với các cao độ của nó",
  "railing.host_stair": "Đặt trên cầu thang #{id}",
  "railing.host_path": "Lan can phác thảo",

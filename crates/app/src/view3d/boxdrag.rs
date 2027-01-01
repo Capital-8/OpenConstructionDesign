@@ -117,6 +117,8 @@ pub struct CutState {
     pub free: Option<super::free_plane::FreePlane>,
     pub turn: f32,
     z0: f64,
+    /// The section fill; kept only by a step that changes it, no part of the cut itself.
+    caps: Option<bool>,
 }
 
 impl PartialEq for CutState {
@@ -135,11 +137,12 @@ impl CutState {
             free: v.free,
             turn: v.turn,
             z0: v.nav.elevation.unwrap_or(0.0),
+            caps: Some(v.nav.caps),
         }
     }
 
     fn with_box(mut self, b: Aabb) -> Self {
-        self.section_box = Some(b);
+        (self.section_box, self.caps) = (Some(b), None);
         self
     }
 
@@ -160,10 +163,52 @@ impl CutState {
         v.section_box = self.section_box;
         v.section_plane = self.plane;
         v.nav.level_view = self.level_view;
+        v.nav.caps = self.caps.unwrap_or(v.nav.caps);
     }
 }
 
 impl Viewport {
+    /// The section box goes; the next [`Self::switch_box`] with nothing selected brings it back.
+    pub fn box_off(&mut self) {
+        let shown = match super::section_plane::active(self).and(self.section_plane) {
+            Some(c) => c.saved.map(|b| (b, c.saved_turn)),
+            None => self.section_box.map(|b| (b, self.turn)),
+        };
+        // the cut of a level view belongs to its level
+        if let Some((b, turn)) = shown.filter(|_| self.nav.level_view.is_none()) {
+            self.boxed.last = Some((b, turn, self.nav.elevation.unwrap_or(0.0)));
+        }
+        (self.section_box, self.nav.level_view, self.turn) = (None, None, 0.0);
+    }
+
+    /// The button: a box that is on goes; else it comes round the selection `own`, without one as
+    /// it was last, and round the model `all` the first time.
+    pub fn switch_box(&mut self, own: Option<Aabb>, all: Option<Aabb>) {
+        if self.section_box.is_some() {
+            self.box_off();
+            // round everything as the model is now: later it goes round what has been built since
+            let now = self.nav.elevation.unwrap_or(0.0);
+            if self.boxed.last.is_some_and(|(b, turn, z0)| turn == 0.0 && z0 == now && cuts_nothing(&b, all)) {
+                self.boxed.last = None;
+            }
+            return;
+        }
+        let last = self.boxed.last.filter(|_| own.is_none()).and_then(|(mut b, turn, z0)| {
+            lower(&mut b, (self.nav.elevation.unwrap_or(0.0) - z0) as f32);
+            let of_use = all.is_some_and(|m| !cuts_nothing(&b, Some(m)) && (turn != 0.0 || touch(&b, &m)));
+            of_use.then_some((b, turn))
+        });
+        match last {
+            Some((b, turn)) => (self.section_box, self.turn, self.nav.level_view) = (Some(b), turn, None),
+            None => self.toggle_section_box(own.or(all)),
+        }
+    }
+
+    /// Another view is opened: the box of the one before is not brought back in it.
+    pub fn forget_box(&mut self) {
+        self.boxed.last = None;
+    }
+
     /// A change of the cut made by a command or a button: one undo step (see `sync_undo`).
     pub fn change_cut<R>(&mut self, f: impl FnOnce(&mut Viewport) -> R) -> R {
         let before = CutState::of(self);
@@ -197,10 +242,14 @@ pub struct BoxEditor {
     pub picking: bool,
     /// Distance typed during the pull.
     pub typed: String,
+    /// The levels of the model and their heights: the top and the bottom stop at them.
+    pub levels: Vec<(String, f64)>,
     /// Where on its face the held handle was taken.
     slot: (f32, f32),
     /// The handles of the last frame, where the pointer finds them.
     pub placed: Vec<HandlePos>,
+    /// The box last switched off, its turn and the elevation its z is measured from.
+    last: Option<(Aabb, f32, f64)>,
 }
 
 impl BoxEditor {
@@ -308,7 +357,10 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     }
     // only read: the shell calls this twice a frame; the view lets the hold go when it draws again
     if !v.boxed.hold {
-        if let Some((before, after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
+        if let Some((mut before, mut after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
+            if before.caps == after.caps {
+                (before.caps, after.caps) = (None, None);
+            }
             ed.push_section_box(before, after);
         }
     }
@@ -529,7 +581,11 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
         if let Some(h) = handles.iter().find(|h| h.face == face) {
             let text = if v.boxed.typed.is_empty() {
                 let moved = pulled_by(&start, b, face.axis);
-                crate::units::format_length(moved as f64, v.nav.units)
+                let far = crate::units::format_length(moved as f64, v.nav.units);
+                match level_at(&v.boxed.levels, v.nav.elevation.unwrap_or(0.0), face, face.value(b)) {
+                    Some(level) => format!("{far}  \u{b7}  {level}"),
+                    None => far,
+                }
             } else {
                 typed_chip(&v.boxed.typed, v.nav.units, crate::ui_is_ru())
             };
@@ -578,13 +634,27 @@ fn typed_chip(typed: &str, units: crate::units::Units, ru: bool) -> String {
     }
 }
 
-/// Union of the selected elements' bounds.
-pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
-    bounds_of(&v.sel_set, scene)
+/// Air a section box leaves round what it is put on, m.
+pub const PAD: f32 = 0.3;
+
+/// The box `b` of rooms whose ceiling begins at `top`, so that with [`PAD`] the cut runs just under
+/// it and one looks into the room; the top handle opens it further.
+pub fn look_in(mut b: Aabb, top: Option<f32>) -> Aabb {
+    const UNDER: f32 = 0.05;
+    if let Some(top) = top {
+        b.max.z = top - UNDER - PAD;
+    }
+    b
 }
 
-pub fn bounds_of(ranges: &[(u32, u32)], scene: &Scene) -> Option<Aabb> {
-    scene.bounds_of_set(ranges)
+/// What the section box goes round when something is selected.
+pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
+    let top = v.nav.room_top.filter(|_| v.sel_set.is_empty());
+    v.sel_box(scene).map(|b| look_in(b, top))
+}
+
+fn touch(a: &Aabb, b: &Aabb) -> bool {
+    (0..3).all(|k| a.min[k] < b.max[k] && a.max[k] > b.min[k])
 }
 
 /// The box holds the whole model: it is on and nothing is cut, which has to be said.
@@ -603,12 +673,20 @@ fn pulled_by(start: &Aabb, now: &Aabb, axis: usize) -> f32 {
     }
 }
 
-/// Model bounds along an axis (snap targets).
-fn snap_targets(scene: &Scene, axis: usize) -> Vec<f32> {
-    scene
-        .bounds
-        .map(|b| vec![b.min[axis], b.max[axis]])
-        .unwrap_or_default()
+/// What a pulled face stops at along an axis: the model bounds, and the levels for the top and the
+/// bottom (the scene is measured from `z0`).
+fn snap_targets(scene: &Scene, axis: usize, levels: &[(String, f64)], z0: f64) -> Vec<f32> {
+    let mut at = scene.bounds.map(|b| vec![b.min[axis], b.max[axis]]).unwrap_or_default();
+    if axis == 2 {
+        at.extend(levels.iter().map(|l| (l.1 - z0) as f32));
+    }
+    at
+}
+
+/// The level a top or bottom face at `value` stands on.
+fn level_at(levels: &[(String, f64)], z0: f64, face: Face, value: f32) -> Option<&str> {
+    let on = |l: &&(String, f64)| face.axis == 2 && ((l.1 - z0) as f32 - value).abs() < 1e-4;
+    levels.iter().find(on).map(|l| l.0.as_str())
 }
 
 /// Handle frame: input, preview, Esc, cancel. Returns true if the cursor is over a handle
@@ -721,7 +799,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
                 let m_per_px = 1.0 / h.axis_px.length().max(1e-3);
                 // model bounds are no targets for a face that stands askew
                 let targets = if turn == 0.0 || face.axis == 2 {
-                    snap_targets(scene, face.axis)
+                    snap_targets(scene, face.axis, &v.boxed.levels, v.nav.elevation.unwrap_or(0.0))
                 } else {
                     vec![]
                 };
@@ -983,6 +1061,26 @@ mod tests {
         let b = unit_box();
         let m = moved(&b, Face { axis: 0, hi: true }, 3.97, false, &[8.0], 0.1);
         assert_eq!(m.max.x, 8.0);
+    }
+
+    /// Pulled near a level the top stops at it, wherever the scene is measured from, and the level
+    /// is named; the sides know no levels.
+    #[test]
+    fn the_top_of_the_box_stops_at_a_level_and_names_it() {
+        let levels = [("Ground".to_string(), 0.0), ("First".to_string(), 3.2)];
+        let (scene, b, top) = (Scene::default(), unit_box(), Face { axis: 2, hi: true });
+        for z0 in [0.0, 3.2] {
+            let at = snap_targets(&scene, 2, &levels, z0);
+            let want = (3.2 - z0) as f32;
+            let start = Aabb { min: Vec3::new(0.0, 0.0, -9.0), max: Vec3::new(4.0, 3.0, want - 1.0) };
+            let now = moved(&start, top, 0.95, false, &at, 0.1);
+            assert!((top.value(&now) - want).abs() < 1e-5, "{z0}: {now:?}");
+            assert_eq!(level_at(&levels, z0, top, top.value(&now)), Some("First"));
+            let free = moved(&start, top, 0.5, false, &at, 0.1);
+            assert_eq!(level_at(&levels, z0, top, top.value(&free)), None);
+        }
+        assert!(snap_targets(&scene, 0, &levels, 0.0).is_empty());
+        assert_eq!(level_at(&levels, 0.0, Face { axis: 0, hi: false }, b.min.x), None);
     }
 
     #[test]

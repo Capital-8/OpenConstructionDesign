@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Varsayılana dön",
+ "settings_keys.reset_named": "Varsayılana dön: {name}",
+ "settings_keys.reset_page": "Bu sayfayı sıfırla",
+ "settings_keys.reset_done": "Ayarlar varsayılana döndü.",
+ "settings_keys.this_project": "Program ayarlarıyla değil, proje dosyasında saklanır.",
+ "settings_keys.scope_note": "Bir satır proje dosyasında saklandığını söylemiyorsa, ayarlar bu bilgisayardaki programa aittir.",
+ "settings_keys.motion": "Hareket",
+ "settings_keys.motion_desc": "Arayüz animasyonları. Sistem, bilgisayarınızın ayarını izler.",
+ "settings_keys.motion.reduced": "Azaltılmış",
+ "settings_keys.motion.full": "Tam",
+ "settings_keys.transfer": "Ayarları başka bilgisayara taşı",
+ "settings_keys.transfer_desc": "Bu ayarları bir dosyaya kaydedin veya bir dosyadan alın. Son dosyalar, klasörler, adlar ve yapay zeka bağlantıları burada kalır.",
+ "settings_keys.exported": "Ayarlar {file} dosyasına kaydedildi.",
+ "settings_keys.export_failed": "{file} kaydedilemedi: {why}. Başka bir klasör seçin.",
+ "settings_keys.imported": "Ayarlar {file} dosyasından alındı. Değişen: {n}.",
+ "settings_keys.import_bad": "{file} bir ayar dosyası değil: hiçbir şey değişmedi. Dışa aktarma ile oluşturulmuş bir dosya seçin.",
+ "settings_keys.kept": "{file} içindeki bazı değerler anlaşılamadı. Önceki dosya {copy} olarak saklandı.",
+ "settings_keys.handle": "Tutamaç {i}/{n}",
+ "settings_keys.contrast": "Daha yüksek karşıtlık",
+ "settings_keys.contrast_desc": "Pencerenin tamamında daha belirgin metin ve kenarlıklar.",
+ "settings_keys.typed_lost": "Yazılan metin kaybolacak."
+}

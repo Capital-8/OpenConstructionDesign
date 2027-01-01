@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Groepen",
+ "ce.board.boards": "Verdelers",
+ "ce.board.places": "Plaatsen",
+ "ce.board.spare": "Vrij",
+ "ce.board.load": "Belasting, W",
+ "ce.board.fed": "Gevoed vanuit",
+ "ce.board.total": "Totaal",
+ "ce.board.sheet": "Blad",
+ "ce.board.diagram": "Schema op blad",
+ "ce.board.no_sheet": "Voeg eerst een blad toe en zet daar dan het verdelerschema op.",
+ "ce.board.placed": "Het schema van {board} staat op blad {sheet}.",
+ "ce.board.sld_title": "Eenlijnschema",
+ "ce.board.hint": "Plaatsen: typ hoeveel polen in de verdeler passen. Een gevoede verdeler telt zijn belasting mee bij die erboven.",
+ "mep.err.board_loop": "De gekozen verdeler wordt al vanuit deze gevoed: kies een andere.",
+ "mep.err.board_no_power": "Deze verdeler heeft geen krachtaansluiting en kan niet gevoed worden.",
+ "mep.err.board_places": "Een verdeler heeft 1 tot 1000 plaatsen.",
+ "mep.err.sld_no_board": "Deze verdeler staat niet in het model.",
+ "mep.err.sld_placed": "Dit blad toont het schema van deze verdeler al."
+}

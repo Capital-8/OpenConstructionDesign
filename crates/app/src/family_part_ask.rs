@@ -240,7 +240,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         let mut g = w.borrow_mut();
         let Some(win) = g.as_mut() else { return };
         let mut shown = true;
+        let typed = win.rows.iter().any(|r| r.typed != r.shown);
         let dlg = Dialog::new("fam_part", t("fam_part.title"), DialogSize::Tool).open(&mut shown).scroll_body();
+        let dlg = dlg.holds_text(typed);
         dlg.show(ctx, |ui| {
             if let Some((c, ask, name)) = win.pending.as_mut() {
                 match ask {

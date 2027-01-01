@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listas y tabla",
+ "plist.empty": "Todavía no hay parámetros que rellenar.",
+ "plist.param": "Parámetro",
+ "plist.values": "Lista de valores (vacía: cualquier texto)",
+ "plist.new_value": "Nuevo valor",
+ "plist.add": "Añadir valor",
+ "plist.remove": "Quitar",
+ "plist.fill": "Rellenar desde una tabla",
+ "plist.by": "Buscar elementos por",
+ "plist.by_number": "Número de elemento",
+ "plist.paste": "Una fila por elemento: clave, tabulador o punto y coma, valor",
+ "plist.preview": "Ver los cambios",
+ "plist.apply": "Escribir valores",
+ "plist.matched": "Filas encontradas: {n}",
+ "plist.to_write": "Valores por escribir: {n}",
+ "plist.locked": "Bloqueados y sin cambios: {n}",
+ "plist.unmatched": "Filas no encontradas: {n}",
+ "plist.refused": "Filas rechazadas: {n}",
+ "plist.written": "Valores escritos: {n}",
+ "plist.not_in_list": "\"{text}\" no está en la lista de valores"
+}

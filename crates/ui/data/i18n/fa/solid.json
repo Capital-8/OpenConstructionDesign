@@ -55,6 +55,7 @@
  "solid.opt.rise": "شیب مسیر",
  "hint.solid.hole": "یک سوراخ داخل پروفیل طرح کنید و آن را ببندید؛ Enter بدون نقطه برای ادامه",
  "solid.opt.holes": "با سوراخ‌ها",
+ "solid.opt.form_sketch": "سوراخ، محور، صفحه",
  "solid.opt.face": "روی سطح",
  "solid.issue.no3d": "جسم {id}: حفره در سه‌بعدی از {what} بریده نشد (جزئی، غیرمنشوری یا روی مرز)",
  "solid.issue.host.wall": "دیوارها",

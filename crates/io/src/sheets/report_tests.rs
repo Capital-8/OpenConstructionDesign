@@ -861,3 +861,31 @@ fn load_combinations_are_listed_with_rule_and_never_as_checked() {
     assert_eq!(row.label, "combo.report.label ULS 1 (combo.state.uls)");
     assert_eq!(value(&d, "structure.system"), Fact::Gap);
 }
+
+#[test]
+fn the_documents_are_a_workbook_with_a_sheet_each() {
+    let (m, _) = building(2).unwrap();
+    let keys = [DESCRIPTION, ROOM_BOOK];
+    let bytes = super::documents_xlsx(&m, &keys, Metric, &text).unwrap();
+    let read = crate::attach::extract(crate::attach::Kind::Sheet, &bytes).unwrap();
+    let all: Vec<&String> = read.table.iter().flatten().collect();
+    assert!(all.iter().any(|c| c.as_str() == "doctext.description"), "{all:?}");
+    let d = document(&m, DESCRIPTION, Metric, &text).unwrap();
+    let chapter = format!("1. {}", d.sections[0].title);
+    assert!(all.iter().any(|c| **c == chapter), "{all:?}");
+}
+
+#[test]
+fn own_texts_saved_as_a_template_apply_in_another_project() {
+    let (mut m, _) = building(1).unwrap();
+    assert!(super::own_doc_pack(&m, "x").unwrap().is_none());
+    let own = texts(&[("construction", "Solid walls.")], &[("site.ground", "Ground", "sand")]);
+    m.set_doc_texts(&own).unwrap();
+    let file = super::own_doc_pack(&m, "Office").unwrap().unwrap();
+    assert!(!file.contains("sand"), "{file}");
+    let (other, _) = building(2).unwrap();
+    let (name, new) = super::file_pack_texts(&other, &file, true, Metric, &text).unwrap();
+    assert_eq!(name, "Office");
+    assert_eq!(new.texts, own.texts);
+    assert!(super::file_pack_texts(&other, "not a file", true, Metric, &text).is_err());
+}

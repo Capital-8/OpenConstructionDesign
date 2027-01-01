@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Treaptă după regulă",
  "stair.tread_auto_tip": "Renunță la treapta scrisă și lasă regula 2R + T s-o stabilească",
+ "stair.inner_going": "Lățimea treptei la partea interioară",
  "stair.broken": "Această scară nu se potrivește cu nivelurile ei",
  "railing.host_stair": "Găzduită pe scara #{id}",
  "railing.host_path": "Balustradă desenată",

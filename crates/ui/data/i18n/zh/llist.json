@@ -1,0 +1,13 @@
+{
+ "llist.title": "锁定与规则",
+ "llist.empty": "没有锁定或固定的内容。",
+ "llist.show": "显示",
+ "llist.pinned": "已固定：{what}",
+ "llist.value": "已锁定的值“{name}”：{what}",
+ "llist.add_rule": "新建距离规则",
+ "llist.cancel": "取消",
+ "llist.pick_first": "在平面图中单击一面墙。",
+ "llist.pick_second": "单击轴线或平行的墙。",
+ "llist.rule_grid": "{what}与轴线 {grid} 保持 {d}",
+ "llist.rule_wall": "{what}与{other}保持 {d}"
+}

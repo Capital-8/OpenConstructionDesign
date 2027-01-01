@@ -149,3 +149,20 @@ fn a_named_version_is_kept_from_the_window_and_listed_with_its_note() {
     assert_eq!(n.author, author().trim());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_project_never_saved_offers_to_save() {
+    let ed = crate::editor::Editor::new_in_memory().unwrap();
+    let app = crate::shell::EditorApp::new(ed, None, "test".into());
+    let mut w = super::VersionsWin::default();
+    let label = app.sh.cat.t("cmd.file.save");
+    let ctx = ddc_ui::theme::headless_ctx();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+    let mut shown = false;
+    for _ in 0..3 {
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        let out = ctx.run(input, |c| { egui::CentralPanel::default().show(c, |ui| { super::body(ui, &app, &mut w); }); });
+        shown |= out.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == label));
+    }
+    assert!(shown);
+}

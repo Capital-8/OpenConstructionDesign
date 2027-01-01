@@ -1,0 +1,13 @@
+{
+ "llist.title": "Lukot ja säännöt",
+ "llist.empty": "Mitään ei ole lukittu tai kiinnitetty.",
+ "llist.show": "Näytä",
+ "llist.pinned": "Kiinnitetty: {what}",
+ "llist.value": "Lukittu arvo \"{name}\": {what}",
+ "llist.add_rule": "Uusi etäisyyssääntö",
+ "llist.cancel": "Peruuta",
+ "llist.pick_first": "Napsauta seinää pohjapiirroksessa.",
+ "llist.pick_second": "Napsauta akselia tai yhdensuuntaista seinää.",
+ "llist.rule_grid": "{what} pysyy etäisyydellä {d} akselista {grid}",
+ "llist.rule_wall": "{what} pysyy etäisyydellä {d}: {other}"
+}

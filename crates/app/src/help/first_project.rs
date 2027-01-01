@@ -1,25 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The short first project from the start screen: four steps from walls to 3D, each counted by
-//! the model (`tutorial::done`), each skippable, the whole guide closable at any time. Esc stays
+//! The ten-minute first project from the start screen: a small house from walls to a printed sheet, each
+//! step counted by the model (`tutorial::done`), each skippable, the whole guide closable at any time. Esc stays
 //! with the tools: it never closes the card.
 
-use super::tutorial::{self, Check, Field, Snap};
+use super::tutorial::{self, Check, Field, Snap, Wrote};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Button};
 use ddc_ui::{Catalog, Theme};
 
 pub struct Step {
     pub check: Check,
-    /// The tool "Show me" starts; text key `first.<n>` from 1.
+    /// The tool "Show me" starts.
     pub cmd: &'static str,
+    /// Text key of the step.
+    pub text: &'static str,
 }
 
-pub const STEPS: [Step; 4] = [
-    Step { check: Check::More(Field::Walls, 4), cmd: "arch.wall_room" },
-    Step { check: Check::More(Field::Doors, 1), cmd: "arch.door" },
-    Step { check: Check::More(Field::Windows, 1), cmd: "arch.window" },
-    Step { check: Check::View3d(true), cmd: "view.3d" },
+const fn step(check: Check, cmd: &'static str, text: &'static str) -> Step {
+    Step { check, cmd, text }
+}
+
+pub const STEPS: [Step; 11] = [
+    step(Check::More(Field::Walls, 4), "arch.wall_room", "first.1"),
+    step(Check::More(Field::Doors, 1), "arch.door", "first.2"),
+    step(Check::More(Field::Windows, 1), "arch.window", "first.3"),
+    step(Check::More(Field::Slabs, 1), "arch.floor", "first.floor"),
+    step(Check::More(Field::Rooms, 1), "arch.room", "first.room"),
+    step(Check::More(Field::Dims, 1), "ann.dim", "first.dim"),
+    step(Check::More(Field::Roofs, 1), "arch.roof", "first.roof"),
+    step(Check::View3d(true), "view.3d", "first.4"),
+    // the texts of the "deliver" lesson: same actions, same checks
+    step(Check::More(Field::Sheets, 1), "view.sheet", "tut.deliver.1"),
+    step(Check::More(Field::Placed, 1), "view.place", "tut.deliver.2"),
+    step(Check::Written(Wrote::Sheets), "data.export_pdf", "tut.deliver.3"),
 ];
 
 #[derive(Default)]
@@ -70,7 +84,7 @@ impl First {
 /// The step texts in order, for the card and for the tests.
 pub fn texts(c: &Catalog, f: &First) -> (String, String) {
     let head = c.tf("first.step", &[("n", &(f.step + 1).min(STEPS.len()).to_string()), ("m", &STEPS.len().to_string())]);
-    let body = if f.finished() { c.t("first.done") } else { c.t(&format!("first.{}", f.step + 1)) };
+    let body = c.t(STEPS.get(f.step).map_or("first.done", |s| s.text));
     (head, body)
 }
 
@@ -123,6 +137,15 @@ mod tests {
     use super::*;
     use ddc_ui::Lang;
 
+    /// `rest`: floor, room, dimension and roof made so far.
+    fn house(walls: i64, doors: i64, windows: i64, rest: [i64; 4], view3d: bool) -> Snap {
+        let mut s = snap(walls, doors, windows, view3d);
+        for (f, n) in [Field::Slabs, Field::Rooms, Field::Dims, Field::Roofs].into_iter().zip(rest) {
+            s.set(f, n);
+        }
+        s
+    }
+
     fn snap(walls: i64, doors: i64, windows: i64, view3d: bool) -> Snap {
         let mut s = Snap { view3d, ..Snap::default() };
         s.set(Field::Walls, walls);
@@ -132,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn the_steps_count_by_the_model_in_order_and_end_in_3d() {
+    fn the_steps_count_by_the_model_in_order_and_end_in_a_printed_sheet() {
         let mut f = First::default();
         f.start();
         assert!(!f.tick(&snap(0, 0, 0, false)), "the first frame only takes the base");
@@ -144,14 +167,31 @@ mod tests {
         assert!(!f.tick(&snap(4, 1, 0, false)));
         assert!(f.tick(&snap(4, 1, 1, false)));
         assert!(!f.tick(&snap(4, 1, 1, false)));
-        assert!(f.tick(&snap(4, 1, 1, true)));
+        let mut made = [0; 4];
+        for i in 0..4 {
+            assert!(!f.tick(&house(4, 1, 1, made, false)), "nothing new at step {i}");
+            made[i] = 1;
+            assert!(f.tick(&house(4, 1, 1, made, false)), "step {i} counts in the model");
+        }
+        assert!(!f.tick(&house(4, 1, 1, made, false)));
+        assert!(f.tick(&house(4, 1, 1, made, true)));
+        let mut now = house(4, 1, 1, made, true);
+        for field in [Field::Sheets, Field::Placed] {
+            assert!(!f.tick(&now));
+            now.set(field, 1);
+            assert!(f.tick(&now), "{field:?} counts in the model");
+        }
+        assert!(!f.tick(&now), "nothing written yet");
+        now.files[Wrote::Sheets as usize] += 1;
+        assert!(f.tick(&now));
         assert!(f.finished() && f.open, "the end stays on screen until closed");
         assert!(!f.tick(&snap(9, 9, 9, true)));
     }
 
     #[test]
     fn a_3d_view_open_before_the_step_waits_for_a_new_switch() {
-        let mut f = First { open: true, step: 3, base: None };
+        let at = STEPS.iter().position(|s| s.cmd == "view.3d").unwrap();
+        let mut f = First { open: true, step: at, base: None };
         assert!(!f.tick(&snap(4, 1, 1, true)));
         assert!(!f.tick(&snap(4, 1, 1, true)), "already in 3D: not counted");
         assert!(!f.tick(&snap(4, 1, 1, false)));
@@ -162,7 +202,7 @@ mod tests {
     fn every_step_can_be_skipped_and_the_guide_closed_at_any_time() {
         let mut f = First::default();
         f.start();
-        for _ in 0..10 {
+        for _ in 0..STEPS.len() + 2 {
             f.skip();
         }
         assert!(f.finished() && f.step == STEPS.len());

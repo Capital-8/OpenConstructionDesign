@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Επαναφορά προεπιλογής",
+ "settings_keys.reset_named": "Επαναφορά προεπιλογής: {name}",
+ "settings_keys.reset_page": "Επαναφορά αυτής της σελίδας",
+ "settings_keys.reset_done": "Οι ρυθμίσεις επανήλθαν στις προεπιλογές.",
+ "settings_keys.this_project": "Αποθηκεύεται στο αρχείο του έργου, όχι στις ρυθμίσεις του προγράμματος.",
+ "settings_keys.scope_note": "Οι ρυθμίσεις ανήκουν στο πρόγραμμα σε αυτόν τον υπολογιστή, εκτός αν μια γραμμή λέει ότι αποθηκεύεται στο αρχείο του έργου.",
+ "settings_keys.motion": "Κίνηση",
+ "settings_keys.motion_desc": "Κινήσεις του περιβάλλοντος. Σύστημα ακολουθεί τη ρύθμιση του υπολογιστή.",
+ "settings_keys.motion.reduced": "Μειωμένη",
+ "settings_keys.motion.full": "Πλήρης",
+ "settings_keys.transfer": "Μεταφορά ρυθμίσεων σε άλλον υπολογιστή",
+ "settings_keys.transfer_desc": "Αποθηκεύστε τις ρυθμίσεις σε αρχείο ή πάρτε τις από αρχείο. Πρόσφατα αρχεία, φάκελοι, ονόματα και συνδέσεις AI μένουν εδώ.",
+ "settings_keys.exported": "Οι ρυθμίσεις αποθηκεύτηκαν στο {file}.",
+ "settings_keys.export_failed": "Δεν ήταν δυνατή η αποθήκευση του {file}: {why}. Επιλέξτε άλλον φάκελο.",
+ "settings_keys.imported": "Οι ρυθμίσεις ελήφθησαν από το {file}. Άλλαξαν: {n}.",
+ "settings_keys.import_bad": "Το {file} δεν είναι αρχείο ρυθμίσεων: δεν άλλαξε τίποτα. Επιλέξτε αρχείο που δημιουργήθηκε με Εξαγωγή.",
+ "settings_keys.kept": "Ορισμένες τιμές στο {file} δεν αναγνωρίστηκαν. Το προηγούμενο αρχείο διατηρείται ως {copy}.",
+ "settings_keys.handle": "Λαβή {i} από {n}",
+ "settings_keys.contrast": "Υψηλότερη αντίθεση",
+ "settings_keys.contrast_desc": "Πιο έντονο κείμενο και περιγράμματα σε όλο το παράθυρο.",
+ "settings_keys.typed_lost": "Το κείμενο που πληκτρολογήσατε θα χαθεί."
+}

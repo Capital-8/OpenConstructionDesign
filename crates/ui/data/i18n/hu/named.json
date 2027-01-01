@@ -1,0 +1,20 @@
+{
+ "named.title": "Elnevezett értékek",
+ "named.one": "elnevezett érték",
+ "named.empty": "Még nincsenek elnevezett értékek",
+ "named.empty_hint": "Nevezzen el egy méretet egyszer, adja meg, mit vezérel, és itt módosítsa az egész épületre",
+ "named.field": "Érték vagy képlet",
+ "named.help": "Hossz, például 3500, vagy képlet ezekkel a nevekkel: {names}",
+ "named.drives": "Vezérli",
+ "named.storey": "Szint {what} felett",
+ "named.spacing": "Tengelytávolság {what}",
+ "named.width": "Szélesség: {what}",
+ "named.height": "Magasság: {what}",
+ "named.sill": "Parapetmagasság: {what}",
+ "named.add_storey": "Szintmagasság hozzáadása",
+ "named.add_spacing": "Tengelytávolság hozzáadása",
+ "named.add_openings": "Ajtó- vagy ablakméretek vezérléséhez jelölje ki őket a modellben",
+ "named.release": "Feloldás",
+ "named.new": "Új érték",
+ "named.used_by": "Használja: {list}"
+}

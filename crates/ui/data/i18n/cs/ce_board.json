@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Obvody",
+ "ce.board.boards": "Rozváděče",
+ "ce.board.places": "Místa",
+ "ce.board.spare": "Rezerva",
+ "ce.board.load": "Příkon, W",
+ "ce.board.fed": "Napájen z",
+ "ce.board.total": "Celkem",
+ "ce.board.sheet": "Výkres",
+ "ce.board.diagram": "Schéma na výkres",
+ "ce.board.no_sheet": "Nejprve přidejte výkres a pak na něj umístěte schéma rozváděče.",
+ "ce.board.placed": "Schéma {board} je na výkresu {sheet}.",
+ "ce.board.sld_title": "Jednopólové schéma",
+ "ce.board.hint": "Místa: zadejte, kolik pólů se do rozváděče vejde. Napájený rozváděč přičítá svůj příkon k nadřazenému.",
+ "mep.err.board_loop": "Vybraný rozváděč je už napájen z tohoto: zvolte jiný.",
+ "mep.err.board_no_power": "Tento rozváděč nemá silový konektor, nelze jej napájet.",
+ "mep.err.board_places": "Rozváděč má 1 až 1000 míst.",
+ "mep.err.sld_no_board": "Tento rozváděč v modelu není.",
+ "mep.err.sld_placed": "Na tomto výkresu už schéma tohoto rozváděče je."
+}

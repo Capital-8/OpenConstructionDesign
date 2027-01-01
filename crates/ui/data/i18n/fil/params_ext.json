@@ -27,5 +27,12 @@
  "cls.from_family": "Gaya ng nasa pamilya",
  "cls.pick": "Piliin ang mga elementong walang code",
  "cls.all_coded": "May code ang bawat elemento",
- "cls.own_codes": "Mga elementong pinananatili ang sariling naiibang code: {n}"
+ "cls.own_codes": "Mga elementong pinananatili ang sariling naiibang code: {n}",
+ "cls.rules.title": "Talaan ng code na may mga tuntunin",
+ "cls.rules.load": "Mag-load ng talaan…",
+ "cls.rules.hint": "Sarili mong CSV/XLSX file, isang linya bawat code: code; pamagat; tuntunin. Ang tuntunin ay kategorya (wall, door) o query. Mga elementong walang code lang ang pinupunan; ang unang tumugmang linya ang masusunod.",
+ "cls.rules.apply": "Ilapat ang mga tuntunin: {n}",
+ "cls.rules.done": "Naisulat ang mga code sa {n} elemento.",
+ "cls.rules.bad": "Hindi naintindihan ang tuntunin",
+ "cls.rules.file": "Hindi nabasa ang talaan: {e}"
 }

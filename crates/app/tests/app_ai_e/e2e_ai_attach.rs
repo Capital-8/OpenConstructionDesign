@@ -78,6 +78,25 @@ fn walls_are_traced_from_a_dxf_underlay_and_applied() {
 }
 
 #[test]
+fn named_layers_steer_the_trace_and_the_rest_is_told() {
+    let (mut ed, _, _) = editor();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("underlay_trace", json!({"title": "Walls", "id": 7, "layers": {"NO-SUCH": "walls"}})),
+        tool("underlay_trace", json!({"title": "Walls", "id": 7, "layers": {"S-GRID": "grids"}})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(plan(7))], vec![]);
+    turn(&mut s, &mut ed, "build the walls of the attached plan", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("A-WALL"), "the layers there are: {results:?}");
+    let traced = parsed(&results[1].0);
+    // the 11 elements of the plain trace and the grid lines
+    assert!(traced["changes"]["created"].as_u64().is_some_and(|n| n > 11), "{traced}");
+    assert!(traced["created"].to_string().contains("grid:n"), "{traced}");
+    assert!(traced["skipped"].to_string().contains("column"), "{traced}");
+}
+
+#[test]
 fn a_file_kept_on_the_machine_is_neither_listed_nor_read() {
     let (mut ed, _, _) = editor();
     let provider = ScriptedProvider::new(script(vec![

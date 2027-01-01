@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Balíček šablon nebyl použit: {error}",
  "doctext.pack.hint": "Nastaví názvy dokumentů a texty kapitol pro danou zemi; vaše vlastní texty zůstanou",
  "doctext.pack.none": "Vyberte balíček šablon",
- "doctext.sec.register": "Výkresy"
+ "doctext.sec.register": "Výkresy",
+ "doctext.pack.load": "Načíst šablonu…",
+ "doctext.pack.save": "Uložit jako šablonu…",
+ "doctext.pack.saved": "Šablona uložena: {path}",
+ "doctext.pack.empty": "Zatím nejsou žádné vlastní texty k uložení"
 }

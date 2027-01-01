@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Áramkörök",
+ "ce.board.boards": "Elosztók",
+ "ce.board.places": "Helyek",
+ "ce.board.spare": "Szabad",
+ "ce.board.load": "Terhelés, W",
+ "ce.board.fed": "Betáplálás innen",
+ "ce.board.total": "Összesen",
+ "ce.board.sheet": "Tervlap",
+ "ce.board.diagram": "Kapcsolási rajz a lapra",
+ "ce.board.no_sheet": "Előbb vegyen fel egy tervlapot, majd helyezze rá az elosztó rajzát.",
+ "ce.board.placed": "A(z) {board} rajza a(z) {sheet} lapon van.",
+ "ce.board.sld_title": "Egyvonalas kapcsolási rajz",
+ "ce.board.hint": "Helyek: írja be, hány pólus fér az elosztóba. A táplált elosztó terhelése a fölötte lévőhöz adódik.",
+ "mep.err.board_loop": "A választott elosztót már ez táplálja: válasszon másikat.",
+ "mep.err.board_no_power": "Ennek az elosztónak nincs erősáramú csatlakozója, ezért nem táplálható.",
+ "mep.err.board_places": "Egy elosztóban 1–1000 hely van.",
+ "mep.err.sld_no_board": "Ez az elosztó nincs a modellben.",
+ "mep.err.sld_placed": "Ezen a lapon már rajta van ennek az elosztónak a rajza."
+}

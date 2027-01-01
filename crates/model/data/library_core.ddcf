@@ -1,0 +1,2330 @@
+# Built-in library, core part. Format: as library.ddcf; families separated by a "---" line.
+ddcf 3
+family Sectional Garage Door
+version 1.0.0
+uid 37f6c00a8efa50f17296339bd8357ef6
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host wall
+ifc IfcDoor GATE
+param Width length type 2500mm
+param Height length type 2125mm
+param Panels int type 4
+param Leaf material type "Steel White"
+param Track material type "Steel Galvanised"
+param Description text type "Sectional Garage Door, overhead door of horizontal panels"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 2000mm 6000mm
+limit Height 1800mm 4500mm
+limit Panels 3 8
+type "2375x2000" Width=2375mm, Height=2000mm, Panels=4
+type "2500x2125" Width=2500mm, Height=2125mm, Panels=4
+type "3000x2250" Width=3000mm, Height=2250mm, Panels=4
+type "3500x3000" Width=3500mm, Height=3000mm, Panels=6
+type "4000x4000" Width=4000mm, Height=4000mm, Panels=8
+type "5000x2250" Width=5000mm, Height=2250mm, Panels=4
+type "96x84in" Width=96in, Height=84in, Panels=4
+type "192x84in" Width=192in, Height=84in, Panels=4
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude Panel rect(-Width / 2, 0mm, Width / 2, 45mm) z(0mm, Height / Panels - 5mm) mat(Leaf) show(3d, elev) array(Panels, 0, 0, Height / Panels)
+extrude TrackL rect(-Width / 2 - 60mm, 0mm, -Width / 2, 80mm) z(0mm, Height + 300mm) mat(Track) show(3d, elev)
+extrude TrackR rect(Width / 2, 0mm, Width / 2 + 60mm, 80mm) z(0mm, Height + 300mm) mat(Track) show(3d, elev)
+symbol line(-Width / 2, 0, -Width / 2, 45mm)
+symbol line(Width / 2, 0, Width / 2, 45mm)
+symbol line(-Width / 2, 20mm, Width / 2, 20mm)
+symbol rect(-Width / 2, 45mm, Width / 2, Height) show(medium, fine)
+---
+ddcf 3
+family Roller Shutter Door
+version 1.0.0
+uid a25369d8b326517703c2f37fb17c59ec
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host wall
+ifc IfcDoor GATE
+param Width length type 3000mm
+param Height length type 3000mm
+param BoxH length type 300mm
+param Leaf material type "Steel Grey"
+param Track material type "Steel Galvanised"
+param Description text type "Roller Shutter Door, curtain rolling into a box over the opening"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 900mm 8000mm
+limit Height 2000mm 6000mm
+limit BoxH 200mm 600mm
+type "1000x2100" Width=1000mm, Height=2100mm, BoxH=250mm
+type "2000x2500" Width=2000mm, Height=2500mm, BoxH=250mm
+type "3000x3000" Width=3000mm, Height=3000mm, BoxH=300mm
+type "4000x4000" Width=4000mm, Height=4000mm, BoxH=400mm
+type "5000x4500" Width=5000mm, Height=4500mm, BoxH=450mm
+type "6000x5000" Width=6000mm, Height=5000mm, BoxH=500mm
+type "120x120in" Width=120in, Height=120in, BoxH=14in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude Curtain rect(-Width / 2, 0mm, Width / 2, 20mm) z(0mm, Height) mat(Leaf) show(3d, elev)
+extrude Lath rect(-Width / 2, 20mm, Width / 2, 30mm) z(60mm, 100mm) mat(Leaf) show(fine, 3d, elev) array(floor((Height - 100mm) / 150mm) + 1, 0, 0, 150mm)
+extrude BottomBar rect(-Width / 2, -10mm, Width / 2, 40mm) z(0mm, 60mm) mat(Track) show(fine, 3d, elev)
+extrude GuideL rect(-Width / 2 - 60mm, -10mm, -Width / 2, 50mm) z(0mm, Height) mat(Track) show(3d, elev)
+extrude GuideR rect(Width / 2, -10mm, Width / 2 + 60mm, 50mm) z(0mm, Height) mat(Track) show(3d, elev)
+extrude Box rect(-Width / 2 - 60mm, -10mm, Width / 2 + 60mm, BoxH) z(Height, Height + BoxH) mat(Track) show(3d, elev)
+symbol line(-Width / 2, 0, Width / 2, 0)
+symbol line(-Width / 2, 20mm, Width / 2, 20mm)
+symbol rect(-Width / 2, 0, Width / 2, BoxH) show(medium, fine)
+---
+ddcf 3
+family Door with Side Light
+version 1.0.0
+uid 2ff1de3aa90868cbcd472f2b8ad9c9b2
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host wall
+ifc IfcDoor SINGLE_SWING_LEFT
+param Width length type 1400mm
+param Height length type 2100mm
+param LeafW length type 900mm
+param FrameW length type 50mm
+param FrameD length type 100mm
+param Frame material type "Wood"
+param LeafMat material type "Wood"
+param Glass material type "Glass"
+param Metal material type "Chrome"
+param Description text type "Door with Side Light, hinged leaf with a fixed glazed side panel"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 1300mm 2000mm
+limit Height 1900mm 3000mm
+limit LeafW 700mm 1000mm
+limit FrameW 40mm 80mm
+limit FrameD 70mm 200mm
+type "1300x2100" Width=1300mm, Height=2100mm, LeafW=800mm
+type "1400x2100" Width=1400mm, Height=2100mm, LeafW=900mm
+type "1600x2400" Width=1600mm, Height=2400mm, LeafW=1000mm
+type "1800x2400" Width=1800mm, Height=2400mm, LeafW=1000mm
+type "54x80in" Width=54in, Height=80in, LeafW=36in, FrameW=2in, FrameD=4in
+type "64x96in" Width=64in, Height=96in, LeafW=36in, FrameW=2in, FrameD=4in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude JambL rect(-Width / 2, -FrameD / 2, -Width / 2 + FrameW, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude JambR rect(Width / 2 - FrameW, -FrameD / 2, Width / 2, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude Head rect(-Width / 2 + FrameW, -FrameD / 2, Width / 2 - FrameW, FrameD / 2) z(Height - FrameW, Height) mat(Frame) show(3d, elev)
+extrude Mullion rect(-Width / 2 + FrameW + LeafW, -FrameD / 2, -Width / 2 + 2 * FrameW + LeafW, FrameD / 2) z(0mm, Height - FrameW) mat(Frame) show(3d, elev)
+extrude Leaf rect(-Width / 2 + FrameW, -20mm, -Width / 2 + FrameW + LeafW, 20mm) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
+extrude Light rect(-Width / 2 + 2 * FrameW + LeafW, -12mm, Width / 2 - FrameW, 12mm) z(100mm, Height - FrameW) mat(Glass) show(3d, elev)
+extrude Kick rect(-Width / 2 + 2 * FrameW + LeafW, -22mm, Width / 2 - FrameW, 22mm) z(0mm, 100mm) mat(Frame) show(3d, elev)
+extrude Lever rect(-Width / 2 + FrameW + LeafW - 60mm - 130mm, 20mm + 20mm, -Width / 2 + FrameW + LeafW - 60mm, 20mm + 45mm) z(1000mm, 1030mm) mat(Metal) show(fine, 3d, elev)
+extrude Rose rect(-Width / 2 + FrameW + LeafW - 60mm - 40mm, 20mm, -Width / 2 + FrameW + LeafW - 60mm - 10mm, 20mm + 20mm) z(985mm, 1045mm) mat(Metal) show(fine, 3d, elev)
+symbol line(-Width / 2, -FrameD / 2, -Width / 2, FrameD / 2)
+symbol line(Width / 2, -FrameD / 2, Width / 2, FrameD / 2)
+symbol line(-Width / 2 + FrameW + LeafW, -FrameD / 2, -Width / 2 + FrameW + LeafW, FrameD / 2)
+symbol line(-Width / 2 + 2 * FrameW + LeafW, 0, Width / 2 - FrameW, 0)
+symbol line(-Width / 2 + FrameW, 0, -Width / 2 + FrameW, LeafW)
+symbol arc(-Width / 2 + FrameW, 0, LeafW, 0deg, 90deg)
+---
+ddcf 3
+family Vision Panel Door
+version 1.0.0
+uid 3483c3efd8d97e06343ebd9315b97ebd
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host wall
+ifc IfcDoor SINGLE_SWING_LEFT
+param Width length type 1000mm
+param Height length type 2100mm
+param FrameW length type 50mm
+param FrameD length type 100mm
+param PanelW length type 150mm
+param Frame material type "Steel Grey"
+param LeafMat material type "Wood"
+param GlassMat material type "Glass"
+param Metal material type "Chrome"
+param Description text type "Vision Panel Door, hinged leaf with a glazed viewing slot"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 800mm 1300mm
+limit Height 1900mm 2700mm
+limit FrameW 40mm 80mm
+limit FrameD 70mm 250mm
+limit PanelW 100mm 300mm
+type "900x2100" Width=900mm, Height=2100mm
+type "1000x2100" Width=1000mm, Height=2100mm
+type "1100x2100" Width=1100mm, Height=2100mm
+type "1200x2200" Width=1200mm, Height=2200mm, PanelW=200mm
+type "36x84in" Width=36in, Height=84in, FrameW=2in, FrameD=5in, PanelW=6in
+type "48x84in" Width=48in, Height=84in, FrameW=2in, FrameD=5in, PanelW=8in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude JambL rect(-Width / 2, -FrameD / 2, -Width / 2 + FrameW, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude JambR rect(Width / 2 - FrameW, -FrameD / 2, Width / 2, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude Head rect(-Width / 2 + FrameW, -FrameD / 2, Width / 2 - FrameW, FrameD / 2) z(Height - FrameW, Height) mat(Frame) show(3d, elev)
+extrude StileH rect(-Width / 2 + FrameW, -22mm, Width / 2 - FrameW - PanelW - 150mm, 22mm) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
+extrude StileL rect(Width / 2 - FrameW - 150mm, -22mm, Width / 2 - FrameW, 22mm) z(0mm, Height - FrameW) mat(LeafMat) show(3d, elev)
+extrude Lower rect(Width / 2 - FrameW - PanelW - 150mm, -22mm, Width / 2 - FrameW - 150mm, 22mm) z(0mm, 1200mm) mat(LeafMat) show(3d, elev)
+extrude Upper rect(Width / 2 - FrameW - PanelW - 150mm, -22mm, Width / 2 - FrameW - 150mm, 22mm) z(1750mm, Height - FrameW) mat(LeafMat) show(3d, elev)
+extrude Glass rect(Width / 2 - FrameW - PanelW - 150mm, -8mm, Width / 2 - FrameW - 150mm, 8mm) z(1200mm, 1750mm) mat(GlassMat) show(3d, elev)
+extrude Lever rect(Width / 2 - FrameW - 30mm - 130mm, 22mm + 20mm, Width / 2 - FrameW - 30mm, 22mm + 45mm) z(1000mm, 1030mm) mat(Metal) show(fine, 3d, elev)
+extrude Rose rect(Width / 2 - FrameW - 30mm - 40mm, 22mm, Width / 2 - FrameW - 30mm - 10mm, 22mm + 20mm) z(985mm, 1045mm) mat(Metal) show(fine, 3d, elev)
+symbol line(-Width / 2, -FrameD / 2, -Width / 2, FrameD / 2)
+symbol line(Width / 2, -FrameD / 2, Width / 2, FrameD / 2)
+symbol line(-Width / 2 + FrameW, 0, -Width / 2 + FrameW, Width - 2 * FrameW)
+symbol arc(-Width / 2 + FrameW, 0, Width - 2 * FrameW, 0deg, 90deg)
+---
+ddcf 3
+family Revolving Door
+version 1.0.0
+uid 34be2bccd922e898674c1cd5ae1678d5
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host wall
+ifc IfcDoor DOOR
+param Width length type 2400mm
+param Height length type 2300mm
+param Frame material type "Aluminium"
+param Glass material type "Glass"
+param Description text type "Revolving Door, four wings turning inside a drum"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 1800mm 4200mm
+limit Height 2100mm 3000mm
+type "2000" Width=2000mm, Height=2200mm
+type "2400" Width=2400mm, Height=2300mm
+type "2700" Width=2700mm, Height=2300mm
+type "3000" Width=3000mm, Height=2500mm
+type "3600" Width=3600mm, Height=2500mm
+type "84in" Width=84in, Height=90in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude WingA rect(-Width / 2 + 60mm, -20mm, Width / 2 - 60mm, 20mm) z(0mm, Height - 150mm) mat(Glass) show(3d, elev)
+extrude WingB rect(-20mm, -Width / 2 + 60mm, 20mm, -20mm) z(0mm, Height - 150mm) mat(Glass) show(3d, elev)
+extrude WingC rect(-20mm, 20mm, 20mm, Width / 2 - 60mm) z(0mm, Height - 150mm) mat(Glass) show(3d, elev)
+extrude PostL rect(-Width / 2, -60mm, -Width / 2 + 60mm, 60mm) z(0mm, Height - 150mm) mat(Frame) show(3d, elev)
+extrude PostR rect(Width / 2 - 60mm, -60mm, Width / 2, 60mm) z(0mm, Height - 150mm) mat(Frame) show(3d, elev)
+extrude Canopy circle(0mm, 0mm, Width / 2) z(Height - 150mm, Height) mat(Frame) show(3d, elev)
+symbol circle(0, 0, Width / 2)
+symbol line(-Width / 2, 0, Width / 2, 0)
+symbol line(0, -Width / 2, 0, Width / 2)
+---
+ddcf 3
+family Swing Gate
+version 1.0.0
+uid 663115dd6f3f0f851128482da0330864
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host floor
+ifc IfcDoor GATE
+param Width length type 3000mm
+param Height length type 1600mm
+param Post length type 100mm
+param Steel material type "Steel Grey"
+param Description text type "Swing Gate, two hinged leaves of bars between posts"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 900mm 6000mm
+limit Height 900mm 2500mm
+limit Post 60mm 200mm
+type "900x1200" Width=900mm, Height=1200mm, Post=80mm
+type "1200x1600" Width=1200mm, Height=1600mm, Post=80mm
+type "3000x1600" Width=3000mm, Height=1600mm, Post=100mm
+type "3500x1800" Width=3500mm, Height=1800mm, Post=100mm
+type "4000x2000" Width=4000mm, Height=2000mm, Post=120mm
+type "5000x2000" Width=5000mm, Height=2000mm, Post=150mm
+type "144x72in" Width=144in, Height=72in, Post=4in
+extrude PostL rect(-Width / 2 - Post, -Post / 2, -Width / 2, Post / 2) z(0mm, Height + 100mm) mat(Steel) show(3d, elev)
+extrude PostR rect(Width / 2, -Post / 2, Width / 2 + Post, Post / 2) z(0mm, Height + 100mm) mat(Steel) show(3d, elev)
+extrude RailLow rect(-Width / 2, -20mm, Width / 2, 20mm) z(100mm, 160mm) mat(Steel) show(3d, elev)
+extrude RailTop rect(-Width / 2, -20mm, Width / 2, 20mm) z(Height - 60mm, Height) mat(Steel) show(3d, elev)
+extrude Bar rect(-Width / 2 + 20mm, -10mm, -Width / 2 + 40mm, 10mm) z(160mm, Height - 60mm) mat(Steel) show(3d, elev) array(floor((Width - 60mm) / 120mm) + 1, 120mm, 0, 0)
+symbol rect(-Width / 2 - Post, -Post / 2, -Width / 2, Post / 2)
+symbol rect(Width / 2, -Post / 2, Width / 2 + Post, Post / 2)
+symbol line(-Width / 2, 0, -Width / 2, Width / 2)
+symbol arc(-Width / 2, 0, Width / 2, 0deg, 90deg)
+symbol line(Width / 2, 0, Width / 2, Width / 2)
+symbol arc(Width / 2, 0, Width / 2, 90deg, 180deg)
+---
+ddcf 3
+family Sliding Gate
+version 1.0.0
+uid ed635916c08d303db1e0629e7450c4bc
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host floor
+ifc IfcDoor GATE
+param Width length type 4000mm
+param Height length type 1800mm
+param Steel material type "Steel Grey"
+param Description text type "Sliding Gate, one leaf of bars running along a ground track"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_30"
+limit Width 2000mm 10000mm
+limit Height 900mm 2500mm
+type "3000x1600" Width=3000mm, Height=1600mm
+type "4000x1800" Width=4000mm, Height=1800mm
+type "5000x2000" Width=5000mm, Height=2000mm
+type "6000x2000" Width=6000mm, Height=2000mm
+type "8000x2200" Width=8000mm, Height=2200mm
+type "192x72in" Width=192in, Height=72in
+extrude Track rect(-Width / 2, -30mm, 3 * Width / 2, 30mm) z(0mm, 40mm) mat(Steel) show(3d, elev)
+extrude RailLow rect(-Width / 2, -30mm, Width / 2, 30mm) z(80mm, 180mm) mat(Steel) show(3d, elev)
+extrude RailTop rect(-Width / 2, -30mm, Width / 2, 30mm) z(Height - 60mm, Height) mat(Steel) show(3d, elev)
+extrude Bar rect(-Width / 2, -10mm, -Width / 2 + 20mm, 10mm) z(180mm, Height - 60mm) mat(Steel) show(3d, elev) array(floor((Width - 20mm) / 130mm) + 1, 130mm, 0, 0)
+symbol rect(-Width / 2, -30mm, Width / 2, 30mm)
+symbol line(Width / 2, 0, 3 * Width / 2, 0)
+---
+ddcf 3
+family Turnstile
+version 1.0.0
+uid 0c33f0aa10a6f9f87bf228dd651beea7
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category door
+host floor
+ifc IfcDoor TURNSTILE
+param Width length type 550mm
+param Depth length type 1200mm
+param Height length type 1000mm
+param Cab length type 200mm
+param Body material type "Stainless Steel"
+param Glass material type "Glass"
+param Dark material type "Black Plastic"
+param Description text type "Turnstile, waist-high access gate beside its cabinet"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "340"
+param Classification.Uniclass text type "Pr_40"
+limit Width 500mm 1200mm
+limit Depth 600mm 1600mm
+limit Height 900mm 1200mm
+limit Cab 150mm 300mm
+type "550" Width=550mm, Depth=1200mm
+type "600" Width=600mm, Depth=1200mm
+type "900" Width=900mm, Depth=1400mm
+type "36in" Width=36in, Depth=48in, Height=40in, Cab=8in
+extrude CabL rrect(-Width / 2 - Cab, -Depth / 2, -Width / 2, Depth / 2, Cab / 2) z(0mm, Height) mat(Body) show(3d, elev)
+extrude CabR rrect(Width / 2, -Depth / 2, Width / 2 + Cab, Depth / 2, Cab / 2) z(0mm, Height) mat(Body) show(3d, elev)
+extrude Reader rrect(Width / 2 + 25mm, -Depth / 2 + 100mm, Width / 2 + Cab - 25mm, -Depth / 2 + 300mm, 20mm) z(Height, Height + 30mm) mat(Dark) show(3d, elev)
+extrude ReaderL rrect(-Width / 2 - Cab + 25mm, Depth / 2 - 300mm, -Width / 2 - 25mm, Depth / 2 - 100mm, 20mm) z(Height, Height + 30mm) mat(Dark) show(3d, elev)
+extrude FlapL rect(-Width / 2, -10mm, -10mm, 10mm) z(250mm, Height - 50mm) mat(Glass) show(3d, elev)
+extrude FlapR rect(10mm, -10mm, Width / 2, 10mm) z(250mm, Height - 50mm) mat(Glass) show(3d, elev)
+symbol rect(-Width / 2 - Cab, -Depth / 2, -Width / 2, Depth / 2)
+symbol rect(Width / 2, -Depth / 2, Width / 2 + Cab, Depth / 2)
+symbol line(-Width / 2, 0, -10mm, 0)
+symbol line(10mm, 0, Width / 2, 0)
+---
+ddcf 3
+family Sash Window
+version 1.0.0
+uid 0232cea61062e0c9344b712c067b9532
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category window
+host wall
+ifc IfcWindow WINDOW
+param Width length type 900mm
+param Height length type 1500mm
+param Sill length type 900mm
+param FrameW length type 50mm
+param FrameD length type 120mm
+param Frame material type "PVC"
+param Glass material type "Glass"
+param Description text type "Sash Window, two sashes sliding up and down"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "330"
+param Classification.Uniclass text type "Pr_30"
+limit Width 450mm 1500mm
+limit Height 600mm 2400mm
+limit Sill 0mm 1500mm
+limit FrameW 40mm 90mm
+limit FrameD 80mm 200mm
+type "600x900" Width=600mm, Height=900mm
+type "600x1200" Width=600mm, Height=1200mm
+type "900x1500" Width=900mm, Height=1500mm
+type "1200x1800" Width=1200mm, Height=1800mm
+type "24x36in" Width=24in, Height=36in, Sill=36in, FrameW=2in, FrameD=4.5in
+type "36x60in" Width=36in, Height=60in, Sill=24in, FrameW=2in, FrameD=4.5in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude JambL rect(-Width / 2, -FrameD / 2, -Width / 2 + FrameW, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude JambR rect(Width / 2 - FrameW, -FrameD / 2, Width / 2, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude Head rect(-Width / 2 + FrameW, -FrameD / 2, Width / 2 - FrameW, FrameD / 2) z(Height - FrameW, Height) mat(Frame) show(3d, elev)
+extrude Bottom rect(-Width / 2 + FrameW, -FrameD / 2, Width / 2 - FrameW, FrameD / 2) z(0mm, FrameW) mat(Frame) show(3d, elev)
+extrude Lower rect(-Width / 2 + FrameW, 2mm, Width / 2 - FrameW, 26mm) z(FrameW, Height / 2 + 20mm) mat(Glass) show(3d, elev)
+extrude Upper rect(-Width / 2 + FrameW, -26mm, Width / 2 - FrameW, -2mm) z(Height / 2 - 20mm, Height - FrameW) mat(Glass) show(3d, elev)
+symbol line(-Width / 2, -FrameD / 2, -Width / 2, FrameD / 2)
+symbol line(Width / 2, -FrameD / 2, Width / 2, FrameD / 2)
+symbol line(-Width / 2 + FrameW, -12mm, Width / 2 - FrameW, -12mm)
+symbol line(-Width / 2 + FrameW, 12mm, Width / 2 - FrameW, 12mm)
+---
+ddcf 3
+family Louvre Window
+version 1.0.0
+uid d0e331ed68011441a0e17219a159dd0e
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category window
+host wall
+ifc IfcWindow WINDOW
+param Width length type 900mm
+param Height length type 1200mm
+param Sill length type 900mm
+param FrameW length type 40mm
+param FrameD length type 100mm
+param Frame material type "Aluminium"
+param Glass material type "Glass"
+param Description text type "Louvre Window, stacked glass blades in side frames"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "330"
+param Classification.Uniclass text type "Pr_30"
+limit Width 400mm 1800mm
+limit Height 450mm 2100mm
+limit Sill 0mm 2100mm
+limit FrameW 30mm 70mm
+limit FrameD 60mm 150mm
+type "600x600" Width=600mm, Height=600mm, Sill=1500mm
+type "600x1200" Width=600mm, Height=1200mm
+type "900x1200" Width=900mm, Height=1200mm
+type "1200x1200" Width=1200mm, Height=1200mm
+type "24x48in" Width=24in, Height=48in, Sill=36in, FrameW=1.5in, FrameD=4in
+extrude Opening rect(-Width / 2, -1m, Width / 2, 1m) z(0mm, Height) void
+extrude JambL rect(-Width / 2, -FrameD / 2, -Width / 2 + FrameW, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude JambR rect(Width / 2 - FrameW, -FrameD / 2, Width / 2, FrameD / 2) z(0mm, Height) mat(Frame) show(3d, elev)
+extrude Head rect(-Width / 2 + FrameW, -FrameD / 2, Width / 2 - FrameW, FrameD / 2) z(Height - FrameW, Height) mat(Frame) show(3d, elev)
+extrude Blade rect(-Width / 2 + FrameW, -40mm, Width / 2 - FrameW, 40mm) z(40mm, 46mm) mat(Glass) show(3d, elev) array(floor((Height - FrameW - 60mm) / 120mm) + 1, 0, 0, 120mm)
+symbol line(-Width / 2, -FrameD / 2, -Width / 2, FrameD / 2)
+symbol line(Width / 2, -FrameD / 2, Width / 2, FrameD / 2)
+symbol line(-Width / 2 + FrameW, -40mm, Width / 2 - FrameW, -40mm)
+symbol line(-Width / 2 + FrameW, 40mm, Width / 2 - FrameW, 40mm)
+---
+ddcf 3
+family External Roller Blind
+version 1.0.0
+uid 67d16dbea23af82654324783fae4dda1
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcShadingDevice SHUTTER
+param Width length type 1200mm
+param Drop length type 1400mm
+param BoxH length type 180mm
+param Elevation length instance 2300mm
+param Case material type "Aluminium"
+param Curtain material type "Aluminium Grey"
+param Description text type "External Roller Blind, blind or shutter curtain outside a window"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "338"
+param Classification.Uniclass text type "Pr_30"
+limit Width 400mm 3000mm
+limit Drop 400mm 3000mm
+limit BoxH 100mm 300mm
+type "900" Width=900mm, Drop=1200mm, BoxH=150mm
+type "1200" Width=1200mm, Drop=1400mm, BoxH=180mm
+type "1800" Width=1800mm, Drop=1400mm, BoxH=180mm
+type "2400" Width=2400mm, Drop=2300mm, BoxH=220mm
+type "48in" Width=48in, Drop=54in, BoxH=7in
+extrude Box rect(-Width / 2, 0mm, Width / 2, BoxH) z(Elevation, Elevation + BoxH) mat(Case) show(3d, elev)
+extrude Curtain rect(-Width / 2 + 20mm, 20mm, Width / 2 - 20mm, 30mm) z(Elevation - Drop, Elevation) mat(Curtain) show(3d, elev)
+extrude Lath rect(-Width / 2 + 20mm, 30mm, Width / 2 - 20mm, 38mm) z(Elevation - Drop + 60mm, Elevation - Drop + 90mm) mat(Curtain) show(fine, 3d, elev) array(floor((Drop - 100mm) / 110mm) + 1, 0, 0, 110mm)
+extrude BottomBar rect(-Width / 2 + 20mm, 10mm, Width / 2 - 20mm, 45mm) z(Elevation - Drop, Elevation - Drop + 40mm) mat(Case) show(fine, 3d, elev)
+extrude Guide rect(-Width / 2, 10mm, -Width / 2 + 25mm, 45mm) z(Elevation - Drop, Elevation) mat(Case) show(3d, elev) array(2, Width - 25mm, 0, 0)
+symbol rect(-Width / 2, 0, Width / 2, BoxH)
+symbol line(-Width / 2 + 20mm, 25mm, Width / 2 - 20mm, 25mm)
+---
+ddcf 3
+family Window Shutters
+version 1.0.0
+uid 18bacfdac5716f4e0a8131a2b7e36f89
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcShadingDevice SHUTTER
+param Width length type 1200mm
+param Height length type 1400mm
+param Leaf length type 30mm
+param Elevation length instance 900mm
+param Wood material type "Wood"
+param Description text type "Window Shutters, pair of leaves folded back beside a window"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "338"
+param Classification.Uniclass text type "Pr_30"
+limit Width 600mm 2000mm
+limit Height 600mm 2400mm
+limit Leaf 20mm 60mm
+type "900x1200" Width=900mm, Height=1200mm
+type "1200x1400" Width=1200mm, Height=1400mm
+type "1500x1500" Width=1500mm, Height=1500mm
+type "36x54in" Width=36in, Height=54in, Leaf=1.25in
+extrude Stile rect(-Width, 0mm, -Width + 60mm, Leaf) z(Elevation, Elevation + Height) mat(Wood) show(3d, elev) array(2, Width / 2 - 60mm, 0, 0)
+extrude StileR rect(Width / 2, 0mm, Width / 2 + 60mm, Leaf) z(Elevation, Elevation + Height) mat(Wood) show(3d, elev) array(2, Width / 2 - 60mm, 0, 0)
+extrude Rail rect(-Width + 60mm, 0mm, -Width / 2 - 60mm, Leaf) z(Elevation, Elevation + 80mm) mat(Wood) show(3d, elev) array(2, 0, 0, Height - 80mm)
+extrude RailR rect(Width / 2 + 60mm, 0mm, Width - 60mm, Leaf) z(Elevation, Elevation + 80mm) mat(Wood) show(3d, elev) array(2, 0, 0, Height - 80mm)
+extrude Slat rect(-Width + 60mm, 4mm, -Width / 2 - 60mm, Leaf - 4mm) z(Elevation + 100mm, Elevation + 160mm) mat(Wood) show(3d, elev) array(floor((Height - 200mm) / 85mm) + 1, 0, 0, 85mm)
+extrude SlatR rect(Width / 2 + 60mm, 4mm, Width - 60mm, Leaf - 4mm) z(Elevation + 100mm, Elevation + 160mm) mat(Wood) show(3d, elev) array(floor((Height - 200mm) / 85mm) + 1, 0, 0, 85mm)
+symbol line(-Width / 2, -200mm, -Width / 2, 0)
+symbol line(Width / 2, -200mm, Width / 2, 0)
+symbol line(-Width / 2, -110mm, Width / 2, -110mm)
+symbol line(-Width / 2, -90mm, Width / 2, -90mm)
+symbol rect(-Width, 0, -Width / 2, Leaf)
+symbol rect(Width / 2, 0, Width, Leaf)
+---
+ddcf 3
+family Sunshade Louvre
+version 1.0.0
+uid c6dc77936aada1eeb9f523e8c00b4101
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcShadingDevice JALOUSIE
+param Width length type 1500mm
+param Depth length type 600mm
+param Blades int type 4
+param Blade length type 80mm
+param Elevation length instance 2500mm
+param Metal material type "Aluminium"
+param Description text type "Sunshade Louvre, horizontal blades held out over a window"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "338"
+param Classification.Uniclass text type "Pr_30"
+limit Width 600mm 6000mm
+limit Depth 250mm 1500mm
+limit Blades 2 12
+limit Blade 40mm 150mm
+type "1200x450" Width=1200mm, Depth=450mm, Blades=3
+type "1800x600" Width=1800mm, Depth=600mm, Blades=4
+type "2400x750" Width=2400mm, Depth=750mm, Blades=5, Blade=100mm
+type "3600x900" Width=3600mm, Depth=900mm, Blades=6, Blade=100mm
+type "72x24in" Width=72in, Depth=24in, Blades=4, Blade=3in
+extrude BracketL rect(-Width / 2, 0mm, -Width / 2 + 30mm, Depth) z(Elevation + 25mm, Elevation + 65mm) mat(Metal) show(3d, elev)
+extrude BracketR rect(Width / 2 - 30mm, 0mm, Width / 2, Depth) z(Elevation + 25mm, Elevation + 65mm) mat(Metal) show(3d, elev)
+extrude Blade1 rect(-Width / 2, Depth / Blades * 0.2, Width / 2, Depth / Blades * 0.2 + min(Blade, Depth / Blades * 0.7)) z(Elevation, Elevation + 25mm) mat(Metal) show(3d, elev) array(Blades, 0, Depth / Blades, 0)
+symbol rect(-Width / 2, 0, Width / 2, Depth)
+symbol line(-Width / 2, Depth / 2, Width / 2, Depth / 2) show(medium, fine)
+---
+ddcf 3
+family Retractable Awning
+version 1.0.0
+uid 62e862a6ee61e9bd932ee971b16dd540
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcShadingDevice AWNING
+param Width length type 3000mm
+param Depth length type 2000mm
+param Elevation length instance 2600mm
+param Case material type "Aluminium"
+param Fabric material type "Textile"
+param Description text type "Retractable Awning, fabric cover drawn out on two arms"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "338"
+param Classification.Uniclass text type "Pr_30"
+limit Width 1500mm 7000mm
+limit Depth 800mm 4000mm
+type "2000x1500" Width=2000mm, Depth=1500mm
+type "3000x2000" Width=3000mm, Depth=2000mm
+type "4000x2500" Width=4000mm, Depth=2500mm
+type "5000x3000" Width=5000mm, Depth=3000mm
+type "120x96in" Width=120in, Depth=96in
+extrude Cassette rect(-Width / 2, 0mm, Width / 2, 180mm) z(Elevation - 60mm, Elevation + 100mm) mat(Case) show(3d, elev)
+extrude Fabric poly(150mm, Elevation, Depth - 40mm, Elevation - Depth / 4, Depth - 40mm, Elevation - Depth / 4 + 25mm, 150mm, Elevation + 25mm) z(-Width / 2 + 30mm, Width / 2 - 30mm) mat(Fabric) show(3d, elev) dir(x)
+extrude Front rect(-Width / 2, Depth - 60mm, Width / 2, Depth) z(Elevation - Depth / 4 - 60mm, Elevation - Depth / 4 + 30mm) mat(Case) show(3d, elev)
+extrude Valance rect(-Width / 2 + 30mm, Depth - 8mm, Width / 2 - 30mm, Depth) z(Elevation - Depth / 4 - 240mm, Elevation - Depth / 4 - 60mm) mat(Fabric) show(3d, elev)
+sweep ArmL circle(0, 0, 25mm) path(-Width / 2 + 150mm, 100mm, Elevation - 60mm, -Width / 2 + Width / 4, Depth / 2, Elevation - Depth / 8 - 100mm, -Width / 2 + 150mm, Depth - 50mm, Elevation - Depth / 4 - 40mm) mat(Case) show(3d, elev)
+sweep ArmR circle(0, 0, 25mm) path(Width / 2 - 150mm, 100mm, Elevation - 60mm, Width / 2 - Width / 4, Depth / 2, Elevation - Depth / 8 - 100mm, Width / 2 - 150mm, Depth - 50mm, Elevation - Depth / 4 - 40mm) mat(Case) show(3d, elev)
+symbol line(-Width / 2, -200mm, -Width / 2, 0)
+symbol line(Width / 2, -200mm, Width / 2, 0)
+symbol line(-Width / 2, -110mm, Width / 2, -110mm)
+symbol line(-Width / 2, -90mm, Width / 2, -90mm)
+symbol rect(-Width / 2 - 100mm, 0, Width / 2 + 100mm, Depth)
+symbol line(-Width / 2 - 100mm, 180mm, Width / 2 + 100mm, 180mm)
+symbol line(-Width / 2 + 150mm, 100mm, -Width / 4, Depth / 2)
+symbol line(-Width / 4, Depth / 2, -Width / 2 + 150mm, Depth - 50mm)
+symbol line(Width / 2 - 150mm, 100mm, Width / 4, Depth / 2)
+symbol line(Width / 4, Depth / 2, Width / 2 - 150mm, Depth - 50mm)
+---
+ddcf 3
+family Window Security Grille
+version 1.0.0
+uid 249b6666cdccae0952587b47935576ac
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcRailing NOTDEFINED
+param Width length type 1200mm
+param Height length type 1200mm
+param Pitch length type 120mm
+param Elevation length instance 900mm
+param Steel material type "Steel Grey"
+param Description text type "Window Security Grille, fixed bars across a window"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "339"
+param Classification.Uniclass text type "Pr_30"
+limit Width 400mm 2400mm
+limit Height 400mm 2400mm
+limit Pitch 80mm 150mm
+type "600x600" Width=600mm, Height=600mm
+type "900x1200" Width=900mm, Height=1200mm
+type "1200x1200" Width=1200mm, Height=1200mm
+type "1800x1500" Width=1800mm, Height=1500mm
+type "36x48in" Width=36in, Height=48in, Pitch=4.5in
+extrude Low rect(-Width / 2, 20mm, Width / 2, 40mm) z(Elevation, Elevation + 30mm) mat(Steel) show(3d, elev)
+extrude High rect(-Width / 2, 20mm, Width / 2, 40mm) z(Elevation + Height - 30mm, Elevation + Height) mat(Steel) show(3d, elev)
+extrude Bar circle(-Width / 2 + 10mm, 30mm, 8mm) z(Elevation + 30mm, Elevation + Height - 30mm) mat(Steel) show(3d, elev) array(floor((Width - 20mm) / Pitch) + 1, Pitch, 0, 0)
+symbol line(-Width / 2, 30mm, Width / 2, 30mm)
+symbol line(-Width / 2, 0, -Width / 2, 40mm)
+symbol line(Width / 2, 0, Width / 2, 40mm)
+---
+ddcf 3
+family Kitchen Corner Cabinet
+version 1.0.0
+uid 94a84591de97c2c5431091dac9b98618
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 900mm
+param Depth length type 580mm
+param Height length type 870mm
+param Carcass material type "Melamine White"
+param Fronts material type "Lacquer White"
+param Description text type "Kitchen Corner Cabinet, L-shaped floor unit for a worktop corner"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "371"
+param Classification.Uniclass text type "Pr_40"
+limit Width 800mm 1200mm
+limit Depth 400mm 700mm
+limit Height 700mm 950mm
+type "900" Width=900mm, Depth=580mm, Height=870mm
+type "1000" Width=1000mm, Depth=580mm, Height=870mm
+type "1050" Width=1050mm, Depth=600mm, Height=870mm
+type "36in" Width=36in, Depth=24in, Height=34.5in
+type "42in" Width=42in, Depth=24in, Height=34.5in
+extrude Back rect(0mm, Width - Depth, Width, Width) z(100mm, Height) mat(Carcass) show(3d, elev)
+extrude Side rect(0mm, 0mm, Depth, Width - Depth) z(100mm, Height) mat(Carcass) show(3d, elev)
+extrude PlinthBack rect(0mm, Width - Depth + 60mm, Width, Width) z(0mm, 100mm) mat(Carcass) show(3d, elev)
+extrude PlinthSide rect(0mm, 0mm, Depth - 60mm, Width - Depth + 60mm) z(0mm, 100mm) mat(Carcass) show(3d, elev)
+extrude DoorA rect(Depth, Width - Depth - 19mm, Width, Width - Depth) z(100mm, Height) mat(Fronts) show(3d, elev)
+extrude DoorB rect(Depth, 0mm, Depth + 19mm, Width - Depth - 19mm) z(100mm, Height) mat(Fronts) show(3d, elev)
+extrude HandleA rect(Depth + 40mm, Width - Depth - 44mm, Depth + 60mm, Width - Depth - 19mm) z(Height - 220mm, Height - 60mm) mat(Carcass) show(fine, 3d, elev)
+extrude HandleB rect(Depth + 19mm, 40mm, Depth + 44mm, 60mm) z(Height - 220mm, Height - 60mm) mat(Carcass) show(fine, 3d, elev)
+symbol line(0, 0, 0, Width)
+symbol line(0, Width, Width, Width)
+symbol line(Width, Width, Width, Width - Depth)
+symbol line(Width, Width - Depth, Depth, Width - Depth)
+symbol line(Depth, Width - Depth, Depth, 0)
+symbol line(Depth, 0, 0, 0)
+---
+ddcf 3
+family Kitchen Drawer Cabinet
+version 1.0.0
+uid 29999d49cee357ad974fecb42e0b84d8
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 600mm
+param Depth length type 580mm
+param Height length type 870mm
+param Drawers int type 3
+param Carcass material type "Melamine White"
+param Fronts material type "Lacquer White"
+param Description text type "Kitchen Drawer Cabinet, floor unit of stacked drawers"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "371"
+param Classification.Uniclass text type "Pr_40"
+limit Width 300mm 1200mm
+limit Depth 400mm 700mm
+limit Height 700mm 950mm
+limit Drawers 2 5
+type "400x3" Width=400mm, Depth=580mm, Height=870mm, Drawers=3
+type "600x3" Width=600mm, Depth=580mm, Height=870mm, Drawers=3
+type "600x4" Width=600mm, Depth=580mm, Height=870mm, Drawers=4
+type "900x3" Width=900mm, Depth=580mm, Height=870mm, Drawers=3
+type "900x2" Width=900mm, Depth=580mm, Height=870mm, Drawers=2
+type "18in" Width=18in, Depth=24in, Height=34.5in, Drawers=4
+type "30in" Width=30in, Depth=24in, Height=34.5in, Drawers=3
+extrude Plinth rect(-Width / 2, -Depth / 2 + 60mm, Width / 2, Depth / 2) z(0mm, 100mm) mat(Carcass) show(3d, elev)
+extrude Carcass rect(-Width / 2, -Depth / 2 + 19mm, Width / 2, Depth / 2) z(100mm, Height) mat(Carcass) show(3d, elev)
+extrude Front rect(-Width / 2 + 2mm, -Depth / 2, Width / 2 - 2mm, -Depth / 2 + 19mm) z(102mm, 100mm + (Height - 100mm) / Drawers - 2mm) mat(Fronts) show(3d, elev) array(Drawers, 0, 0, (Height - 100mm) / Drawers)
+extrude Handle rect(-Width / 4, -Depth / 2 - 25mm, Width / 4, -Depth / 2) z(100mm + (Height - 100mm) / Drawers - 50mm, 100mm + (Height - 100mm) / Drawers - 38mm) mat(Fronts) show(3d, elev) array(Drawers, 0, 0, (Height - 100mm) / Drawers)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+---
+ddcf 3
+family Commercial Range
+version 1.0.0
+uid 6c2800f206483cabdca666feedcf8eae
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category equipment
+host floor
+ifc IfcElectricAppliance ELECTRICCOOKER
+param Width length type 900mm
+param Depth length type 900mm
+param Height length type 900mm
+param Across int type 3
+param Steel material type "Stainless Steel"
+param Iron material type "Epoxy Black"
+param Description text type "Commercial Range, cooking range with burners over an oven"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "371"
+param Classification.Uniclass text type "Pr_40"
+limit Width 400mm 1800mm
+limit Depth 600mm 1100mm
+limit Height 850mm 950mm
+limit Across 1 6
+type "400x2" Width=400mm, Depth=700mm, Height=900mm, Across=1
+type "800x4" Width=800mm, Depth=700mm, Height=900mm, Across=2
+type "800x4 900" Width=800mm, Depth=900mm, Height=900mm, Across=2
+type "1200x6" Width=1200mm, Depth=900mm, Height=900mm, Across=3
+type "36in" Width=36in, Depth=32in, Height=36in, Across=3
+type "60in" Width=60in, Depth=32in, Height=36in, Across=5
+extrude Base rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(150mm, Height) mat(Steel) show(3d, elev)
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 50mm, -Depth / 2 + 50mm) z(0mm, 150mm) mat(Steel) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 50mm, -Width / 2 + 50mm, Depth / 2) z(0mm, 150mm) mat(Steel) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 50mm, -Depth / 2, Width / 2, -Depth / 2 + 50mm) z(0mm, 150mm) mat(Steel) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 50mm, Depth / 2 - 50mm, Width / 2, Depth / 2) z(0mm, 150mm) mat(Steel) show(3d, elev)
+extrude BurnerF circle(-Width / 2 + Width / Across / 2, -Depth / 4, min(110mm, max(40mm, Width / Across * 0.4))) z(Height, Height + 30mm) mat(Iron) show(3d, elev) array(Across, Width / Across, 0, 0)
+extrude BurnerB circle(-Width / 2 + Width / Across / 2, Depth / 5, min(110mm, max(40mm, Width / Across * 0.4))) z(Height, Height + 30mm) mat(Iron) show(3d, elev) array(Across, Width / Across, 0, 0)
+extrude Splash rect(-Width / 2, Depth / 2 - 30mm, Width / 2, Depth / 2) z(Height, Height + 250mm) mat(Steel) show(3d, elev)
+connector Power conduit power at(0, Depth / 2, 300mm) dir(0, 1, 0) size(25mm)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, Depth / 2 - 30mm, Width / 2, Depth / 2 - 30mm)
+symbol circle(-Width / 2 + Width / Across / 2, -Depth / 4, min(110mm, max(40mm, Width / Across * 0.4)))
+symbol circle(Width / 2 - Width / Across / 2, Depth / 5, min(110mm, max(40mm, Width / Across * 0.4)))
+symbol circle(Width / 2 - Width / Across / 2, -Depth / 4, min(110mm, max(40mm, Width / Across * 0.4)))
+symbol circle(-Width / 2 + Width / Across / 2, Depth / 5, min(110mm, max(40mm, Width / Across * 0.4)))
+---
+ddcf 3
+family Prep Table
+version 1.0.0
+uid 3932b1df6786b0533b88345d9f2bc192
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture TABLE
+param Width length type 1200mm
+param Depth length type 700mm
+param Height length type 900mm
+param Steel material type "Stainless Steel"
+param Description text type "Prep Table, steel work table with a lower shelf"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "371"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 2400mm
+limit Depth 500mm 900mm
+limit Height 750mm 950mm
+type "600" Width=600mm, Depth=600mm, Height=900mm
+type "1200" Width=1200mm, Depth=700mm, Height=900mm
+type "1500" Width=1500mm, Depth=700mm, Height=900mm
+type "1800" Width=1800mm, Depth=700mm, Height=900mm
+type "2100" Width=2100mm, Depth=800mm, Height=900mm
+type "48x30in" Width=48in, Depth=30in, Height=36in
+type "72x30in" Width=72in, Depth=30in, Height=36in
+extrude Top rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(Height - 40mm, Height) mat(Steel) show(3d, elev)
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 40mm, -Depth / 2 + 40mm) z(0mm, Height - 40mm) mat(Steel) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 40mm, -Width / 2 + 40mm, Depth / 2) z(0mm, Height - 40mm) mat(Steel) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 40mm, -Depth / 2, Width / 2, -Depth / 2 + 40mm) z(0mm, Height - 40mm) mat(Steel) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 40mm, Depth / 2 - 40mm, Width / 2, Depth / 2) z(0mm, Height - 40mm) mat(Steel) show(3d, elev)
+extrude Shelf rect(-Width / 2 + 40mm, -Depth / 2, Width / 2 - 40mm, Depth / 2) z(200mm, 220mm) mat(Steel) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+---
+ddcf 3
+family Squat Toilet Pan
+version 1.0.0
+uid c9c0bc1a9bb3ab1c75670aef9fa91d75
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category plumbing
+host floor
+ifc IfcSanitaryTerminal TOILETPAN
+param Width length type 450mm
+param Depth length type 560mm
+param Step length type 30mm
+param China material type "Vitreous China"
+param Description text type "Squat Toilet Pan, pan set in the floor with footrests"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 350mm 550mm
+limit Depth 450mm 700mm
+limit Step 20mm 60mm
+type "430x530" Width=430mm, Depth=530mm
+type "450x600" Width=450mm, Depth=600mm
+type "500x650" Width=500mm, Depth=650mm
+type "18x22in" Width=18in, Depth=22in, Step=1.25in
+extrude Rim rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, 160mm) z(0mm, Step) mat(China) show(3d, elev) shell(100mm, 5mm)
+extrude PadL rrect(-Width / 2 + 5mm, -Depth / 5, -Width / 2 + 100mm, Depth / 4, 30mm) z(Step, Step + 12mm) mat(China) show(3d, elev)
+extrude PadR rrect(Width / 2 - 100mm, -Depth / 5, Width / 2 - 5mm, Depth / 4, 30mm) z(Step, Step + 12mm) mat(China) show(3d, elev)
+extrude TreadL rect(-Width / 2 + 15mm, -Depth / 5 + 30mm, -Width / 2 + 90mm, -Depth / 5 + 45mm) z(Step + 12mm, Step + 18mm) mat(China) show(fine, 3d, elev) array(5, 0, Depth / 12, 0)
+extrude TreadR rect(Width / 2 - 90mm, -Depth / 5 + 30mm, Width / 2 - 15mm, -Depth / 5 + 45mm) z(Step + 12mm, Step + 18mm) mat(China) show(fine, 3d, elev) array(5, 0, Depth / 12, 0)
+extrude Hood rrect(-Width / 2 + 110mm, Depth / 2 - 130mm, Width / 2 - 110mm, Depth / 2 - 20mm, 50mm) z(Step, Step + 40mm) mat(China) show(3d, elev)
+extrude Drain circle(0mm, Depth / 2 - 180mm, 45mm) z(5mm, 12mm) mat(China) show(fine, 3d, elev)
+connector Waste pipe sanitary at(0, Depth / 2 - 130mm, 0) dir(0, 0, -1) size(100mm)
+connector Cold pipe cold_water at(0, Depth / 2, 0) dir(0, 1, 0) size(20mm)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rrect(-Width / 2 + 100mm, -Depth / 2 + 100mm, Width / 2 - 100mm, Depth / 2 - 100mm, 60mm)
+symbol rect(-Width / 2 + 5mm, -Depth / 5, -Width / 2 + 95mm, Depth / 4)
+symbol rect(Width / 2 - 95mm, -Depth / 5, Width / 2 - 5mm, Depth / 4)
+symbol line(-Width / 2 + 5mm, 0, -Width / 2 + 95mm, 0) show(fine)
+symbol line(Width / 2 - 95mm, 0, Width / 2 - 5mm, 0) show(fine)
+symbol circle(0, Depth / 2 - 150mm, 45mm)
+---
+ddcf 3
+family Trough Washbasin
+version 1.0.0
+uid d1284b5e7fa471a96c113a36e4bcda84
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category plumbing
+host wall
+ifc IfcSanitaryTerminal WASHHANDBASIN
+param Width length type 1800mm
+param Depth length type 450mm
+param Taps int type 3
+param Elevation length instance 850mm
+param Steel material type "Stainless Steel"
+param Chrome material type "Chrome"
+param Description text type "Trough Washbasin, long basin shared by several taps"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 900mm 3600mm
+limit Depth 350mm 600mm
+limit Taps 2 6
+type "1200" Width=1200mm, Depth=450mm, Taps=2
+type "1800" Width=1800mm, Depth=450mm, Taps=3
+type "2400" Width=2400mm, Depth=450mm, Taps=4
+type "3000" Width=3000mm, Depth=500mm, Taps=5
+type "60in" Width=60in, Depth=18in, Taps=3
+extrude Bowl rrect(-Width / 2, 0mm, Width / 2, Depth, 90mm) z(Elevation - 160mm, Elevation) mat(Steel) show(3d, elev) shell(20mm, 20mm)
+extrude Back rect(-Width / 2, 0mm, Width / 2, 30mm) z(Elevation - 60mm, Elevation + 220mm) mat(Steel) show(3d, elev)
+sweep Tap circle(0, 0, 16mm) path(-Width / 2 + Width / Taps / 2, 20mm, Elevation + 170mm, -Width / 2 + Width / Taps / 2, 150mm, Elevation + 170mm, -Width / 2 + Width / Taps / 2, 150mm, Elevation + 100mm) mat(Chrome) show(3d, elev) array(Taps, Width / Taps, 0, 0)
+extrude Lever rect(-Width / 2 + Width / Taps / 2 - 10mm, 25mm, -Width / 2 + Width / Taps / 2 + 10mm, 100mm) z(Elevation + 186mm, Elevation + 201mm) mat(Chrome) show(fine, 3d, elev) array(Taps, Width / Taps, 0, 0)
+connector Waste pipe sanitary at(0, Depth / 2, Elevation - 160mm) dir(0, 0, -1) size(50mm)
+connector Cold pipe cold_water at(-100mm, 0, Elevation + 75mm) dir(0, -1, 0) size(20mm)
+connector Hot pipe hot_water at(100mm, 0, Elevation + 75mm) dir(0, -1, 0) size(20mm)
+symbol rrect(-Width / 2, 0, Width / 2, Depth, 90mm)
+symbol rrect(-Width / 2 + 20mm, 30mm, Width / 2 - 20mm, Depth - 20mm, 70mm)
+symbol circle(-Width / 2 + Width / Taps / 2, 40mm, 25mm)
+symbol circle(Width / 2 - Width / Taps / 2, 40mm, 25mm)
+symbol line(-Width / 2 + Width / Taps / 2, 40mm, -Width / 2 + Width / Taps / 2, 150mm)
+symbol line(Width / 2 - Width / Taps / 2, 40mm, Width / 2 - Width / Taps / 2, 150mm)
+symbol circle(0, Depth / 2, 30mm)
+---
+ddcf 3
+family Ablution Station
+version 1.0.0
+uid 0d86864480f219c2370690a9e3ae0e9b
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category plumbing
+host wall
+ifc IfcSanitaryTerminal NOTDEFINED
+param Width length type 1800mm
+param Places int type 3
+param Depth length type 800mm
+param Stone material type "Porcelain"
+param Chrome material type "Chrome"
+param Description text type "Ablution Station, washing places with seats before a drain channel"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 4800mm
+limit Places 1 8
+limit Depth 600mm 1000mm
+type "1x600" Width=600mm, Places=1, Depth=800mm
+type "2x1200" Width=1200mm, Places=2, Depth=800mm
+type "3x1800" Width=1800mm, Places=3, Depth=800mm
+type "4x2400" Width=2400mm, Places=4, Depth=800mm
+type "6x3600" Width=3600mm, Places=6, Depth=900mm
+type "3x72in" Width=72in, Places=3, Depth=32in
+extrude Channel rect(-Width / 2, 0mm, Width / 2, 250mm) z(0mm, 40mm) mat(Stone) show(3d, elev)
+extrude Kerb rect(-Width / 2, 230mm, Width / 2, 250mm) z(40mm, 80mm) mat(Stone) show(3d, elev)
+extrude Wall rect(-Width / 2, 0mm, Width / 2, 60mm) z(40mm, 900mm) mat(Stone) show(3d, elev)
+extrude Seat circle(-Width / 2 + Width / Places / 2, Depth - 180mm, 170mm) z(0mm, 420mm) mat(Stone) show(3d, elev) array(Places, Width / Places, 0, 0)
+sweep Tap circle(0, 0, 16mm) path(-Width / 2 + Width / Places / 2, 60mm, 600mm, -Width / 2 + Width / Places / 2, 170mm, 600mm, -Width / 2 + Width / Places / 2, 170mm, 540mm) mat(Chrome) show(3d, elev) array(Places, Width / Places, 0, 0)
+extrude Handle circle(-Width / 2 + Width / Places / 2, 670mm, 30mm) z(60mm, 90mm) mat(Chrome) show(fine, 3d, elev) dir(y) array(Places, Width / Places, 0, 0)
+connector Waste pipe sanitary at(0, 125mm, 0) dir(0, 0, -1) size(75mm)
+connector Cold pipe cold_water at(0, 0, 615mm) dir(0, -1, 0) size(20mm)
+symbol rect(-Width / 2, 0, Width / 2, Depth)
+symbol line(-Width / 2, 250mm, Width / 2, 250mm)
+symbol circle(-Width / 2 + Width / Places / 2, Depth - 180mm, 170mm)
+symbol circle(Width / 2 - Width / Places / 2, Depth - 180mm, 170mm)
+symbol line(-Width / 2 + Width / Places / 2, 60mm, -Width / 2 + Width / Places / 2, 170mm)
+symbol line(Width / 2 - Width / Places / 2, 60mm, Width / 2 - Width / Places / 2, 170mm)
+symbol circle(0, 150mm, 40mm)
+---
+ddcf 3
+family Cleaner Sink
+version 1.0.0
+uid 04e4d350f78f3aa568137d4d8b70b29c
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category plumbing
+host wall
+ifc IfcSanitaryTerminal SINK
+param Width length type 500mm
+param Depth length type 400mm
+param Elevation length instance 600mm
+param China material type "Vitreous China"
+param Chrome material type "Chrome"
+param Description text type "Cleaner Sink, low deep sink for buckets and mops"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 400mm 700mm
+limit Depth 350mm 600mm
+type "450x350" Width=450mm, Depth=350mm
+type "500x400" Width=500mm, Depth=400mm
+type "600x500" Width=600mm, Depth=500mm
+type "24x20in" Width=24in, Depth=20in
+extrude Bowl rrect(-Width / 2, 0mm, Width / 2, Depth, 50mm) z(Elevation - 250mm, Elevation) mat(China) show(3d, elev) shell(30mm, 30mm)
+extrude Back rect(-Width / 2, 0mm, Width / 2, 25mm) z(Elevation - 40mm, Elevation + 220mm) mat(China) show(3d, elev)
+sweep Rod circle(0, 0, 8mm) path(-Width / 2 + 40mm, Depth * 0.45, Elevation + 6mm, -Width / 2 + 40mm, Depth - 12mm, Elevation + 6mm) mat(Chrome) show(3d, elev) array(floor((Width - 80mm) / 60mm) + 1, 60mm, 0, 0)
+sweep Hinge circle(0, 0, 10mm) path(-Width / 2 + 10mm, Depth * 0.45, Elevation + 6mm, Width / 2 - 10mm, Depth * 0.45, Elevation + 6mm) mat(Chrome) show(3d, elev)
+sweep Spout circle(0, 0, 18mm) path(0mm, 20mm, Elevation + 160mm, 0mm, Depth * 0.4, Elevation + 160mm, 0mm, Depth * 0.4, Elevation + 110mm) mat(Chrome) show(3d, elev)
+extrude ValveL circle(-80mm, Elevation + 160mm, 38mm) z(25mm, 80mm) mat(Chrome) show(3d, elev) dir(y)
+extrude ValveR circle(80mm, Elevation + 160mm, 38mm) z(25mm, 80mm) mat(Chrome) show(3d, elev) dir(y)
+sweep Bridge circle(0, 0, 14mm) path(-80mm, 40mm, Elevation + 160mm, 80mm, 40mm, Elevation + 160mm) mat(Chrome) show(3d, elev)
+connector Waste pipe sanitary at(0, Depth / 2, Elevation - 250mm) dir(0, 0, -1) size(50mm)
+connector Cold pipe cold_water at(-80mm, 0, Elevation + 150mm) dir(0, -1, 0) size(15mm)
+connector Hot pipe hot_water at(80mm, 0, Elevation + 150mm) dir(0, -1, 0) size(15mm)
+symbol rrect(-Width / 2, 0, Width / 2, Depth, 50mm)
+symbol rrect(-Width / 2 + 30mm, 30mm, Width / 2 - 30mm, Depth - 30mm, 30mm)
+symbol circle(0, Depth / 2, 30mm)
+symbol circle(-80mm, 30mm, 20mm)
+symbol circle(80mm, 30mm, 20mm)
+symbol line(0, 30mm, 0, Depth * 0.4)
+---
+ddcf 3
+family Shower Enclosure
+version 1.0.0
+uid 0b1143859a0867ea1b4a46039078b107
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category plumbing
+host floor
+ifc IfcSanitaryTerminal SHOWER
+param Width length type 900mm
+param Depth length type 900mm
+param Height length type 2000mm
+param China material type "Acrylic White"
+param Glass material type "Glass Clear"
+param Chrome material type "Chrome"
+param Description text type "Shower Enclosure, tray with glass screens and a rail"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 700mm 1800mm
+limit Depth 700mm 1200mm
+limit Height 1800mm 2200mm
+type "800x800" Width=800mm, Depth=800mm
+type "900x900" Width=900mm, Depth=900mm
+type "1200x800" Width=1200mm, Depth=800mm
+type "1200x900" Width=1200mm, Depth=900mm
+type "36x36in" Width=36in, Depth=36in, Height=78in
+type "60x32in" Width=60in, Depth=32in, Height=78in
+extrude Tray rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, 40mm) z(0mm, 90mm) mat(China) show(3d, elev) shell(40mm, 30mm)
+extrude Screen rect(Width / 2 - 16mm, -Depth / 2 + 8mm, Width / 2 - 8mm, Depth / 2) z(90mm, Height) mat(Glass) show(3d, elev)
+extrude Fixed rect(-Width / 2, -Depth / 2 + 8mm, -Width / 8, -Depth / 2 + 16mm) z(90mm, Height) mat(Glass) show(3d, elev)
+extrude Door rect(-Width / 8 + 10mm, -Depth / 2 + 20mm, Width / 2 - 30mm, -Depth / 2 + 28mm) z(100mm, Height - 40mm) mat(Glass) show(3d, elev)
+sweep Corner circle(0, 0, 15mm) path(Width / 2 - 12mm, -Depth / 2 + 12mm, 90mm, Width / 2 - 12mm, -Depth / 2 + 12mm, Height) mat(Chrome) show(3d, elev)
+sweep Jamb circle(0, 0, 15mm) path(-Width / 2 + 12mm, -Depth / 2 + 12mm, 90mm, -Width / 2 + 12mm, -Depth / 2 + 12mm, Height) mat(Chrome) show(3d, elev)
+sweep RailTop circle(0, 0, 12mm) path(-Width / 2 + 12mm, -Depth / 2 + 12mm, Height, Width / 2 - 12mm, -Depth / 2 + 12mm, Height, Width / 2 - 12mm, Depth / 2, Height) mat(Chrome) show(3d, elev)
+sweep Handle circle(0, 0, 12mm) path(-Width / 8 + 60mm, -Depth / 2 + 20mm, 900mm, -Width / 8 + 60mm, -Depth / 2 - 30mm, 900mm, -Width / 8 + 60mm, -Depth / 2 - 30mm, 1150mm, -Width / 8 + 60mm, -Depth / 2 + 20mm, 1150mm) mat(Chrome) show(3d, elev)
+sweep Riser circle(0, 0, 12mm) path(0mm, Depth / 2 - 20mm, 60mm, 0mm, Depth / 2 - 20mm, Height - 50mm, 0mm, Depth / 2 - 220mm, Height - 50mm) mat(Chrome) show(3d, elev)
+extrude Head circle(0mm, Depth / 2 - 220mm, 100mm) z(Height - 80mm, Height - 50mm) mat(Chrome) show(3d, elev)
+extrude Hinge rect(Width / 2 - 45mm, -Depth / 2 + 8mm, Width / 2 - 16mm, -Depth / 2 + 28mm) z(300mm, 400mm) mat(Chrome) show(fine, 3d, elev) array(2, 0, 0, Height - 800mm)
+connector Waste pipe sanitary at(0, 0, 0) dir(0, 0, -1) size(50mm)
+connector Cold pipe cold_water at(-80mm, Depth / 2, 1100mm) dir(0, 1, 0) size(15mm)
+connector Hot pipe hot_water at(80mm, Depth / 2, 1100mm) dir(0, 1, 0) size(15mm)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rrect(-Width / 2 + 40mm, -Depth / 2 + 40mm, Width / 2 - 40mm, Depth / 2 - 40mm, 30mm)
+symbol circle(0, 0, 45mm)
+symbol line(-Width / 2, -Depth / 2 + 12mm, -Width / 8, -Depth / 2 + 12mm)
+symbol line(Width / 2 - 12mm, -Depth / 2, Width / 2 - 12mm, Depth / 2)
+symbol line(-Width / 8, -Depth / 2, -Width / 8 + (5 * Width / 8) * 0.866, -Depth / 2 - (5 * Width / 8) * 0.5)
+symbol arc(-Width / 8, -Depth / 2, 5 * Width / 8, 330deg, 360deg)
+symbol circle(0, Depth / 2 - 220mm, 100mm) show(medium, fine)
+---
+ddcf 3
+family Shower Seat
+version 1.0.0
+uid cb04367ac5c6e153c6b14a7f7eb7402c
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host wall
+ifc IfcFurniture CHAIR
+param Width length type 450mm
+param Depth length type 400mm
+param Elevation length instance 480mm
+param Seat material type "White Plastic"
+param Steel material type "Stainless Steel"
+param Description text type "Shower Seat, folding wall seat for an accessible shower"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "412"
+param Classification.Uniclass text type "Pr_40"
+limit Width 350mm 1000mm
+limit Depth 300mm 500mm
+type "450" Width=450mm, Depth=400mm
+type "600" Width=600mm, Depth=400mm
+type "900" Width=900mm, Depth=450mm
+type "18x16in" Width=18in, Depth=16in
+extrude Slat rect(-Width / 2, 80mm, Width / 2, 80mm + (Depth - 80mm) / 4 - 12mm) z(Elevation - 25mm, Elevation) mat(Seat) show(3d, elev) array(4, 0, (Depth - 80mm) / 4, 0)
+extrude RailL rect(-Width / 2 + 30mm, 60mm, -Width / 2 + 70mm, Depth - 20mm) z(Elevation - 55mm, Elevation - 25mm) mat(Steel) show(3d, elev)
+extrude RailR rect(Width / 2 - 70mm, 60mm, Width / 2 - 30mm, Depth - 20mm) z(Elevation - 55mm, Elevation - 25mm) mat(Steel) show(3d, elev)
+extrude Plate rect(-Width / 2 + 20mm, 0mm, Width / 2 - 20mm, 20mm) z(Elevation - 140mm, Elevation + 40mm) mat(Steel) show(3d, elev)
+sweep Pivot circle(0, 0, 18mm) path(-Width / 2 + 30mm, 50mm, Elevation - 40mm, Width / 2 - 30mm, 50mm, Elevation - 40mm) mat(Steel) show(3d, elev)
+extrude Knuckle circle(-Width / 2 + 50mm, Elevation - 40mm, 40mm) z(15mm, 70mm) mat(Steel) show(3d, elev) dir(y) array(2, Width - 100mm, 0, 0)
+sweep Leg circle(0, 0, 16mm) path(-Width / 2 + 50mm, Depth - 50mm, 0mm, -Width / 2 + 50mm, Depth - 50mm, Elevation - 40mm) mat(Steel) show(3d, elev) array(2, Width - 100mm, 0, 0)
+symbol rect(-Width / 2, 80mm, Width / 2, Depth)
+symbol line(-Width / 2, Depth / 4 + 60mm, Width / 2, Depth / 4 + 60mm)
+symbol line(-Width / 2, Depth / 2 + 40mm, Width / 2, Depth / 2 + 40mm)
+symbol line(-Width / 2, 3 * Depth / 4 + 20mm, Width / 2, 3 * Depth / 4 + 20mm)
+symbol rect(-Width / 2 + 20mm, 0, Width / 2 - 20mm, 20mm)
+---
+ddcf 3
+family WC Cubicle
+version 1.0.0
+uid 4773aabfc88f0197d9a2ad10acf70aba
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host floor
+ifc IfcBuildingElementProxy NOTDEFINED
+param Width length type 900mm
+param Depth length type 1500mm
+param Door length type 600mm
+param Height length type 2000mm
+param Board material type "Melamine White"
+param DoorMat material type "Lacquer White"
+param Metal material type "Aluminium"
+param Description text type "WC Cubicle, partition cubicle with its door"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "346"
+param Classification.Uniclass text type "Pr_40"
+limit Width 800mm 2000mm
+limit Depth 1100mm 2500mm
+limit Door 550mm 1000mm
+limit Height 1800mm 2400mm
+type "850x1200" Width=850mm, Depth=1200mm, Door=600mm
+type "900x1500" Width=900mm, Depth=1500mm, Door=600mm
+type "1000x1600" Width=1000mm, Depth=1600mm, Door=700mm
+type "1500x2200 Accessible" Width=1500mm, Depth=2200mm, Door=900mm
+type "36x60in" Width=36in, Depth=60in, Door=24in, Height=80in
+type "60x60in Accessible" Width=60in, Depth=60in, Door=36in, Height=80in
+sweep Foot circle(0, 0, 20mm) path(-Width / 2 + 10mm, -Depth / 2 + 30mm, 0mm, -Width / 2 + 10mm, -Depth / 2 + 30mm, 150mm) mat(Metal) show(3d, elev) array(2, Width - 20mm, 0, 0)
+sweep HeadRail circle(0, 0, 20mm) path(-Width / 2 + 10mm, -Depth / 2 + 10mm, Height, Width / 2 - 10mm, -Depth / 2 + 10mm, Height) mat(Metal) show(3d, elev)
+extrude SideL rect(-Width / 2, -Depth / 2, -Width / 2 + 20mm, Depth / 2) z(150mm, Height) mat(Board) show(3d, elev)
+extrude SideR rect(Width / 2 - 20mm, -Depth / 2, Width / 2, Depth / 2) z(150mm, Height) mat(Board) show(3d, elev)
+extrude Pilaster rect(-Width / 2 + 20mm, -Depth / 2, max(Width / 2 - Door - 20mm, -Width / 2 + 40mm), -Depth / 2 + 20mm) z(150mm, Height) mat(Board) show(3d, elev)
+extrude Door rect(max(Width / 2 - Door - 20mm, -Width / 2 + 40mm), -Depth / 2, Width / 2 - 20mm, -Depth / 2 + 20mm) z(170mm, Height - 30mm) mat(DoorMat) show(3d, elev)
+extrude Lock circle(max(Width / 2 - Door - 20mm, -Width / 2 + 40mm) + 70mm, 1000mm, 35mm) z(-Depth / 2 - 30mm, -Depth / 2) mat(Metal) show(fine, 3d, elev) dir(y)
+extrude Hinge rect(Width / 2 - 50mm, -Depth / 2 - 12mm, Width / 2 - 20mm, -Depth / 2) z(350mm, 450mm) mat(Metal) show(fine, 3d, elev) array(2, 0, 0, Height - 700mm)
+symbol rect(-Width / 2, -Depth / 2, -Width / 2 + 20mm, Depth / 2)
+symbol rect(Width / 2 - 20mm, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2 + 20mm, -Depth / 2, max(Width / 2 - Door - 20mm, -Width / 2 + 40mm), -Depth / 2)
+symbol line(Width / 2 - 20mm, -Depth / 2, Width / 2 - 20mm, -Depth / 2 - min(Door, Width - 60mm))
+symbol arc(Width / 2 - 20mm, -Depth / 2, min(Door, Width - 60mm), 180deg, 270deg)
+---
+ddcf 3
+family Urinal Screen
+version 1.0.0
+uid b366d68a6a8efc376e0f4ec36a8f1f78
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcBuildingElementProxy NOTDEFINED
+param Depth length type 450mm
+param Height length type 900mm
+param Elevation length instance 400mm
+param Board material type "Melamine White"
+param Metal material type "Chrome"
+param Description text type "Urinal Screen, panel between two urinals"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "346"
+param Classification.Uniclass text type "Pr_40"
+limit Depth 300mm 700mm
+limit Height 600mm 1500mm
+type "400x900" Depth=400mm, Height=900mm
+type "450x1200" Depth=450mm, Height=1200mm
+type "600x1500" Depth=600mm, Height=1500mm
+type "18x42in" Depth=18in, Height=42in
+extrude Panel poly(15mm, Elevation, Depth - 90mm, Elevation, Depth - 30mm, Elevation + 25mm, Depth, Elevation + 90mm, Depth, Elevation + Height - 90mm, Depth - 30mm, Elevation + Height - 25mm, Depth - 90mm, Elevation + Height, 15mm, Elevation + Height) z(-10mm, 10mm) mat(Board) show(3d, elev) dir(x)
+extrude Clamp rect(-30mm, 0mm, 30mm, 45mm) z(Elevation + 100mm, Elevation + 180mm) mat(Metal) show(3d, elev) array(2, 0, 0, Height - 280mm)
+symbol rect(-10mm, 15mm, 10mm, Depth)
+symbol rect(-30mm, 0, 30mm, 45mm)
+---
+ddcf 3
+family Baby Changing Station
+version 1.0.0
+uid 05cc24ea6d9c60a355f77363804ec18c
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcFurniture NOTDEFINED
+param Width length type 850mm
+param Depth length type 550mm
+param Elevation length instance 850mm
+param Plastic material type "White Plastic"
+param Soft material type "Textile"
+param Metal material type "Steel Grey"
+param Description text type "Baby Changing Station, fold-down changing table on a wall"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 1000mm
+limit Depth 450mm 650mm
+type "850" Width=850mm, Depth=550mm
+type "600" Width=600mm, Depth=500mm
+type "34in" Width=34in, Depth=21in
+extrude Tray rrect(-Width / 2, 90mm, Width / 2, Depth, 80mm) z(Elevation, Elevation + 100mm) mat(Plastic) show(3d, elev) shell(40mm, 30mm)
+extrude Case rrect(-Width / 2, 0mm, Width / 2, 100mm, 20mm) z(Elevation - 50mm, Elevation + 480mm) mat(Plastic) show(3d, elev)
+extrude Pad rrect(-Width / 2 + 110mm, 160mm, Width / 2 - 110mm, Depth - 70mm, 60mm) z(Elevation + 30mm, Elevation + 50mm) mat(Soft) show(3d, elev)
+sweep StrutL circle(0, 0, 14mm) path(-Width / 2 + 20mm, 90mm, Elevation + 300mm, -Width / 2 + 20mm, Depth * 0.7, Elevation + 80mm) mat(Metal) show(3d, elev)
+sweep StrutR circle(0, 0, 14mm) path(Width / 2 - 20mm, 90mm, Elevation + 300mm, Width / 2 - 20mm, Depth * 0.7, Elevation + 80mm) mat(Metal) show(3d, elev)
+extrude Strap rect(-Width / 2 + 110mm, Depth / 2, Width / 2 - 110mm, Depth / 2 + 50mm) z(Elevation + 50mm, Elevation + 58mm) mat(Metal) show(fine, 3d, elev)
+symbol rect(-Width / 2, 0, Width / 2, 100mm)
+symbol rrect(-Width / 2, 90mm, Width / 2, Depth, 80mm)
+symbol rrect(-Width / 2 + 110mm, 160mm, Width / 2 - 110mm, Depth - 70mm, 60mm)
+symbol line(-Width / 2 + 110mm, Depth / 2, Width / 2 - 110mm, Depth / 2) show(medium, fine)
+---
+ddcf 3
+family Hand Dryer
+version 1.0.0
+uid 43d683cd19926d3bd589b138e88a978a
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category equipment
+host wall
+ifc IfcElectricAppliance HANDDRYER
+param Width length type 300mm
+param Depth length type 200mm
+param Height length type 300mm
+param Elevation length instance 1050mm
+param Case material type "Stainless Steel"
+param Dark material type "Black Plastic"
+param Description text type "Hand Dryer, electric dryer on a wall"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "445"
+param Classification.Uniclass text type "Pr_40"
+limit Width 200mm 450mm
+limit Depth 100mm 350mm
+limit Height 150mm 750mm
+type "260x280" Width=260mm, Depth=180mm, Height=280mm
+type "320x250" Width=320mm, Depth=200mm, Height=250mm
+type "300x700" Width=300mm, Depth=220mm, Height=700mm
+type "12x10in" Width=12in, Depth=8in, Height=10in
+extrude Body poly(0mm, Elevation, Depth * 0.55, Elevation, Depth, Elevation + Height * 0.35, Depth, Elevation + Height - 40mm, Depth - 40mm, Elevation + Height, 0mm, Elevation + Height) z(-Width / 2, Width / 2) mat(Case) show(3d, elev) dir(x)
+extrude Nozzle circle(0mm, Depth * 0.35, min(Width, Depth) * 0.2) z(Elevation - 35mm, Elevation) mat(Dark) show(fine, 3d, elev)
+extrude Sensor circle(0mm, Elevation + Height * 0.6, 18mm) z(Depth, Depth + 6mm) mat(Dark) show(fine, 3d, elev) dir(y)
+extrude Vent rect(-Width / 4, Depth - 40mm, Width / 4, Depth - 20mm) z(Elevation + Height - 25mm, Elevation + Height + 3mm) mat(Dark) show(fine, 3d, elev)
+connector Power conduit power at(0, 0, Elevation + Height / 2) dir(0, -1, 0) size(20mm)
+symbol rect(-Width / 2, 0, Width / 2, Depth - 40mm)
+symbol line(-Width / 2, Depth - 40mm, -Width / 2 + 40mm, Depth)
+symbol line(-Width / 2 + 40mm, Depth, Width / 2 - 40mm, Depth)
+symbol line(Width / 2 - 40mm, Depth, Width / 2, Depth - 40mm)
+symbol circle(0, Depth * 0.35, min(Width, Depth) * 0.2) show(medium, fine)
+---
+ddcf 3
+family Bar Stool
+version 1.0.0
+uid f295eb606f814466efb7496ffce9b639
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture CHAIR
+param Seat length type 360mm
+param Height length type 750mm
+param Wood material type "Oak"
+param Metal material type "Chrome"
+param Description text type "Bar Stool, high round stool with a foot ring"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Seat 280mm 450mm
+limit Height 450mm 850mm
+type "450" Seat=320mm, Height=450mm
+type "650" Seat=360mm, Height=650mm
+type "750" Seat=360mm, Height=750mm
+type "30in" Seat=14in, Height=30in
+extrude Top circle(0mm, 0mm, Seat / 2) z(Height - 50mm, Height) mat(Wood) show(3d, elev)
+extrude Stem circle(0mm, 0mm, 30mm) z(30mm, Height - 50mm) mat(Metal) show(3d, elev)
+extrude Foot circle(0mm, 0mm, Seat / 2) z(0mm, 30mm) mat(Metal) show(3d, elev)
+extrude Ring circle(0mm, 0mm, Seat / 3) z(220mm, 240mm) mat(Metal) show(3d, elev)
+symbol circle(0, 0, Seat / 2)
+symbol circle(0, 0, 30mm) show(medium, fine)
+---
+ddcf 3
+family Bench
+version 1.0.0
+uid d36a650740e05e0615af1152b4881ad1
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 1500mm
+param Depth length type 400mm
+param Height length type 450mm
+param Wood material type "Oak"
+param Metal material type "Steel Grey"
+param Description text type "Bench, flat seat on end frames"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 3000mm
+limit Depth 300mm 600mm
+limit Height 350mm 500mm
+type "1000" Width=1000mm, Depth=350mm, Height=450mm
+type "1500" Width=1500mm, Depth=400mm, Height=450mm
+type "1800" Width=1800mm, Depth=400mm, Height=450mm
+type "2400" Width=2400mm, Depth=450mm, Height=450mm
+type "60in" Width=60in, Depth=16in, Height=18in
+extrude Slat rect(-Width / 2, -Depth / 2, Width / 2, -Depth / 2 + (Depth - 30mm) / 3) z(Height - 35mm, Height) mat(Wood) show(3d, elev) array(3, 0, (Depth - 30mm) / 3 + 15mm, 0)
+extrude Bar rect(-Width / 2 + 80mm, -Depth / 2 + 20mm, -Width / 2 + 130mm, Depth / 2 - 20mm) z(Height - 75mm, Height - 35mm) mat(Metal) show(3d, elev) array(2, Width - 210mm, 0, 0)
+sweep Leg circle(0, 0, 22mm) path(-Width / 2 + 105mm, -Depth / 2 + 45mm, 0mm, -Width / 2 + 105mm, -Depth / 2 + 45mm, Height - 60mm) mat(Metal) show(3d, elev) array(2, Width - 210mm, 0, 0)
+sweep LegB circle(0, 0, 22mm) path(-Width / 2 + 105mm, Depth / 2 - 45mm, 0mm, -Width / 2 + 105mm, Depth / 2 - 45mm, Height - 60mm) mat(Metal) show(3d, elev) array(2, Width - 210mm, 0, 0)
+sweep Tie circle(0, 0, 18mm) path(-Width / 2 + 105mm, 0mm, 140mm, Width / 2 - 105mm, 0mm, 140mm) mat(Metal) show(3d, elev)
+sweep Foot circle(0, 0, 18mm) path(-Width / 2 + 105mm, -Depth / 2 + 45mm, 140mm, -Width / 2 + 105mm, Depth / 2 - 45mm, 140mm) mat(Metal) show(3d, elev) array(2, Width - 210mm, 0, 0)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, -Depth / 6, Width / 2, -Depth / 6)
+symbol line(-Width / 2, Depth / 6, Width / 2, Depth / 6)
+---
+ddcf 3
+family Beam Seating
+version 1.0.0
+uid cbd9b74a7accbfe008b01991aca470ed
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture CHAIR
+param Seats int type 3
+param Pitch length type 550mm
+param Depth length type 600mm
+param Shell material type "Black Plastic"
+param Metal material type "Steel Brushed"
+param Description text type "Beam Seating, row of waiting seats on one beam"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Seats 2 8
+limit Pitch 500mm 700mm
+limit Depth 500mm 750mm
+type "2" Seats=2, Pitch=550mm, Depth=600mm
+type "3" Seats=3, Pitch=550mm, Depth=600mm
+type "4" Seats=4, Pitch=550mm, Depth=600mm
+type "5" Seats=5, Pitch=550mm, Depth=600mm
+type "3x24in" Seats=3, Pitch=24in, Depth=26in
+extrude Seat rect(-Seats * Pitch / 2 + 30mm, -Depth / 2, -Seats * Pitch / 2 + Pitch - 30mm, Depth / 2 - 80mm) z(420mm, 460mm) mat(Shell) show(3d, elev) array(Seats, Pitch, 0, 0)
+extrude Back rect(-Seats * Pitch / 2 + 30mm, Depth / 2 - 80mm, -Seats * Pitch / 2 + Pitch - 30mm, Depth / 2) z(460mm, 820mm) mat(Shell) show(3d, elev) array(Seats, Pitch, 0, 0)
+extrude Beam rect(-Seats * Pitch / 2, -40mm, Seats * Pitch / 2, 40mm) z(340mm, 420mm) mat(Metal) show(3d, elev)
+extrude LegL rect(-Seats * Pitch / 2 + 60mm, -Depth / 2 + 60mm, -Seats * Pitch / 2 + 110mm, Depth / 2) z(0mm, 340mm) mat(Metal) show(3d, elev)
+extrude LegR rect(Seats * Pitch / 2 - 110mm, -Depth / 2 + 60mm, Seats * Pitch / 2 - 60mm, Depth / 2) z(0mm, 340mm) mat(Metal) show(3d, elev)
+symbol rect(-Seats * Pitch / 2, -Depth / 2, Seats * Pitch / 2, Depth / 2)
+symbol line(-Seats * Pitch / 2, Depth / 2 - 80mm, Seats * Pitch / 2, Depth / 2 - 80mm)
+---
+ddcf 3
+family Bunk Bed
+version 1.0.0
+uid 2013ed02618c129d02306d4fe1e6ed40
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture BED
+param Width length type 900mm
+param Depth length type 2000mm
+param Height length type 1700mm
+param Wood material type "Oak"
+param Cloth material type "Textile"
+param Description text type "Bunk Bed, two berths one over the other"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 700mm 1600mm
+limit Depth 1600mm 2200mm
+limit Height 1400mm 1900mm
+type "800x1900" Width=800mm, Depth=1900mm, Height=1600mm
+type "900x2000" Width=900mm, Depth=2000mm, Height=1700mm
+type "1200x2000" Width=1200mm, Depth=2000mm, Height=1700mm
+type "39x75in" Width=39in, Depth=75in, Height=66in
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 60mm, -Depth / 2 + 60mm) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 60mm, -Width / 2 + 60mm, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 60mm, -Depth / 2, Width / 2, -Depth / 2 + 60mm) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 60mm, Depth / 2 - 60mm, Width / 2, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Lower rect(-Width / 2 + 30mm, -Depth / 2 + 30mm, Width / 2 - 30mm, Depth / 2 - 30mm) z(250mm, 320mm) mat(Wood) show(3d, elev)
+extrude Mattress rrect(-Width / 2 + 45mm, -Depth / 2 + 45mm, Width / 2 - 45mm, Depth / 2 - 45mm, 60mm) z(320mm, 450mm) mat(Cloth) show(3d, elev)
+extrude Upper rect(-Width / 2 + 30mm, -Depth / 2 + 30mm, Width / 2 - 30mm, Depth / 2 - 30mm) z(Height - 470mm, Height - 400mm) mat(Wood) show(3d, elev)
+extrude MattressUp rrect(-Width / 2 + 45mm, -Depth / 2 + 45mm, Width / 2 - 45mm, Depth / 2 - 45mm, 60mm) z(Height - 400mm, Height - 270mm) mat(Cloth) show(3d, elev)
+extrude Pillow rrect(-Width / 2 + 120mm, Depth / 2 - 420mm, Width / 2 - 120mm, Depth / 2 - 90mm, 90mm) z(450mm, 530mm) mat(Cloth) show(3d, elev) array(2, 0, 0, Height - 720mm)
+extrude HeadBoard rect(-Width / 2 + 60mm, Depth / 2 - 30mm, Width / 2 - 60mm, Depth / 2) z(450mm, 700mm) mat(Wood) show(3d, elev) array(2, 0, 0, Height - 720mm)
+extrude FootBoard rect(-Width / 2 + 60mm, -Depth / 2, Width / 2 - 60mm, -Depth / 2 + 30mm) z(250mm, 420mm) mat(Wood) show(3d, elev) array(2, 0, 0, Height - 720mm)
+extrude Guard rect(Width / 2 - 30mm, -Depth / 2 + 500mm, Width / 2, Depth / 2 - 60mm) z(Height - 140mm, Height - 60mm) mat(Wood) show(3d, elev)
+extrude GuardBack rect(-Width / 2, -Depth / 2 + 60mm, -Width / 2 + 30mm, Depth / 2 - 60mm) z(Height - 140mm, Height - 60mm) mat(Wood) show(3d, elev)
+sweep Ladder circle(0, 0, 18mm) path(Width / 2 + 20mm, -Depth / 2 + 100mm, 0mm, Width / 2 + 20mm, -Depth / 2 + 100mm, Height - 100mm) mat(Wood) show(3d, elev) array(2, 0, 320mm, 0)
+sweep Rung circle(0, 0, 16mm) path(Width / 2 + 20mm, -Depth / 2 + 100mm, 250mm, Width / 2 + 20mm, -Depth / 2 + 420mm, 250mm) mat(Wood) show(3d, elev) array(floor((Height - 650mm) / 250mm) + 1, 0, 0, 250mm)
+sweep Hook circle(0, 0, 14mm) path(Width / 2 - 40mm, -Depth / 2 + 100mm, Height - 435mm, Width / 2 + 20mm, -Depth / 2 + 100mm, Height - 435mm) mat(Wood) show(fine, 3d, elev) array(2, 0, 320mm, 0)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rrect(-Width / 2 + 120mm, Depth / 2 - 420mm, Width / 2 - 120mm, Depth / 2 - 90mm, 90mm)
+symbol line(-Width / 2, Depth / 2 - 550mm, Width / 2, Depth / 2 - 550mm)
+symbol line(-Width / 2, Depth / 2 - 800mm, Width / 2, Depth / 2 - 550mm) show(medium, fine)
+symbol rect(Width / 2, -Depth / 2 + 80mm, Width / 2 + 40mm, -Depth / 2 + 440mm)
+symbol line(Width / 2, -Depth / 2 + 200mm, Width / 2 + 40mm, -Depth / 2 + 200mm) show(medium, fine)
+symbol line(Width / 2, -Depth / 2 + 320mm, Width / 2 + 40mm, -Depth / 2 + 320mm) show(medium, fine)
+---
+ddcf 3
+family Cot
+version 1.0.0
+uid e33571a0c56355da67d92e6b115a4a11
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture BED
+param Width length type 700mm
+param Depth length type 1300mm
+param Height length type 900mm
+param Wood material type "Oak"
+param Cloth material type "Textile"
+param Description text type "Cot, child bed with barred sides"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 500mm 900mm
+limit Depth 900mm 1700mm
+limit Height 700mm 1100mm
+type "600x1200" Width=700mm, Depth=1300mm, Height=900mm
+type "700x1400" Width=800mm, Depth=1500mm, Height=950mm
+type "28x52in" Width=31in, Depth=55in, Height=38in
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 40mm, -Depth / 2 + 40mm) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 40mm, -Width / 2 + 40mm, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 40mm, -Depth / 2, Width / 2, -Depth / 2 + 40mm) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 40mm, Depth / 2 - 40mm, Width / 2, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Base rect(-Width / 2 + 20mm, -Depth / 2 + 20mm, Width / 2 - 20mm, Depth / 2 - 20mm) z(270mm, 300mm) mat(Wood) show(3d, elev)
+extrude Mattress rrect(-Width / 2 + 30mm, -Depth / 2 + 30mm, Width / 2 - 30mm, Depth / 2 - 30mm, 50mm) z(300mm, 410mm) mat(Cloth) show(3d, elev)
+extrude EndFront rect(-Width / 2 + 40mm, -Depth / 2 + 10mm, Width / 2 - 40mm, -Depth / 2 + 30mm) z(220mm, Height - 60mm) mat(Wood) show(3d, elev)
+extrude EndBack rect(-Width / 2 + 40mm, Depth / 2 - 30mm, Width / 2 - 40mm, Depth / 2 - 10mm) z(220mm, Height - 60mm) mat(Wood) show(3d, elev)
+extrude SillL rect(-Width / 2 + 8mm, -Depth / 2 + 40mm, -Width / 2 + 32mm, Depth / 2 - 40mm) z(220mm, 270mm) mat(Wood) show(3d, elev) array(2, Width - 40mm, 0, 0)
+extrude RailL rect(-Width / 2 + 8mm, -Depth / 2 + 40mm, -Width / 2 + 32mm, Depth / 2 - 40mm) z(Height - 70mm, Height - 20mm) mat(Wood) show(3d, elev) array(2, Width - 40mm, 0, 0)
+sweep BarL circle(0, 0, 11mm) path(-Width / 2 + 20mm, -Depth / 2 + 115mm, 270mm, -Width / 2 + 20mm, -Depth / 2 + 115mm, Height - 70mm) mat(Wood) show(3d, elev) array(floor((Depth - 190mm) / 90mm) + 1, 0, (Depth - 230mm) / floor((Depth - 190mm) / 90mm), 0)
+sweep BarR circle(0, 0, 11mm) path(Width / 2 - 20mm, -Depth / 2 + 115mm, 270mm, Width / 2 - 20mm, -Depth / 2 + 115mm, Height - 70mm) mat(Wood) show(3d, elev) array(floor((Depth - 190mm) / 90mm) + 1, 0, (Depth - 230mm) / floor((Depth - 190mm) / 90mm), 0)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rrect(-Width / 2 + 40mm, -Depth / 2 + 40mm, Width / 2 - 40mm, Depth / 2 - 40mm, 50mm)
+symbol rrect(-Width / 2 + 100mm, Depth / 2 - 300mm, Width / 2 - 100mm, Depth / 2 - 80mm, 60mm)
+symbol line(-Width / 2 + 40mm, Depth / 2 - 380mm, Width / 2 - 40mm, Depth / 2 - 380mm) show(medium, fine)
+---
+ddcf 3
+family Bookcase
+version 1.0.0
+uid 833ec426d1346c99267f56d3b452c39c
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture SHELF
+param Width length type 800mm
+param Depth length type 300mm
+param Height length type 2000mm
+param Shelves int type 5
+param Wood material type "Oak Veneer"
+param Description text type "Bookcase, open shelves between two sides"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 400mm 1500mm
+limit Depth 200mm 500mm
+limit Height 700mm 2600mm
+limit Shelves 2 8
+type "600x2000" Width=600mm, Depth=300mm, Height=2000mm, Shelves=5
+type "800x2000" Width=800mm, Depth=300mm, Height=2000mm, Shelves=5
+type "800x1100" Width=800mm, Depth=300mm, Height=1100mm, Shelves=3
+type "1000x2400" Width=1000mm, Depth=350mm, Height=2400mm, Shelves=7
+type "36x84in" Width=36in, Depth=12in, Height=84in, Shelves=6
+extrude SideL rect(-Width / 2, -Depth / 2, -Width / 2 + 20mm, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude SideR rect(Width / 2 - 20mm, -Depth / 2, Width / 2, Depth / 2) z(0mm, Height) mat(Wood) show(3d, elev)
+extrude Shelf rect(-Width / 2 + 20mm, -Depth / 2, Width / 2 - 20mm, Depth / 2) z(60mm, 80mm) mat(Wood) show(3d, elev) array(Shelves, 0, 0, (Height - 80mm) / Shelves)
+extrude Top rect(-Width / 2 + 20mm, -Depth / 2, Width / 2 - 20mm, Depth / 2) z(Height - 20mm, Height) mat(Wood) show(3d, elev)
+extrude Back rect(-Width / 2 + 20mm, Depth / 2 - 8mm, Width / 2 - 20mm, Depth / 2) z(80mm, Height - 20mm) mat(Wood) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, Depth / 2 - 8mm, Width / 2, Depth / 2 - 8mm) show(medium, fine)
+---
+ddcf 3
+family Chest of Drawers
+version 1.0.0
+uid 8ac8d3eeb5ebecb4218b168a30dba0a5
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 800mm
+param Depth length type 450mm
+param Height length type 850mm
+param Drawers int type 3
+param Wood material type "Oak Veneer"
+param Metal material type "Chrome"
+param Description text type "Chest of Drawers, low cabinet of drawers"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 400mm 1600mm
+limit Depth 350mm 600mm
+limit Height 500mm 1300mm
+limit Drawers 2 6
+type "600x3" Width=600mm, Depth=450mm, Height=750mm, Drawers=3
+type "800x3" Width=800mm, Depth=450mm, Height=850mm, Drawers=3
+type "800x5" Width=800mm, Depth=450mm, Height=1200mm, Drawers=5
+type "1200x4" Width=1200mm, Depth=500mm, Height=850mm, Drawers=4
+type "36x18in" Width=36in, Depth=18in, Height=34in, Drawers=4
+extrude Body rect(-Width / 2, -Depth / 2 + 20mm, Width / 2, Depth / 2) z(80mm, Height) mat(Wood) show(3d, elev)
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 40mm, -Depth / 2 + 40mm) z(0mm, 80mm) mat(Wood) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 40mm, -Width / 2 + 40mm, Depth / 2) z(0mm, 80mm) mat(Wood) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 40mm, -Depth / 2, Width / 2, -Depth / 2 + 40mm) z(0mm, 80mm) mat(Wood) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 40mm, Depth / 2 - 40mm, Width / 2, Depth / 2) z(0mm, 80mm) mat(Wood) show(3d, elev)
+extrude Front rect(-Width / 2 + 10mm, -Depth / 2, Width / 2 - 10mm, -Depth / 2 + 20mm) z(90mm, 80mm + (Height - 90mm) / Drawers) mat(Wood) show(3d, elev) array(Drawers, 0, 0, (Height - 90mm) / Drawers)
+extrude Handle rect(-Width / 8, -Depth / 2 - 25mm, Width / 8, -Depth / 2) z(90mm + (Height - 90mm) / Drawers * 0.6, 90mm + (Height - 90mm) / Drawers * 0.6 + 15mm) mat(Metal) show(fine, 3d, elev) array(Drawers, 0, 0, (Height - 90mm) / Drawers)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+---
+ddcf 3
+family Filing Cabinet
+version 1.0.0
+uid a93645212a912f09480afa525c3ef9cc
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category casework
+host floor
+ifc IfcFurniture FILECABINET
+param Width length type 470mm
+param Depth length type 620mm
+param Height length type 1320mm
+param Drawers int type 4
+param Steel material type "Powder Coat White"
+param Metal material type "Chrome"
+param Description text type "Filing Cabinet, steel cabinet of deep drawers"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 350mm 1200mm
+limit Depth 400mm 800mm
+limit Height 600mm 1500mm
+limit Drawers 2 5
+type "2" Width=470mm, Depth=620mm, Height=710mm, Drawers=2
+type "3" Width=470mm, Depth=620mm, Height=1020mm, Drawers=3
+type "4" Width=470mm, Depth=620mm, Height=1320mm, Drawers=4
+type "900x4" Width=900mm, Depth=450mm, Height=1320mm, Drawers=4
+type "15x28in" Width=15in, Depth=28in, Height=52in, Drawers=4
+extrude Body rect(-Width / 2, -Depth / 2 + 20mm, Width / 2, Depth / 2) z(0mm, Height) mat(Steel) show(3d, elev)
+extrude Front rect(-Width / 2 + 10mm, -Depth / 2, Width / 2 - 10mm, -Depth / 2 + 20mm) z(30mm, (Height - 20mm) / Drawers) mat(Steel) show(3d, elev) array(Drawers, 0, 0, (Height - 20mm) / Drawers)
+extrude Handle rect(-Width / 6, -Depth / 2 - 20mm, Width / 6, -Depth / 2) z(30mm + (Height - 20mm) / Drawers * 0.65, 30mm + (Height - 20mm) / Drawers * 0.65 + 20mm) mat(Metal) show(fine, 3d, elev) array(Drawers, 0, 0, (Height - 20mm) / Drawers)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+---
+ddcf 3
+family Conference Table
+version 1.0.0
+uid 00e27d309d564806fc723274ebe3bbfb
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture TABLE
+param Width length type 2400mm
+param Depth length type 1200mm
+param Height length type 750mm
+param Wood material type "Oak"
+param Metal material type "Steel Grey"
+param Description text type "Conference Table, long meeting table on two bases"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 1600mm 7200mm
+limit Depth 800mm 1800mm
+limit Height 700mm 780mm
+type "6 2000x1000" Width=2000mm, Depth=1000mm, Height=750mm
+type "8 2400x1200" Width=2400mm, Depth=1200mm, Height=750mm
+type "10 3200x1200" Width=3200mm, Depth=1200mm, Height=750mm
+type "14 4200x1400" Width=4200mm, Depth=1400mm, Height=750mm
+type "20 6000x1600" Width=6000mm, Depth=1600mm, Height=750mm
+type "96x48in" Width=96in, Depth=48in, Height=29.5in
+type "144x54in" Width=144in, Depth=54in, Height=29.5in
+extrude Top rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, Depth / 4) z(Height - 40mm, Height) mat(Wood) show(3d, elev)
+extrude BaseL rect(-Width / 2 + 350mm, -Depth / 4, -Width / 2 + 450mm, Depth / 4) z(30mm, Height - 40mm) mat(Metal) show(3d, elev)
+extrude BaseR rect(Width / 2 - 450mm, -Depth / 4, Width / 2 - 350mm, Depth / 4) z(30mm, Height - 40mm) mat(Metal) show(3d, elev)
+extrude FootL rrect(-Width / 2 + 320mm, -Depth / 3, -Width / 2 + 480mm, Depth / 3, 60mm) z(0mm, 30mm) mat(Metal) show(3d, elev)
+extrude FootR rrect(Width / 2 - 480mm, -Depth / 3, Width / 2 - 320mm, Depth / 3, 60mm) z(0mm, 30mm) mat(Metal) show(3d, elev)
+extrude Beam rect(-Width / 2 + 450mm, -40mm, Width / 2 - 450mm, 40mm) z(Height - 120mm, Height - 40mm) mat(Metal) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 4, 0, Width / 4, 0) show(medium, fine)
+symbol rect(-Width / 3 - 420mm / 2, -Depth / 2 - 450mm, -Width / 3 + 420mm / 2, -Depth / 2 - 450mm + 400mm) show(fine)
+symbol rect(-Width / 3 - 420mm / 2, Depth / 2 + 50mm, -Width / 3 + 420mm / 2, Depth / 2 + 50mm + 400mm) show(fine)
+symbol rect(0mm - 420mm / 2, -Depth / 2 - 450mm, 0mm + 420mm / 2, -Depth / 2 - 450mm + 400mm) show(fine)
+symbol rect(0mm - 420mm / 2, Depth / 2 + 50mm, 0mm + 420mm / 2, Depth / 2 + 50mm + 400mm) show(fine)
+symbol rect(Width / 3 - 420mm / 2, -Depth / 2 - 450mm, Width / 3 + 420mm / 2, -Depth / 2 - 450mm + 400mm) show(fine)
+symbol rect(Width / 3 - 420mm / 2, Depth / 2 + 50mm, Width / 3 + 420mm / 2, Depth / 2 + 50mm + 400mm) show(fine)
+---
+ddcf 3
+family Round Table
+version 1.0.0
+uid 06a085ee42345f8437efe96d99597f43
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture TABLE
+param Diameter length type 900mm
+param Height length type 750mm
+param Wood material type "Oak"
+param Metal material type "Steel Grey"
+param Description text type "Round Table, round top on a central column"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Diameter 500mm 1800mm
+limit Height 450mm 1100mm
+type "600" Diameter=600mm, Height=750mm
+type "700 1050" Diameter=700mm, Height=1050mm
+type "900" Diameter=900mm, Height=750mm
+type "1200" Diameter=1200mm, Height=750mm
+type "1500" Diameter=1500mm, Height=750mm
+type "1800" Diameter=1800mm, Height=750mm
+type "60in" Diameter=60in, Height=30in
+extrude Top circle(0mm, 0mm, Diameter / 2) z(Height - 30mm, Height) mat(Wood) show(3d, elev)
+extrude Column circle(0mm, 0mm, 50mm) z(40mm, Height - 30mm) mat(Metal) show(3d, elev)
+extrude Foot circle(0mm, 0mm, Diameter / 4) z(0mm, 40mm) mat(Metal) show(3d, elev)
+symbol circle(0, 0, Diameter / 2)
+symbol rect(0mm - 420mm / 2, -Diameter / 2 - 450mm, 0mm + 420mm / 2, -Diameter / 2 - 450mm + 400mm) show(fine)
+symbol rect(0mm - 420mm / 2, Diameter / 2 + 50mm, 0mm + 420mm / 2, Diameter / 2 + 50mm + 400mm) show(fine)
+symbol rect(-Diameter / 2 - 450mm, -210mm, -Diameter / 2 - 50mm, 210mm) show(fine)
+symbol rect(Diameter / 2 + 50mm, -210mm, Diameter / 2 + 450mm, 210mm) show(fine)
+---
+ddcf 3
+family Workstation
+version 1.0.0
+uid 615be71388628a338f0fed136f938cf4
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture DESK
+param Width length type 1600mm
+param Depth length type 800mm
+param Bays int type 2
+param Screen length type 450mm
+param Wood material type "Oak"
+param Cloth material type "Textile"
+param Metal material type "Steel White"
+param Description text type "Workstation, office desks face to face with screens"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 1000mm 2000mm
+limit Depth 600mm 900mm
+limit Bays 1 6
+limit Screen 300mm 600mm
+type "2x1200" Width=1200mm, Depth=600mm, Bays=1
+type "4x1400" Width=1400mm, Depth=700mm, Bays=2
+type "4x1600" Width=1600mm, Depth=800mm, Bays=2
+type "6x1600" Width=1600mm, Depth=800mm, Bays=3
+type "8x1600" Width=1600mm, Depth=800mm, Bays=4
+type "60x30in" Width=60in, Depth=30in, Bays=2, Screen=18in
+extrude TopF rect(-Bays * Width / 2, -Depth - 15mm, -Bays * Width / 2 + Width - 5mm, -15mm) z(715mm, 740mm) mat(Wood) show(3d, elev) array(Bays, Width, 0, 0)
+extrude TopB rect(-Bays * Width / 2, 15mm, -Bays * Width / 2 + Width - 5mm, Depth + 15mm) z(715mm, 740mm) mat(Wood) show(3d, elev) array(Bays, Width, 0, 0)
+extrude Screen rect(-Bays * Width / 2, -15mm, Bays * Width / 2, 15mm) z(600mm, 740mm + Screen) mat(Cloth) show(3d, elev)
+extrude LegF rect(-Bays * Width / 2, -Depth, -Bays * Width / 2 + 50mm, -Depth + 50mm) z(0mm, 715mm) mat(Metal) show(3d, elev) array(Bays + 1, Width - 10mm, 0, 0)
+extrude LegB rect(-Bays * Width / 2, Depth - 50mm, -Bays * Width / 2 + 50mm, Depth) z(0mm, 715mm) mat(Metal) show(3d, elev) array(Bays + 1, Width - 10mm, 0, 0)
+symbol rect(-Bays * Width / 2, -Depth - 15mm, Bays * Width / 2, -15mm)
+symbol rect(-Bays * Width / 2, 15mm, Bays * Width / 2, Depth + 15mm)
+symbol rect(-Bays * Width / 2, -15mm, Bays * Width / 2, 15mm)
+---
+ddcf 3
+family School Desk
+version 1.0.0
+uid 0eee1beddceecb95c1b29d48df5071c6
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture DESK
+param Width length type 700mm
+param Depth length type 500mm
+param Height length type 640mm
+param Wood material type "Oak"
+param Metal material type "Steel Grey"
+param Description text type "School Desk, pupil table for one or two"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 550mm 1400mm
+limit Depth 400mm 700mm
+limit Height 400mm 760mm
+type "600x450 H460" Width=600mm, Depth=450mm, Height=460mm
+type "700x500 H590" Width=700mm, Depth=500mm, Height=590mm
+type "700x500 H710" Width=700mm, Depth=500mm, Height=710mm
+type "1300x500 H640" Width=1300mm, Depth=500mm, Height=640mm
+type "1300x500 H760" Width=1300mm, Depth=500mm, Height=760mm
+type "24x18in" Width=24in, Depth=18in, Height=28in
+extrude Top rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(Height - 25mm, Height) mat(Wood) show(3d, elev)
+extrude Leg1 rect(-Width / 2, -Depth / 2, -Width / 2 + 35mm, -Depth / 2 + 35mm) z(0mm, Height - 25mm) mat(Metal) show(3d, elev)
+extrude Leg2 rect(-Width / 2, Depth / 2 - 35mm, -Width / 2 + 35mm, Depth / 2) z(0mm, Height - 25mm) mat(Metal) show(3d, elev)
+extrude Leg3 rect(Width / 2 - 35mm, -Depth / 2, Width / 2, -Depth / 2 + 35mm) z(0mm, Height - 25mm) mat(Metal) show(3d, elev)
+extrude Leg4 rect(Width / 2 - 35mm, Depth / 2 - 35mm, Width / 2, Depth / 2) z(0mm, Height - 25mm) mat(Metal) show(3d, elev)
+extrude Tray rect(-Width / 2 + 40mm, 0mm, Width / 2 - 40mm, Depth / 2 - 40mm) z(Height - 130mm, Height - 115mm) mat(Metal) show(3d, elev)
+extrude TrayL rect(-Width / 2 + 35mm, 0mm, -Width / 2 + 60mm, Depth / 2 - 10mm) z(Height - 130mm, Height - 25mm) mat(Metal) show(3d, elev)
+extrude TrayR rect(Width / 2 - 60mm, 0mm, Width / 2 - 35mm, Depth / 2 - 10mm) z(Height - 130mm, Height - 25mm) mat(Metal) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rect(0mm - 380mm / 2, -Depth / 2 - 380mm, 0mm + 380mm / 2, -Depth / 2 - 380mm + 340mm) show(fine)
+---
+ddcf 3
+family Auditorium Seating
+version 1.0.0
+uid 1f177ec2e15ca0404864f0331e66f2fd
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture CHAIR
+param Seats int type 6
+param Pitch length type 550mm
+param Depth length type 700mm
+param Cloth material type "Upholstery Grey"
+param Metal material type "Epoxy Black"
+param Description text type "Auditorium Seating, row of fixed seats with arms"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Seats 2 24
+limit Pitch 500mm 700mm
+limit Depth 550mm 850mm
+type "4" Seats=4, Pitch=550mm, Depth=700mm
+type "6" Seats=6, Pitch=550mm, Depth=700mm
+type "8" Seats=8, Pitch=550mm, Depth=700mm
+type "12" Seats=12, Pitch=550mm, Depth=700mm
+type "8x22in" Seats=8, Pitch=22in, Depth=30in
+extrude Arm rect(-Seats * Pitch / 2, -Depth / 2 + 100mm, -Seats * Pitch / 2 + 60mm, Depth / 2) z(0mm, 650mm) mat(Metal) show(3d, elev) array(Seats + 1, Pitch - 60mm / Seats, 0, 0)
+extrude Seat rect(-Seats * Pitch / 2 + 60mm, -Depth / 2, -Seats * Pitch / 2 + Pitch - 60mm / Seats, Depth / 2 - 100mm) z(400mm, 460mm) mat(Cloth) show(3d, elev) array(Seats, Pitch - 60mm / Seats, 0, 0)
+extrude Back rect(-Seats * Pitch / 2 + 60mm, Depth / 2 - 100mm, -Seats * Pitch / 2 + Pitch - 60mm / Seats, Depth / 2) z(400mm, 950mm) mat(Cloth) show(3d, elev) array(Seats, Pitch - 60mm / Seats, 0, 0)
+symbol rect(-Seats * Pitch / 2, -Depth / 2, Seats * Pitch / 2, Depth / 2)
+symbol line(-Seats * Pitch / 2, Depth / 2 - 100mm, Seats * Pitch / 2, Depth / 2 - 100mm)
+---
+ddcf 3
+family Shop Shelving
+version 1.0.0
+uid 2b80b566f238e498823fd21c0e42f2cb
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture SHELF
+param Width length type 1000mm
+param Depth length type 900mm
+param Height length type 1600mm
+param Levels int type 4
+param Steel material type "Powder Coat White"
+param Description text type "Shop Shelving, double-sided retail gondola"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 2500mm
+limit Depth 600mm 1200mm
+limit Height 1200mm 2400mm
+limit Levels 2 7
+type "1000x1400" Width=1000mm, Depth=900mm, Height=1400mm, Levels=3
+type "1000x1600" Width=1000mm, Depth=900mm, Height=1600mm, Levels=4
+type "1250x1800" Width=1250mm, Depth=1000mm, Height=1800mm, Levels=5
+type "1250x2200" Width=1250mm, Depth=1000mm, Height=2200mm, Levels=6
+type "48x54in" Width=48in, Depth=36in, Height=54in, Levels=4
+extrude Back rect(-Width / 2, -20mm, Width / 2, 20mm) z(0mm, Height) mat(Steel) show(3d, elev)
+extrude ShelfF rect(-Width / 2, -Depth / 2, Width / 2, -20mm) z(120mm, 150mm) mat(Steel) show(3d, elev) array(Levels, 0, 0, (Height - 150mm) / Levels)
+extrude ShelfB rect(-Width / 2, 20mm, Width / 2, Depth / 2) z(120mm, 150mm) mat(Steel) show(3d, elev) array(Levels, 0, 0, (Height - 150mm) / Levels)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, 0, Width / 2, 0)
+---
+ddcf 3
+family Checkout Counter
+version 1.0.0
+uid fe03e851fa9a7330a069c0d4b68d7135
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 1800mm
+param Depth length type 600mm
+param Height length type 850mm
+param Fronts material type "Lacquer White"
+param Rubber material type "Rubber Black"
+param Steel material type "Stainless Steel"
+param Description text type "Checkout Counter, cashier desk with a belt top"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 1000mm 3500mm
+limit Depth 450mm 900mm
+limit Height 750mm 1000mm
+type "1200" Width=1200mm, Depth=600mm, Height=900mm
+type "1800" Width=1800mm, Depth=600mm, Height=850mm
+type "2500" Width=2500mm, Depth=700mm, Height=850mm
+type "72in" Width=72in, Depth=24in, Height=34in
+extrude Plinth rect(-Width / 2 + 20mm, -Depth / 2 + 60mm, Width / 2 - 20mm, Depth / 2 - 20mm) z(0mm, 100mm) mat(Rubber) show(3d, elev)
+extrude Body rect(-Width / 2, -Depth / 2 + 30mm, Width / 2, Depth / 2) z(100mm, Height - 40mm) mat(Fronts) show(3d, elev)
+extrude Bed rect(-Width / 2, -Depth / 2 + 30mm, Width / 6, Depth / 2) z(Height - 40mm, Height) mat(Steel) show(3d, elev)
+extrude Belt rect(-Width / 2 + 60mm, -Depth / 2 + 90mm, Width / 6 - 40mm, Depth / 2 - 60mm) z(Height, Height + 8mm) mat(Rubber) show(3d, elev)
+extrude GuideF rect(-Width / 2, -Depth / 2 + 40mm, Width / 6, -Depth / 2 + 70mm) z(Height, Height + 40mm) mat(Steel) show(3d, elev)
+extrude GuideB rect(-Width / 2, Depth / 2 - 40mm, Width / 6, Depth / 2) z(Height, Height + 40mm) mat(Steel) show(3d, elev)
+extrude Roller circle(-Width / 2 + 60mm, Height - 20mm, 40mm) z(-Depth / 2 + 70mm, Depth / 2 - 40mm) mat(Steel) show(3d, elev) dir(y)
+extrude Bag rect(Width / 6, -Depth / 2 + 30mm, Width / 2, Depth / 2) z(Height - 40mm, Height + 80mm) mat(Steel) show(3d, elev) shell(25mm, 30mm)
+sweep Post circle(0, 0, 30mm) path(Width / 6 - 60mm, Depth / 2 - 30mm, Height, Width / 6 - 60mm, Depth / 2 - 30mm, Height + 330mm) mat(Rubber) show(3d, elev)
+extrude Screen poly(Depth / 2 - 60mm, Height + 250mm, Depth / 2 - 20mm, Height + 250mm, Depth / 2, Height + 500mm, Depth / 2 - 40mm, Height + 500mm) z(Width / 6 - 210mm, Width / 6 + 90mm) mat(Rubber) show(3d, elev) dir(x)
+sweep Rail circle(0, 0, 20mm) path(-Width / 2, -Depth / 2 - 0mm, 250mm, Width / 2, -Depth / 2 - 0mm, 250mm) mat(Steel) show(3d, elev)
+sweep Stay circle(0, 0, 12mm) path(-Width / 2 + 60mm, -Depth / 2, 250mm, -Width / 2 + 60mm, -Depth / 2 + 30mm, 250mm) mat(Steel) show(fine, 3d, elev) array(2, Width - 120mm, 0, 0)
+extrude Divider rect(-Width / 6, -Depth / 2 + 120mm, -Width / 6 + 40mm, Depth / 2 - 90mm) z(Height + 8mm, Height + 48mm) mat(Fronts) show(fine, 3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rect(-Width / 2 + 60mm, -Depth / 2 + 90mm, Width / 6 - 40mm, Depth / 2 - 60mm)
+symbol rect(Width / 6 + 25mm, -Depth / 2 + 55mm, Width / 2 - 25mm, Depth / 2 - 25mm)
+symbol rect(Width / 6 - 210mm, Depth / 2 - 60mm, Width / 6 + 90mm, Depth / 2) show(medium, fine)
+---
+ddcf 3
+family Clothes Rail
+version 1.0.0
+uid cf6caf6174fe06f83bfbd650aeef4075
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 1200mm
+param Depth length type 500mm
+param Height length type 1600mm
+param Metal material type "Chrome"
+param Description text type "Clothes Rail, free-standing hanging rail"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 2000mm
+limit Depth 400mm 700mm
+limit Height 1000mm 2000mm
+type "900" Width=900mm, Depth=500mm, Height=1500mm
+type "1200" Width=1200mm, Depth=500mm, Height=1600mm
+type "1500" Width=1500mm, Depth=600mm, Height=1700mm
+type "48in" Width=48in, Depth=20in, Height=64in
+extrude Rail rect(-Width / 2, -15mm, Width / 2, 15mm) z(Height - 30mm, Height) mat(Metal) show(3d, elev)
+sweep Hanger circle(0, 0, 8mm) path(-Width / 2 + 150mm, -200mm, Height - 170mm, -Width / 2 + 150mm, 0mm, Height - 90mm, -Width / 2 + 150mm, 200mm, Height - 170mm, -Width / 2 + 150mm, -200mm, Height - 170mm) mat(Metal) show(fine, 3d, elev) array(floor((Width - 300mm) / 120mm) + 1, 120mm, 0, 0)
+sweep Hook circle(0, 0, 6mm) path(-Width / 2 + 150mm, 0mm, Height - 90mm, -Width / 2 + 150mm, 0mm, Height - 20mm) mat(Metal) show(fine, 3d, elev) array(floor((Width - 300mm) / 120mm) + 1, 120mm, 0, 0)
+extrude PostL rect(-Width / 2, -15mm, -Width / 2 + 30mm, 15mm) z(30mm, Height - 30mm) mat(Metal) show(3d, elev)
+extrude PostR rect(Width / 2 - 30mm, -15mm, Width / 2, 15mm) z(30mm, Height - 30mm) mat(Metal) show(3d, elev)
+extrude FootL rect(-Width / 2, -Depth / 2, -Width / 2 + 30mm, Depth / 2) z(0mm, 30mm) mat(Metal) show(3d, elev)
+extrude FootR rect(Width / 2 - 30mm, -Depth / 2, Width / 2, Depth / 2) z(0mm, 30mm) mat(Metal) show(3d, elev)
+symbol line(-Width / 2, 0, Width / 2, 0)
+symbol line(-Width / 2, -Depth / 2, -Width / 2, Depth / 2)
+symbol line(Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(fine)
+---
+ddcf 3
+family Booth Seat
+version 1.0.0
+uid 37cb4d7f00a44679ef876b69698572c0
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture SOFA
+param Width length type 1200mm
+param Depth length type 650mm
+param Height length type 1100mm
+param Wood material type "Oak"
+param Cloth material type "Upholstery Grey"
+param Description text type "Booth Seat, high-backed restaurant bench"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 3000mm
+limit Depth 550mm 800mm
+limit Height 900mm 1500mm
+type "600" Width=600mm, Depth=650mm, Height=1100mm
+type "1200" Width=1200mm, Depth=650mm, Height=1100mm
+type "1800" Width=1800mm, Depth=650mm, Height=1200mm
+type "48in" Width=48in, Depth=26in, Height=42in
+extrude Base rect(-Width / 2 + 30mm, -Depth / 2 + 60mm, Width / 2 - 30mm, Depth / 2 - 60mm) z(0mm, 350mm) mat(Wood) show(3d, elev)
+extrude Seat rrect(-Width / 2 + 30mm, -Depth / 2, Width / 2 - 30mm, Depth / 2 - 150mm, 50mm) z(350mm, 470mm) mat(Cloth) show(3d, elev)
+extrude Cushion rrect(-Width / 2 + 30mm, Depth / 2 - 190mm, -Width / 2 + 30mm + (Width - 60mm) / ceil(Width / 450mm) - 10mm, Depth / 2 - 80mm, 45mm) z(470mm, Height - 60mm) mat(Cloth) show(3d, elev) array(ceil(Width / 450mm), (Width - 60mm) / ceil(Width / 450mm), 0, 0)
+extrude Back rect(-Width / 2 + 30mm, Depth / 2 - 90mm, Width / 2 - 30mm, Depth / 2) z(0mm, Height - 40mm) mat(Wood) show(3d, elev)
+extrude Crest rrect(-Width / 2, Depth / 2 - 130mm, Width / 2, Depth / 2, 40mm) z(Height - 40mm, Height) mat(Wood) show(3d, elev)
+extrude EndL poly(-Depth / 2 + 40mm, 0mm, Depth / 2, 0mm, Depth / 2, Height - 40mm, Depth / 2 - 180mm, Height - 40mm, -Depth / 2 + 40mm, 600mm) z(-Width / 2, -Width / 2 + 30mm) mat(Wood) show(3d, elev) dir(x)
+extrude EndR poly(-Depth / 2 + 40mm, 0mm, Depth / 2, 0mm, Depth / 2, Height - 40mm, Depth / 2 - 180mm, Height - 40mm, -Depth / 2 + 40mm, 600mm) z(Width / 2 - 30mm, Width / 2) mat(Wood) show(3d, elev) dir(x)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, Depth / 2 - 190mm, Width / 2, Depth / 2 - 190mm)
+symbol line(-Width / 2 + 30mm, -Depth / 2, -Width / 2 + 30mm, Depth / 2)
+symbol line(Width / 2 - 30mm, -Depth / 2, Width / 2 - 30mm, Depth / 2)
+---
+ddcf 3
+family Bar Counter
+version 1.0.0
+uid 7a7f649bd46ea5c92faa8cae61920a36
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture NOTDEFINED
+param Width length type 2400mm
+param Depth length type 650mm
+param Height length type 1100mm
+param Wood material type "Oak"
+param Stone material type "Quartz"
+param Steel material type "Stainless Steel"
+param Brass material type "Chrome"
+param Description text type "Bar Counter, serving counter with a raised top"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 1000mm 8000mm
+limit Depth 500mm 900mm
+limit Height 900mm 1200mm
+type "1500" Width=1500mm, Depth=600mm, Height=1100mm
+type "2400" Width=2400mm, Depth=650mm, Height=1100mm
+type "3600" Width=3600mm, Depth=700mm, Height=1100mm
+type "96in" Width=96in, Depth=26in, Height=42in
+extrude Top rrect(-Width / 2, -Depth / 2, Width / 2, -Depth / 2 + 320mm, 30mm) z(Height - 40mm, Height) mat(Stone) show(3d, elev)
+extrude Front rect(-Width / 2 + 30mm, -Depth / 2 + 180mm, Width / 2 - 30mm, -Depth / 2 + 240mm) z(0mm, Height - 40mm) mat(Wood) show(3d, elev)
+extrude Panel rect(-Width / 2 + 60mm, -Depth / 2 + 165mm, -Width / 2 + 60mm + (Width - 120mm) / ceil(Width / 700mm) - 40mm, -Depth / 2 + 180mm) z(200mm, Height - 140mm) mat(Wood) show(3d, elev) array(ceil(Width / 700mm), (Width - 120mm) / ceil(Width / 700mm), 0, 0)
+extrude Work rect(-Width / 2, -Depth / 2 + 240mm, Width / 2, Depth / 2) z(830mm, 870mm) mat(Steel) show(3d, elev)
+extrude EndL rect(-Width / 2, -Depth / 2 + 240mm, -Width / 2 + 40mm, Depth / 2) z(0mm, 830mm) mat(Wood) show(3d, elev)
+extrude EndR rect(Width / 2 - 40mm, -Depth / 2 + 240mm, Width / 2, Depth / 2) z(0mm, 830mm) mat(Wood) show(3d, elev)
+sweep FootRail circle(0, 0, 25mm) path(-Width / 2 + 50mm, -Depth / 2 + 80mm, 200mm, Width / 2 - 50mm, -Depth / 2 + 80mm, 200mm) mat(Brass) show(3d, elev)
+sweep Stay circle(0, 0, 16mm) path(-Width / 2 + 120mm, -Depth / 2 + 80mm, 200mm, -Width / 2 + 120mm, -Depth / 2 + 180mm, 200mm) mat(Brass) show(3d, elev) array(floor((Width - 240mm) / 900mm) + 2, (Width - 240mm) / (floor((Width - 240mm) / 900mm) + 1), 0, 0)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, -Depth / 2 + 320mm, Width / 2, -Depth / 2 + 320mm)
+symbol line(-Width / 2, -Depth / 2 + 80mm, Width / 2, -Depth / 2 + 80mm) show(medium, fine)
+---
+ddcf 3
+family Overbed Table
+version 1.0.0
+uid f12392cc42ca73c5e1aa95965b3d5bae
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture TABLE
+param Width length type 800mm
+param Depth length type 400mm
+param Height length type 850mm
+param Wood material type "Oak"
+param Metal material type "Steel White"
+param Rubber material type "Rubber Black"
+param Description text type "Overbed Table, rolling table that reaches over a bed"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Width 600mm 1000mm
+limit Depth 300mm 500mm
+limit Height 700mm 1150mm
+type "800" Width=800mm, Depth=400mm, Height=850mm
+type "900" Width=900mm, Depth=400mm, Height=950mm
+type "30x15in" Width=30in, Depth=15in, Height=34in
+extrude Top rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, 60mm) z(Height - 30mm, Height - 8mm) mat(Wood) show(3d, elev)
+extrude Lip rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, 60mm) z(Height - 8mm, Height + 6mm) mat(Wood) show(3d, elev) shell(20mm, 0mm)
+extrude Column rrect(Width / 2 - 90mm, -40mm, Width / 2, 40mm, 20mm) z(100mm, Height * 0.6) mat(Metal) show(3d, elev)
+extrude Lift rrect(Width / 2 - 75mm, -25mm, Width / 2 - 15mm, 25mm, 15mm) z(Height * 0.6, Height - 30mm) mat(Metal) show(3d, elev)
+extrude Foot rect(-Width / 2 + 60mm, -Depth / 2, Width / 2, -Depth / 2 + 50mm) z(75mm, 105mm) mat(Metal) show(3d, elev)
+extrude Foot2 rect(-Width / 2 + 60mm, Depth / 2 - 50mm, Width / 2, Depth / 2) z(75mm, 105mm) mat(Metal) show(3d, elev)
+extrude Link rect(Width / 2 - 90mm, -Depth / 2 + 50mm, Width / 2, Depth / 2 - 50mm) z(75mm, 105mm) mat(Metal) show(3d, elev)
+extrude Castor circle(-Depth / 2 + 25mm, 40mm, 40mm) z(-Width / 2 + 70mm, -Width / 2 + 100mm) mat(Rubber) show(3d, elev) dir(x) array(2, Width - 140mm, 0, 0)
+extrude CastorB circle(Depth / 2 - 25mm, 40mm, 40mm) z(-Width / 2 + 70mm, -Width / 2 + 100mm) mat(Rubber) show(3d, elev) dir(x) array(2, Width - 140mm, 0, 0)
+symbol rrect(-Width / 2, -Depth / 2, Width / 2, Depth / 2, 60mm)
+symbol rrect(-Width / 2 + 20mm, -Depth / 2 + 20mm, Width / 2 - 20mm, Depth / 2 - 20mm, 40mm) show(medium, fine)
+symbol circle(-Width / 2 + 85mm, -Depth / 2 + 25mm, 40mm) show(fine)
+symbol circle(-Width / 2 + 85mm, Depth / 2 - 25mm, 40mm) show(fine)
+symbol rect(Width / 2 - 90mm, -40mm, Width / 2, 40mm)
+---
+ddcf 3
+family Privacy Screen
+version 1.0.0
+uid eef284b4ad9cb21c4bcc7c7b752bdd09
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category furniture
+host floor
+ifc IfcFurniture NOTDEFINED
+param Panels int type 3
+param Panel length type 600mm
+param Height length type 1700mm
+param Cloth material type "Textile"
+param Metal material type "Steel White"
+param Description text type "Privacy Screen, folding screen of several panels"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Panels 2 6
+limit Panel 400mm 900mm
+limit Height 1200mm 2000mm
+type "2" Panels=2, Panel=600mm, Height=1700mm
+type "3" Panels=3, Panel=600mm, Height=1700mm
+type "4" Panels=4, Panel=600mm, Height=1800mm
+type "3x24in" Panels=3, Panel=24in, Height=68in
+extrude Panel rect(-Panels * Panel / 2 + 10mm, -15mm, -Panels * Panel / 2 + Panel - 10mm, 15mm) z(150mm, Height) mat(Cloth) show(3d, elev) array(Panels, Panel, 0, 0)
+extrude Hinge rect(-Panels * Panel / 2 + Panel - 10mm, -10mm, -Panels * Panel / 2 + Panel + 10mm, 10mm) z(300mm, 400mm) mat(Metal) show(3d, elev) array(Panels - 1, Panel, 0, 0)
+extrude Foot rect(-Panels * Panel / 2 + 10mm, -200mm, -Panels * Panel / 2 + 40mm, 200mm) z(0mm, 150mm) mat(Metal) show(3d, elev) array(Panels, Panel, 0, 0)
+symbol rect(-Panels * Panel / 2, -15mm, Panels * Panel / 2, 15mm)
+symbol line(-Panels * Panel / 2 + 25mm, -200mm, -Panels * Panel / 2 + 25mm, 200mm) show(medium, fine)
+symbol line(Panels * Panel / 2 - 25mm, -200mm, Panels * Panel / 2 - 25mm, 200mm) show(medium, fine)
+---
+ddcf 3
+family Tatami Mat
+version 1.0.0
+uid c98e5dc84b158644e40ee732d8f02611
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host floor
+ifc IfcCovering FLOORING
+param Width length type 910mm
+param Depth length type 1820mm
+param Thickness length type 55mm
+param Straw material type "Wood"
+param Cloth material type "Textile"
+param Description text type "Tatami Mat, straw floor mat with cloth edges"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "353"
+param Classification.Uniclass text type "Pr_35"
+limit Width 600mm 1000mm
+limit Depth 600mm 2000mm
+limit Thickness 15mm 60mm
+type "910x1820" Width=910mm, Depth=1820mm
+type "910x910" Width=910mm, Depth=910mm
+type "880x1760" Width=880mm, Depth=1760mm
+type "850x1700" Width=850mm, Depth=1700mm
+type "955x1910" Width=955mm, Depth=1910mm
+type "36x72in" Width=36in, Depth=72in
+extrude Mat rect(-Width / 2 + 30mm, -Depth / 2, Width / 2 - 30mm, Depth / 2) z(0mm, Thickness) mat(Straw) show(3d, elev)
+extrude EdgeL rect(-Width / 2, -Depth / 2, -Width / 2 + 30mm, Depth / 2) z(0mm, Thickness) mat(Cloth) show(3d, elev)
+extrude EdgeR rect(Width / 2 - 30mm, -Depth / 2, Width / 2, Depth / 2) z(0mm, Thickness) mat(Cloth) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2 + 30mm, -Depth / 2, -Width / 2 + 30mm, Depth / 2)
+symbol line(Width / 2 - 30mm, -Depth / 2, Width / 2 - 30mm, Depth / 2)
+---
+ddcf 3
+family Moving Walkway
+version 1.0.0
+uid 38f88b77b54f26ca73ea7fc755aeafc7
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category equipment
+host floor
+ifc IfcTransportElement MOVINGWALKWAY
+param Width length type 1000mm
+param Length length type 12000mm
+param Steel material type "Steel Brushed"
+param Glass material type "Glass"
+param Comb material type "Aluminium"
+param Rubber material type "Rubber Black"
+param Description text type "Moving Walkway, flat conveyor for people with balustrades"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "461"
+param Classification.Uniclass text type "Ss_80"
+limit Width 600mm 1400mm
+limit Length 3000mm 60000mm
+type "800x9m" Width=800mm, Length=9000mm
+type "1000x12m" Width=1000mm, Length=12000mm
+type "1000x24m" Width=1000mm, Length=24000mm
+type "1200x30m" Width=1200mm, Length=30000mm
+type "40inx40ft" Width=40in, Length=480in
+extrude Deck rect(0mm, -Width / 2, Length, Width / 2) z(0mm, 180mm) mat(Steel) show(3d, elev)
+extrude CombIn rect(0mm, -Width / 2, 250mm, Width / 2) z(180mm, 200mm) mat(Comb) show(3d, elev) array(2, Length - 250mm, 0, 0)
+extrude Pallet rect(300mm, -Width / 2 + 20mm, 340mm, Width / 2 - 20mm) z(180mm, 188mm) mat(Steel) show(fine, 3d, elev) array(floor((Length - 600mm) / 400mm), 400mm, 0, 0)
+extrude SkirtL rect(0mm, -Width / 2 - 150mm, Length, -Width / 2) z(0mm, 280mm) mat(Steel) show(3d, elev) array(2, 0, Width + 150mm, 0)
+extrude Glass poly(250mm, 280mm, Length - 250mm, 280mm, Length - 100mm, 700mm, Length - 250mm, 1050mm, 250mm, 1050mm, 100mm, 700mm) z(-Width / 2 - 80mm, -Width / 2 - 68mm) mat(Glass) show(3d, elev) dir(y)
+extrude GlassR poly(250mm, 280mm, Length - 250mm, 280mm, Length - 100mm, 700mm, Length - 250mm, 1050mm, 250mm, 1050mm, 100mm, 700mm) z(Width / 2 + 68mm, Width / 2 + 80mm) mat(Glass) show(3d, elev) dir(y)
+sweep HandL circle(0, 0, 45mm) path(200mm, -Width / 2 - 74mm, 260mm, 60mm, -Width / 2 - 74mm, 700mm, 250mm, -Width / 2 - 74mm, 1080mm, Length - 250mm, -Width / 2 - 74mm, 1080mm, Length - 60mm, -Width / 2 - 74mm, 700mm, Length - 200mm, -Width / 2 - 74mm, 260mm) mat(Rubber) show(3d, elev)
+sweep HandR circle(0, 0, 45mm) path(200mm, Width / 2 + 74mm, 260mm, 60mm, Width / 2 + 74mm, 700mm, 250mm, Width / 2 + 74mm, 1080mm, Length - 250mm, Width / 2 + 74mm, 1080mm, Length - 60mm, Width / 2 + 74mm, 700mm, Length - 200mm, Width / 2 + 74mm, 260mm) mat(Rubber) show(3d, elev)
+symbol rect(0, -Width / 2 - 150mm, Length, Width / 2 + 150mm)
+symbol line(0, -Width / 2, Length, -Width / 2)
+symbol line(0, Width / 2, Length, Width / 2)
+symbol line(Length / 2 - 500mm, -Width / 4, Length / 2 + 500mm, 0)
+symbol line(Length / 2 - 500mm, Width / 4, Length / 2 + 500mm, 0)
+---
+ddcf 3
+family Dumbwaiter
+version 1.0.0
+uid d97c93d6058f2412c9ebb52430163767
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category equipment
+host floor
+ifc IfcTransportElement ELEVATOR
+param Width length type 700mm
+param Depth length type 700mm
+param Height length type 800mm
+param Elevation length instance 800mm
+param Steel material type "Stainless Steel"
+param Frame material type "Aluminium"
+param Description text type "Dumbwaiter, small goods lift with a serving hatch"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "461"
+param Classification.Uniclass text type "Ss_80"
+limit Width 400mm 1200mm
+limit Depth 400mm 1200mm
+limit Height 600mm 1400mm
+type "600x600" Width=700mm, Depth=700mm, Height=800mm
+type "800x800" Width=900mm, Depth=900mm, Height=1000mm
+type "1000x1000" Width=1100mm, Depth=1100mm, Height=1200mm
+type "24x24in" Width=28in, Depth=28in, Height=32in
+extrude Back rect(-Width / 2, Depth / 2 - 30mm, Width / 2, Depth / 2) z(Elevation, Elevation + Height) mat(Steel) show(3d, elev)
+extrude SideL rect(-Width / 2, -Depth / 2 + 60mm, -Width / 2 + 30mm, Depth / 2 - 30mm) z(Elevation, Elevation + Height) mat(Steel) show(3d, elev) array(2, Width - 30mm, 0, 0)
+extrude Floor rect(-Width / 2 + 30mm, -Depth / 2 + 60mm, Width / 2 - 30mm, Depth / 2 - 30mm) z(Elevation, Elevation + 30mm) mat(Steel) show(3d, elev)
+extrude Shelf rect(-Width / 2 + 30mm, -Depth / 2 + 90mm, Width / 2 - 30mm, Depth / 2 - 30mm) z(Elevation + Height * 0.4, Elevation + Height * 0.4 + 25mm) mat(Steel) show(3d, elev)
+extrude JambL rect(-Width / 2 - 60mm, -Depth / 2, -Width / 2 + 30mm, -Depth / 2 + 60mm) z(Elevation - 60mm, Elevation + Height + 60mm) mat(Frame) show(3d, elev) array(2, Width + 30mm, 0, 0)
+extrude Head rect(-Width / 2 + 30mm, -Depth / 2, Width / 2 - 30mm, -Depth / 2 + 60mm) z(Elevation + Height, Elevation + Height + 60mm) mat(Frame) show(3d, elev)
+extrude Sill rect(-Width / 2 + 30mm, -Depth / 2 - 40mm, Width / 2 - 30mm, -Depth / 2 + 60mm) z(Elevation - 60mm, Elevation) mat(Frame) show(3d, elev)
+extrude DoorUp rect(-Width / 2 + 30mm, -Depth / 2 + 10mm, Width / 2 - 30mm, -Depth / 2 + 30mm) z(Elevation + Height * 0.55, Elevation + Height) mat(Steel) show(3d, elev)
+extrude DoorLow rect(-Width / 2 + 30mm, -Depth / 2 + 30mm, Width / 2 - 30mm, -Depth / 2 + 50mm) z(Elevation, Elevation + Height * 0.25) mat(Steel) show(3d, elev)
+sweep Grip circle(0, 0, 12mm) path(-Width / 6, -Depth / 2 + 2mm, Elevation + Height * 0.6, Width / 6, -Depth / 2 + 2mm, Elevation + Height * 0.6) mat(Frame) show(fine, 3d, elev)
+extrude Call rect(Width / 2 + 90mm, -Depth / 2, Width / 2 + 150mm, -Depth / 2 + 30mm) z(Elevation + 150mm, Elevation + 300mm) mat(Frame) show(fine, 3d, elev)
+extrude CallArm rect(Width / 2 + 55mm, -Depth / 2, Width / 2 + 90mm, -Depth / 2 + 30mm) z(Elevation + 200mm, Elevation + 230mm) mat(Frame) show(fine, 3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, -Depth / 2 + 60mm, Width / 2, Depth / 2)
+symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2 + 60mm)
+symbol rect(-Width / 2 - 60mm, -Depth / 2, Width / 2 + 60mm, -Depth / 2 + 60mm)
+---
+ddcf 3
+family Stair Lift
+version 1.0.0
+uid 1f71e5ecb24ec25e5c475076df9d22a3
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category equipment
+host floor
+ifc IfcTransportElement NOTDEFINED
+param Width length type 600mm
+param Depth length type 700mm
+param Metal material type "Steel Grey"
+param Cloth material type "Upholstery Grey"
+param Shell material type "White Plastic"
+param Description text type "Stair Lift, seat riding a rail at a stair, shown at the foot"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "461"
+param Classification.Uniclass text type "Ss_80"
+limit Width 450mm 750mm
+limit Depth 550mm 900mm
+type "600x700" Width=600mm, Depth=700mm
+type "500x600" Width=500mm, Depth=600mm
+type "24x28in" Width=24in, Depth=28in
+sweep Rail circle(0, 0, 35mm) path(-Width / 2 - 300mm, Depth / 2 - 60mm, 100mm, Width / 2 + 900mm, Depth / 2 - 60mm, 800mm) mat(Metal) show(3d, elev)
+sweep Rail2 circle(0, 0, 25mm) path(-Width / 2 - 300mm, Depth / 2 - 60mm, 220mm, Width / 2 + 900mm, Depth / 2 - 60mm, 920mm) mat(Metal) show(3d, elev)
+sweep PropLow circle(0, 0, 25mm) path(-Width / 2 - 300mm, Depth / 2 - 60mm, 0mm, -Width / 2 - 300mm, Depth / 2 - 60mm, 220mm) mat(Metal) show(3d, elev)
+sweep PropHigh circle(0, 0, 25mm) path(Width / 2 + 900mm, Depth / 2 - 60mm, 0mm, Width / 2 + 900mm, Depth / 2 - 60mm, 920mm) mat(Metal) show(3d, elev)
+extrude Carriage rrect(-160mm, Depth / 2 - 200mm, 160mm, Depth / 2 - 70mm, 40mm) z(150mm, 470mm) mat(Shell) show(3d, elev)
+extrude Seat rrect(-Width / 2 + 90mm, -Depth / 2 + 120mm, Width / 2 - 90mm, Depth / 2 - 130mm, 70mm) z(470mm, 550mm) mat(Cloth) show(3d, elev)
+extrude Back rrect(-Width / 2 + 120mm, Depth / 2 - 190mm, Width / 2 - 120mm, Depth / 2 - 120mm, 30mm) z(550mm, 1050mm) mat(Cloth) show(3d, elev)
+sweep ArmL circle(0, 0, 22mm) path(-Width / 2 + 70mm, Depth / 2 - 150mm, 500mm, -Width / 2 + 70mm, Depth / 2 - 150mm, 720mm, -Width / 2 + 70mm, -Depth / 2 + 150mm, 720mm) mat(Shell) show(3d, elev)
+sweep ArmR circle(0, 0, 22mm) path(Width / 2 - 70mm, Depth / 2 - 150mm, 500mm, Width / 2 - 70mm, Depth / 2 - 150mm, 720mm, Width / 2 - 70mm, -Depth / 2 + 150mm, 720mm) mat(Shell) show(3d, elev)
+sweep ArmRoot circle(0, 0, 20mm) path(-Width / 2 + 70mm, Depth / 2 - 150mm, 500mm, Width / 2 - 70mm, Depth / 2 - 150mm, 500mm) mat(Shell) show(3d, elev)
+sweep FootStem circle(0, 0, 22mm) path(0mm, Depth / 2 - 200mm, 170mm, 0mm, -Depth / 2 + 130mm, 90mm) mat(Metal) show(3d, elev)
+extrude Footrest rrect(-Width / 2 + 120mm, -Depth / 2, Width / 2 - 120mm, -Depth / 2 + 250mm, 30mm) z(60mm, 100mm) mat(Shell) show(3d, elev)
+symbol rrect(-Width / 2 + 90mm, -Depth / 2 + 120mm, Width / 2 - 90mm, Depth / 2 - 130mm, 70mm)
+symbol rect(-Width / 2 + 120mm, Depth / 2 - 190mm, Width / 2 - 120mm, Depth / 2 - 120mm)
+symbol rect(-Width / 2 + 120mm, -Depth / 2, Width / 2 - 120mm, -Depth / 2 + 120mm)
+symbol rect(-Width / 2 - 300mm, Depth / 2 - 95mm, Width / 2 + 900mm, Depth / 2 - 25mm)
+symbol line(Width / 2, Depth / 2 - 180mm, Width / 2 + 500mm, Depth / 2 - 180mm)
+symbol line(Width / 2 + 500mm, Depth / 2 - 180mm, Width / 2 + 420mm, Depth / 2 - 150mm)
+---
+ddcf 3
+family Cable Railing
+version 1.0.0
+uid 31d2b67ee3d9d365cb3f0faf1e8b2b92
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host floor
+ifc IfcRailing GUARDRAIL
+param Length length type 2000mm
+param Height length type 1100mm
+param Post length type 50mm
+param Spacing length type 1200mm
+param Wood material type "Oak"
+param Steel material type "Stainless Steel"
+param Description text type "Cable Railing, posts and handrail with tensioned cables"
+param Manufacturer text type "Generic"
+param CostUnit text type "m"
+param Classification.DIN276 text type "359"
+param Classification.Uniclass text type "Pr_25"
+limit Length 500mm 12000mm
+limit Height 900mm 1300mm
+limit Post 30mm 80mm
+limit Spacing 600mm 2000mm
+type "1000" Length=1000mm, Height=1100mm
+type "2000" Length=2000mm, Height=1100mm
+type "4000" Length=4000mm, Height=1100mm
+type "6000" Length=6000mm, Height=1100mm
+type "42x96in" Length=96in, Height=42in, Post=2in, Spacing=48in
+extrude Handrail rect(0mm, -Post / 2, Length, Post / 2) z(Height - 40mm, Height) mat(Wood) show(3d, elev)
+extrude Post rect(0mm, -Post / 2, Post, Post / 2) z(0mm, Height - 40mm) mat(Steel) show(3d, elev) array(ceil((Length - Post) / Spacing) + 1, (Length - Post) / ceil((Length - Post) / Spacing), 0, 0)
+extrude Cable rect(0mm, -3mm, Length, 3mm) z(100mm, 106mm) mat(Steel) show(3d, elev) array(floor((Height - 200mm) / 100mm) + 1, 0, 0, 100mm)
+symbol rect(0, -Post / 2, Length, Post / 2)
+symbol line(0, 0, Length, 0)
+---
+ddcf 3
+family Queue Barrier
+version 1.0.0
+uid 3018a4fe6566e330935aca7793d09203
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host floor
+ifc IfcRailing GUARDRAIL
+param Posts int type 3
+param Spacing length type 1500mm
+param Height length type 1000mm
+param Steel material type "Stainless Steel"
+param Cloth material type "Textile"
+param Description text type "Queue Barrier, posts joined by a belt"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "610"
+param Classification.Uniclass text type "Pr_40"
+limit Posts 2 12
+limit Spacing 500mm 2500mm
+limit Height 800mm 1100mm
+type "2" Posts=2, Spacing=1500mm, Height=1000mm
+type "3" Posts=3, Spacing=1500mm, Height=1000mm
+type "5" Posts=5, Spacing=1500mm, Height=1000mm
+type "3x60in" Posts=3, Spacing=60in, Height=40in
+extrude Base circle(0mm, 0mm, 170mm) z(0mm, 40mm) mat(Steel) show(3d, elev) array(Posts, Spacing, 0, 0)
+extrude Post circle(0mm, 0mm, 30mm) z(40mm, Height) mat(Steel) show(3d, elev) array(Posts, Spacing, 0, 0)
+extrude Belt rect(30mm, -3mm, Spacing - 25mm, 3mm) z(Height - 70mm, Height - 20mm) mat(Cloth) show(3d, elev) array(Posts - 1, Spacing, 0, 0)
+symbol circle(0, 0, 170mm)
+symbol circle((Posts - 1) * Spacing, 0, 170mm)
+symbol line(0, 0, (Posts - 1) * Spacing, 0)
+---
+ddcf 3
+family Wall Sign
+version 1.0.0
+uid e57ac1c9d73938c56f973daf37867242
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcBuildingElementProxy NOTDEFINED
+param Width length type 300mm
+param Height length type 150mm
+param Thickness length type 5mm
+param Elevation length instance 1500mm
+param Face material type "Aluminium"
+param Metal material type "Chrome"
+param Description text type "Wall Sign, flat sign plate on a wall"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "619"
+param Classification.Uniclass text type "Pr_40"
+limit Width 80mm 3000mm
+limit Height 80mm 1500mm
+limit Thickness 3mm 80mm
+type "150x150" Width=150mm, Height=150mm
+type "200x100" Width=200mm, Height=100mm
+type "300x150" Width=300mm, Height=150mm
+type "600x200" Width=600mm, Height=200mm, Thickness=20mm
+type "1200x400" Width=1200mm, Height=400mm, Thickness=50mm
+type "8x8in" Width=8in, Height=8in, Thickness=0.25in
+extrude Plate rect(-Width / 2, Thickness / 2, Width / 2, Thickness) z(Elevation, Elevation + Height) mat(Face) show(3d, elev)
+extrude Cleat rect(-40mm, 0mm, 40mm, Thickness / 2) z(Elevation + Height / 4, Elevation + Height / 2) mat(Face) show(3d, elev)
+extrude Cap circle(-Width / 2 + 20mm, Elevation + 20mm, 14mm) z(Thickness, Thickness + 12mm) mat(Metal) show(fine, 3d, elev) dir(y) array(2, Width - 40mm, 0, 0)
+extrude CapTop circle(-Width / 2 + 20mm, Elevation + Height - 20mm, 14mm) z(Thickness, Thickness + 12mm) mat(Metal) show(fine, 3d, elev) dir(y) array(2, Width - 40mm, 0, 0)
+symbol rect(-Width / 2, 0, Width / 2, Thickness)
+---
+ddcf 3
+family Projecting Sign
+version 1.0.0
+uid 94fb902faf466ff84f56eafa28051b7b
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host wall
+ifc IfcBuildingElementProxy NOTDEFINED
+param Depth length type 400mm
+param Height length type 200mm
+param Elevation length instance 2300mm
+param Face material type "White Plastic"
+param Metal material type "Aluminium"
+param Description text type "Projecting Sign, double-faced sign standing out from a wall"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "619"
+param Classification.Uniclass text type "Pr_40"
+limit Depth 150mm 1200mm
+limit Height 150mm 900mm
+type "200x200" Depth=200mm, Height=200mm
+type "400x200" Depth=400mm, Height=200mm
+type "600x600" Depth=600mm, Height=600mm
+type "16x8in" Depth=16in, Height=8in
+extrude Panel rect(-10mm, 60mm, 10mm, Depth) z(Elevation, Elevation + Height) mat(Face) show(3d, elev)
+extrude Flange rrect(-40mm, 0mm, 40mm, 15mm, 5mm) z(Elevation - 20mm, Elevation + Height + 80mm) mat(Metal) show(3d, elev)
+sweep Arm circle(0, 0, 14mm) path(0mm, 10mm, Elevation + Height + 50mm, 0mm, Depth, Elevation + Height + 50mm) mat(Metal) show(3d, elev)
+sweep Brace circle(0, 0, 10mm) path(0mm, 10mm, Elevation, 0mm, 90mm, Elevation) mat(Metal) show(3d, elev)
+sweep HangerA circle(0, 0, 8mm) path(0mm, 90mm, Elevation + Height - 10mm, 0mm, 90mm, Elevation + Height + 50mm) mat(Metal) show(fine, 3d, elev)
+sweep HangerB circle(0, 0, 8mm) path(0mm, Depth - 30mm, Elevation + Height - 10mm, 0mm, Depth - 30mm, Elevation + Height + 50mm) mat(Metal) show(fine, 3d, elev)
+symbol rect(-10mm, 60mm, 10mm, Depth)
+symbol rect(-40mm, 0, 40mm, 15mm)
+symbol line(0, 15mm, 0, 60mm)
+---
+ddcf 3
+family Standing Sign
+version 1.0.0
+uid 4fb559f865527fd1c4d5f8d86deba4d2
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry; typical market sizes"
+category generic
+host floor
+ifc IfcBuildingElementProxy NOTDEFINED
+param Width length type 600mm
+param Height length type 1800mm
+param Panel length type 900mm
+param Face material type "Aluminium"
+param Metal material type "Steel Grey"
+param Description text type "Standing Sign, sign panel on one or two legs"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "619"
+param Classification.Uniclass text type "Pr_40"
+limit Width 300mm 2500mm
+limit Height 800mm 4000mm
+limit Panel 200mm 1500mm
+type "400x1200" Width=400mm, Height=1200mm, Panel=500mm
+type "600x1800" Width=600mm, Height=1800mm, Panel=900mm
+type "800x2200" Width=800mm, Height=2200mm, Panel=1200mm
+type "1500x3000" Width=1500mm, Height=3000mm, Panel=1000mm
+type "24x72in" Width=24in, Height=72in, Panel=36in
+extrude FootL rrect(-Width / 2, -150mm, -Width / 2 + 100mm, 150mm, 30mm) z(0mm, 20mm) mat(Metal) show(3d, elev)
+extrude FootR rrect(Width / 2 - 100mm, -150mm, Width / 2, 150mm, 30mm) z(0mm, 20mm) mat(Metal) show(3d, elev)
+extrude Rim rect(-Width / 2, -25mm, Width / 2, 25mm) z(Height - 30mm, Height) mat(Metal) show(3d, elev)
+extrude Panel rect(-Width / 2, -20mm, Width / 2, 20mm) z(max(Height - Panel, 100mm), Height) mat(Face) show(3d, elev)
+extrude LegL rect(-Width / 2 + 30mm, -20mm, -Width / 2 + 70mm, 20mm) z(0mm, max(Height - Panel, 100mm)) mat(Metal) show(3d, elev)
+extrude LegR rect(Width / 2 - 70mm, -20mm, Width / 2 - 30mm, 20mm) z(0mm, max(Height - Panel, 100mm)) mat(Metal) show(3d, elev)
+symbol rect(-Width / 2, -20mm, Width / 2, 20mm)

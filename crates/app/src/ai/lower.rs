@@ -130,7 +130,9 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::DisplayUnits(_) => return Err("a display units change has no v1 form yet".into()),
         ToolAct::MepFitting { .. } => return Err("a fitting insert has no v1 form yet".into()),
         ToolAct::EditCircuit { .. } => return Err("a circuit edit has no v1 form yet".into()),
+        ToolAct::Electrical(_) => return Err("an electrical plan has no v1 form yet".into()),
         ToolAct::ViewVisibility { .. }
+        | ToolAct::ViewHidden { .. }
         | ToolAct::ViewCrop { .. }
         | ToolAct::View3dSave(_)
         | ToolAct::View3dDelete(_) => {
@@ -688,6 +690,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             dn,
             points,
             section,
+            insulation,
         } => NewEl::MepRun {
             level: level(*l),
             system: system.text(),
@@ -697,12 +700,18 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 None => Len::mm(f64::from(*dn)),
             },
             ty: None,
-            fields: match section {
-                Some(s) => vec![
-                    text("domain", s.domain.name()),
-                    text("height_mm", &format!("{}", s.h * 1000.0)),
-                ],
-                None => vec![text("material", material)],
+            fields: {
+                let mut out = match section {
+                    Some(s) => vec![
+                        text("domain", s.domain.name()),
+                        text("height_mm", &format!("{}", s.h * 1000.0)),
+                    ],
+                    None => vec![text("material", material)],
+                };
+                if *insulation > 0.0 {
+                    out.push(text("insulation_mm", &format!("{}", insulation * 1000.0)));
+                }
+                out
             },
         },
         NewElem::Room {
@@ -807,6 +816,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             width,
             max_riser,
             landing,
+            wind,
         } => {
             let mut fields = vec![
                 plain("top_level", json!(top_level)),
@@ -820,6 +830,11 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             fields.push(plain("shape", shape));
             if let Some(g) = gap {
                 fields.push(len("gap", g));
+            }
+            if let Some(w) = wind {
+                fields.push(plain("winders", json!(w.steps)));
+                fields.extend(w.walk.map(|v| len("winders_walk", v)));
+                fields.extend(w.inner.map(|v| len("winders_inner", v)));
             }
             NewEl::Generic {
                 cat: Cat::Stair,
@@ -1698,6 +1713,10 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
                 dn: (size.to_m() * 1000.0).round() as u32,
                 points: path.iter().map(xyz).collect::<Result<_, _>>()?,
                 section,
+                insulation: match Fs(fields).opt_text("insulation_mm")? {
+                    Some(t) => t.parse::<f64>().map_err(|_| "insulation_mm is not a number")? / 1000.0,
+                    None => 0.0,
+                },
             }
         }
         NewEl::Room {
@@ -1863,6 +1882,14 @@ fn lift_generic(
                 width: f.num("width")?,
                 max_riser: f.num("max_riser")?,
                 landing: f.num("landing")?,
+                wind: match f.opt_int("winders")? {
+                    None => None,
+                    Some(n) => Some(ddc_model::StairWind {
+                        steps: usize::try_from(n).map_err(|_| "field winders is a count".to_string())?,
+                        walk: f.find("winders_walk").map(|_| f.num("winders_walk")).transpose()?,
+                        inner: f.find("winders_inner").map(|_| f.num("winders_inner")).transpose()?,
+                    }),
+                },
             },
         },
         Cat::CurtainWall => NewElem::Curtain {

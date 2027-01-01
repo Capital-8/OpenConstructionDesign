@@ -140,6 +140,9 @@ impl Core {
 
     /// The sheets as one PDF, lengths in the project's display units.
     pub(super) fn export_pdf_tool(&mut self, args: &J) -> ToolOutcome {
+        if let Some(system) = args["isometric"].as_str().filter(|s| !s.trim().is_empty()) {
+            return self.export_isometric(args, "pdf", system);
+        }
         let wanted: Vec<&str> = args["sheets"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
         let ctl = crate::ai::tool_progress::begin(&self.tools_now, mcp_tools::EXPORT_PDF);
         let stop = self.stop.clone();
@@ -162,6 +165,9 @@ impl Core {
     /// An .xlsx file in the project's units: the model workbook, one schedule of every level, or
     /// the estimate (its norms are metric).
     pub(super) fn export_xlsx_tool(&mut self, args: &J) -> ToolOutcome {
+        if let Some(system) = args["kind"].as_str().and_then(|k| k.trim().strip_prefix("isometric:")) {
+            return self.export_isometric(args, "xlsx", system);
+        }
         let kind = args["kind"].as_str().unwrap_or("workbook").trim().to_lowercase();
         self.export_file(args, "xlsx", |c, tmp, _| {
             let units = c.project_units();
@@ -190,6 +196,15 @@ impl Core {
                 other => Err(format!("kind {}: use workbook, estimate or schedule:<cat>", super::fmt::text(other))),
             }
         })
+    }
+
+    /// The isometric of the system of that name: the drawing as .pdf, its parts list as .xlsx.
+    fn export_isometric(&mut self, args: &J, ext: &str, system: &str) -> ToolOutcome {
+        let paper = args["paper"].as_str().unwrap_or_default();
+        if crate::mep_iso::paper(paper).is_none() {
+            return refused("paper: use A3, A4 or A2");
+        }
+        self.export_file(args, ext, |c, tmp, _| crate::mep_iso::file(&c.ed.model, system, paper, ext, tmp))
     }
 
     /// Offers the person File > Save on a card: the file would take their own unsaved edits too,
@@ -278,7 +293,7 @@ fn write_new<T>(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> R
         return Err(refused("the exports folder cannot be created"));
     }
     if target.exists() {
-        return Err(refused("a file with this name already exists"));
+        return Err(refused("a file with this name already exists and is kept: give another name"));
     }
     let done = make(&tmp).and_then(|said| std::fs::rename(&tmp, &target).map(|_| said).map_err(|e| e.to_string()));
     match done {
@@ -388,7 +403,7 @@ impl Core {
             return refused("the exports folder cannot be created");
         }
         if target.exists() {
-            return refused("a file with this name already exists");
+            return refused("a file with this name already exists and is kept: give another name");
         }
         if let Err(e) = ddc_io::fsutil::replace_durably_bytes(&target, text.as_bytes()) {
             return ToolOutcome::error(format!("export failed: {e}"));

@@ -61,6 +61,11 @@ pub(super) fn label_of(m: &Model, v: &ViewportDef) -> (String, String) {
             let name = m.view3d(id).ok().map(|s| s.name);
             (format!("view3d:{id}"), name.unwrap_or_default())
         }
+        ViewRef::Iso { system, page } => {
+            let all = m.mep_systems().unwrap_or_default();
+            let name = all.into_iter().find(|s| s.id == system).map(|s| s.name);
+            (format!("isometric:{system}:{}", page + 1), name.unwrap_or_default())
+        }
     }
 }
 

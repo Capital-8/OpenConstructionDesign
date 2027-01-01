@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listy i tabela",
+ "plist.empty": "Nie ma jeszcze parametrów do wypełnienia.",
+ "plist.param": "Parametr",
+ "plist.values": "Lista wartości (pusta: dowolny tekst)",
+ "plist.new_value": "Nowa wartość",
+ "plist.add": "Dodaj wartość",
+ "plist.remove": "Usuń",
+ "plist.fill": "Wypełnij z tabeli",
+ "plist.by": "Szukaj elementów według",
+ "plist.by_number": "Numeru elementu",
+ "plist.paste": "Wiersz na element: klucz, tabulator lub średnik, wartość",
+ "plist.preview": "Pokaż zmiany",
+ "plist.apply": "Zapisz wartości",
+ "plist.matched": "Dopasowane wiersze: {n}",
+ "plist.to_write": "Wartości do zapisania: {n}",
+ "plist.locked": "Zablokowane i zachowane: {n}",
+ "plist.unmatched": "Niedopasowane wiersze: {n}",
+ "plist.refused": "Odrzucone wiersze: {n}",
+ "plist.written": "Zapisane wartości: {n}",
+ "plist.not_in_list": "„{text}” nie ma na liście wartości"
+}

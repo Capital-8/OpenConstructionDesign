@@ -241,3 +241,54 @@ fn a_linked_model_is_placed_relative_to_the_scene_origin() {
     let n = at(SceneOrigin::default());
     assert!((w[0] - f64::from(n.x)).abs() < 1e-3 && (w[1] - f64::from(n.y)).abs() < 1e-3 && (w[2] - f64::from(n.z)).abs() < 1e-3);
 }
+
+/// A wall `far` metres from zero in plan, read with the scene zero at `zero`; each number is the
+/// distance in mm from the same wall built beside zero: corners and edges (also what snaps and
+/// casts shadows), picked face, label anchor, section cut.
+fn errors_mm(far: f64, connected: bool) -> [f64; 4] {
+    use crate::editor::Sel;
+    use ddc_geom::v2;
+    let read = |far: f64, zero: SceneOrigin| -> [Vec<[f64; 3]>; 3] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.commit_walls(vec![(v2(far + 0.123, far + 0.456), v2(far + 6.137, far + 0.456))]);
+        ed.reload().unwrap();
+        ed.plan_origin = zero;
+        let wall = Sel::Wall(ed.walls[0].id);
+        ed.selection = vec![wall];
+        let scene = ed.scene();
+        let body = scene.bounds_of(ed.element_range(wall).unwrap()).unwrap();
+        let o = ed.scene_origin();
+        let back = |p: [f64; 3]| [p[0] - far, p[1] - far, p[2]];
+        let ray = ddc_render::Ray { origin: o.to_scene([far + 3.0, far - 5.0, 1.5]), dir: Vec3::Y };
+        let bodies = crate::edit3d::pick::Bodies::build(&ed, &scene);
+        let hit = bodies.hits(&scene, &ray).first().unwrap().point;
+        let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+        app.scene = app.ed.scene();
+        let label = crate::ai::ui::connect::point_input(&app).hits[0].1;
+        [
+            vec![back(o.to_world(body.min)), back(o.to_world(body.max))],
+            vec![back(o.to_world(hit))],
+            vec![back(label)],
+        ]
+    };
+    let zero = if connected { SceneOrigin { x: far, y: far, z: 0.0 } } else { SceneOrigin::default() };
+    let gap = |a: &[[f64; 3]], b: &[[f64; 3]]| {
+        let d = |(a, b): (&[f64; 3], &[f64; 3])| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt();
+        a.iter().zip(b).map(d).fold(0.0, f64::max) * 1000.0
+    };
+    let (near, there) = (read(0.0, SceneOrigin::default()), read(far, zero));
+    // a section box face is given in model metres and cast once into the scene
+    let face = [far + 3.0123, far + 0.4567, 1.5];
+    let cut = gap(&[zero.to_world(zero.to_scene(face))], &[face]);
+    [gap(&near[0], &there[0]), gap(&near[1], &there[1]), gap(&near[2], &there[2]), cut]
+}
+
+#[test]
+fn what_is_left_far_from_zero_in_millimetres() {
+    for far in [500_000.0, 5_000_000.0] {
+        let (unconnected, connected) = (errors_mm(far, false), errors_mm(far, true));
+        println!("{} km [corner, pick, label, cut] mm: no origin {unconnected:.3?}, origin {connected:.3?}", far / 1000.0);
+        assert!(connected.iter().all(|e| *e < 1.0), "{far}: {connected:?}");
+        assert!(unconnected[0] > 1.0, "{far}: the measure sees no rounding: {unconnected:?}");
+    }
+}

@@ -2,6 +2,7 @@
  "tags.gone": "Eticheta nu mai există",
  "tags.readonly_wall": "Eticheta unui perete arată tipul și nu poate fi editată aici: schimbați tipul peretelui",
  "tags.readonly_comp": "Eticheta unui element arată familia și nu poate fi editată aici: schimbați tipul",
+ "tags.readonly_rebar": "Eticheta de armătură arată setul și nu se editează aici: modificați setul",
  "tags.locked": "Elementul este blocat: deblocați-l pentru a edita eticheta",
  "tags.done": "Valoarea etichetei scrisă",
  "tags.failed": "Eticheta nemodificată: {e}",

@@ -10,5 +10,11 @@
  "energy.stage.build": "Izrada energetskog modela",
  "fmenu.export.gbxml": "Energetski model gbXML (.gbxml)",
  "fmenu.export.idf": "Energetski model EnergyPlus (.idf)",
- "api.cmd.export_energy": "Izvezi energetski model u gbXML ili EnergyPlus"
+ "api.cmd.export_energy": "Izvezi energetski model u gbXML ili EnergyPlus",
+ "energy.preview.outside": "Vani",
+ "energy.preview.ground": "Tlo",
+ "energy.preview.between": "Između prostorija",
+ "energy.preview.attention": "Za provjeru",
+ "energy.preview.missing": "Nedostaje da bi se datoteka mogla zapisati",
+ "energy.preview.notes": "Izostavljeno ili pretpostavljeno"
 }

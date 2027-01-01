@@ -55,6 +55,7 @@
  "solid.opt.rise": "पथ की चढ़ाई",
  "hint.solid.hole": "प्रोफ़ाइल के अंदर छेद स्केच करें और बंद करें; बिना बिंदु के Enter जारी रखता है",
  "solid.opt.holes": "छेदों के साथ",
+ "solid.opt.form_sketch": "छेद, अक्ष, तल",
  "solid.opt.face": "सतह पर",
  "solid.issue.no3d": "ठोस {id}: 3D में वॉइड {what} से नहीं कटता (आंशिक, प्रिज़्म नहीं, या सीमा पर)",
  "solid.issue.host.wall": "दीवारें",

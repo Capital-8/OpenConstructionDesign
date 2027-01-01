@@ -126,6 +126,7 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
                 Vec2::splat(control::HIT_MIN),
             );
             let cr = ui.interact(g, base.with((i, "x")), Sense::click());
+            cr.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("× {}", t.label)));
             if t.dirty && !hov && !cr.hovered() {
                 ui.painter().circle_filled(g.center(), 4.0, s.text_secondary);
             } else if on || hov || cr.hovered() {
@@ -157,6 +158,7 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
             Vec2::new(MORE_W, bar.height() - 2.0 * space::XS),
         );
         let resp = ui.interact(r, base.with("more"), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("+{}", tabs.len() - shown.len())));
         if resp.hovered() {
             ui.painter().rect_filled(r, th.radius("sm"), s.bg_hover);
         }

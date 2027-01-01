@@ -1,0 +1,18 @@
+{
+ "view_why.title": "پنهان در این نما",
+ "view_why.by_hand": "پنهان‌شده دستی: {n}",
+ "view_why.category": "{name} خاموش: {n}",
+ "view_why.filter": "فیلتر «{name}» پنهان می‌کند: {n}",
+ "view_why.phase": "پنهان‌شده با فیلتر فاز: {n}",
+ "view_why.other_phase": "ساخته‌شده پس از فاز نما یا تخریب‌شده پیش از آن: {n}",
+ "view_why.wall": "دیوار آن پنهان است",
+ "view_why.selected": "عنصر انتخاب‌شده",
+ "view_why.look_filter": "ظاهر از فیلتر «{name}»",
+ "view_why.look_category": "ظاهر از تنظیمات {name}",
+ "view_why.look_phase": "ظاهر از فیلتر فاز",
+ "view_why.none": "هیچ تنظیم نما آن را پنهان یا تغییر نمی‌دهد. اگر نیست، محدوده نما و برش را بررسی کنید.",
+ "view_why.filter_from_sel": "فیلتر تازه از عنصر انتخاب‌شده",
+ "view_why.matches": "هم‌اکنون منطبق: {n}",
+ "view_why.will_change": "آنچه اعمال تغییر می‌دهد",
+ "view_why.no_change": "بدون تغییر"
+}

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listor och tabell",
+ "plist.empty": "Det finns inga parametrar att fylla i än.",
+ "plist.param": "Parameter",
+ "plist.values": "Värdelista (tom: valfri text)",
+ "plist.new_value": "Nytt värde",
+ "plist.add": "Lägg till värde",
+ "plist.remove": "Ta bort",
+ "plist.fill": "Fyll i från en tabell",
+ "plist.by": "Hitta element efter",
+ "plist.by_number": "Elementnummer",
+ "plist.paste": "En rad per element: nyckel, tabb eller semikolon, värde",
+ "plist.preview": "Visa ändringar",
+ "plist.apply": "Skriv värden",
+ "plist.matched": "Matchade rader: {n}",
+ "plist.to_write": "Värden att skriva: {n}",
+ "plist.locked": "Låsta och behållna: {n}",
+ "plist.unmatched": "Omatchade rader: {n}",
+ "plist.refused": "Avvisade rader: {n}",
+ "plist.written": "Skrivna värden: {n}",
+ "plist.not_in_list": "\"{text}\" finns inte i värdelistan"
+}

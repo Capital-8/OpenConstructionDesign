@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Mallipakettia ei otettu käyttöön: {error}",
  "doctext.pack.hint": "Asettaa asiakirjojen otsikot ja lukujen tekstit maan mukaan; omat tekstisi säilyvät",
  "doctext.pack.none": "Valitse mallipaketti",
- "doctext.sec.register": "Piirustukset"
+ "doctext.sec.register": "Piirustukset",
+ "doctext.pack.load": "Lataa malli…",
+ "doctext.pack.save": "Tallenna mallina…",
+ "doctext.pack.saved": "Malli tallennettu: {path}",
+ "doctext.pack.empty": "Omia tekstejä ei vielä ole tallennettaviksi"
 }

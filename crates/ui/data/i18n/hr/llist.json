@@ -1,0 +1,13 @@
+{
+ "llist.title": "Zaključavanja i pravila",
+ "llist.empty": "Ništa nije zaključano ni prikvačeno.",
+ "llist.show": "Prikaži",
+ "llist.pinned": "Prikvačeno: {what}",
+ "llist.value": "Zaključana vrijednost \"{name}\": {what}",
+ "llist.add_rule": "Novo pravilo udaljenosti",
+ "llist.cancel": "Odustani",
+ "llist.pick_first": "Kliknite zid na tlocrtu.",
+ "llist.pick_second": "Kliknite os ili usporedni zid.",
+ "llist.rule_grid": "{what} ostaje {d} od osi {grid}",
+ "llist.rule_wall": "{what} ostaje {d} od: {other}"
+}

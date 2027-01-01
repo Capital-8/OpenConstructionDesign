@@ -27,5 +27,12 @@
  "cls.from_family": "Wie in der Familie",
  "cls.pick": "Elemente ohne Code auswählen",
  "cls.all_coded": "Jedes Element hat einen Code",
- "cls.own_codes": "Elemente, die ihren eigenen, abweichenden Code behalten: {n}"
+ "cls.own_codes": "Elemente, die ihren eigenen, abweichenden Code behalten: {n}",
+ "cls.rules.title": "Codetabelle mit Regeln",
+ "cls.rules.load": "Tabelle laden…",
+ "cls.rules.hint": "Eine eigene CSV/XLSX-Datei, eine Zeile je Code: Code; Bezeichnung; Regel. Eine Regel ist eine Kategorie (wall, door) oder eine Abfrage. Regeln füllen nur Elemente ohne Code; die erste passende Zeile gilt.",
+ "cls.rules.apply": "Regeln anwenden: {n}",
+ "cls.rules.done": "Codes auf {n} Elemente geschrieben.",
+ "cls.rules.bad": "Regel nicht verstanden",
+ "cls.rules.file": "Die Tabelle wurde nicht gelesen: {e}"
 }

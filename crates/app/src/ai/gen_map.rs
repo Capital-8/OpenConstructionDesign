@@ -164,6 +164,7 @@ pub fn layout_items(l: &GLayout, level: i64, slot0: u32, b: &Bound) -> Vec<NewEl
                 width: s.width,
                 max_riser: s.max_riser,
                 landing: s.landing,
+                wind: None,
             });
         }
         for s in &l.shafts {

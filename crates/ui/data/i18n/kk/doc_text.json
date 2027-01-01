@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Үлгілер жинағы қолданылмады: {error}",
  "doctext.pack.hint": "Ел үшін құжат атаулары мен тарау мәтіндерін орнатады; өз мәтіндеріңіз сақталады",
  "doctext.pack.none": "Үлгілер жинағын таңдаңыз",
- "doctext.sec.register": "Сызбалар"
+ "doctext.sec.register": "Сызбалар",
+ "doctext.pack.load": "Үлгіні жүктеу…",
+ "doctext.pack.save": "Үлгі ретінде сақтау…",
+ "doctext.pack.saved": "Үлгі сақталды: {path}",
+ "doctext.pack.empty": "Сақтайтын өз мәтіндеріңіз әлі жоқ"
 }

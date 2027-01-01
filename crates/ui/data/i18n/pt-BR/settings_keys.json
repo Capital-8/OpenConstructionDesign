@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Voltar ao padrão",
+ "settings_keys.reset_named": "Voltar ao padrão: {name}",
+ "settings_keys.reset_page": "Redefinir esta página",
+ "settings_keys.reset_done": "As configurações voltaram ao padrão.",
+ "settings_keys.this_project": "Salvo no arquivo do projeto, não com as configurações do programa.",
+ "settings_keys.scope_note": "As configurações pertencem ao programa neste computador, a menos que uma linha diga que é salva no arquivo do projeto.",
+ "settings_keys.motion": "Movimento",
+ "settings_keys.motion_desc": "Animações da interface. Sistema segue a configuração do seu computador.",
+ "settings_keys.motion.reduced": "Reduzido",
+ "settings_keys.motion.full": "Completo",
+ "settings_keys.transfer": "Levar as configurações para outro computador",
+ "settings_keys.transfer_desc": "Salve estas configurações em um arquivo ou traga-as de um. Arquivos recentes, pastas, nomes e conexões de IA ficam aqui.",
+ "settings_keys.exported": "Configurações salvas em {file}.",
+ "settings_keys.export_failed": "Não foi possível salvar {file}: {why}. Escolha outra pasta.",
+ "settings_keys.imported": "Configurações trazidas de {file}. Alteradas: {n}.",
+ "settings_keys.import_bad": "{file} não é um arquivo de configurações: nada foi alterado. Escolha um arquivo criado com Exportar.",
+ "settings_keys.kept": "Alguns valores de {file} não foram entendidos. O arquivo como estava foi mantido como {copy}.",
+ "settings_keys.handle": "Alça {i} de {n}",
+ "settings_keys.contrast": "Mais contraste",
+ "settings_keys.contrast_desc": "Texto e contornos mais fortes em toda a janela.",
+ "settings_keys.typed_lost": "O texto digitado será perdido."
+}

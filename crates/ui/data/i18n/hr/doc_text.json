@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Paket predložaka nije primijenjen: {error}",
  "doctext.pack.hint": "Postavlja naslove dokumenata i tekstove poglavlja za državu; vaši vlastiti tekstovi ostaju",
  "doctext.pack.none": "Odaberite paket predložaka",
- "doctext.sec.register": "Nacrti"
+ "doctext.sec.register": "Nacrti",
+ "doctext.pack.load": "Učitaj predložak…",
+ "doctext.pack.save": "Spremi kao predložak…",
+ "doctext.pack.saved": "Predložak spremljen: {path}",
+ "doctext.pack.empty": "Još nema vlastitih tekstova za spremanje"
 }

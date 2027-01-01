@@ -290,6 +290,7 @@ fn stair_spec(f: &Fx) -> StairSpec {
         stringer: None,
         material: "Concrete".into(),
         post: false,
+        wind: None,
     }
 }
 

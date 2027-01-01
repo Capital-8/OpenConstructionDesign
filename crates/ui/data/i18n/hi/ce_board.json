@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "सर्किट",
+ "ce.board.boards": "बोर्ड",
+ "ce.board.places": "स्थान",
+ "ce.board.spare": "खाली",
+ "ce.board.load": "भार, W",
+ "ce.board.fed": "आपूर्ति यहाँ से",
+ "ce.board.total": "कुल",
+ "ce.board.sheet": "शीट",
+ "ce.board.diagram": "शीट पर आरेख",
+ "ce.board.no_sheet": "पहले एक शीट जोड़ें, फिर उस पर बोर्ड का आरेख रखें।",
+ "ce.board.placed": "{board} का आरेख शीट {sheet} पर है।",
+ "ce.board.sld_title": "सिंगल-लाइन आरेख",
+ "ce.board.hint": "स्थान: लिखें कि बोर्ड में कितने पोल आते हैं। आपूर्ति पाने वाला बोर्ड अपना भार ऊपर वाले में जोड़ता है।",
+ "mep.err.board_loop": "चुना गया बोर्ड पहले से इसी बोर्ड से आपूर्ति पाता है: दूसरा चुनें।",
+ "mep.err.board_no_power": "इस बोर्ड में पावर कनेक्टर नहीं है, इसलिए इसे आपूर्ति नहीं दी जा सकती।",
+ "mep.err.board_places": "एक बोर्ड में 1 से 1000 स्थान होते हैं।",
+ "mep.err.sld_no_board": "यह बोर्ड मॉडल में नहीं है।",
+ "mep.err.sld_placed": "इस शीट पर इस बोर्ड का आरेख पहले से है।"
+}

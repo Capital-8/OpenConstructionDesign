@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listeler ve tablo",
+ "plist.empty": "Henüz doldurulacak parametre yok.",
+ "plist.param": "Parametre",
+ "plist.values": "Değer listesi (boş: her metin)",
+ "plist.new_value": "Yeni değer",
+ "plist.add": "Değer ekle",
+ "plist.remove": "Kaldır",
+ "plist.fill": "Tablodan doldur",
+ "plist.by": "Öğeleri şuna göre bul",
+ "plist.by_number": "Öğe numarası",
+ "plist.paste": "Her öğe için bir satır: anahtar, sekme veya noktalı virgül, değer",
+ "plist.preview": "Değişiklikleri göster",
+ "plist.apply": "Değerleri yaz",
+ "plist.matched": "Eşleşen satırlar: {n}",
+ "plist.to_write": "Yazılacak değerler: {n}",
+ "plist.locked": "Kilitli, korunan: {n}",
+ "plist.unmatched": "Eşleşmeyen satırlar: {n}",
+ "plist.refused": "Reddedilen satırlar: {n}",
+ "plist.written": "Yazılan değerler: {n}",
+ "plist.not_in_list": "\"{text}\" değer listesinde yok"
+}

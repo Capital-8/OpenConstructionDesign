@@ -1,0 +1,13 @@
+{
+ "llist.title": "Lukud ja reeglid",
+ "llist.empty": "Midagi pole lukustatud ega kinnitatud.",
+ "llist.show": "Näita",
+ "llist.pinned": "Kinnitatud: {what}",
+ "llist.value": "Lukustatud väärtus \"{name}\": {what}",
+ "llist.add_rule": "Uus kaugusereegel",
+ "llist.cancel": "Loobu",
+ "llist.pick_first": "Klõpsa plaanil seinal.",
+ "llist.pick_second": "Klõpsa teljel või paralleelsel seinal.",
+ "llist.rule_grid": "{what} püsib {d} kaugusel teljest {grid}",
+ "llist.rule_wall": "{what} püsib {d} kaugusel: {other}"
+}

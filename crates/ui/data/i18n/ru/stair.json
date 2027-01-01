@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Проступь по правилу",
  "stair.tread_auto_tip": "Сбросить введённую проступь: её задаст правило 2R + T",
+ "stair.inner_going": "Проступь у внутренней стороны",
  "stair.broken": "Лестница не помещается между уровнями",
  "railing.host_stair": "На лестнице #{id}",
  "railing.host_path": "Ограждение по эскизу",

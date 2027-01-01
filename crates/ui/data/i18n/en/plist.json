@@ -1,0 +1,22 @@
+{
+ "plist.title": "Lists and table",
+ "plist.empty": "There are no parameters to fill yet.",
+ "plist.param": "Parameter",
+ "plist.values": "Value list (empty: any text)",
+ "plist.new_value": "New value",
+ "plist.add": "Add value",
+ "plist.remove": "Remove",
+ "plist.fill": "Fill from a table",
+ "plist.by": "Find elements by",
+ "plist.by_number": "Element number",
+ "plist.paste": "One row per element: key, tab or semicolon, value",
+ "plist.preview": "Show what will change",
+ "plist.apply": "Write values",
+ "plist.matched": "Rows matched: {n}",
+ "plist.to_write": "Values to write: {n}",
+ "plist.locked": "Locked and kept: {n}",
+ "plist.unmatched": "Rows not matched: {n}",
+ "plist.refused": "Rows refused: {n}",
+ "plist.written": "Values written: {n}",
+ "plist.not_in_list": "\"{text}\" is not in the value list"
+}

@@ -27,5 +27,12 @@
  "cls.from_family": "패밀리와 같음",
  "cls.pick": "코드 없는 요소 선택",
  "cls.all_coded": "모든 요소에 코드가 있습니다",
- "cls.own_codes": "자체의 다른 코드를 유지하는 요소: {n}"
+ "cls.own_codes": "자체의 다른 코드를 유지하는 요소: {n}",
+ "cls.rules.title": "규칙이 있는 코드 표",
+ "cls.rules.load": "표 불러오기…",
+ "cls.rules.hint": "직접 만든 CSV/XLSX 파일, 코드당 한 줄: 코드; 제목; 규칙. 규칙은 카테고리(wall, door) 또는 쿼리입니다. 코드가 없는 요소만 채우며 처음 일치하는 줄이 적용됩니다.",
+ "cls.rules.apply": "규칙 적용: {n}",
+ "cls.rules.done": "{n}개 요소에 코드를 기록했습니다.",
+ "cls.rules.bad": "규칙을 이해할 수 없음",
+ "cls.rules.file": "표를 읽지 못했습니다: {e}"
 }

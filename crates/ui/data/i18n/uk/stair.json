@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Проступ за правилом",
  "stair.tread_auto_tip": "Скинути введений проступ і задати його за правилом 2R + T",
+ "stair.inner_going": "Проступ біля внутрішнього боку",
  "stair.broken": "Ці сходи не відповідають своїм рівням",
  "railing.host_stair": "На сходах #{id}",
  "railing.host_path": "Креслене огородження",

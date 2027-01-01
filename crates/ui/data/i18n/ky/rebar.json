@@ -57,7 +57,7 @@
  "rebar.host.wall": "Дубал",
  "rebar.host.slab": "Плита",
  "rebar.host.footing": "Пайдубал",
- "rebar.host.raft": "Плита пайдубал",
+ "rebar.host.raft": "Фундамент плитасы",
  "rebar.host.strip_footing": "Тилкелүү пайдубал",
  "rebar.host.pile": "Казык",
  "rebar.host.brace": "Тирөөч",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "элементтин эркин учу",
  "rebar.an.issue.short": "элемент өтө кыска",
  "rebar.an.issue.close_nodes": "түйүндөр жакын, бирок бириктирилген эмес",
- "rebar.an.issue.unsupported": "таянычка жол жок"
+ "rebar.an.issue.unsupported": "таянычка жол жок",
+ "rebar.type.new": "Жаңы чыбык түрү",
+ "rebar.type.mandrel": "Ийүү огунун Ø, × d",
+ "rebar.type.save": "Чыбык түрүн сактоо"
 }

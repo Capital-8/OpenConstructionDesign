@@ -1,7 +1,7 @@
 {
  "cmd.data.export_gbxml": "gbXML exportieren…",
  "cmd.data.export_gbxml.desc": "Speichert das Energiemodell als gbXML-7.03-Datei: Räume, Flächen mit ihren Nachbarn, Fenster und Türen, Aufbauten mit Schichten und U-Werten.",
- "cmd.data.export_idf": "EnergyPlus-IDF exportieren…",
+ "cmd.data.export_idf": "IDF exportieren…",
  "cmd.data.export_idf.desc": "Speichert das Energiemodell als EnergyPlus-24.2-Eingabedatei (IDF): Zonen aus den Räumen, Flächen mit ihren Nachbarn, Fenster und Türen, Aufbauten mit Schichten.",
  "fmenu.export.gbxml": "gbXML-Energiemodell (.gbxml)",
  "fmenu.export.idf": "EnergyPlus-Energiemodell (.idf)",
@@ -10,5 +10,11 @@
  "energy.saved_notes": "Energiemodell gespeichert: {path} ({what}); {n} Hinweise, der erste: {first}",
  "energy.failed": "Export des Energiemodells fehlgeschlagen: {error}",
  "energy.cancelled": "Export des Energiemodells abgebrochen, es wurde keine Datei geschrieben",
- "api.cmd.export_energy": "Energiemodell nach gbXML oder EnergyPlus exportieren"
+ "api.cmd.export_energy": "Energiemodell nach gbXML oder EnergyPlus exportieren",
+ "energy.preview.outside": "Außen",
+ "energy.preview.ground": "Erdreich",
+ "energy.preview.between": "Zwischen Räumen",
+ "energy.preview.attention": "Zu prüfen",
+ "energy.preview.missing": "Fehlt, bevor die Datei geschrieben werden kann",
+ "energy.preview.notes": "Ausgelassen oder angenommen"
 }

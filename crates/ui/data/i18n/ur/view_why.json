@@ -1,0 +1,18 @@
+{
+ "view_why.title": "اس منظر میں پوشیدہ",
+ "view_why.by_hand": "ہاتھ سے چھپائے گئے: {n}",
+ "view_why.category": "{name} بند: {n}",
+ "view_why.filter": "فلٹر «{name}» چھپاتا ہے: {n}",
+ "view_why.phase": "مرحلہ فلٹر سے پوشیدہ: {n}",
+ "view_why.other_phase": "منظر کے مرحلے کے بعد بنے یا پہلے گرائے گئے: {n}",
+ "view_why.wall": "اس کی دیوار پوشیدہ ہے",
+ "view_why.selected": "منتخب عنصر",
+ "view_why.look_filter": "شکل فلٹر «{name}» سے ہے",
+ "view_why.look_category": "شکل {name} کی ترتیبات سے ہے",
+ "view_why.look_phase": "شکل مرحلہ فلٹر سے ہے",
+ "view_why.none": "منظر کی کوئی ترتیب اسے نہ چھپاتی ہے نہ بدلتی ہے۔ اگر نظر نہ آئے تو منظر کی حد اور کٹاؤ دیکھیں۔",
+ "view_why.filter_from_sel": "منتخب عنصر سے نیا فلٹر",
+ "view_why.matches": "اب مطابق: {n}",
+ "view_why.will_change": "لاگو کرنے سے کیا بدلے گا",
+ "view_why.no_change": "کوئی تبدیلی نہیں"
+}

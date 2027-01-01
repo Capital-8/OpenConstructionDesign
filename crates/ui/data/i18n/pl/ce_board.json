@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Obwody",
+ "ce.board.boards": "Rozdzielnice",
+ "ce.board.places": "Miejsca",
+ "ce.board.spare": "Wolne",
+ "ce.board.load": "Obciążenie, W",
+ "ce.board.fed": "Zasilana z",
+ "ce.board.total": "Razem",
+ "ce.board.sheet": "Arkusz",
+ "ce.board.diagram": "Schemat na arkusz",
+ "ce.board.no_sheet": "Najpierw dodaj arkusz, potem umieść na nim schemat rozdzielnicy.",
+ "ce.board.placed": "Schemat {board} jest na arkuszu {sheet}.",
+ "ce.board.sld_title": "Schemat jednokreskowy",
+ "ce.board.hint": "Miejsca: wpisz, ile biegunów mieści rozdzielnica. Rozdzielnica zasilana dodaje swoje obciążenie do nadrzędnej.",
+ "mep.err.board_loop": "Wybrana rozdzielnica jest już zasilana z tej: wybierz inną.",
+ "mep.err.board_no_power": "Ta rozdzielnica nie ma złącza zasilania, więc nie można jej zasilić.",
+ "mep.err.board_places": "Rozdzielnica ma od 1 do 1000 miejsc.",
+ "mep.err.sld_no_board": "Tej rozdzielnicy nie ma w modelu.",
+ "mep.err.sld_placed": "Ten arkusz pokazuje już schemat tej rozdzielnicy."
+}

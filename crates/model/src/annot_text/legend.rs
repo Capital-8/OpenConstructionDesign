@@ -158,6 +158,17 @@ impl Model {
                 .restore(db, "anno_legend_row", "legend", id)?
                 .restore(db, "anno_legend_place", "legend", id)?;
             let inv = super::drop_view(db, inv, AnnoView::Legend(id))?;
+            // ids are given again: the next legend must not become this board's diagram
+            let key = format!("{}{id}", crate::mep::SLD_KEY);
+            let was: Option<rusqlite::types::Value> =
+                db.query_row("SELECT value FROM meta WHERE key=?1", [&key], |r| r.get(0)).optional()?;
+            let inv = match was {
+                Some(v) => {
+                    db.execute("DELETE FROM meta WHERE key=?1", [&key])?;
+                    inv.meta(&key, Some(v))
+                }
+                None => inv,
+            };
             db.execute("DELETE FROM anno_legend_row WHERE legend=?1", [id])?;
             db.execute("DELETE FROM anno_legend_place WHERE legend=?1", [id])?;
             db.execute("DELETE FROM anno_legend WHERE id=?1", [id])?;
@@ -314,9 +325,23 @@ impl Model {
                 item: item(shape, None, ls)?,
             });
         }
-        prims.extend(super::view_prims(self, view)?);
         let n = rows.len() as f64;
-        let bbox = [0.0, -(n + 1.0) * ROW_MM * k, 90.0 * k, 0.0];
+        let mut bbox = [0.0, -(n + 1.0) * ROW_MM * k, 90.0 * k, 0.0];
+        if let Some(panel) = self.sld_panel(id)? {
+            let (marks, (w, h)) = self.sld_marks(panel)?;
+            for mark in marks {
+                match mark {
+                    crate::mep::SldMark::Line(pts) => {
+                        let pts = pts.into_iter().map(|p| (p.0 * k, p.1 * k)).collect();
+                        let shape = AnnoShape::Line { pts, closed: false };
+                        prims.push(ViewPrim::Anno { item: item(shape, None, None)? });
+                    }
+                    crate::mep::SldMark::Text(p, s) => note((p.0 * k, p.1 * k), &s, LABEL_H_MM, &mut prims)?,
+                }
+            }
+            bbox = [0.0, -h * k, w * k, 0.0];
+        }
+        prims.extend(super::view_prims(self, view)?);
         Ok(PlanView { prims, bbox, dims: None })
     }
 

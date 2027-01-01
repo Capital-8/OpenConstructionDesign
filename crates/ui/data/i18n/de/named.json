@@ -1,0 +1,20 @@
+{
+ "named.title": "Benannte Werte",
+ "named.one": "benannter Wert",
+ "named.empty": "Noch keine benannten Werte",
+ "named.empty_hint": "Ein Maß einmal benennen, festlegen, was es steuert, und es hier für das ganze Gebäude ändern",
+ "named.field": "Wert oder Formel",
+ "named.help": "Eine Länge wie 3500 oder eine Formel mit diesen Namen: {names}",
+ "named.drives": "Steuert",
+ "named.storey": "Geschoss über {what}",
+ "named.spacing": "Achsabstand {what}",
+ "named.width": "Breite von {what}",
+ "named.height": "Höhe von {what}",
+ "named.sill": "Brüstungshöhe von {what}",
+ "named.add_storey": "Geschosshöhe hinzufügen",
+ "named.add_spacing": "Achsabstand hinzufügen",
+ "named.add_openings": "Um Tür- oder Fenstermaße zu steuern, Türen oder Fenster im Modell auswählen",
+ "named.release": "Lösen",
+ "named.new": "Neuer Wert",
+ "named.used_by": "Verwendet von: {list}"
+}

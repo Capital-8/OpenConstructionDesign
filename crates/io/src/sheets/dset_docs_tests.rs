@@ -490,6 +490,21 @@ fn an_enlarged_stair_has_its_risers_and_the_section_line() {
     assert!(super::dset_content::sections_through_stairs(&d, [10.0, 0.0, 14.0, 4.0], &defs).is_empty(), "no stair there");
 }
 
+/// A tread of 0.9 m fits no riser: the enlarged plan is still drawn, without a note or a section.
+#[test]
+fn an_enlarged_stair_that_cannot_be_built_does_not_stop_the_sheet() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let lv = super::dset::tag_levels(&m).unwrap()[0];
+    m.sql().execute("UPDATE stair SET tread=0.9", []).unwrap();
+    assert!(m.cut_warnings().unwrap().iter().any(|w| w.table == "stair"));
+    let d = super::dset::raw_plan(&m, lv).unwrap();
+    assert!(d.count(|p| matches!(p, ViewPrim::Edge { table: "stair", class: ddc_model::LineClass::Unbuilt, .. })) >= 6);
+    let mut dr = super::dset_draft::Draft::new(lv, 50.0, super::LengthUnits::Metric);
+    super::dset_draft::stair_sizes(&m, lv, [-3.0, 4.0, 6.0, 15.0], &d, &mut dr, &|k| k.to_string()).unwrap();
+    assert!(dr.out.is_empty());
+    assert!(super::dset_content::sections_through_stairs(&d, [-1.0, 6.0, 4.0, 13.0], &m.view_defs().unwrap()).is_empty());
+}
+
 /// The note of a stair makes room for a tag that stands where it would go.
 #[test]
 fn the_note_of_a_stair_keeps_off_a_tag() {
@@ -1067,6 +1082,41 @@ fn the_check_finds_what_was_broken() {
     for k in ["room_tag", "opening_tag", "room_number", "ref_missing"] {
         assert!(!codes(&after).contains(k), "{k} after the fix: {:?}", after.findings);
     }
+}
+
+/// 3.06 m in 17 risers of 0.18 leave no room for a tread of 0.3: the sheet that shows the stair names
+/// it once, one that is cropped to another place does not, and the repaired stair is not named.
+#[test]
+fn the_check_names_a_stair_that_cannot_be_built_and_leads_to_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let b = m.add_level("L2", 2.9).unwrap();
+    let spec = ddc_model::StairSpec { tread: Some(0.3), ..ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+    let stair = m.add_stair(&spec).unwrap();
+    let ids: Vec<i64> = [("1", None), ("2", Some([50.0, 50.0, 60.0, 60.0]))]
+        .into_iter()
+        .map(|(n, crop)| {
+            let sheet = m.add_sheet(&SheetDef::new(n, "Plan")).unwrap();
+            let view = ViewRef::Plan { level: a, cut: ddc_model::DEFAULT_CUT };
+            m.add_viewport(&ViewportDef { sheet, view, scale: 50.0, center: (170.0, 170.0), crop, title: String::new() }).unwrap();
+            sheet
+        })
+        .collect();
+    let found = |m: &Model| {
+        let r = with_ctx(m, |ctx| audit_set(m, &ids, ctx, &mut |_, _| true)).unwrap();
+        r.findings.into_iter().filter(|f| f.names.iter().any(|n| n.contains("stair.broken"))).collect::<Vec<_>>()
+    };
+    assert!(found(&m).is_empty());
+    m.update_level(b, "L2", 3.06).unwrap();
+    let f = found(&m);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!((f[0].code, f[0].sheet.as_str(), f[0].count, f[0].element), ("build", "1", 1, Some(("stair", stair))));
+    assert_eq!(f[0].names, [format!("tool.stair #{stair}: stair.broken")]);
+    let said = with_ctx(&m, |ctx| check_set(&m, &ids, ctx)).unwrap().warnings;
+    assert_eq!(said.iter().filter(|w| w.contains("stair.broken")).count(), 1, "{said:?}");
+    let fixed = m.stair_repair(stair).unwrap().unwrap();
+    m.update_stair(stair, &fixed).unwrap();
+    assert!(found(&m).is_empty());
 }
 
 /// A door added to the model is missing from the parts of a schedule laid out before.
@@ -2083,4 +2133,102 @@ fn a_level_that_only_carries_the_roof_has_no_floor_plan() {
     let roof = m.level_list().unwrap().last().unwrap().clone();
     assert!(!m.level_is_storey(roof.0).unwrap(), "{}", roof.1);
     assert!(!super::set_levels(&m).unwrap().contains(&roof.0), "{}", roof.1);
+}
+
+/// Room colours of a level's own plan: on no sheet of a set but the room use plan, which the
+/// architectural set adds, and there in the colour the screen shows.
+#[test]
+fn room_colours_are_in_the_set_only_on_the_room_use_plan() {
+    use ddc_model::{FilterUse, GfxOverride, ViewFilterSpec, ViewGfx, ViewKey};
+    const COLOUR: [u8; 3] = [0xF7, 0xF4, 0xB8];
+    let (mut m, _) = crate::sheets::dset_fixture::building(1).unwrap();
+    // the filter and view setting a colour plan makes
+    let spec = ViewFilterSpec { name: "\u{2063}Colour plan: Use = All".into(), categories: vec!["room".into()], any: false, rules: vec![] };
+    let filter = m.add_view_filter(&spec).unwrap();
+    let over = GfxOverride { fill: Some(0xF7F4B8), ..Default::default() };
+    let g = ViewGfx { filters: vec![FilterUse { filter, enabled: true, visible: true, over }], ..Default::default() };
+    for lv in super::dset::tag_levels(&m).unwrap() {
+        m.set_view_gfx(ViewKey::Plan(lv), &g).unwrap();
+    }
+    let o = DsetOptions { disciplines: vec!["architecture".into(), "structure".into()], ..opt(Stage::Construction) };
+    let (_, ids) = make(&mut m, &o);
+    let mut coloured = vec![];
+    for id in ids {
+        let key = m.sheet(id).unwrap().fields.get(DSET_FIELD).cloned().unwrap_or_default();
+        let c = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap();
+        if c.drawing.marks.iter().any(|(_, x)| matches!(x, Mark::Fill { rgb: Some(k), .. } if *k == COLOUR)) {
+            coloured.push(key);
+        }
+    }
+    assert!(!coloured.is_empty() && coloured.iter().all(|k| k.starts_with("room_use")), "{coloured:?}");
+}
+
+#[test]
+fn a_legend_does_not_move_the_building_on_a_placed_sheet() {
+    use super::set::PlacedKind;
+    use ddc_model::{FilterUse, GfxOverride, ViewFilterSpec, ViewGfx, ViewKey};
+    let (mut m, _) = crate::sheets::dset_fixture::building(1).unwrap();
+    let level = super::dset::tag_levels(&m).unwrap()[0];
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    m.add_viewport(&ViewportDef { sheet, view, scale: 100.0, center: (300.0, 200.0), crop: None, title: String::new() }).unwrap();
+    // the paper point of the model's origin
+    let origin = |m: &Model| {
+        let c = with_ctx(m, |ctx| compose_sheet(m, sheet, ctx)).unwrap();
+        let p = c.placed.iter().find(|p| p.model_c != [0.0, 0.0]).unwrap();
+        [0, 1].map(|k| p.rect[k] + p.rect[k + 2] / 2.0 - p.model_c[k] * 1000.0 / p.scale)
+    };
+    let bare = origin(&m);
+    let spec_of = ddc_model::PlanViewSpec { level, cut_height: ddc_model::DEFAULT_CUT, grids: vec![] };
+    let b = m.plan_view(&spec_of).unwrap().bbox;
+    let spec = ViewFilterSpec { name: "\u{2063}Colour plan: Use = All".into(), categories: vec!["room".into()], any: false, rules: vec![] };
+    let filter = m.add_view_filter(&spec).unwrap();
+    let over = GfxOverride { fill: Some(0xF7F4B8), ..Default::default() };
+    let g = ViewGfx { filters: vec![FilterUse { filter, enabled: true, visible: true, over }], ..Default::default() };
+    m.set_view_gfx(ViewKey::Plan(level), &g).unwrap();
+    assert!(m.room_legend(level).unwrap().is_some());
+    // the bare plan's own extent stays centred, wherever the legend is put
+    let close = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() < 0.5 && (a[1] - b[1]).abs() < 0.5;
+    assert!(close(origin(&m), bare), "{:?} {bare:?}", origin(&m));
+    for to in [(b[0] - 5.0, b[3]), (b[2] + 5.0, b[3]), (b[0], b[3] + 5.0), (b[0], b[1] - 3.0)] {
+        m.move_room_legend(level, to).unwrap();
+        assert!(close(origin(&m), bare), "legend at {to:?}: {:?} {bare:?}", origin(&m));
+        // picking, the crop and the grips read the drawn centre: the middle of the frame
+        let c = with_ctx(&m, |ctx| compose_sheet(&m, sheet, ctx)).unwrap();
+        let (vid, def) = m.viewports(sheet).unwrap().remove(0);
+        let r = c.placed.iter().find(|p| p.kind == PlacedKind::Viewport(vid)).unwrap().rect;
+        let drawn = c.centre_of(vid, &def);
+        assert!(close([drawn.0, drawn.1], [r[0] + r[2] / 2.0, r[1] + r[3] / 2.0]), "{drawn:?} {r:?}");
+        // and stored from there, the view stays where it is
+        let stored = c.stored_at(vid, drawn);
+        assert!(close([stored.0, stored.1], [def.center.0, def.center.1]), "{stored:?} {:?}", def.center);
+    }
+}
+
+/// A room left out by its name is listed by every schedule and fact of areas.
+#[test]
+fn every_area_output_names_the_rooms_it_leaves_out() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let c = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
+    for k in 0..4 {
+        m.add_room_sep(&ddc_model::SepSpec { level, a: c[k], b: c[(k + 1) % 4] }).unwrap();
+    }
+    m.add_room(&ddc_model::RoomSpec { level, name: "Void".into(), number: "7".into(), point: (2.0, 1.0), height: 3.0 })
+        .unwrap();
+    m.add_area_scheme("Rent").unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let label = text("area_scheme.not_counted");
+    let names = |t: &Table| t.rows.iter().any(|r| r.iter().any(|c| c.contains(&label)));
+    let metric = super::LengthUnits::Metric;
+    assert!(names(&super::dset_area::areas(&m, &text, metric).unwrap()));
+    assert!(names(&super::dset_area::din277(&m, &text, metric).unwrap()));
+    let (key, _) = super::dset_area::scheme_tables(&m).remove(0);
+    assert!(names(&super::dset_area::scheme(&m, &key, &text, metric).unwrap().unwrap()));
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::BUILDING, ctx)).unwrap().unwrap();
+    assert!(names(&t), "{:?}", t.rows);
+    let d = super::report::document(&m, super::report::DESCRIPTION, metric, &text);
+    let rows = d.unwrap().sections.into_iter().flat_map(|s| s.rows);
+    assert!(rows.into_iter().any(|r| r.id == "areas.not_counted"));
 }

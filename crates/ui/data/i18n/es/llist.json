@@ -1,0 +1,13 @@
+{
+ "llist.title": "Bloqueos y reglas",
+ "llist.empty": "Nada está bloqueado ni fijado.",
+ "llist.show": "Mostrar",
+ "llist.pinned": "Fijado: {what}",
+ "llist.value": "Valor bloqueado \"{name}\": {what}",
+ "llist.add_rule": "Nueva regla de distancia",
+ "llist.cancel": "Cancelar",
+ "llist.pick_first": "Haga clic en un muro del plano.",
+ "llist.pick_second": "Haga clic en un eje o en un muro paralelo.",
+ "llist.rule_grid": "{what} se mantiene a {d} del eje {grid}",
+ "llist.rule_wall": "{what} se mantiene a {d} de {other}"
+}

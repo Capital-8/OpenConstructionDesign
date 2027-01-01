@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Ryhmät",
+ "ce.board.boards": "Keskukset",
+ "ce.board.places": "Paikat",
+ "ce.board.spare": "Vapaana",
+ "ce.board.load": "Kuorma, W",
+ "ce.board.fed": "Syöttö keskukselta",
+ "ce.board.total": "Yhteensä",
+ "ce.board.sheet": "Arkki",
+ "ce.board.diagram": "Kaavio arkille",
+ "ce.board.no_sheet": "Lisää ensin arkki ja sijoita sitten keskuksen kaavio sille.",
+ "ce.board.placed": "Keskuksen {board} kaavio on arkilla {sheet}.",
+ "ce.board.sld_title": "Pääkaavio",
+ "ce.board.hint": "Paikat: kirjoita, montako napaa keskukseen mahtuu. Syötetyn keskuksen kuorma lisätään ylempään.",
+ "mep.err.board_loop": "Valittu keskus saa jo syöttönsä tältä: valitse toinen.",
+ "mep.err.board_no_power": "Keskuksessa ei ole teholiitintä, joten sitä ei voi syöttää.",
+ "mep.err.board_places": "Keskuksessa on 1–1000 paikkaa.",
+ "mep.err.sld_no_board": "Keskusta ei ole mallissa.",
+ "mep.err.sld_placed": "Arkilla on jo tämän keskuksen kaavio."
+}

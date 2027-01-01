@@ -1,0 +1,22 @@
+{
+ "plist.title": "তালিকা ও টেবিল",
+ "plist.empty": "পূরণ করার মতো প্যারামিটার এখনও নেই।",
+ "plist.param": "প্যারামিটার",
+ "plist.values": "মানের তালিকা (খালি: যেকোনো লেখা)",
+ "plist.new_value": "নতুন মান",
+ "plist.add": "মান যোগ করুন",
+ "plist.remove": "সরান",
+ "plist.fill": "টেবিল থেকে পূরণ",
+ "plist.by": "উপাদান খুঁজুন",
+ "plist.by_number": "উপাদান নম্বর দিয়ে",
+ "plist.paste": "প্রতি উপাদানে এক সারি: কী, ট্যাব বা সেমিকোলন, মান",
+ "plist.preview": "পরিবর্তন দেখান",
+ "plist.apply": "মান লিখুন",
+ "plist.matched": "মিলে যাওয়া সারি: {n}",
+ "plist.to_write": "লেখা হবে এমন মান: {n}",
+ "plist.locked": "লক করা, অপরিবর্তিত: {n}",
+ "plist.unmatched": "না মেলা সারি: {n}",
+ "plist.refused": "প্রত্যাখ্যাত সারি: {n}",
+ "plist.written": "লেখা মান: {n}",
+ "plist.not_in_list": "\"{text}\" মানের তালিকায় নেই"
+}

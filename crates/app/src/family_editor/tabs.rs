@@ -3,10 +3,11 @@
 //! Family editor tabs. Each edit is a document operator (`FamDoc`), validated by
 //! parsing; an error is shown in the message line and the text is unchanged.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
-use ddc_geom::component::doc::{deg, mm, RefAt};
+use ddc_geom::component::doc::{deg, mm, FamDoc, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
-use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
+use ddc_geom::component::{catalog, expr, flex, Axis, Family, FamilyError, Kind, Resolved, Value};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3};
 use ddc_ui::theme::space;
@@ -15,7 +16,7 @@ use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
 
-use super::{parse_num, Action, Project, Session, Tab};
+use super::{parse_quantity, Action, Project, Session, Tab};
 use crate::ui_kit::KitScroll;
 
 pub const KINDS: [Kind; 10] = [
@@ -39,7 +40,7 @@ fn kind_text(cat: &Catalog, k: Kind) -> String {
     cat.t(&format!("fe.kind.{}", k.name()))
 }
 
-fn is_text(k: Kind) -> bool {
+pub(super) fn is_text(k: Kind) -> bool {
     matches!(k, Kind::Text | Kind::Material | Kind::FamilyType)
 }
 
@@ -133,8 +134,7 @@ pub fn num_parts(k: Kind, v: &Value, imperial: bool, nf: NumberFormat) -> (Strin
         Kind::Length if imperial => (fmt_num(x / 0.0254, 3, nf), "in"),
         Kind::Length => (fmt_num(x * 1000.0, 3, nf), "mm"),
         Kind::Angle => (fmt_num(x.to_degrees(), 2, nf), "\u{b0}"),
-        Kind::Area => (fmt_num(x, 4, nf), "m\u{b2}"),
-        Kind::Volume => (fmt_num(x, 4, nf), "m\u{b3}"),
+        Kind::Area | Kind::Volume => (fmt_num(to_display(k, imperial, x), 4, nf), unit_of(k, imperial)),
         Kind::Int => (fmt_num(x, 0, nf), ""),
         _ => (fmt_num(x, 4, nf), ""),
     }
@@ -224,11 +224,12 @@ pub fn show(
         return text(ui, th, cat, s);
     };
     match s.tab {
-        Tab::Params => params(ui, th, cat, s, &f),
+        Tab::Params => params(ui, th, cat, s, &f, project),
         Tab::Types => types(ui, th, cat, s, &f, project),
         Tab::Tables => super::size_tables::show(ui, th, cat, s, &f, project),
         Tab::Constraints => constraints(ui, th, cat, s, &f, project),
         Tab::Solids => solids(ui, th, cat, s, &f, project),
+        Tab::Connections => super::connect::show(ui, th, cat, s, &f),
         Tab::Visibility => visibility(ui, th, cat, s, &f),
         Tab::Nested => nested(ui, th, cat, s, &f, project, acts),
         Tab::Flex => flex_tab(ui, th, cat, s, &f, project),
@@ -241,37 +242,121 @@ fn param_shown(s: &Session, f: &Family, p: &ddc_geom::component::Param) -> Strin
     match (&p.formula, s.eval.resolved.as_ref()) {
         (Some(_), Some(r)) => r
             .num(&p.name)
-            .map(|v| format!("ƒ {}", value_text(p.kind, &Value::Num(v))))
-            .or_else(|| r.texts.get(&p.name).map(|t| format!("ƒ \"{t}\"")))
+            .map(|v| format!("ƒ {}", super::words::value(p.kind, v)))
+            .or_else(|| r.texts.get(&p.name).map(|t| format!("ƒ {t}")))
             .unwrap_or_else(|| "ƒ".into()),
         _ if f.ext.text_formulas.iter().any(|t| t.0 == p.name) => s
             .eval
             .resolved
             .as_ref()
             .and_then(|r| r.texts.get(&p.name))
-            .map(|t| format!("ƒ \"{t}\""))
+            .map(|t| format!("ƒ {t}"))
             .unwrap_or_else(|| "ƒ".into()),
-        _ => value_text(p.kind, &p.default),
+        _ => match &p.default {
+            Value::Num(v) => super::words::value(p.kind, *v),
+            Value::Text(t) => t.clone(),
+        },
+    }
+}
+
+/// The value part of the parameter's line.
+fn tail_of(s: &Session, id: &str) -> String {
+    let st = s.doc.find("param", id);
+    // the tail as in the text: after "param name kind scope"
+    st.and_then(|st| st.text.splitn(5, char::is_whitespace).nth(4).map(|x| x.trim().to_string())).unwrap_or_default()
+}
+
+/// The value as the field shows it: a formula as it is written, a number in project units.
+fn value_form(s: &Session, f: &Family, p: &ddc_geom::component::Param, imperial: bool) -> String {
+    if p.formula.is_some() || f.ext.has_text_formula(&p.name) {
+        return tail_of(s, &p.name);
+    }
+    let nf = NumberFormat { group: None, ..NumberFormat::for_lang(crate::ui_lang()) };
+    num_parts(p.kind, &p.default, imperial, nf).0
+}
+
+/// What is typed in the value field, as the family text takes it.
+fn typed_tail(kind: Kind, text: &str, imperial: bool) -> String {
+    let t = text.trim();
+    if t.starts_with('=') || is_text(kind) {
+        return param_tail(kind, t);
+    }
+    if let Ok(v) = typed_value(kind, t, NumberFormat::for_lang(crate::ui_lang()), imperial) {
+        return value_text(kind, &Value::Num(v));
+    }
+    // a formula without its sign
+    let formula = kind != Kind::Bool && expr::parse(t).is_ok();
+    if formula { format!("= {t}") } else { t.to_string() }
+}
+
+/// The form is about the picked parameter as it stands, with another value.
+fn value_typed(s: &Session, f: &Family) -> bool {
+    f.param(&s.f.p_id).is_some_and(|p| {
+        let same = p.instance == s.f.p_inst && KINDS.get(s.f.p_kind) == Some(&p.kind);
+        same && f.label(&p.name) == s.f.p_name.trim() && s.f.p_val.trim() != s.f.p_from.trim()
+    })
+}
+
+/// The text with the value typed for parameter `id`.
+pub(super) fn typed_param(s: &Session, id: &str, text: &str, imperial: bool) -> Option<super::ahead::Typed> {
+    let p = s.eval.family.as_ref()?.param(id)?;
+    let mut d = FamDoc::new(s.doc.text());
+    d.set_param(id, p.kind, p.instance, &typed_tail(p.kind, text, imperial)).ok()?;
+    Some(super::ahead::Typed { text: d.text().to_string(), ty: s.ty.clone(), was: s.doc.text().to_string() })
+}
+
+/// The value field: shown while it is typed, entered with Enter or by leaving the field.
+fn param_value(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family, imperial: bool) {
+    if let Some(p) = f.param(&s.f.p_id) {
+        // an undo or a dragged arrow changed the value under the field
+        let now = value_form(s, f, p, imperial);
+        if now != s.f.p_from {
+            if s.f.p_val == s.f.p_from {
+                s.f.p_val = now.clone();
+            }
+            s.f.p_from = now;
+        }
+    }
+    let kind = KINDS[s.f.p_kind.min(KINDS.len() - 1)];
+    let plain = ddc_ui::numparse::parse(&s.f.p_val, widgets::field::decimal_mark(NumberFormat::for_lang(cat.lang))).is_ok();
+    let (label, hint_t) = (cat.t("fe.col.value"), cat.t("fe.param.value_hint"));
+    let out = widgets::TextField::new(&mut s.f.p_val)
+        .id_salt("g11.fe.pval")
+        .labelled_by(egui::Id::new("g11.fe.pval.lbl"), &label)
+        .hint(&hint_t)
+        .unit(if plain { unit_of(kind, imperial) } else { "" })
+        .width(ui.available_width())
+        .show(ui, th);
+    if !value_typed(s, f) {
+        return;
+    }
+    let Some(p) = f.param(&s.f.p_id) else { return };
+    if out.committed {
+        let r = s.doc.set_param(&p.name, p.kind, p.instance, &typed_tail(p.kind, &s.f.p_val, imperial));
+        if r.is_ok() {
+            // the field takes the value as it is shown, and follows an undo
+            s.f.p_from = s.f.p_val.clone();
+        }
+        s.apply(cat, r);
+    } else if out.response.has_focus() {
+        s.typing = Some((p.name.clone(), s.f.p_val.clone()));
+        if let Some(why) = s.ahead.fault() {
+            crate::ui_kit::warn_note(ui, why);
+        }
     }
 }
 
 /// A table row is selected: the form fields take the parameter's values.
-fn select_param(s: &mut Session, f: &Family, p: &ddc_geom::component::Param) {
+fn select_param(s: &mut Session, f: &Family, p: &ddc_geom::component::Param, imperial: bool) {
     s.f.p_name = f.label(&p.name).to_string();
     s.f.p_id = p.name.clone();
     s.f.p_kind = KINDS.iter().position(|k| *k == p.kind).unwrap_or(0);
     s.f.p_inst = p.instance;
-    let st = s.doc.find("param", &p.name);
-    // the tail as in the text: after "param name kind scope"
-    s.f.p_val = st
-        .and_then(|st| {
-            let w: Vec<&str> = st.text.splitn(5, char::is_whitespace).collect();
-            w.get(4).map(|x| x.trim().to_string())
-        })
-        .unwrap_or_default();
+    s.f.p_val = value_form(s, f, p, imperial);
+    s.f.p_from = s.f.p_val.clone();
 }
 
-fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family) {
+fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family, imperial: bool) {
     let titles = ["fe.col.name", "fe.col.kind", "fe.col.scope", "fe.col.value"].map(|h| cat.t(h));
     let cols = [
         text_col(&titles[0]),
@@ -284,7 +369,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
     let shown: Vec<String> = f.params.iter().map(|p| param_shown(s, f, p)).collect();
     // the value under the finger, marked until it is released
     let shown: Vec<String> = match s.view3d.dims.preview() {
-        Some((name, v)) => f.params.iter().zip(shown).map(|(p, t)| if p.name == name { format!("{} ({})", value_text(p.kind, &Value::Num(v)), crate::tr("fe.drag.preview", &[])) } else { t }).collect(),
+        Some((name, v)) => f.params.iter().zip(shown).map(|(p, t)| if p.name == name { format!("{} ({})", super::words::value(p.kind, v), crate::tr("fe.drag.preview", &[])) } else { t }).collect(),
         None => shown,
     };
     let mut sort = None;
@@ -316,16 +401,27 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
         })
     });
     if let Some(p) = pick.and_then(|i| f.params.get(i)) {
-        select_param(s, f, p);
+        select_param(s, f, p, imperial);
     }
 }
 
-fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family) {
+/// The shown type and its own value of the picked parameter: the default is not seen there.
+fn type_value<'a>(s: &Session, f: &'a Family) -> Option<(&'a str, String)> {
+    let ty = super::type_form::shown(s, f)?;
+    let (name, v) = f.type_values(ty)?.iter().find(|v| v.0 == s.f.p_id)?;
+    let kind = f.param(name)?.kind;
+    Some((ty, match v {
+        Value::Num(x) => super::words::value(kind, *x),
+        Value::Text(t) => t.clone(),
+    }))
+}
+
+fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family, project: &Project) {
     if let Some(k) = crate::empty_kind::family_params(f.params.len()) {
         // the compact card already sets the form apart: the form follows right under it
         crate::ui_kit::empty_state_compact_lang(ui, crate::ui_lang_now(), k.what());
     } else {
-        params_table(ui, th, cat, s, f);
+        params_table(ui, th, cat, s, f, project.imperial);
         section_gap(ui);
     }
     ui.label(RichText::new(cat.t("fe.param.form")).strong());
@@ -337,20 +433,21 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
                 .desired_width(110.0),
         );
         let kinds: Vec<String> = KINDS.iter().map(|k| kind_text(cat, *k)).collect();
-        pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds));
         widgets::checkbox(ui, th, &mut s.f.p_inst, &cat.t("fe.scope.instance"));
     });
-    ui.add(
-        egui::TextEdit::singleline(&mut s.f.p_val)
-            .hint_text(cat.t("fe.param.value_hint"))
-            .desired_width(f32::INFINITY),
-    );
+    param_value(ui, th, cat, s, f, project.imperial);
+    if let Some((ty, v)) = type_value(s, f) {
+        hint_text(ui, th, &cat.tf("fe.param.by_type", &[("type", ty), ("value", &v)]));
+    }
     hint(ui, th, cat, "fe.param.formula_help");
     ui.horizontal(|ui| {
         let kind = KINDS[s.f.p_kind.min(KINDS.len() - 1)];
         let name = s.f.p_name.trim().to_string();
-        let tail = param_tail(kind, &s.f.p_val);
         let old = f.param_shown(&name).map(|p| p.name.clone());
+        // the shown number is rounded: what was not touched is written as it stands
+        let as_is = old.as_deref() == Some(s.f.p_id.as_str()) && s.f.p_val == s.f.p_from && f.param(&s.f.p_id).is_some_and(|p| p.kind == kind);
+        let tail = if as_is { tail_of(s, &s.f.p_id) } else { typed_tail(kind, &s.f.p_val, project.imperial) };
         let exists = old.is_some();
         if gated_button(ui, th, cat, "fe.add", add_why(&name, exists)) {
             let r = s.doc.add_param(&name, kind, s.f.p_inst, &tail);
@@ -361,8 +458,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
             s.apply(cat, r);
         }
         if gated_button(ui, th, cat, "fe.remove", param_edit_why(exists)) {
-            if let Some(st) = old.as_deref().and_then(|id| s.doc.find("param", id)) {
-                let r = s.doc.remove_stmt(&st);
+            if let Some(id) = old.as_deref() {
+                let r = s.doc.remove_param(id);
                 s.apply(cat, r);
             }
         }
@@ -393,14 +490,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
     });
 }
 
-fn types(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    cat: &Catalog,
-    s: &mut Session,
-    f: &Family,
-    project: &Project,
-) {
+/// The read-only list of many types: a click picks the one the form below changes.
+fn types_list(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Family, imperial: bool) {
     let pcols = catalog::columns(f);
     let nf = NumberFormat::for_lang(cat.lang);
     let type_title = cat.t("fe.col.type");
@@ -414,13 +505,14 @@ fn types(
     }));
     let inherited_tip = cat.t("fe.types.inherited");
     let mut sort = None;
-    Table::new("g11.fe.types", &cols, f.types.len())
+    let cur = super::type_form::shown(s, f).and_then(|t| f.types.iter().position(|x| x.name == t));
+    let out = Table::new("g11.fe.types", &cols, f.types.len())
         .max_height(260.0)
         .show(
             ui,
             th,
             &mut sort,
-            |_| RowState::Normal,
+            |r| if cur == Some(r) { RowState::Selected } else { RowState::Normal },
             |r, c| {
                 let t = &f.types[r];
                 let Some(p) = c.checked_sub(1).and_then(|i| pcols.get(i)) else {
@@ -429,7 +521,7 @@ fn types(
                 let typed = t.values.iter().find(|v| v.0 == p.name).map(|v| &v.1);
                 let kind = cell_kind(typed);
                 let (txt, unit) =
-                    num_parts(p.kind, typed.unwrap_or(&p.default), project.imperial, nf);
+                    num_parts(p.kind, typed.unwrap_or(&p.default), imperial, nf);
                 let cell = if is_text(p.kind) {
                     Cell::text(txt)
                 } else {
@@ -445,6 +537,27 @@ fn types(
                 }
             },
         );
+    if let Some(t) = picked_row(&out, cur, f.types.len()).and_then(|i| f.types.get(i)) {
+        s.ty = Some(t.name.clone());
+        ui.ctx().request_repaint();
+    }
+}
+
+fn types(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    cat: &Catalog,
+    s: &mut Session,
+    f: &Family,
+    project: &Project,
+) {
+    let nf = NumberFormat::for_lang(cat.lang);
+    if f.types.len() <= super::type_grid::MAX_ROWS {
+        super::type_grid::show(ui, th, cat, s, f, project.imperial);
+    } else {
+        types_list(ui, th, cat, s, f, project.imperial);
+    }
+    super::type_form::show(ui, th, cat, s, f, project.imperial);
     section_gap(ui);
     hint(ui, th, cat, "fe.csv.help");
     ui.horizontal(|ui| {
@@ -482,7 +595,7 @@ fn types(
                 {
                     match ddc_model::fs::read_to_string(&p) {
                         Ok(t) => s.f.csv = catalog::strip_bom(&t).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
+                        Err(e) => s.msg = Some((true, crate::fault::io(&e))),
                     }
                 }
             }
@@ -491,6 +604,7 @@ fn types(
         if btn(ui, th, &cat.t("fe.csv.import")).clicked() {
             // plan and preview first: an empty cell and no column leave the value as it is
             s.f.csv_preview = None;
+            s.f.csv_error = None;
             match super::catalog_import::plan(f, &s.f.csv, project.length_unit()) {
                 Ok(plan) if plan.is_empty() => {
                     let mut m = cat.t("fe.csv.nothing");
@@ -501,7 +615,12 @@ fn types(
                         m += "\n";
                         m += &l;
                     }
-                    s.msg = Some((!plan.skipped.is_empty(), m));
+                    if plan.skipped.is_empty() {
+                        s.msg = Some((false, m));
+                    } else {
+                        s.msg = None;
+                        s.f.csv_error = Some((s.f.csv.clone(), m));
+                    }
                 }
                 Ok(plan) => {
                     s.msg = None;
@@ -511,10 +630,17 @@ fn types(
                         plan,
                     });
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((s.f.csv.clone(), crate::fault::table(&e)));
+                }
             }
         }
     });
+    match &s.f.csv_error {
+        Some((csv, why)) if *csv == s.f.csv => crate::ui_kit::error_note(ui, why),
+        _ => s.f.csv_error = None,
+    }
     csv_preview(ui, th, cat, s, f, project.imperial, nf);
     ui.add(
         egui::TextEdit::multiline(&mut s.f.csv)
@@ -583,11 +709,14 @@ fn csv_preview(
                     let mut m = cat.tf("fe.csv.imported", &[("n", &n)]);
                     for e in &pv.plan.skipped {
                         m += "\n";
-                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.to_string())]);
+                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.in_words())]);
                     }
                     s.msg = Some((false, m));
                 }
-                Err(e) => s.apply(cat, Err(e)),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((pv.csv.clone(), cat.tf("fe.err.edit", &[("msg", &e.to_string())])));
+                }
             }
         }
         Some(false) => s.f.csv_preview = None,
@@ -604,17 +733,17 @@ fn refs_table(
     f: &Family,
     project: &Project,
 ) {
-    // (name, axis, position, free)
-    let rows: Vec<(String, Axis, f64, bool)> = f
+    // (name, axis, position when known, free); a free plane also has a stored guess to show
+    let rows: Vec<(String, Axis, Option<f64>, bool)> = f
         .refs
         .iter()
         .map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(0.0), false)
+            (p.name.clone(), p.axis, at, false)
         })
         .chain(f.ext.free_refs.iter().map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(p.guess), true)
+            (p.name.clone(), p.axis, at.or(Some(p.guess)), true)
         }))
         .collect();
     if rows.is_empty() {
@@ -649,10 +778,13 @@ fn refs_table(
                 match c {
                     0 => Cell::text(name.clone()),
                     1 => Cell::text(axis_text(cat, *axis)),
-                    2 => {
-                        let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
-                        Cell::num(t, u)
-                    }
+                    2 => match at {
+                        Some(at) => {
+                            let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
+                            Cell::num(t, u)
+                        }
+                        None => Cell::text("?".to_string()),
+                    },
                     _ => Cell::text(cat.t(if *free { "fe.mode.free" } else { "fe.mode.fixed" })),
                 }
             },
@@ -672,7 +804,7 @@ fn refs_table(
         }
         None => sel,
     };
-    let Some((name, _, at, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
+    let Some((name, _, _, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
         return;
     };
     ui.horizontal(|ui| {
@@ -687,10 +819,72 @@ fn refs_table(
         .clicked();
         hint_text(ui, th, &cat.tf("fe.ref.selected", &[("name", name.as_str())]));
         if clicked {
-            let r = s.doc.set_ref_free(name, !*free, *at);
-            s.apply(cat, r);
+            match plane_at(s.eval.resolved.as_ref(), name) {
+                Ok(at) => {
+                    let r = s.doc.set_ref_free(name, !*free, at);
+                    s.apply(cat, r);
+                }
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
+}
+
+/// The number a dimension or an angle states, in model units; `None`: a parameter or a formula.
+pub(super) fn plain_dim(st: &ddc_geom::component::doc::Stmt) -> Option<f64> {
+    let w: Vec<&str> = st.text.split_whitespace().collect();
+    let [head, v @ .., _, _] = &w[..] else { return None };
+    let literal = matches!(*head, "dim" | "angle") && !v.is_empty();
+    literal.then(|| parse_quantity(&v.join(" ")).ok())?.map(|q| q.v)
+}
+
+/// The value field of a dimension as the family text takes it: a number in project units, a
+/// parameter by the name people read.
+fn dim_value(f: &Family, angle: bool, text: &str, imperial: bool) -> String {
+    let (t, kind) = (text.trim(), if angle { Kind::Angle } else { Kind::Length });
+    if let Some(p) = f.param_shown(t) {
+        return p.name.clone();
+    }
+    match typed_literal(kind, t, NumberFormat::for_lang(crate::ui_lang()), imperial) {
+        Some(v) => value_text(kind, &Value::Num(v)),
+        None => t.replace(' ', ""),
+    }
+}
+
+/// The text is a name and nothing of the family has it.
+fn new_name(f: &Family, text: &str) -> bool {
+    let t = text.trim();
+    let word = t.chars().next().is_some_and(char::is_alphabetic) && t.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ' ');
+    word && f.param_shown(t).is_none() && !f.item_names().any(|n| n == t)
+}
+
+/// The wanted name when it is free, else the next numbered one.
+fn free_name(f: &Family, want: &str) -> String {
+    if new_name(f, want) {
+        return want.to_string();
+    }
+    let free = |n: &String| new_name(f, n);
+    std::iter::once("Size".to_string()).chain((2..).map(|k| format!("Size{k}"))).find(free).unwrap_or_default()
+}
+
+/// The dimension becomes a parameter, which is then open for its name and value.
+fn dim_param(
+    s: &mut Session,
+    cat: &Catalog,
+    name: &str,
+    at: f64,
+    of: Result<&ddc_geom::component::doc::Stmt, (&str, &str)>,
+    imperial: bool,
+) {
+    let r = s.doc.add_dim_param(name, at, of);
+    let done = r.is_ok();
+    s.apply(cat, r);
+    let Some(f) = s.eval.family.clone().filter(|_| done) else { return };
+    if let Some(p) = f.param_shown(name) {
+        s.f.c_val.clear();
+        select_param(s, &f, p, imperial);
+        s.tab = Tab::Params;
+    }
 }
 
 fn constraints(
@@ -712,7 +906,7 @@ fn constraints(
                 .desired_width(90.0),
         );
         let axes: Vec<String> = AXES.iter().map(|a| axis_text(cat, *a)).collect();
-        pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.axis"), || pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes));
         widgets::checkbox(ui, th, &mut s.f.r_free, &cat.t("fe.free"));
         ui.add(
             egui::TextEdit::singleline(&mut s.f.r_val)
@@ -720,16 +914,14 @@ fn constraints(
                 .desired_width(110.0),
         );
         if add_btn(ui, th, &cat.t("fe.add")) {
-            let at = if s.f.r_free {
-                match parse_num(&s.f.r_val) {
-                    Ok(v) => RefAt::Free(v),
-                    Err(e) => {
-                        s.msg = Some((true, e));
-                        return;
-                    }
+            let nf = NumberFormat::for_lang(cat.lang);
+            let at = match ref_at(s.f.r_free, &s.f.r_val, nf, project.imperial) {
+                Ok(at) => at,
+                Err(e) => {
+                    let field = cat.t("fe.col.at");
+                    s.msg = Some((true, crate::units::named_reason(crate::ui_is_ru(), &field, &e)));
+                    return;
                 }
-            } else {
-                RefAt::Fixed(s.f.r_val.trim().trim_start_matches('=').to_string())
             };
             let name = s.f.r_name.trim().to_string();
             let r = s.doc.add_ref(&name, AXES[s.f.r_axis.min(2)], at);
@@ -800,6 +992,12 @@ fn constraints(
             if let Some((k, c)) = flag {
                 ui.label(RichText::new(cat.t(k)).color(c));
             }
+            if let Some(at) = plain_dim(&st) {
+                if Button::quiet(&cat.t("fe.cons.param")).show(ui, th).clicked() {
+                    let name = free_name(f, s.f.c_val.trim());
+                    dim_param(s, cat, &name, at, Ok(&st), project.imperial);
+                }
+            }
             if ddc_ui::widgets::close_button(ui, &cat.t("fe.remove")).clicked() {
                 let r = s.doc.remove_stmt(&st);
                 s.apply(cat, r);
@@ -814,7 +1012,7 @@ fn constraints(
     ];
     ui.horizontal(|ui| {
         let klabels: Vec<String> = kinds.iter().map(|k| cat.t(k)).collect();
-        pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels));
         match s.f.c_kind {
             1 => {
                 ui.add(
@@ -841,17 +1039,32 @@ fn constraints(
                         s.f.c_val = params[i].clone();
                     }
                 }
-                combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names);
-                combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names);
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names));
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names));
             }
         }
         if add_btn(ui, th, &cat.t("fe.add")) {
             let (a, b, v) = (
                 s.f.c_a.clone(),
                 s.f.c_b.clone(),
-                s.f.c_val.trim().replace(' ', ""),
+                dim_value(f, s.f.c_kind == 3, &s.f.c_val, project.imperial),
             );
             let r = match s.f.c_kind {
+                // a name nobody has yet becomes a parameter of the distance as it stands
+                0 if new_name(f, &s.f.c_val) && a != b => {
+                    let (x, y) = (plane_at(s.eval.resolved.as_ref(), &a), plane_at(s.eval.resolved.as_ref(), &b));
+                    let (x, y) = match (x, y) {
+                        (Ok(x), Ok(y)) => (x, y),
+                        (Err(e), _) | (_, Err(e)) => {
+                            s.msg = Some((true, e.text(cat)));
+                            return;
+                        }
+                    };
+                    let ends = if y < x { (b.as_str(), a.as_str()) } else { (a.as_str(), b.as_str()) };
+                    let name = s.f.c_val.trim().to_string();
+                    dim_param(s, cat, &name, (y - x).abs(), Err(ends), project.imperial);
+                    return;
+                }
                 0 => s.doc.add_dim(&v, &a, &b),
                 1 => {
                     let l: Vec<&str> =
@@ -886,14 +1099,14 @@ fn constraints(
     }
     let solids: Vec<String> = f.solids.iter().map(|x| x.name.clone()).collect();
     ui.horizontal(|ui| {
-        combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids);
+        ddc_ui::widgets::field::in_row_named(&cat.t("elem.solid.one"), || combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids));
         ui.add(egui::TextEdit::singleline(&mut s.f.k_clause).desired_width(60.0));
         ui.add(
             egui::DragValue::new(&mut s.f.k_arg)
                 .range(0..=15)
                 .prefix("#"),
         );
-        combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names);
+        ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names));
         if let Ok(cur) = s
             .doc
             .solid_arg(&s.f.k_solid, s.f.k_clause.trim(), s.f.k_arg)
@@ -911,23 +1124,58 @@ fn constraints(
             s.apply(cat, r);
         }
         if btn(ui, th, &cat.t("fe.unlock")).clicked() {
-            let (so, cl, k, rf) = (
-                s.f.k_solid.clone(),
-                s.f.k_clause.trim().to_string(),
-                s.f.k_arg,
-                s.f.k_ref.clone(),
-            );
-            let v = s
-                .eval
-                .resolved
-                .as_ref()
-                .and_then(|r| r.num(&rf))
-                .unwrap_or(0.0);
-            let r = s.doc.set_solid_arg(&so, &cl, k, &mm(v));
-            s.apply(cat, r);
+            let (so, cl, k) = (s.f.k_solid.clone(), s.f.k_clause.trim().to_string(), s.f.k_arg);
+            match unlock(&mut s.doc, f, s.eval.resolved.as_ref(), &so, &cl, k) {
+                Ok(r) => s.apply(cat, r),
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
     hint(ui, th, cat, "fe.locks.help");
+}
+
+/// Why a pin or an unlock writes nothing.
+#[derive(Debug, PartialEq)]
+enum NoPlace {
+    /// The plane has no position: the family does not build as it is.
+    Unknown(String),
+    /// The argument is not a bare plane name.
+    NotLocked,
+}
+
+impl NoPlace {
+    fn text(&self, cat: &Catalog) -> String {
+        match self {
+            NoPlace::Unknown(name) => cat.tf("fe.ref.unresolved", &[("name", name)]),
+            NoPlace::NotLocked => cat.t("fe.lock.not_locked"),
+        }
+    }
+}
+
+fn plane_at(res: Option<&Resolved>, name: &str) -> Result<f64, NoPlace> {
+    res.and_then(|r| r.num(name)).ok_or_else(|| NoPlace::Unknown(name.to_string()))
+}
+
+/// Replaces the plane an argument is locked to by where that plane stands.
+fn unlock(
+    doc: &mut FamDoc,
+    f: &Family,
+    res: Option<&Resolved>,
+    solid: &str,
+    clause: &str,
+    arg: usize,
+) -> Result<Result<(), FamilyError>, NoPlace> {
+    let cur = match doc.solid_arg(solid, clause, arg) {
+        Ok(c) => c,
+        Err(e) => return Ok(Err(e)),
+    };
+    let name = cur.trim();
+    let is_plane = f.refs.iter().map(|r| &r.name).chain(f.ext.free_refs.iter().map(|r| &r.name)).any(|r| r.as_str() == name);
+    if !is_plane {
+        return Err(NoPlace::NotLocked);
+    }
+    let at = plane_at(res, name)?;
+    Ok(doc.set_solid_arg(solid, clause, arg, &mm(at)))
 }
 
 fn or0(s: &str) -> &str {
@@ -966,7 +1214,7 @@ pub fn to_display(k: Kind, imperial: bool, v: f64) -> f64 {
         Kind::Length if imperial => v / 0.0254,
         Kind::Length => v * 1000.0,
         Kind::Angle => v.to_degrees(),
-        _ => v,
+        _ => v * per_si(k, imperial),
     }
 }
 
@@ -976,7 +1224,17 @@ pub fn from_display(k: Kind, imperial: bool, v: f64) -> f64 {
         Kind::Length if imperial => v * 0.0254,
         Kind::Length => v / 1000.0,
         Kind::Angle => v.to_radians(),
-        _ => v,
+        _ => v / per_si(k, imperial),
+    }
+}
+
+/// Shown units per m² or m³, as the schedules show the same parameter; 1 for every other kind.
+fn per_si(k: Kind, imperial: bool) -> f64 {
+    use crate::units::{area_in_units, volume_in_units, Units};
+    match k {
+        Kind::Area if imperial => area_in_units(1.0, Units::Imperial),
+        Kind::Volume if imperial => volume_in_units(1.0, Units::Imperial),
+        _ => 1.0,
     }
 }
 
@@ -986,7 +1244,9 @@ pub fn unit_of(k: Kind, imperial: bool) -> &'static str {
         Kind::Length if imperial => "in",
         Kind::Length => "mm",
         Kind::Angle => "\u{b0}",
+        Kind::Area if imperial => "ft\u{b2}",
         Kind::Area => "m\u{b2}",
+        Kind::Volume if imperial => "ft\u{b3}",
         Kind::Volume => "m\u{b3}",
         _ => "",
     }
@@ -1017,7 +1277,7 @@ pub fn volume_cell(v: f64, nf: NumberFormat) -> (String, &'static str) {
 }
 
 /// Number and unit joined for a sentence.
-fn with_unit(text: &str, unit: &str) -> String {
+pub(super) fn with_unit(text: &str, unit: &str) -> String {
     if unit.is_empty() {
         text.to_string()
     } else {
@@ -1220,7 +1480,7 @@ fn solids(
     let muted = th.c("text.secondary");
     let name_hint = cat.t("fe.col.name");
     ui.horizontal_wrapped(|ui| {
-        pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.solid.form"), || pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels));
         widgets::TextField::new(&mut s.f.s_name)
             .id_salt("g11.fe.sname")
             .labelled_by(egui::Id::new("g11.fe.sname.lbl"), &name_hint)
@@ -1266,7 +1526,7 @@ pub(crate) fn demo_names(tab: &str) -> Result<(), String> {
     let f = doc.family().map_err(|e| e.to_string())?;
     super::with(|st| {
         let mut s = Session::new(doc, None);
-        select_param(&mut s, &f, &f.params[0]);
+        select_param(&mut s, &f, &f.params[0], false);
         s.f.s_sel = "Casing".into();
         s.tab = match tab {
             "types" => Tab::Types,
@@ -1281,7 +1541,7 @@ pub(crate) fn demo_names(tab: &str) -> Result<(), String> {
 }
 
 /// Colour of the picked body, kept in the family; the arrow gives back its material's colour.
-fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, name: &str) {
+pub(super) fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, name: &str) {
     let parts = s.eval.built.as_ref().map_or(&[][..], |b| &b.parts[..]);
     let own = parts.iter().find(|p| p.name == name).and_then(|p| p.color);
     let label = cat.t("theme.look.colour");
@@ -1290,7 +1550,12 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         ui.label(RichText::new(&label).color(th.c("text.secondary")));
         let [_, r, g, b] = own.unwrap_or(0xC8_C8C8).to_be_bytes();
         let mut c = [r, g, b];
-        if ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed() {
+        let id = egui::Id::new(("g11.fe.part_color", name));
+        if let Some(held) = ui.data(|d| d.get_temp::<[u8; 3]>(id)) {
+            c = held;
+        }
+        let changed = ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed();
+        if let Some(c) = settled(ui, id, changed.then_some(c)) {
             set = Some(Some(u32::from_be_bytes([0, c[0], c[1], c[2]])));
         }
         if widgets::glyph_button(ui, "undo", own.is_some(), &cat.t("fe.flex.reset")).clicked() {
@@ -1301,6 +1566,17 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         let r = s.doc.set_solid_color(name, rgb);
         s.apply(cat, r);
     }
+}
+
+/// A dragged picker changes every frame: the colour is written once, when the pointer lets go.
+fn settled(ui: &egui::Ui, id: egui::Id, changed: Option<[u8; 3]>) -> Option<[u8; 3]> {
+    if let Some(c) = changed {
+        ui.data_mut(|d| d.insert_temp(id, c));
+    }
+    if ui.input(|i| i.pointer.any_down()) {
+        return None;
+    }
+    ui.data_mut(|d| d.remove_temp::<[u8; 3]>(id))
 }
 
 /// Form state of a saved condition: (always visible, condition text).
@@ -1540,9 +1816,9 @@ fn nested(
         );
         widgets::checkbox(ui, th, &mut s.f.n_by_param, &cat.t("fe.nest.by_param"));
         if s.f.n_by_param {
-            combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.param.form"), || combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes));
         } else {
-            combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.nest.children"), || combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children));
             let tys: Vec<String> = f
                 .ext
                 .children
@@ -1550,7 +1826,7 @@ fn nested(
                 .find(|c| c.name == s.f.n_child)
                 .map(|c| c.types.iter().map(|t| t.name.clone()).collect())
                 .unwrap_or_default();
-            combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.type"), || combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys));
         }
     });
     ui.horizontal(|ui| {
@@ -1607,11 +1883,47 @@ pub fn trial_value(
     if is_text(kind) {
         return Ok(Some(Value::Text(t.trim_matches('"').to_string())));
     }
+    typed_value(kind, t, nf, imperial).map(|x| Some(Value::Num(x)))
+}
+
+/// A number, or a length in feet and inches, as typed in a project field.
+fn typed_literal(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Option<f64> {
     // read as the parameter fields: a point is a decimal in every language
     if let Ok(x) = ddc_ui::numparse::parse(t, widgets::field::decimal_mark(nf)) {
-        return Ok(Some(Value::Num(from_display(kind, imperial, x))));
+        return Some(from_display(kind, imperial, x));
     }
-    parse_num(t).map(|x| Some(Value::Num(x)))
+    // the formula language reads 2'-6" as a subtraction
+    let inches = t.contains(['\'', '"']) || imperial && t.contains('/');
+    (kind == Kind::Length && inches)
+        .then(|| crate::units::parse_signed_len(t, crate::units::Units::Imperial).ok())
+        .flatten()
+}
+
+/// A typed number or constant expression in model units; a result without a unit is in project units.
+fn typed_value(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Result<f64, String> {
+    if let Some(v) = typed_literal(kind, t, nf, imperial) {
+        return Ok(v);
+    }
+    let q = parse_quantity(t)?;
+    if q.d == expr::NUMBER {
+        Ok(from_display(kind, imperial, q.v))
+    } else if kind == Kind::Length && q.d != expr::LENGTH {
+        Err(format!("expected length, got {}", q.d))
+    } else {
+        Ok(q.v)
+    }
+}
+
+/// The position typed for a new reference plane: a number or a formula.
+fn ref_at(free: bool, text: &str, nf: NumberFormat, imperial: bool) -> Result<RefAt, String> {
+    let t = text.trim().trim_start_matches('=').trim();
+    if free {
+        return typed_value(Kind::Length, t, nf, imperial).map(RefAt::Free);
+    }
+    Ok(RefAt::Fixed(match typed_literal(Kind::Length, t, nf, imperial) {
+        Some(v) => mm(v),
+        None => t.to_string(),
+    }))
 }
 
 /// Why "Try" is unavailable (locale key) or None.
@@ -1628,6 +1940,11 @@ pub fn sweep_why(param_ok: bool, from: f64, to: f64) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// Values of the shown type.
+pub(super) fn base_values(s: &Session, f: &Family) -> Vec<(String, Value)> {
+    super::type_form::shown(s, f).and_then(|t| f.type_values(t)).unwrap_or_default().to_vec()
 }
 
 fn flex_tab(
@@ -1650,9 +1967,13 @@ fn flex_tab(
     if s.flex.trial.len() != free.len()
         || s.flex.trial.iter().zip(&free).any(|(a, p)| a.0 != p.name)
     {
+        let old = std::mem::take(&mut s.flex.trial);
         s.flex.trial = free
             .iter()
-            .map(|p| (p.name.clone(), String::new()))
+            .map(|p| {
+                let typed = old.iter().find(|t| t.0 == p.name).map(|t| t.1.clone());
+                (p.name.clone(), typed.unwrap_or_default())
+            })
             .collect();
     }
     if free.is_empty() {
@@ -1665,6 +1986,8 @@ fn flex_tab(
         );
         return;
     }
+    super::limits_tab::show(ui, th, cat, s, f);
+    section_gap(ui);
     s.flex.sel = s.flex.sel.min(free.len() - 1);
     let parsed: Vec<Result<Option<Value>, String>> = free
         .iter()
@@ -1690,7 +2013,7 @@ fn flex_tab(
                 }
             },
             |r, c| match c {
-                0 => Cell::text(free[r].name.clone()),
+                0 => Cell::text(f.label(&free[r].name).to_string()),
                 1 => {
                     let (t, u) = num_parts(free[r].kind, &free[r].default, imp, nf);
                     if is_text(free[r].kind) {
@@ -1720,7 +2043,7 @@ fn flex_tab(
         let i = s.flex.sel;
         let p = free[i];
         let unit = unit_of(p.kind, imp);
-        let label = p.name.clone();
+        let label = f.label(&p.name).to_string();
         let hint_t = cat.t("fe.flex.keep");
         let bad = parsed[i].is_err();
         let err_t = cat.t("fe.flex.trial_bad");
@@ -1740,12 +2063,7 @@ fn flex_tab(
             fld.show(ui, th);
         });
     }
-    let base: Vec<(String, Value)> =
-        s.ty.as_deref()
-            .and_then(|t| f.type_values(t))
-            .map(|v| v.to_vec())
-            .or_else(|| f.types.first().map(|t| t.values.clone()))
-            .unwrap_or_default();
+    let base = base_values(s, f);
     ui.horizontal(|ui| {
         if gated_button(ui, th, cat, "fe.flex.try", flex_try_why(invalid)) {
             let trial: Vec<(String, Value)> = parsed
@@ -1770,7 +2088,7 @@ fn flex_tab(
         widgets::checkbox(ui, th, &mut s.flex.show, &cat.t("fe.flex.show"));
     });
     if let Some(o) = &s.flex.last {
-        outcome(ui, th, cat, o, nf);
+        outcome(ui, th, cat, f, o, nf);
     }
     section_gap(ui);
     ui.label(RichText::new(cat.t("fe.flex.sweep")).strong());
@@ -1794,7 +2112,12 @@ fn flex_tab(
     let muted = th.c("text.secondary");
     let (l_from, l_to, l_steps) = (cat.t("fe.flex.from"), cat.t("fe.flex.to"), cat.t("fe.flex.steps"));
     ui.horizontal_wrapped(|ui| {
-        combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.flex.sweep"), || {
+            let labels: Vec<String> = nums.iter().map(|n| f.label(n).to_string()).collect();
+            let mut at = nums.iter().position(|n| *n == s.flex.param).unwrap_or(0);
+            pick_idx(ui, th, "g11.fe.sweep", &mut at, &labels);
+            s.flex.param = nums[at].clone();
+        });
         let l = ui.label(RichText::new(l_from.clone()).color(muted)).id;
         let (fp, fk) = (&s.flex.param, kind);
         let from = (l, l_from.as_str());
@@ -1832,7 +2155,7 @@ fn flex_tab(
                 ui.label(
                     RichText::new(cat.tf(
                         "fe.flex.first_failure",
-                        &[("value", &with_unit(&t, u)), ("msg", &e.to_string())],
+                        &[("value", &with_unit(&t, u)), ("msg", &super::words::failure(f, e))],
                     ))
                     .color(th.c("error")),
                 );
@@ -1860,18 +2183,21 @@ fn flex_tab(
                         Cell::num(t, u)
                     }
                     (1, _, _) => Cell::muted("\u{2014}"),
-                    (_, Some(e), _) => Cell::text(e.to_string()).with_tip(e.to_string()),
+                    (_, Some(e), _) => {
+                        let why = super::words::failure(f, e);
+                        Cell::text(why.clone()).with_tip(why)
+                    }
                     _ => Cell::text(builds.clone()),
                 }
             });
     }
 }
 
-fn outcome(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, o: &flex::Outcome, nf: NumberFormat) {
+fn outcome(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, o: &flex::Outcome, nf: NumberFormat) {
     match &o.failure {
         Some(e) => {
             ui.label(
-                RichText::new(cat.tf("fe.flex.failed", &[("msg", &e.to_string())]))
+                RichText::new(cat.tf("fe.flex.failed", &[("msg", &super::words::failure(f, e))]))
                     .color(th.c("error")),
             );
         }
@@ -1947,7 +2273,7 @@ fn text_why(changed: bool) -> Option<&'static str> {
 }
 
 /// A button disabled when `why = Some(key)`; the reason is shown on hover.
-fn gated_button(
+pub(super) fn gated_button(
     ui: &mut egui::Ui,
     th: &Theme,
     cat: &Catalog,
@@ -1960,6 +2286,39 @@ fn gated_button(
     match why {
         Some(k) => r.why_hover(cat.t(k)).clicked(),
         None => r.clicked(),
+    }
+}
+
+#[cfg(test)]
+mod unlock_tests {
+    use super::*;
+
+    const DEF: &str = "family Board\ncategory furniture\nparam Width length type 800mm\n\
+        ref Left x = 100mm\nref Right x = Left + Width\n\
+        extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
+
+    fn fx() -> (FamDoc, Family, Resolved) {
+        let f = Family::parse(DEF).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        (FamDoc::new(DEF.to_string()), f, r)
+    }
+
+    #[test]
+    fn unlock_puts_the_locked_plane_where_it_stands() {
+        let (mut doc, f, r) = fx();
+        unlock(&mut doc, &f, Some(&r), "Plate", "rect", 2).unwrap().unwrap();
+        let now = doc.solid_arg("Plate", "rect", 2).unwrap();
+        assert_eq!(now, mm(0.9), "Right, not the first plane");
+    }
+
+    #[test]
+    fn unlock_never_writes_a_made_up_zero() {
+        let (mut doc, f, r) = fx();
+        let before = doc.text().to_string();
+        assert_eq!(unlock(&mut doc, &f, None, "Plate", "rect", 2).unwrap_err(), NoPlace::Unknown("Right".into()));
+        assert_eq!(unlock(&mut doc, &f, Some(&r), "Plate", "rect", 1).unwrap_err(), NoPlace::NotLocked);
+        assert_eq!(doc.text(), before);
+        assert_eq!(plane_at(None, "Left"), Err(NoPlace::Unknown("Left".into())));
     }
 }
 
@@ -2065,7 +2424,8 @@ mod tests {
         assert_eq!(num_parts(Kind::Length, &len, false, en), ("25.4".into(), "mm"));
         assert_eq!(num_parts(Kind::Length, &len, true, en), ("1".into(), "in"));
         assert_eq!(num_parts(Kind::Area, &Value::Num(2.5), false, en), ("2.5".into(), "m\u{b2}"));
-        assert_eq!(num_parts(Kind::Volume, &Value::Num(0.5), true, en), ("0.5".into(), "m\u{b3}"));
+        assert_eq!(num_parts(Kind::Volume, &Value::Num(0.5), true, en), ("17.6573".into(), "ft\u{b3}"));
+        assert_eq!(num_parts(Kind::Area, &Value::Num(9.290304), true, en), ("100".into(), "ft\u{b2}"));
         let a = num_parts(Kind::Angle, &Value::Num(std::f64::consts::FRAC_PI_2), false, en);
         assert_eq!(a, ("90".into(), "\u{b0}"));
         assert_eq!(num_parts(Kind::Int, &Value::Num(3.0), false, en), ("3".into(), ""));
@@ -2151,12 +2511,44 @@ mod tests {
     }
 
     #[test]
+    fn a_reference_plane_position_is_read_in_project_units() {
+        let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
+        let free = |t: &str, nf, imperial| match ref_at(true, t, nf, imperial) {
+            Ok(RefAt::Free(v)) => v,
+            other => panic!("{t}: {other:?}"),
+        };
+        for (text, nf, imperial, metres) in [
+            ("600", en, false, 0.6),
+            ("-600", en, false, -0.6),
+            ("12,5", ru, false, 0.0125),
+            ("2*300", en, false, 0.6),
+            ("600mm", en, false, 0.6),
+            ("24", en, true, 0.6096),
+            ("2'-6\"", en, true, 0.762),
+            ("2'6\"", en, false, 0.762),
+            ("6 1/2", en, true, 0.1651),
+        ] {
+            assert!((free(text, nf, imperial) - metres).abs() < 1e-9, "{text}: {}", free(text, nf, imperial));
+        }
+        assert!(ref_at(true, "30deg", en, false).is_err());
+        assert_eq!(ref_at(false, " = 600", en, false), Ok(RefAt::Fixed("600mm".into())));
+        assert_eq!(ref_at(false, "24", en, true), Ok(RefAt::Fixed("609.6mm".into())));
+        assert_eq!(ref_at(false, "Width / 2", en, false), Ok(RefAt::Fixed("Width / 2".into())));
+        assert!((num_of(trial_value(Kind::Length, "2*300", en, false)) - 0.6).abs() < 1e-12);
+    }
+
+    #[test]
     fn trial_values_parse_in_project_units() {
         let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
         assert!(matches!(trial_value(Kind::Length, "  ", en, false), Ok(None)));
         assert!((num_of(trial_value(Kind::Length, "600", en, false)) - 0.6).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "2", en, true)) - 0.0508).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "12,5", ru, false)) - 0.0125).abs() < 1e-12);
+        // a bare area or volume is in ft2 and ft3 in a feet project; a written unit is taken as it says
+        assert!((num_of(trial_value(Kind::Area, "100", en, true)) - 9.290304).abs() < 1e-9);
+        assert!((num_of(trial_value(Kind::Volume, "10", en, true)) - 0.28316846592).abs() < 1e-9);
+        assert!((num_of(trial_value(Kind::Area, "2m2", en, true)) - 2.0).abs() < 1e-12);
+        assert!((num_of(trial_value(Kind::Area, "2", en, false)) - 2.0).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Angle, "90", en, false)) - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Number, "2.5", en, false)) - 2.5).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "600mm", en, false)) - 0.6).abs() < 1e-12);
@@ -2307,5 +2699,207 @@ mod tests {
         assert!(block.contains("AXES.iter()") && block.contains("fe.apply"), "{block}");
         assert!(!block.contains("hint(ui"), "the help is a hover, not a line");
         assert!(src.contains("on_hover_text(&help)"));
+    }
+
+    fn font_ctx() -> egui::Context {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        ctx
+    }
+
+    fn tab_frame(ctx: &egui::Context, cat: &Catalog, s: &mut Session, events: Vec<egui::Event>) -> egui::FullOutput {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 1400.0))),
+            events,
+            ..Default::default()
+        };
+        let th = ddc_ui::theme::of(ctx);
+        s.refresh();
+        ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| show(ui, &th, cat, s, &Project::default(), &mut Vec::new()));
+        })
+    }
+
+    fn shown_at(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+            egui::Shape::Vec(v) => v.iter().find_map(|s| shown_at(s, text)),
+            _ => None,
+        }
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
+        ]
+    }
+
+    const BOX: &str = "family Box\nparam Width length type 600mm\nextrude Body rect(0, 0, Width, 1m) z(0, 1m)\ntype \"Small\" Width=300mm\n";
+
+    #[test]
+    fn a_refused_catalog_says_why_at_the_box_and_keeps_the_text() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Types;
+        s.f.csv = "nonsense".into();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let out = tab_frame(&ctx, &cat, &mut s, vec![]);
+        let label = cat.t("fe.csv.import");
+        let at = out.shapes.iter().find_map(|x| shown_at(&x.shape, &label)).expect("the import button");
+        tab_frame(&ctx, &cat, &mut s, button(at, true));
+        tab_frame(&ctx, &cat, &mut s, button(at, false));
+        assert!(s.msg.is_none(), "{:?}", s.msg);
+        assert_eq!(s.f.csv_error.as_ref().map(|e| e.0.as_str()), Some("nonsense"));
+        assert_eq!(s.f.csv, "nonsense");
+        s.f.csv.push('x');
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        assert!(s.f.csv_error.is_none(), "an edited text is not refused yet");
+    }
+
+    #[test]
+    fn a_trial_value_stays_when_a_parameter_is_added() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Flex;
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        s.flex.trial[0].1 = "900".into();
+        s.doc.add_stmt("param Depth length type 1m").unwrap();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let typed: Vec<(&str, &str)> = s.flex.trial.iter().map(|t| (t.0.as_str(), t.1.as_str())).collect();
+        assert_eq!(typed, [("Width", "900"), ("Depth", "")]);
+    }
+
+    /// Types `text` over the field that shows `old`, the last one of that text in the frame.
+    fn type_over(ctx: &egui::Context, cat: &Catalog, s: &mut Session, old: &str, text: &str) {
+        tab_frame(ctx, cat, s, vec![]);
+        let out = tab_frame(ctx, cat, s, vec![]);
+        let at = out.shapes.iter().filter_map(|x| shown_at(&x.shape, old)).last().expect("the field");
+        tab_frame(ctx, cat, s, button(at, true));
+        tab_frame(ctx, cat, s, button(at, false));
+        let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        tab_frame(ctx, cat, s, vec![key(egui::Key::A, egui::Modifiers::COMMAND), egui::Event::Text(text.into())]);
+    }
+
+    fn enter() -> egui::Event {
+        egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE }
+    }
+
+    #[test]
+    fn a_type_value_is_typed_in_project_units_as_one_step() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(FamDoc::new(BOX), None);
+        s.tab = Tab::Types;
+        type_over(&ctx, &cat, &mut s, "300", "450");
+        assert_eq!(s.typing, Some(("Width".into(), "450".into())), "seen before it is entered");
+        assert_eq!(s.doc.text(), BOX);
+        tab_frame(&ctx, &cat, &mut s, vec![enter()]);
+        assert!(s.doc.text().contains("type \"Small\" Width=0.45m"), "{}", s.doc.text());
+        s.doc.undo();
+        assert_eq!(s.doc.text(), BOX, "one step");
+    }
+
+    #[test]
+    fn a_type_is_added_and_renamed_from_its_form() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        for (key, left) in [("fe.add", vec!["Small", "Large"]), ("browser.rename", vec!["Large"])] {
+            let mut s = Session::new(FamDoc::new(BOX), None);
+            s.tab = Tab::Types;
+            type_over(&ctx, &cat, &mut s, "Small", "Large");
+            let out = tab_frame(&ctx, &cat, &mut s, vec![]);
+            let label = cat.t(key);
+            let at = out.shapes.iter().filter_map(|x| shown_at(&x.shape, &label)).last().expect("the button");
+            tab_frame(&ctx, &cat, &mut s, button(at, true));
+            tab_frame(&ctx, &cat, &mut s, button(at, false));
+            let f = Family::parse(s.doc.text()).unwrap();
+            assert_eq!(f.types.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), left, "{key}");
+            assert!(f.types.iter().all(|t| t.values == [("Width".to_string(), Value::Num(0.3))]), "{key}");
+            assert_eq!(s.ty.as_deref(), Some("Large"), "{key}");
+            s.doc.undo();
+            assert_eq!(s.doc.text(), BOX, "{key}: one step");
+        }
+    }
+
+    #[test]
+    fn a_parameter_value_is_entered_by_leaving_its_field() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(FamDoc::new(BOX), None);
+        s.refresh();
+        let f = s.eval.family.clone().unwrap();
+        select_param(&mut s, &f, &f.params[0], false);
+        assert_eq!(s.f.p_val, "600", "in project units");
+        type_over(&ctx, &cat, &mut s, "600", "700");
+        assert_eq!(s.typing, Some(("Width".into(), "700".into())));
+        let away = egui::pos2(690.0, 1390.0);
+        tab_frame(&ctx, &cat, &mut s, button(away, true));
+        tab_frame(&ctx, &cat, &mut s, button(away, false));
+        assert!(s.doc.text().contains("param Width length type 700mm"), "{}", s.doc.text());
+        s.doc.undo();
+        assert_eq!(s.doc.text(), BOX, "one step");
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        assert_eq!(s.f.p_val, "600", "the field follows the undo");
+        // as it is typed is not as it is shown
+        type_over(&ctx, &cat, &mut s, "600", "1.2m");
+        tab_frame(&ctx, &cat, &mut s, vec![enter()]);
+        assert!(s.doc.text().contains("param Width length type 1200mm"), "{}", s.doc.text());
+        s.doc.undo();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        assert_eq!(s.f.p_val, "600");
+    }
+
+    #[test]
+    fn a_typed_value_is_read_as_the_field_shows_it() {
+        for (kind, text, imperial, want) in [
+            (Kind::Length, "700", false, "700mm"),
+            (Kind::Length, "1.2m", false, "1200mm"),
+            (Kind::Length, "10", true, "254mm"),
+            (Kind::Length, "W / 2", false, "= W / 2"),
+            (Kind::Length, "= W / 2", false, "= W / 2"),
+            (Kind::Number, "3", false, "3"),
+            (Kind::Material, "Oak", false, "\"Oak\""),
+        ] {
+            assert_eq!(typed_tail(kind, text, imperial), want, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_dimension_becomes_a_parameter_from_the_constraints_tab() {
+        const RIG: &str = "family Rig\nref L x ~ -500mm\nref R x ~ 500mm\nref C x = 0\neq L C R\ndim 1m L R\n\
+            extrude B rect(L, 0, R, 1m) z(0, 1m)\n";
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(FamDoc::new(RIG), None);
+        s.tab = Tab::Constraints;
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let out = tab_frame(&ctx, &cat, &mut s, vec![]);
+        let label = cat.t("fe.cons.param");
+        let at = out.shapes.iter().find_map(|x| shown_at(&x.shape, &label)).expect("offered at a plain number");
+        tab_frame(&ctx, &cat, &mut s, button(at, true));
+        tab_frame(&ctx, &cat, &mut s, button(at, false));
+        assert!(s.doc.text().contains("param Size length type 1000mm") && s.doc.text().contains("dim Size L R"), "{}", s.doc.text());
+        assert!(s.tab == Tab::Params && s.f.p_id == "Size" && s.f.p_val == "1000", "open for its name and value");
+        s.doc.undo();
+        assert_eq!(s.doc.text(), RIG, "one step");
+        let f = Family::parse(RIG).unwrap();
+        assert_eq!(dim_value(&f, false, "750", false), "750mm");
+        assert!(new_name(&f, "Clear width") && !new_name(&f, "750") && !new_name(&f, "L"));
+    }
+
+    #[test]
+    fn a_dragged_colour_is_written_once_when_let_go() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("t.colour");
+        let frame = |events: Vec<egui::Event>, changed: Option<[u8; 3]>| {
+            let mut got = None;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                egui::CentralPanel::default().show(c, |ui| got = settled(ui, id, changed));
+            });
+            got
+        };
+        let at = egui::pos2(10.0, 10.0);
+        assert_eq!(frame(button(at, true), Some([1, 0, 0])), None);
+        assert_eq!(frame(vec![], Some([2, 0, 0])), None);
+        assert_eq!(frame(button(at, false), None), Some([2, 0, 0]));
+        assert_eq!(frame(vec![], None), None);
     }
 }

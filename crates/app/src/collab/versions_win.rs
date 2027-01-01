@@ -5,6 +5,7 @@
 //! version and the open model, go to the compare window; Restore asks first. The assistant's
 //! `list_versions` reads `listing`, its `restore_version` opens the same confirmation.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::path::{Path, PathBuf};
@@ -84,7 +85,7 @@ fn folder_blocked(a: &EditorApp, project: &Path) -> Option<String> {
     Some(match e.kind() {
         K::PermissionDenied | K::ReadOnlyFilesystem => c.tf("versions.why.read_only", &[("folder", &dir)]),
         K::StorageFull => c.tf("versions.why.full", &[("folder", &dir)]),
-        _ => c.tf("versions.why.io", &[("folder", &dir), ("e", &e.to_string())]),
+        _ => c.tf("versions.why.io", &[("folder", &dir), ("e", &e.in_words())]),
     })
 }
 
@@ -121,7 +122,7 @@ pub(crate) fn restore_now(a: &mut EditorApp, version: &Path) -> Result<Version, 
         return Err(a.sh.cat.t("versions.why.no_file"));
     };
     let kept = versions::restore(&project, version, now_ms(), &Keep::default())
-        .map_err(|e| a.sh.cat.tf("versions.restore_failed", &[("e", &e.to_string())]))?;
+        .map_err(|e| a.sh.cat.tf("versions.restore_failed", &[("e", &e.in_words())]))?;
     crate::project_ui::request_open(a, project);
     Ok(kept)
 }
@@ -175,7 +176,7 @@ pub(crate) fn keep_named(a: &EditorApp, name: &str, message: &str) -> Result<Ver
     };
     let note = versions::Note { name: name.into(), author: author(), message: message.into() };
     versions::snapshot(project, now_ms(), &note, &Keep::default())
-        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.to_string())]))
+        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.in_words())]))
 }
 
 pub fn start(a: &mut EditorApp) {
@@ -265,13 +266,14 @@ struct Acts {
     restore: Option<Version>,
     named: bool,
     close: bool,
+    save: bool,
 }
 
 fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     let c = &a.sh.cat;
     let mut acts = Acts::default();
     let Some(project) = a.ed.project.path() else {
-        ui.label(c.t("versions.why.no_file"));
+        acts.save = kit::empty_note_action(ui, c.t("versions.why.no_file"), &c.t("cmd.file.save"));
         kit::dialog_footer(ui, |ui| acts.close = kit::cancel_button(ui, c.t("versions.close")).clicked());
         return acts;
     };
@@ -285,7 +287,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     if let (Some(job), true) = (&w.job, w.rows.is_empty()) {
         working_body(ui, c, &c.t("versions.reading"), job.elapsed());
     } else if w.rows.is_empty() {
-        ui.label(c.t("versions.empty"));
+        // a bounded box: the name row stands below it
+        ui.allocate_ui(egui::vec2(ui.available_width(), 120.0), |ui| {
+            acts.save = kit::empty_note_action(ui, c.t("versions.empty"), &c.t("cmd.file.save"));
+        });
     }
     let restore_why = state_blocked(a).or_else(|| w.folder.clone());
     let weak = a.sh.theme.c("text.secondary");
@@ -498,6 +503,9 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
     }
     if let Some((n, o)) = acts.pair {
         diff_view::ask_version(diff, n, Some(o));
+    }
+    if acts.save {
+        a.run("file.save");
     }
     if !open || acts.close {
         w.open = false;

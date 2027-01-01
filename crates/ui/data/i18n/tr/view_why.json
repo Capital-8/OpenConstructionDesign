@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Bu görünümde gizli",
+ "view_why.by_hand": "Elle gizlenen: {n}",
+ "view_why.category": "{name} kapalı: {n}",
+ "view_why.filter": "\"{name}\" filtresi gizliyor: {n}",
+ "view_why.phase": "Faz filtresinin gizlediği: {n}",
+ "view_why.other_phase": "Görünüm fazından sonra yapılan veya önce yıkılan: {n}",
+ "view_why.wall": "Duvarı gizli",
+ "view_why.selected": "Seçili öğe",
+ "view_why.look_filter": "Görünümü \"{name}\" filtresi veriyor",
+ "view_why.look_category": "Görünümü {name} ayarları veriyor",
+ "view_why.look_phase": "Görünümü faz filtresi veriyor",
+ "view_why.none": "Hiçbir görünüm ayarı onu gizlemiyor veya değiştirmiyor. Görünmüyorsa görünüm aralığını ve kırpmayı kontrol edin.",
+ "view_why.filter_from_sel": "Seçili öğeden yeni filtre",
+ "view_why.matches": "Şu an eşleşen: {n}",
+ "view_why.will_change": "Uygulamanın değiştireceği",
+ "view_why.no_change": "değişiklik yok"
+}

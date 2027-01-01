@@ -57,7 +57,7 @@
  "rebar.host.wall": "Tường",
  "rebar.host.slab": "Sàn",
  "rebar.host.footing": "Móng",
- "rebar.host.raft": "Móng bè",
+ "rebar.host.raft": "Sàn móng",
  "rebar.host.strip_footing": "Móng băng",
  "rebar.host.pile": "Cọc",
  "rebar.host.brace": "Thanh giằng",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "đầu thanh tự do",
  "rebar.an.issue.short": "thanh quá ngắn",
  "rebar.an.issue.close_nodes": "các nút gần nhau nhưng chưa được gộp",
- "rebar.an.issue.unsupported": "không có đường tới gối đỡ"
+ "rebar.an.issue.unsupported": "không có đường tới gối đỡ",
+ "rebar.type.new": "Loại thanh thép mới",
+ "rebar.type.mandrel": "Ø trục uốn, × d",
+ "rebar.type.save": "Lưu loại thanh"
 }

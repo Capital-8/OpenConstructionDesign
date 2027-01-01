@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Circuit din aparatele selectate",
+ "ce.pick.board": "Tablou",
+ "ce.pick.delete": "Șterge circuitul",
+ "ce.pick.hint": "Selectați prize sau corpuri de iluminat în model, apoi creați circuitul aici.",
+ "ce.pick.no_board": "Amplasați mai întâi un tablou de distribuție.",
+ "mep.err.circuit_nothing": "Nimic din selecție nu consumă curent: selectați prize, corpuri de iluminat sau întrerupătoare.",
+ "mep.err.circuit_mixed": "Iluminatul și prizele merg pe circuite separate: selectați un singur fel.",
+ "ce.pick.lost": "Modificările nesalvate ale acestui circuit se vor pierde. Apăsați din nou Șterge pentru a-l elimina.",
+ "ce.pick.keep": "Păstrează-l"
+}

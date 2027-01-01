@@ -1,0 +1,22 @@
+{
+ "plist.title": "Mga listahan at talahanayan",
+ "plist.empty": "Wala pang parameter na pupunan.",
+ "plist.param": "Parameter",
+ "plist.values": "Listahan ng halaga (blangko: kahit anong teksto)",
+ "plist.new_value": "Bagong halaga",
+ "plist.add": "Idagdag ang halaga",
+ "plist.remove": "Alisin",
+ "plist.fill": "Punan mula sa talahanayan",
+ "plist.by": "Hanapin ang mga elemento ayon sa",
+ "plist.by_number": "Numero ng elemento",
+ "plist.paste": "Isang hanay bawat elemento: susi, tab o tuldok-kuwit, halaga",
+ "plist.preview": "Ipakita ang magbabago",
+ "plist.apply": "Isulat ang mga halaga",
+ "plist.matched": "Mga hanay na tumugma: {n}",
+ "plist.to_write": "Mga halagang isusulat: {n}",
+ "plist.locked": "Naka-lock at pinanatili: {n}",
+ "plist.unmatched": "Mga hanay na hindi tumugma: {n}",
+ "plist.refused": "Mga hanay na tinanggihan: {n}",
+ "plist.written": "Mga halagang naisulat: {n}",
+ "plist.not_in_list": "Wala sa listahan ng halaga ang \"{text}\""
+}

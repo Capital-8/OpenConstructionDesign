@@ -1,0 +1,13 @@
+{
+ "llist.title": "Qulflar va qoidalar",
+ "llist.empty": "Hech narsa qulflanmagan yoki mahkamlanmagan.",
+ "llist.show": "Koʻrsatish",
+ "llist.pinned": "Mahkamlangan: {what}",
+ "llist.value": "Qulflangan qiymat \"{name}\": {what}",
+ "llist.add_rule": "Yangi masofa qoidasi",
+ "llist.cancel": "Bekor qilish",
+ "llist.pick_first": "Rejadagi devorni bosing.",
+ "llist.pick_second": "Oʻq yoki parallel devorni bosing.",
+ "llist.rule_grid": "{what} {grid} oʻqidan {d} masofada qoladi",
+ "llist.rule_wall": "{what} {other} dan {d} masofada qoladi"
+}

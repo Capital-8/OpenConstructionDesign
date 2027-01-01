@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "회로",
+ "ce.board.boards": "분전반",
+ "ce.board.places": "자리",
+ "ce.board.spare": "여유",
+ "ce.board.load": "부하, W",
+ "ce.board.fed": "전원 공급원",
+ "ce.board.total": "합계",
+ "ce.board.sheet": "도면",
+ "ce.board.diagram": "도면에 결선도 배치",
+ "ce.board.no_sheet": "먼저 도면을 추가한 다음 분전반 결선도를 배치하세요.",
+ "ce.board.placed": "{board} 결선도가 도면 {sheet}에 있습니다.",
+ "ce.board.sld_title": "단선 결선도",
+ "ce.board.hint": "자리: 분전반에 들어가는 극 수를 입력하세요. 하위 분전반의 부하는 상위에 더해집니다.",
+ "mep.err.board_loop": "선택한 분전반은 이미 이 분전반에서 전원을 받습니다. 다른 것을 고르세요.",
+ "mep.err.board_no_power": "이 분전반에는 전원 커넥터가 없어 전원을 공급할 수 없습니다.",
+ "mep.err.board_places": "분전반의 자리는 1~1000개입니다.",
+ "mep.err.sld_no_board": "이 분전반은 모델에 없습니다.",
+ "mep.err.sld_placed": "이 도면에는 이미 이 분전반의 결선도가 있습니다."
+}

@@ -488,6 +488,41 @@ pub(crate) fn dirty_after(
     Some(rows)
 }
 
+/// What a trial write undone by a savepoint would leave noted.
+pub(crate) struct TrialMark {
+    pending: usize,
+    tables: HashSet<Arc<str>>,
+    deleted: HashSet<Arc<str>>,
+    made: HashSet<(String, i64)>,
+    drawn: [u64; 2],
+    drawn_before: Option<[u64; 2]>,
+    gone: Vec<bool>,
+}
+
+pub(crate) fn trial_mark(t: &Mutex<Tracker>) -> Option<TrialMark> {
+    t.lock().ok().map(|g| TrialMark {
+        pending: g.pending.len(),
+        tables: g.tx_tables.clone(),
+        deleted: g.tx_deleted.clone(),
+        made: g.tx_made.clone(),
+        drawn: g.drawn,
+        drawn_before: g.drawn_before,
+        gone: g.watched.iter().map(|w| w.tx_gone).collect(),
+    })
+}
+
+/// Forgets what was noted since `m`: a savepoint rolled back calls no rollback hook.
+pub(crate) fn trial_rewind(t: &Mutex<Tracker>, m: TrialMark) {
+    if let Ok(mut g) = t.lock() {
+        g.pending.truncate(m.pending);
+        (g.tx_tables, g.tx_deleted, g.tx_made) = (m.tables, m.deleted, m.made);
+        (g.drawn, g.drawn_before) = (m.drawn, m.drawn_before);
+        for (w, gone) in g.watched.iter_mut().zip(m.gone) {
+            w.tx_gone = gone;
+        }
+    }
+}
+
 /// Where the open transaction stands: its number and the rows it has written so far.
 pub(crate) fn tx_mark(t: &Mutex<Tracker>) -> Option<(u64, usize)> {
     t.lock().ok().map(|g| (g.txn, g.pending.len()))

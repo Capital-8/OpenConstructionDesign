@@ -4,5 +4,21 @@
  "room_place.placed": "Postavljene prostorije: {n}. Područja koja su već imala prostoriju: {m}. Preskočeni otvoreni nizovi: {k}",
  "room_place.all_had": "Ništa nije postavljeno: svih {m} zatvorenih područja već ima prostoriju. Preskočeni otvoreni nizovi: {k}",
  "room_place.none": "Ništa nije postavljeno: razina nema zatvorenih područja zidova",
- "room_place.none_open": "Ništa nije postavljeno: razina nema zatvorenih područja zidova. Preskočeni otvoreni nizovi: {k}"
+ "room_place.none_open": "Ništa nije postavljeno: razina nema zatvorenih područja zidova. Preskočeni otvoreni nizovi: {k}",
+ "room_number.along": "Numeriraj duž putanje",
+ "room_number.hint": "Klikajte prostorije redom, zatim pritisnite Enter",
+ "room_number.done": "Numerirane prostorije: {n}",
+ "room_number.none": "Putanja ne ulazi ni u jednu prostoriju",
+ "room_number.first": "Prvi broj mora završavati znamenkama, npr. A-01.",
+ "room_number.per_level": "Jedinstveno po etaži",
+ "colour_plan.menu": "Oboji prostorije…",
+ "colour_plan.title": "Oboji prostorije prema",
+ "colour_plan.use": "Namjena (naziv)",
+ "colour_plan.area": "Površina",
+ "colour_plan.other": "Ostalo",
+ "colour_plan.none": "Bez boja",
+ "colour_plan.word": "Plan boja",
+ "colour_plan.links": "Prostorije povezanih modela nisu obojene.",
+ "room.close_gap": "Zatvori prazninu",
+ "room.close_gap_tip": "Ovdje dodaje liniju odvajanja prostorija"
 }

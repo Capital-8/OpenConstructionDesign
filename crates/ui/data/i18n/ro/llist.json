@@ -1,0 +1,13 @@
+{
+ "llist.title": "Blocări și reguli",
+ "llist.empty": "Nimic nu este blocat sau fixat.",
+ "llist.show": "Arată",
+ "llist.pinned": "Fixat: {what}",
+ "llist.value": "Valoare blocată „{name}”: {what}",
+ "llist.add_rule": "Regulă de distanță nouă",
+ "llist.cancel": "Anulează",
+ "llist.pick_first": "Faceți clic pe un perete în plan.",
+ "llist.pick_second": "Faceți clic pe un ax sau un perete paralel.",
+ "llist.rule_grid": "{what} rămâne la {d} de axul {grid}",
+ "llist.rule_wall": "{what} rămâne la {d} de {other}"
+}

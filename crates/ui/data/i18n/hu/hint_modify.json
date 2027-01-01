@@ -33,7 +33,8 @@
  "hint.dim.place": "Méretezés: következő vonatkozási pont, vagy kattintson üres térre a vonal elhelyezéséhez · Esc — visszaállítás",
  "hint.dim_angular.first": "Szögméretezés: válassza ki az első falat",
  "hint.dim_angular.next": "Szögméretezés: válassza ki a második falat",
- "hint.dim_radial.first": "Sugárméretezés: válasszon egy ívelt falat",
+ "hint.dim_radial.first": "Sugárméretezés: válasszon egy ívelt falat · Tab — ívhossz",
+ "hint.dim_radial.arc": "Ívhossz: válasszon egy ívelt falat · Tab — sugár",
  "mt.copy": "Másolás",
  "mt.constrain": "Kényszerítés",
  "mt.disjoin": "Szétválasztás",
@@ -49,6 +50,8 @@
  "iso.isolate": "Ideiglenes izolálás",
  "iso.hide": "Ideiglenesen elrejtve",
  "iso.apply": "Alkalmazás a nézetre",
+ "iso.hidden_count": "Elrejtve ebben a nézetben: {n}",
+ "iso.show_all": "Összes megjelenítése",
  "flt.title": "Szűrő",
  "flt.only": "Csak ez",
  "flt.all": "Mind",
@@ -59,5 +62,7 @@
  "flt.cat.curtain": "Függönyfalak",
  "flt.cat.floor": "Födémek",
  "flt.cat.room": "Helyiségek",
- "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse"
+ "hint.mirror.second": "Tükrözés: válassza ki a tengely végpontját · Esc: mégse",
+ "hint.mirror.axis": "Tükrözés: kattintson a függőleges tengely helyére · szám: távolság a középtől · Esc: mégse",
+ "hint.align.edge": "Igazítás: válassza ki a vonalhoz igazítandó elem élét · Esc: másik vonal"
 }

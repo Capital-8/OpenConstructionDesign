@@ -10,5 +10,11 @@
  "energy.stage.build": "Эрчим хүчний загвар үүсгэж байна",
  "fmenu.export.gbxml": "gbXML эрчим хүчний загвар (.gbxml)",
  "fmenu.export.idf": "EnergyPlus эрчим хүчний загвар (.idf)",
- "api.cmd.export_energy": "Эрчим хүчний загварыг gbXML эсвэл EnergyPlus руу экспортлох"
+ "api.cmd.export_energy": "Эрчим хүчний загварыг gbXML эсвэл EnergyPlus руу экспортлох",
+ "energy.preview.outside": "Гадаад",
+ "energy.preview.ground": "Хөрс",
+ "energy.preview.between": "Өрөөнүүдийн хооронд",
+ "energy.preview.attention": "Шалгах",
+ "energy.preview.missing": "Файл бичихээс өмнө дутуу байгаа зүйл",
+ "energy.preview.notes": "Орхисон эсвэл таамагласан"
 }

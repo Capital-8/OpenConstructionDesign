@@ -2,6 +2,7 @@
  "tags.gone": "A címke már nem létezik",
  "tags.readonly_wall": "A falcímke a típust mutatja, itt nem szerkeszthető: módosítsa a faltípust",
  "tags.readonly_comp": "Az elemcímke a családot mutatja, itt nem szerkeszthető: módosítsa a típust",
+ "tags.readonly_rebar": "A vasalásjelölés a készletet mutatja, itt nem szerkeszthető: módosítsa a készletet",
  "tags.locked": "Az elem zárolt: a címke szerkesztéséhez oldja fel",
  "tags.done": "Címke értéke írva",
  "tags.failed": "A címke nem módosult: {e}",

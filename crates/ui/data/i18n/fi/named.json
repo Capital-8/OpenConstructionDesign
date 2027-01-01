@@ -1,0 +1,20 @@
+{
+ "named.title": "Nimetyt arvot",
+ "named.one": "nimetty arvo",
+ "named.empty": "Ei vielä nimettyjä arvoja",
+ "named.empty_hint": "Nimeä mitta kerran, kerro mitä se ohjaa, ja muuta sitä tässä koko rakennukselle",
+ "named.field": "Arvo tai kaava",
+ "named.help": "Pituus, kuten 3500, tai kaava näillä nimillä: {names}",
+ "named.drives": "Ohjaa",
+ "named.storey": "Kerros tason {what} yllä",
+ "named.spacing": "Moduuliväli {what}",
+ "named.width": "Leveys: {what}",
+ "named.height": "Korkeus: {what}",
+ "named.sill": "Alakarmin korkeus: {what}",
+ "named.add_storey": "Lisää kerroskorkeus",
+ "named.add_spacing": "Lisää moduuliväli",
+ "named.add_openings": "Ohjaa ovien tai ikkunoiden mittoja valitsemalla ne mallista",
+ "named.release": "Vapauta",
+ "named.new": "Uusi arvo",
+ "named.used_by": "Käyttäjät: {list}"
+}

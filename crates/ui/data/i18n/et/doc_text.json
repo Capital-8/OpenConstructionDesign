@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Mallipakki ei rakendatud: {error}",
  "doctext.pack.hint": "Määrab riigile vastavad dokumentide pealkirjad ja peatükkide tekstid; teie enda tekstid jäävad",
  "doctext.pack.none": "Valige mallipakk",
- "doctext.sec.register": "Joonised"
+ "doctext.sec.register": "Joonised",
+ "doctext.pack.load": "Laadi mall…",
+ "doctext.pack.save": "Salvesta mallina…",
+ "doctext.pack.saved": "Mall salvestatud: {path}",
+ "doctext.pack.empty": "Oma tekste salvestamiseks veel pole"
 }

@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Resim",
+ "picture_win.button": "Resim…",
+ "picture_win.morning": "Sabah",
+ "picture_win.midday": "Öğle",
+ "picture_win.evening": "Akşam",
+ "picture_win.mono": "Tek renk",
+ "picture_win.drawing": "Çizim",
+ "picture_win.size": "Boyut",
+ "picture_win.date": "Güneş tarihi",
+ "picture_win.make": "Resim oluştur",
+ "picture_win.recent": "Son resimler",
+ "picture_win.none": "Henüz yok"
+}

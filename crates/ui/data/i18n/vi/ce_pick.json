@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Tạo mạch từ thiết bị đã chọn",
+ "ce.pick.board": "Tủ điện",
+ "ce.pick.delete": "Xóa mạch",
+ "ce.pick.hint": "Chọn ổ cắm hoặc đèn trong mô hình rồi tạo mạch tại đây.",
+ "ce.pick.no_board": "Hãy đặt tủ phân phối trước.",
+ "mep.err.circuit_nothing": "Không có thiết bị dùng điện trong vùng chọn: chọn ổ cắm, đèn hoặc công tắc.",
+ "mep.err.circuit_mixed": "Đèn và ổ cắm đi mạch riêng: chỉ chọn một loại.",
+ "ce.pick.lost": "Các thay đổi chưa lưu của mạch này sẽ mất. Nhấn Xóa lần nữa để bỏ mạch.",
+ "ce.pick.keep": "Giữ lại"
+}

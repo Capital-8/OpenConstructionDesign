@@ -10,5 +10,11 @@
  "energy.stage.build": "Δημιουργία του ενεργειακού μοντέλου",
  "fmenu.export.gbxml": "Ενεργειακό μοντέλο gbXML (.gbxml)",
  "fmenu.export.idf": "Ενεργειακό μοντέλο EnergyPlus (.idf)",
- "api.cmd.export_energy": "Εξαγωγή του ενεργειακού μοντέλου σε gbXML ή EnergyPlus"
+ "api.cmd.export_energy": "Εξαγωγή του ενεργειακού μοντέλου σε gbXML ή EnergyPlus",
+ "energy.preview.outside": "Εξωτερικό",
+ "energy.preview.ground": "Έδαφος",
+ "energy.preview.between": "Μεταξύ χώρων",
+ "energy.preview.attention": "Προς έλεγχο",
+ "energy.preview.missing": "Λείπει για να μπορεί να γραφτεί το αρχείο",
+ "energy.preview.notes": "Παραλείφθηκε ή θεωρήθηκε"
 }

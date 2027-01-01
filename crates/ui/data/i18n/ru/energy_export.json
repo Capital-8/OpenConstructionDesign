@@ -10,5 +10,11 @@
  "energy.saved_notes": "Энергетическая модель сохранена: {path} ({what}); примечаний: {n}, первое: {first}",
  "energy.failed": "Не удалось экспортировать энергетическую модель: {error}",
  "energy.cancelled": "Экспорт энергетической модели отменён, файл не записан",
- "api.cmd.export_energy": "Экспорт энергетической модели в gbXML или EnergyPlus"
+ "api.cmd.export_energy": "Экспорт энергетической модели в gbXML или EnergyPlus",
+ "energy.preview.outside": "Наружу",
+ "energy.preview.ground": "Грунт",
+ "energy.preview.between": "Между помещениями",
+ "energy.preview.attention": "Проверить",
+ "energy.preview.missing": "Чего не хватает для записи файла",
+ "energy.preview.notes": "Пропущено или принято"
 }

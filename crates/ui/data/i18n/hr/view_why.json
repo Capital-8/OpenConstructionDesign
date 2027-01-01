@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Skriveno u ovom pogledu",
+ "view_why.by_hand": "Ručno skriveno: {n}",
+ "view_why.category": "{name} isključeno: {n}",
+ "view_why.filter": "Filtar „{name}“ skriva: {n}",
+ "view_why.phase": "Skriveno filtrom faza: {n}",
+ "view_why.other_phase": "Izgrađeno kasnije ili srušeno prije faze pogleda: {n}",
+ "view_why.wall": "Njegov je zid skriven",
+ "view_why.selected": "Odabrani element",
+ "view_why.look_filter": "Izgled daje filtar „{name}“",
+ "view_why.look_category": "Izgled daju postavke: {name}",
+ "view_why.look_phase": "Izgled daje filtar faza",
+ "view_why.none": "Nijedna postavka pogleda ne skriva ga niti mijenja. Ako nedostaje, provjerite raspon pogleda i obrez.",
+ "view_why.filter_from_sel": "Novi filtar iz odabranog elementa",
+ "view_why.matches": "Sada odgovara: {n}",
+ "view_why.will_change": "Što će primjena promijeniti",
+ "view_why.no_change": "bez promjene"
+}

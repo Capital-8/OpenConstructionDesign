@@ -267,7 +267,7 @@ pub fn rich_tooltip_reason(
         }
         if !reason.is_empty() {
             ui.label(
-                egui::RichText::new(reason)
+                egui::RichText::new(crate::rtl::display(reason).into_owned())
                     .font(th.font(Role::Body))
                     .color(th.c("warning")),
             );
@@ -427,6 +427,8 @@ pub fn section_header(ui: &mut Ui, th: &Theme, title: &str, open: &mut bool) -> 
     if resp.clicked() {
         *open = !*open;
     }
+    let (enabled, now) = (ui.is_enabled(), *open);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, enabled, now, title));
     let p = ui.painter();
     if resp.hovered() {
         p.rect_filled(rect, th.radius("sm"), th.hover_fill());
@@ -1033,5 +1035,41 @@ mod mark_tests {
                 });
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod named_tests {
+    use super::*;
+
+    /// Red without the names: a hand-painted control is a node with nothing to read.
+    #[test]
+    fn painted_headers_and_chevrons_are_named() {
+        let ctx = egui::Context::default();
+        let mut th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
+        for _ in 0..2 {
+            let _ = ctx.run(Default::default(), |c| {
+                th.apply(c);
+            });
+        }
+        ctx.enable_accesskit();
+        let mut open = true;
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                section_header(ui, &th, "Walls", &mut open);
+                shell_kit::chevron_button(ui, &th, true, "Previous");
+            });
+        });
+        let names: Vec<String> = out
+            .platform_output
+            .accesskit_update
+            .map(|u| u.nodes)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|(_, n)| n.label().map(String::from))
+            .collect();
+        for want in ["Walls", "Previous"] {
+            assert!(names.iter().any(|n| n == want), "{want} is not in {names:?}");
+        }
     }
 }

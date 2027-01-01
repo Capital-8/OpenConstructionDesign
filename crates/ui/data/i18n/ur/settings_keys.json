@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "ڈیفالٹ پر واپس",
+ "settings_keys.reset_named": "ڈیفالٹ پر واپس: {name}",
+ "settings_keys.reset_page": "یہ صفحہ ری سیٹ کریں",
+ "settings_keys.reset_done": "ترتیبات ڈیفالٹ پر واپس آ گئیں۔",
+ "settings_keys.this_project": "پروجیکٹ فائل میں محفوظ ہوتا ہے، پروگرام کی ترتیبات میں نہیں۔",
+ "settings_keys.scope_note": "ترتیبات اس کمپیوٹر پر پروگرام کی ہیں، سوائے اس کے کہ سطر کہے کہ وہ پروجیکٹ فائل میں محفوظ ہوتی ہے۔",
+ "settings_keys.motion": "حرکت",
+ "settings_keys.motion_desc": "انٹرفیس کی اینیمیشن۔ سسٹم کمپیوٹر کی ترتیب پر چلتا ہے۔",
+ "settings_keys.motion.reduced": "کم",
+ "settings_keys.motion.full": "مکمل",
+ "settings_keys.transfer": "ترتیبات دوسرے کمپیوٹر پر لے جائیں",
+ "settings_keys.transfer_desc": "یہ ترتیبات فائل میں محفوظ کریں یا فائل سے لیں۔ حالیہ فائلیں، فولڈر، نام اور AI کنکشن یہیں رہتے ہیں۔",
+ "settings_keys.exported": "ترتیبات {file} میں محفوظ ہو گئیں۔",
+ "settings_keys.export_failed": "{file} محفوظ نہ ہو سکی: {why}۔ دوسرا فولڈر چنیں۔",
+ "settings_keys.imported": "ترتیبات {file} سے لی گئیں۔ تبدیل شدہ: {n}۔",
+ "settings_keys.import_bad": "{file} ترتیبات کی فائل نہیں: کچھ نہیں بدلا۔ ایکسپورٹ سے بنی فائل چنیں۔",
+ "settings_keys.kept": "{file} کی کچھ قدریں سمجھ میں نہیں آئیں۔ پہلی فائل {copy} کے نام سے رکھی گئی ہے۔",
+ "settings_keys.handle": "ہینڈل {i} از {n}",
+ "settings_keys.contrast": "زیادہ کنٹراسٹ",
+ "settings_keys.contrast_desc": "پوری ونڈو میں زیادہ واضح متن اور خاکے۔",
+ "settings_keys.typed_lost": "ٹائپ کیا گیا متن ضائع ہو جائے گا۔"
+}

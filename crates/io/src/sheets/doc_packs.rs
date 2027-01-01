@@ -9,13 +9,13 @@
 use std::collections::BTreeMap;
 
 use ddc_model::{DocTexts, Model, OwnDoc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::report::{check_texts, note_seen};
 use super::report_facts::me;
 use super::{LengthUnits, SheetError};
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct PackFile {
     id: String,
     name: String,
@@ -84,6 +84,16 @@ pub fn doc_pack_texts(
         let ids: Vec<&str> = all.iter().map(|p| p.id.as_str()).collect();
         return Err(SheetError(format!("no template pack '{id}'; packs: {}", ids.join(", "))));
     };
+    fitting(m, pack, keep, units, text)
+}
+
+fn fitting(
+    m: &Model,
+    pack: &PackFile,
+    keep: bool,
+    units: LengthUnits,
+    text: &dyn Fn(&str) -> String,
+) -> Result<DocTexts, SheetError> {
     let new = plan(&m.doc_texts().map_err(me)?, pack, keep);
     // a place that names a figure or chapter the model does not have yet is shown as a gap or
     // left out of the document, not refused; a typed figure or a broken document is
@@ -110,4 +120,28 @@ pub fn apply_doc_pack(
     note_seen(m, &mut all, &new.texts.keys().collect::<Vec<_>>())?;
     m.set_doc_texts(&all).map_err(me)?;
     Ok(new.documents.keys().cloned().chain(new.texts.keys().cloned()).collect())
+}
+
+/// The project's own document titles, chapters and prose as a template file for other projects.
+/// `None`: nothing of its own to keep. Stated facts belong to the project and stay out.
+pub fn own_doc_pack(m: &Model, name: &str) -> Result<Option<String>, SheetError> {
+    let t = m.doc_texts().map_err(me)?;
+    if t.documents.is_empty() && t.texts.is_empty() {
+        return Ok(None);
+    }
+    let pack = PackFile { id: "own".into(), name: name.into(), documents: t.documents, texts: t.texts };
+    serde_json::to_string_pretty(&pack).map(Some).map_err(|e| SheetError(e.to_string()))
+}
+
+/// The name of a template file and what it would store, as [`doc_pack_texts`] does for a pack.
+pub fn file_pack_texts(
+    m: &Model,
+    json: &str,
+    keep: bool,
+    units: LengthUnits,
+    text: &dyn Fn(&str) -> String,
+) -> Result<(String, DocTexts), SheetError> {
+    let pack: PackFile = serde_json::from_str(json).map_err(|e| SheetError(e.to_string()))?;
+    let new = fitting(m, &pack, keep, units, text)?;
+    Ok((pack.name, new))
 }

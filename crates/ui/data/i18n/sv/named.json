@@ -1,0 +1,20 @@
+{
+ "named.title": "Namngivna värden",
+ "named.one": "namngivet värde",
+ "named.empty": "Inga namngivna värden ännu",
+ "named.empty_hint": "Namnge ett mått en gång, ange vad det styr och ändra det här för hela byggnaden",
+ "named.field": "Värde eller formel",
+ "named.help": "En längd som 3500 eller en formel med dessa namn: {names}",
+ "named.drives": "Styr",
+ "named.storey": "Våning ovanför {what}",
+ "named.spacing": "Modulavstånd {what}",
+ "named.width": "Bredd för {what}",
+ "named.height": "Höjd för {what}",
+ "named.sill": "Bröstningshöjd för {what}",
+ "named.add_storey": "Lägg till våningshöjd",
+ "named.add_spacing": "Lägg till modulavstånd",
+ "named.add_openings": "Markera dörrar eller fönster i modellen för att styra deras mått",
+ "named.release": "Frigör",
+ "named.new": "Nytt värde",
+ "named.used_by": "Används av: {list}"
+}

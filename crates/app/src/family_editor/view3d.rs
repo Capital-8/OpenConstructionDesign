@@ -4,7 +4,7 @@
 //! middle button zoom and move it as in every view.
 
 use ddc_geom::component::adjust::{self, Proposal};
-use ddc_geom::component::{Built, Kind, Value};
+use ddc_geom::component::Built;
 use ddc_geom::V3;
 use ddc_ui::widgets::Button;
 use ddc_ui::{Catalog, Theme};
@@ -115,24 +115,6 @@ fn projector(rect: Rect, bbox: [V3; 2], yaw: f32, pitch: f32, closer: f32, pan: 
     }
 }
 
-/// Writes a dragged value: into the shown type when it holds or can hold it, else the default.
-fn write(cat: &Catalog, s: &mut Session, name: &str, v: f64) {
-    let Some(f) = s.eval.family.clone() else { return };
-    let Some(p) = f.param(name) else { return };
-    let shown = s.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
-    let mut types = f.types.clone();
-    let typed = types.iter_mut().find(|t| Some(&t.name) == shown.as_ref()).and_then(|t| t.values.iter_mut().find(|x| x.0 == name));
-    let r = match typed {
-        Some(x) => {
-            x.1 = Value::Num(v);
-            s.doc.set_types(&f, &types)
-        }
-        None if p.kind == Kind::Length => s.doc.set_param(name, p.kind, p.instance, &ddc_geom::component::doc::mm(v)),
-        None => return,
-    };
-    s.apply(cat, r);
-}
-
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: Units) {
     offer(ui, th, cat, s, units);
     let key = format!("{}\n{:?}", s.doc.text(), s.ty);
@@ -174,7 +156,8 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         return;
     };
     let moved = joints.posed();
-    let shape: Option<&Built> = moved.map(|m| m.0).or(dims.shape()).or(s.eval.built.as_ref());
+    let typed = s.ahead.built();
+    let shape: Option<&Built> = typed.or(moved.map(|m| m.0)).or(dims.shape()).or(s.eval.built.as_ref());
     // a shape grown past the committed one still stays in the frame
     let fit = shape.map_or(fit, |b| {
         let (lo, hi) = (b.bbox[0], b.bbox[1]);
@@ -187,12 +170,16 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         let (face, paper) = (th.c("text.disabled"), th.c("canvas.paper"));
         let base = if paper.r() > 128 { face.lerp_to_gamma(paper, 0.45) } else { face.lerp_to_gamma(th.c("text.primary"), 0.25) };
         // before the first rebuild answers, the committed shape is shown
-        let own = (moved.is_none() && dims.shape().is_none()).then(|| edges(b));
-        let lines = moved.map(|m| m.1).or(own.as_deref()).unwrap_or(dims.edges());
+        let own = (typed.is_some() || moved.is_none() && dims.shape().is_none()).then(|| edges(b));
+        let lines = own.as_deref().or(moved.map(|m| m.1)).unwrap_or(dims.edges());
         paint_shape(&inside, b, lines, &project, base, th.c("text.primary").gamma_multiply(0.7));
         if dims.dragging() {
             paint_outline(&inside, dims.base_edges(), &project, th.c("accent").gamma_multiply(0.6));
         }
+    }
+    if typed.is_some() {
+        super::canvas::preview_mark(&painter, th);
+        return;
     }
     joints.handle(ui, resp.id, rect, &project, units);
     // the arrows measure the drawn shape: not while it is shown moved
@@ -200,7 +187,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         return;
     }
     if let Some((name, v)) = dims.show(ui, resp.id, rect, &project, units) {
-        write(cat, s, &name, v);
+        s.write_value(cat, &name, v);
     }
     // no free room over the view: said on hover
     if let Some(why) = s.view3d.dims.unplaced() {

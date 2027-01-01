@@ -27,5 +27,12 @@
  "cls.from_family": "Jak w rodzinie",
  "cls.pick": "Zaznacz elementy bez kodu",
  "cls.all_coded": "Każdy element ma kod",
- "cls.own_codes": "Elementy, które zachowują własny, inny kod: {n}"
+ "cls.own_codes": "Elementy, które zachowują własny, inny kod: {n}",
+ "cls.rules.title": "Tabela kodów z regułami",
+ "cls.rules.load": "Wczytaj tabelę…",
+ "cls.rules.hint": "Własny plik CSV/XLSX, jeden wiersz na kod: kod; nazwa; reguła. Reguła to kategoria (wall, door) lub zapytanie. Reguły uzupełniają tylko elementy bez kodu; obowiązuje pierwszy pasujący wiersz.",
+ "cls.rules.apply": "Zastosuj reguły: {n}",
+ "cls.rules.done": "Kody zapisane na elementach: {n}.",
+ "cls.rules.bad": "Niezrozumiała reguła",
+ "cls.rules.file": "Nie odczytano tabeli: {e}"
 }

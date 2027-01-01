@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Shablonlar to'plami qo'llanmadi: {error}",
  "doctext.pack.hint": "Mamlakatga mos hujjat sarlavhalari va bo'lim matnlarini o'rnatadi; o'z matnlaringiz saqlanadi",
  "doctext.pack.none": "Shablonlar to'plamini tanlang",
- "doctext.sec.register": "Chizmalar"
+ "doctext.sec.register": "Chizmalar",
+ "doctext.pack.load": "Andozani yuklash…",
+ "doctext.pack.save": "Andoza sifatida saqlash…",
+ "doctext.pack.saved": "Andoza saqlandi: {path}",
+ "doctext.pack.empty": "Saqlash uchun hali o'z matnlaringiz yo'q"
 }

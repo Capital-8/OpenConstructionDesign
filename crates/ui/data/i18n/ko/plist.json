@@ -1,0 +1,22 @@
+{
+ "plist.title": "목록과 표",
+ "plist.empty": "아직 채울 매개변수가 없습니다.",
+ "plist.param": "매개변수",
+ "plist.values": "값 목록(비움: 모든 텍스트)",
+ "plist.new_value": "새 값",
+ "plist.add": "값 추가",
+ "plist.remove": "제거",
+ "plist.fill": "표에서 채우기",
+ "plist.by": "요소 찾기 기준",
+ "plist.by_number": "요소 번호",
+ "plist.paste": "요소당 한 행: 키, 탭 또는 세미콜론, 값",
+ "plist.preview": "변경 내용 보기",
+ "plist.apply": "값 쓰기",
+ "plist.matched": "일치한 행: {n}",
+ "plist.to_write": "쓸 값: {n}",
+ "plist.locked": "잠겨 유지됨: {n}",
+ "plist.unmatched": "일치하지 않는 행: {n}",
+ "plist.refused": "거부된 행: {n}",
+ "plist.written": "쓴 값: {n}",
+ "plist.not_in_list": "\"{text}\"은(는) 값 목록에 없습니다"
+}

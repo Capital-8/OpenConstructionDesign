@@ -42,7 +42,7 @@ pub(super) fn to_view(
         ViewRef::Plan { level, .. } => AnnoView::Plan(level),
         ViewRef::View(id) => AnnoView::Section(id),
         // a 3D view takes no annotations
-        ViewRef::View3d(_) => return None,
+        ViewRef::View3d(_) | ViewRef::Iso { .. } => return None,
     };
     let ring = pts
         .iter()

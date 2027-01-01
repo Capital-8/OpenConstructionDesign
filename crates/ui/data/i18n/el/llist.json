@@ -1,0 +1,13 @@
+{
+ "llist.title": "Κλειδώματα και κανόνες",
+ "llist.empty": "Τίποτα δεν είναι κλειδωμένο ή καρφιτσωμένο.",
+ "llist.show": "Εμφάνιση",
+ "llist.pinned": "Καρφιτσωμένο: {what}",
+ "llist.value": "Κλειδωμένη τιμή «{name}»: {what}",
+ "llist.add_rule": "Νέος κανόνας απόστασης",
+ "llist.cancel": "Άκυρο",
+ "llist.pick_first": "Κάντε κλικ σε τοίχο στην κάτοψη.",
+ "llist.pick_second": "Κάντε κλικ σε άξονα ή παράλληλο τοίχο.",
+ "llist.rule_grid": "{what} μένει {d} από τον άξονα {grid}",
+ "llist.rule_wall": "{what} μένει {d} από: {other}"
+}

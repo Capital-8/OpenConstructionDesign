@@ -27,5 +27,12 @@
  "cls.from_family": "Seperti di keluarga",
  "cls.pick": "Pilih elemen tanpa kode",
  "cls.all_coded": "Setiap elemen punya kode",
- "cls.own_codes": "Elemen yang mempertahankan kodenya sendiri yang berbeda: {n}"
+ "cls.own_codes": "Elemen yang mempertahankan kodenya sendiri yang berbeda: {n}",
+ "cls.rules.title": "Tabel kode dengan aturan",
+ "cls.rules.load": "Muat tabel…",
+ "cls.rules.hint": "Berkas CSV/XLSX milik Anda, satu baris per kode: kode; judul; aturan. Aturan berupa kategori (wall, door) atau kueri. Aturan hanya mengisi elemen tanpa kode; baris pertama yang cocok berlaku.",
+ "cls.rules.apply": "Terapkan aturan: {n}",
+ "cls.rules.done": "Kode ditulis pada {n} elemen.",
+ "cls.rules.bad": "Aturan tidak dipahami",
+ "cls.rules.file": "Tabel tidak terbaca: {e}"
 }

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Danh sách và bảng",
+ "plist.empty": "Chưa có tham số nào để điền.",
+ "plist.param": "Tham số",
+ "plist.values": "Danh sách giá trị (trống: mọi văn bản)",
+ "plist.new_value": "Giá trị mới",
+ "plist.add": "Thêm giá trị",
+ "plist.remove": "Bỏ",
+ "plist.fill": "Điền từ bảng",
+ "plist.by": "Tìm cấu kiện theo",
+ "plist.by_number": "Số cấu kiện",
+ "plist.paste": "Mỗi cấu kiện một dòng: khóa, tab hoặc chấm phẩy, giá trị",
+ "plist.preview": "Xem thay đổi",
+ "plist.apply": "Ghi giá trị",
+ "plist.matched": "Dòng khớp: {n}",
+ "plist.to_write": "Giá trị sẽ ghi: {n}",
+ "plist.locked": "Bị khóa, giữ nguyên: {n}",
+ "plist.unmatched": "Dòng không khớp: {n}",
+ "plist.refused": "Dòng bị từ chối: {n}",
+ "plist.written": "Giá trị đã ghi: {n}",
+ "plist.not_in_list": "\"{text}\" không có trong danh sách giá trị"
+}

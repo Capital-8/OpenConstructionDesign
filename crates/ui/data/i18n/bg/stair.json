@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Газ по правило",
  "stair.tread_auto_tip": "Отхвърля въведения газ и оставя правилото 2R + T да го определи",
+ "stair.inner_going": "Ширина на стъпалото от вътрешната страна",
  "stair.broken": "Тази стълба не съответства на нивата си",
  "railing.host_stair": "Върху стълба #{id}",
  "railing.host_path": "Скициран парапет",

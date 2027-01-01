@@ -10,5 +10,11 @@
  "energy.stage.build": "Đang dựng mô hình năng lượng",
  "fmenu.export.gbxml": "Mô hình năng lượng gbXML (.gbxml)",
  "fmenu.export.idf": "Mô hình năng lượng EnergyPlus (.idf)",
- "api.cmd.export_energy": "Xuất mô hình năng lượng ra gbXML hoặc EnergyPlus"
+ "api.cmd.export_energy": "Xuất mô hình năng lượng ra gbXML hoặc EnergyPlus",
+ "energy.preview.outside": "Bên ngoài",
+ "energy.preview.ground": "Đất",
+ "energy.preview.between": "Giữa các phòng",
+ "energy.preview.attention": "Cần xem lại",
+ "energy.preview.missing": "Còn thiếu trước khi ghi được tệp",
+ "energy.preview.notes": "Đã bỏ qua hoặc giả định"
 }

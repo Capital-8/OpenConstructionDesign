@@ -1,0 +1,18 @@
+{
+ "view_why.title": "מוסתר בתצוגה זו",
+ "view_why.by_hand": "הוסתרו ידנית: {n}",
+ "view_why.category": "{name} כבויים: {n}",
+ "view_why.filter": "המסנן \"{name}\" מסתיר: {n}",
+ "view_why.phase": "מוסתרים על ידי מסנן השלבים: {n}",
+ "view_why.other_phase": "נבנו אחרי שלב התצוגה או נהרסו לפניו: {n}",
+ "view_why.wall": "הקיר שלו מוסתר",
+ "view_why.selected": "הרכיב שנבחר",
+ "view_why.look_filter": "המראה נקבע על ידי המסנן \"{name}\"",
+ "view_why.look_category": "המראה נקבע על ידי ההגדרות של {name}",
+ "view_why.look_phase": "המראה נקבע על ידי מסנן השלבים",
+ "view_why.none": "אף הגדרת תצוגה אינה מסתירה או משנה אותו. אם הוא חסר, בדקו את טווח התצוגה והחיתוך.",
+ "view_why.filter_from_sel": "מסנן חדש מהרכיב שנבחר",
+ "view_why.matches": "תואמים כעת: {n}",
+ "view_why.will_change": "מה ההחלה תשנה",
+ "view_why.no_change": "ללא שינוי"
+}

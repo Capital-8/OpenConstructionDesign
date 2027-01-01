@@ -1,0 +1,22 @@
+{
+ "plist.title": "Lister og tabel",
+ "plist.empty": "Der er endnu ingen parametre at udfylde.",
+ "plist.param": "Parameter",
+ "plist.values": "Værdiliste (tom: al tekst)",
+ "plist.new_value": "Ny værdi",
+ "plist.add": "Tilføj værdi",
+ "plist.remove": "Fjern",
+ "plist.fill": "Udfyld fra en tabel",
+ "plist.by": "Find elementer efter",
+ "plist.by_number": "Elementnummer",
+ "plist.paste": "Én række pr. element: nøgle, tabulator eller semikolon, værdi",
+ "plist.preview": "Vis ændringer",
+ "plist.apply": "Skriv værdier",
+ "plist.matched": "Fundne rækker: {n}",
+ "plist.to_write": "Værdier der skrives: {n}",
+ "plist.locked": "Låste og bevaret: {n}",
+ "plist.unmatched": "Ikke fundne rækker: {n}",
+ "plist.refused": "Afviste rækker: {n}",
+ "plist.written": "Skrevne værdier: {n}",
+ "plist.not_in_list": "\"{text}\" er ikke i værdilisten"
+}

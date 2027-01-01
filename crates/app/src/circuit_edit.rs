@@ -5,6 +5,10 @@
 //! circuits in the group, breaker and cable cross-section overrides. Cable-schedule rules are
 //! recomputed from the draft; "Apply" is one undo step (`update_circuit`).
 
+mod boards_tab;
+pub(crate) use boards_tab::corner as sheet_corner;
+mod light_tab;
+
 use crate::ui_kit::GridExt as _;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -28,8 +32,70 @@ pub struct CircuitEdit {
     pub open: bool,
     sel: Option<i64>,
     cache: Option<(u64, Arc<Loaded>)>,
-    draft: Option<Draft>,
     msg: Option<String>,
+    /// Model revision the drafts were last checked against.
+    pruned: u64,
+    /// Components selected in the model, and the board picked for a new circuit of them.
+    picked: Vec<i64>,
+    board: usize,
+    /// Circuit whose Delete waits for a second click: it holds unsaved edits.
+    ask_delete: Option<i64>,
+    /// 0 circuits, 1 boards, 2 lighting.
+    tab: usize,
+    sums: Option<(u64, Arc<boards_tab::Sums>)>,
+    sheet: usize,
+    /// What the last command did, said under the heading.
+    done: Option<String>,
+    light: light_tab::Form,
+    /// Switches among the selected components.
+    switches: Vec<i64>,
+}
+
+thread_local! {
+    /// The circuits as edited, not in the model until Apply; Close, New, Open and Save ask about them.
+    static DRAFTS: std::cell::RefCell<std::collections::BTreeMap<i64, Draft>> = Default::default();
+}
+
+/// Circuits holding values that are not applied.
+pub(crate) fn draft_count() -> usize {
+    DRAFTS.with(|m| m.borrow().values().filter(|d| d.dirty()).count())
+}
+
+pub(crate) fn discard_drafts() {
+    DRAFTS.with(|m| m.borrow_mut().clear());
+}
+
+/// Drops the drafts of circuits that are gone or were changed by something else.
+fn prune(m: &Model) {
+    if DRAFTS.with(|d| d.borrow().is_empty()) {
+        return;
+    }
+    let Ok(now) = m.circuits(None) else { return };
+    DRAFTS.with(|d| d.borrow_mut().retain(|id, d| now.iter().any(|c| c.id == *id && c.spec == d.orig)));
+}
+
+/// Applies every draft; false when one is refused: the window then shows it and the reason.
+pub(crate) fn save_drafts(a: &mut EditorApp) -> bool {
+    prune(&a.ed.model);
+    let all: Vec<Draft> = DRAFTS.with(|m| m.borrow().values().filter(|d| d.dirty()).cloned().collect());
+    for d in all {
+        let (id, spec) = (d.id, d.to_spec());
+        let done = match d.problems().first() {
+            Some(k) => Err(a.sh.cat.t(k)),
+            None => a
+                .ed
+                .run_op(OpFn(Arc::new(move |m: &mut Model| m.update_circuit(id, &spec))))
+                .map_err(|e| crate::mep_browser::err_text(&a.sh.cat, &e)),
+        };
+        if let Err(why) = done {
+            a.circuit_edit.open = true;
+            a.circuit_edit.sel = Some(id);
+            a.circuit_edit.msg = Some(why);
+            return false;
+        }
+        DRAFTS.with(|m| m.borrow_mut().remove(&id));
+    }
+    true
 }
 
 /// The circuits of one revision and the tables that judge them.
@@ -37,6 +103,7 @@ struct Loaded {
     rows: Vec<Row>,
     std: Standard,
     tables: Cow<'static, CableRules>,
+    boards: Vec<(i64, String)>,
 }
 
 /// A saved circuit with what the editor needs to preview an edit.
@@ -237,6 +304,8 @@ pub fn register(a: &mut EditorApp) {
 
 enum Act {
     Op(OpFn),
+    /// An operation and what to say when it went through.
+    Place(OpFn, String),
     /// Opens the values of paid standards.
     Values,
 }
@@ -265,15 +334,43 @@ fn load_rows(m: &Model) -> Result<Loaded, ddc_model::Error> {
         let loads = m.circuit_device_loads(&c)?;
         rows.push(Row { circuit: c, report, loads });
     }
-    Ok(Loaded { rows, std: m.elec_standard()?, tables: m.cable_rules()? })
+    Ok(Loaded { rows, std: m.elec_standard()?, tables: m.cable_rules()?, boards: m.distribution_boards()? })
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
+    if app.circuit_edit.pruned != app.ed.revision {
+        app.circuit_edit.pruned = app.ed.revision;
+        prune(&app.ed.model);
+    }
     if !app.circuit_edit.open {
         return;
     }
     let mut w = std::mem::take(&mut app.circuit_edit);
     refresh(&mut w, &app.ed.model, app.ed.revision);
+    if w.tab == 1 {
+        boards_tab::refresh(&mut w, &app.ed.model, app.ed.revision);
+    }
+    w.picked = app
+        .ed
+        .selection
+        .iter()
+        .filter_map(|s| match s {
+            crate::editor::Sel::Comp(id) => Some(*id),
+            _ => None,
+        })
+        .collect();
+    if w.tab == 2 {
+        let room = app.ed.selection.iter().find_map(|s| match s {
+            crate::editor::Sel::Room(id) => Some(*id),
+            _ => None,
+        });
+        let read = light_tab::refresh(&mut w.light, &app.ed.model, app.ed.revision, room)
+            .and_then(|()| app.ed.model.switches_among(&w.picked));
+        match read {
+            Ok(s) => w.switches = s,
+            Err(e) => w.msg = Some(crate::said(&e)),
+        }
+    }
     let th = ddc_ui::theme::of(ctx);
     let mut acts: Vec<Act> = vec![];
     let mut open = true;
@@ -287,9 +384,16 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     w.open = open;
     for act in acts {
         match act {
-            Act::Op(f) => match app.ed.run_op(f) {
-                Ok(()) => w.msg = None,
-                Err(e) => w.msg = Some(crate::mep_browser::err_text(&app.sh.cat, &e)),
+            Act::Op(f) => {
+                w.done = None;
+                match app.ed.run_op(f) {
+                    Ok(()) => w.msg = None,
+                    Err(e) => w.msg = Some(crate::mep_browser::err_text(&app.sh.cat, &e)),
+                }
+            }
+            Act::Place(f, said) => match app.ed.run_op(f) {
+                Ok(()) => (w.msg, w.done) = (None, Some(said)),
+                Err(e) => (w.msg, w.done) = (Some(crate::mep_browser::err_text(&app.sh.cat, &e)), None),
             },
             Act::Values => crate::country_values::open_standards(app),
         }
@@ -304,22 +408,17 @@ fn refresh(w: &mut CircuitEdit, m: &Model, rev: u64) {
         return;
     }
     match load_rows(m) {
-        Ok(l) => w.cache = Some((rev, Arc::new(l))),
+        Ok(l) => {
+            w.cache = Some((rev, Arc::new(l)));
+        }
         Err(e) => {
-            w.msg = Some(e.to_string());
+            w.msg = Some(crate::said(&e));
             return;
         }
     }
     let rows = &w.cache.as_ref().expect("just set").1.rows;
     if w.sel.is_none_or(|s| !rows.iter().any(|r| r.circuit.id == s)) {
         w.sel = rows.first().map(|r| r.circuit.id);
-        w.draft = None;
-    }
-    let keep = w.draft.as_ref().is_some_and(|d| {
-        rows.iter().any(|r| r.circuit.id == d.id && r.circuit.spec == d.orig)
-    });
-    if !keep {
-        w.draft = None;
     }
 }
 
@@ -336,6 +435,17 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
     if let Some(m) = &w.msg {
         crate::ui_kit::error_note(ui, m);
     }
+    let tabs = [cat.t("ce.board.circuits"), cat.t("ce.board.boards"), cat.t("ce.light.tab")];
+    ddc_ui::widgets::tabs::tab_bar(ui, th, &[&tabs[0], &tabs[1], &tabs[2]], &mut w.tab);
+    if w.tab == 1 {
+        boards_tab::show(ui, cx, w, acts);
+        return;
+    }
+    if w.tab == 2 {
+        egui::ScrollArea::vertical().id_salt("ce_light").show(ui, |ui| light_tab::show(ui, cx, &loaded.boards, w, acts));
+        return;
+    }
+    new_circuit_row(ui, cx, &loaded.boards, w, acts);
     ui.separator();
     if rows.is_empty() {
         crate::ui_kit::empty_note(ui, cat.t("ce.empty"), Some(&cat.t("ce.empty_hint")));
@@ -348,7 +458,6 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
                 let selected = w.sel == Some(r.circuit.id);
                 if list_row(ui, cx, selected, r).clicked() && !selected {
                     w.sel = Some(r.circuit.id);
-                    w.draft = None;
                 }
             }
         });
@@ -356,11 +465,73 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
             let Some(row) = rows.iter().find(|r| Some(r.circuit.id) == w.sel) else {
                 return;
             };
-            let d = w.draft.get_or_insert_with(|| Draft::new(row));
-            form(ui, cx, d, row, &loaded, &mut w.msg, acts);
+            let id = row.circuit.id;
+            let mut d = DRAFTS.with(|m| m.borrow_mut().remove(&id)).unwrap_or_else(|| Draft::new(row));
+            form(ui, cx, &mut d, row, &loaded, &mut w.msg, acts);
+            delete_row(ui, cx, id, d.dirty(), &mut w.ask_delete, acts);
+            DRAFTS.with(|m| m.borrow_mut().insert(id, d));
         });
     });
     let _ = th;
+}
+
+/// A click on Delete; true when the circuit goes now. Unsaved edits are lost only on a second click.
+fn delete_click(ask: &mut Option<i64>, id: i64, dirty: bool) -> bool {
+    if dirty && *ask != Some(id) {
+        *ask = Some(id);
+        return false;
+    }
+    *ask = None;
+    true
+}
+
+fn delete_row(ui: &mut egui::Ui, cx: &Cx, id: i64, dirty: bool, ask: &mut Option<i64>, acts: &mut Vec<Act>) {
+    let (cat, th) = (cx.cat, cx.th);
+    let asking = dirty && *ask == Some(id);
+    if asking {
+        ui.label(RichText::new(cat.t("ce.pick.lost")).color(th.sem().text_secondary));
+    }
+    ui.horizontal(|ui| {
+        if Button::quiet(&cat.t("ce.pick.delete")).show(ui, th).clicked() && delete_click(ask, id, dirty) {
+            acts.push(op(move |m| m.delete_circuit(id)));
+        }
+        if asking && Button::quiet(&cat.t("ce.pick.keep")).show(ui, th).clicked() {
+            *ask = None;
+        }
+    });
+}
+
+/// A circuit from the devices selected in the model; without any, how to get one.
+fn new_circuit_row(ui: &mut egui::Ui, cx: &Cx, boards: &[(i64, String)], w: &mut CircuitEdit, acts: &mut Vec<Act>) {
+    let (cat, th) = (cx.cat, cx.th);
+    // a selected board is the one meant
+    if let Some(i) = boards.iter().position(|b| w.picked.contains(&b.0)) {
+        w.board = i;
+    }
+    w.board = w.board.min(boards.len().saturating_sub(1));
+    let devices = w.picked.iter().filter(|c| !boards.iter().any(|b| b.0 == **c)).count();
+    let note = match (boards.is_empty(), devices) {
+        (true, _) => Some("ce.pick.no_board"),
+        (false, 0) => Some("ce.pick.hint"),
+        _ => None,
+    };
+    if let Some(key) = note {
+        ui.label(RichText::new(cat.t(key)).color(th.sem().text_secondary));
+        return;
+    }
+    ui.horizontal(|ui| {
+        let lbl = cat.t("ce.pick.board");
+        ui.label(RichText::new(&lbl).color(th.sem().text_secondary));
+        let names: Vec<String> = boards.iter().map(|b| format!("{} #{}", b.1, b.0)).collect();
+        let items: Vec<&str> = names.iter().map(String::as_str).collect();
+        let width = Some(th.d().row * PICK_W);
+        ddc_ui::widgets::field::in_row_named(&lbl, || widgets::dropdown(ui, th, "ce_board", &mut w.board, &items, width));
+        let label = format!("{} ({devices})", cat.t("ce.pick.new"));
+        if Button::primary(&label).show(ui, th).clicked() {
+            let (panel, comps) = (boards[w.board].0, w.picked.clone());
+            acts.push(op(move |m| m.add_circuit_for(panel, &comps).map(|_| ())));
+        }
+    });
 }
 
 /// Where currents come from, in list order: the thermal model or own values, then the PUE tables.
@@ -375,7 +546,7 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut i = STD_ROWS.iter().position(|r| r.0 == std).unwrap_or(0);
         let before = i;
-        widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W));
+        ddc_ui::widgets::field::in_row_named(&lbl, || widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W)));
         if i != before {
             let s = STD_ROWS[i].0;
             acts.push(op(move |m| m.set_elec_standard(s)));
@@ -497,7 +668,7 @@ fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: 
         if name {
             ui.label(label);
         } else {
-            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width())));
+            ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width()))));
         }
     });
     i
@@ -774,10 +945,125 @@ mod tests {
     }
 
     #[test]
+    fn the_boards_come_with_the_circuits_of_a_revision() {
+        let (mut ed, _) = with_circuit();
+        let mut w = CircuitEdit::default();
+        refresh(&mut w, &ed.model, ed.revision);
+        let held = w.cache.clone().unwrap().1;
+        assert_eq!(held.boards, ed.model.distribution_boards().unwrap());
+        assert_eq!(held.boards.len(), 1);
+        refresh(&mut w, &ed.model, ed.revision);
+        assert!(Arc::ptr_eq(&held, &w.cache.clone().unwrap().1), "one load per revision");
+        ed.revision += 1;
+        refresh(&mut w, &ed.model, ed.revision);
+        assert!(!Arc::ptr_eq(&held, &w.cache.unwrap().1));
+    }
+
+    #[test]
+    fn the_lighting_side_draws_the_grid_of_the_room_before_placing() {
+        let (mut ed, _) = with_circuit();
+        let level = ed.model.level_list().unwrap()[0].0;
+        let spec = ddc_model::RoomSpec { level, name: "R".into(), number: "1".into(), point: (2.0, 2.0), height: 2.8 };
+        let outline = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let id = ed.model.add_room(&spec).unwrap();
+        ed.model.set_room_shape(id, spec.point, Some(&outline)).unwrap();
+        ed.revision += 1;
+        let mut f = light_tab::Form::default();
+        light_tab::refresh(&mut f, &ed.model, ed.revision, Some(id)).unwrap();
+        let layout = f.layout().expect("a grid");
+        assert_eq!((layout.points.len(), layout.rows, layout.per_row), (6, 2, 3));
+    }
+
+    #[test]
+    fn the_board_sums_follow_the_model() {
+        let (mut ed, _) = with_circuit();
+        let mut w = CircuitEdit::default();
+        boards_tab::refresh(&mut w, &ed.model, ed.revision);
+        let held = w.sums.clone().unwrap().1;
+        assert_eq!((held.boards.rows.len(), held.boards.total), (1, 600.0));
+        ed.model.set_board_places(held.boards.rows[0].id, Some(8)).unwrap();
+        ed.revision += 1;
+        boards_tab::refresh(&mut w, &ed.model, ed.revision);
+        assert_eq!(w.sums.unwrap().1.boards.rows[0].spare(), Some(7));
+    }
+
+    #[test]
+    fn delete_asks_only_when_edits_would_be_lost() {
+        let mut ask = None;
+        assert!(delete_click(&mut ask, 4, false));
+        assert!(!delete_click(&mut ask, 4, true), "the first click only asks");
+        assert!(!delete_click(&mut ask, 5, true), "the question is about one circuit");
+        assert!(delete_click(&mut ask, 5, true));
+        assert_eq!(ask, None);
+    }
+
+    #[test]
+    fn a_circuit_is_made_from_selected_devices_and_passes_over_the_rest() {
+        let (mut ed, first) = with_circuit();
+        let boards = ed.model.distribution_boards().unwrap();
+        assert_eq!(boards.len(), 1);
+        let panel = boards[0].0;
+        let devices: Vec<i64> = ed.model.circuits(None).unwrap()[0].spec.devices.iter().map(|d| d.comp).collect();
+        let mut picked = devices.clone();
+        picked.push(panel);
+        let id = ed.model.add_circuit_for(panel, &picked).unwrap();
+        assert_ne!(id, first);
+        let all = ed.model.circuits(Some(panel)).unwrap();
+        let new = all.iter().find(|c| c.id == id).unwrap();
+        assert_eq!(new.spec.devices.iter().map(|d| d.comp).collect::<Vec<_>>(), devices);
+        assert_eq!(new.spec.kind, CircuitKind::Power);
+        assert!(all.iter().filter(|c| c.id != id).all(|c| c.spec.devices.is_empty()), "a device is on one circuit");
+        assert!(ed.model.add_circuit_for(panel, &[panel]).is_err());
+    }
+
+    #[test]
     fn the_draft_outside_the_window_is_the_window_s_own() {
         let (ed, id) = with_circuit();
         assert_eq!(draft_in(&ed.model, id).unwrap(), draft_of(&ed, id).0);
         assert!(draft_in(&ed.model, id + 99).is_err());
+    }
+
+    #[test]
+    fn another_circuit_and_back_keeps_what_was_typed() {
+        use crate::layout_contract::{driven_ctx, pass_on};
+        discard_drafts();
+        let (mut ed, id) = with_circuit();
+        let (mut first, mut second) = (draft_of(&ed, id).0.orig, draft_of(&ed, id).0.orig);
+        second.devices = first.devices.split_off(1);
+        second.name = "C2".into();
+        ed.model.update_circuit(id, &first).unwrap();
+        let other = ed.model.add_circuit(&second).unwrap();
+        ed.revision += 1;
+        let (mut d, _) = draft_of(&ed, id);
+        d.loads[0] = 450.0;
+        DRAFTS.with(|m| m.borrow_mut().insert(id, d.clone()));
+        let mut app = EditorApp::new(ed, None, "test".into());
+        app.circuit_edit.open = true;
+        let (ctx, mut th) = driven_ctx();
+        let win = egui::Id::new(("ddc.dialog", "mep.circuits"));
+        for sel in [id, other, id] {
+            app.circuit_edit.sel = Some(sel);
+            pass_on(&ctx, &mut th, win, (1440.0, 900.0), vec![], &mut |c| window(&mut app, c));
+            assert_eq!(app.circuit_edit.sel, Some(sel));
+            assert_eq!(DRAFTS.with(|m| m.borrow().get(&id).cloned()), Some(d.clone()));
+        }
+        discard_drafts();
+    }
+
+    #[test]
+    fn an_unsaved_circuit_is_listed_among_the_drafts() {
+        let (mut ed, id) = with_circuit();
+        let (mut d, _) = draft_of(&ed, id);
+        d.loads[0] = 450.0;
+        DRAFTS.with(|m| m.borrow_mut().insert(id, d));
+        prune(&ed.model);
+        assert_eq!(crate::project_ui::drafts::list(&ed.model, false), [crate::project_ui::drafts::Draft::Circuits(1)]);
+        // changed by something else: what was typed belongs to the old circuit
+        let mut spec = draft_of(&ed, id).0.spec;
+        spec.name = "C2".into();
+        ed.model.update_circuit(id, &spec).unwrap();
+        prune(&ed.model);
+        assert_eq!(draft_count(), 0);
     }
 
     #[test]

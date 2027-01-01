@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "Film the saved views",
+ "render_pro.film_tip": "A video that flies through the saved 3D views in their order",
+ "render_pro.film_few": "Save at least two 3D views first: the film flies from one to the next"
+}

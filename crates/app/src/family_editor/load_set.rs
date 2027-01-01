@@ -6,6 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use ddc_geom::component::Family;
 use ddc_model::{FamilyChecks, FamilyLoad, FamilyWrite};
 use ddc_ui::Catalog;
 
@@ -28,16 +29,47 @@ pub(super) fn checks(m: &ddc_model::Model, docs: &[Session], which: &[usize]) ->
 
 /// One model op loading every (definition, overwrite types) in order. A refusal rolls all of
 /// them back (the op is one model step) and returns its position with the reason.
-pub(super) fn commit(
+#[cfg(test)]
+pub(super) fn commit(ed: &mut Editor, defs: Vec<(String, bool)>) -> Result<Vec<FamilyLoad>, (usize, String)> {
+    commit_with(ed, defs.into_iter().map(|(text, ow)| (text, ow, None)).collect())
+}
+
+/// The project family of a document and the types to rename there, by place, in this order.
+type Renamed = Option<(i64, Vec<(usize, String)>)>;
+
+/// Gives the renamed project types their new names, with the instances on them.
+fn rename_types(m: &mut ddc_model::Model, family: i64, renames: &[(usize, String)]) -> Result<(), ddc_model::Error> {
+    if renames.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<i64> = m.comp_types(family)?.into_iter().map(|t| t.0).collect();
+    for (i, name) in renames {
+        if let Some(id) = ids.get(*i) {
+            m.rename_comp_type(*id, name)?;
+        }
+    }
+    Ok(())
+}
+
+/// The renames the project family of `s` still waits for.
+fn waiting(m: &ddc_model::Model, s: &mut Session) -> Renamed {
+    let family = s.family?;
+    let names: Vec<String> = m.comp_types(family).ok()?.into_iter().map(|t| t.1).collect();
+    Some((family, s.doc.type_renames(&names)))
+}
+
+/// As `commit`; renamed project types take their new names first, with the instances on them.
+fn commit_with(
     ed: &mut Editor,
-    defs: Vec<(String, bool)>,
+    defs: Vec<(String, bool, Renamed)>,
 ) -> Result<Vec<FamilyLoad>, (usize, String)> {
     let slot = Arc::new(Mutex::new((Vec::new(), None::<usize>)));
     let out = slot.clone();
     let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
         let mut done = Vec::with_capacity(defs.len());
-        for (k, (def, ow)) in defs.iter().enumerate() {
-            match m.load_family_def(def, *ow) {
+        for (k, (def, ow, renamed)) in defs.iter().enumerate() {
+            let named = renamed.as_ref().map_or(Ok(()), |(f, names)| rename_types(m, *f, names));
+            match named.and_then(|()| m.load_family_def(def, *ow)) {
                 Ok(r) => done.push(r),
                 Err(e) => {
                     if let Ok(mut g) = out.lock() {
@@ -71,6 +103,12 @@ pub(super) fn load_set(
     let Some(&first) = which.first() else {
         return Ok(());
     };
+    for &i in which {
+        if let Err(e) = docs[i].settle() {
+            refuse(ed, cat, &mut docs[i], &e);
+            return Err(i);
+        }
+    }
     // every draft of the set starts its check at once, not one for each click
     for &i in which {
         let text = docs[i].doc.text().to_string();
@@ -91,9 +129,12 @@ pub(super) fn load_set(
     }
     let defs = which
         .iter()
-        .map(|&i| (docs[i].doc.text().to_string(), docs[i].overwrite_types))
+        .map(|&i| {
+            let renamed = waiting(&ed.model, &mut docs[i]);
+            (docs[i].doc.text().to_string(), docs[i].overwrite_types, renamed)
+        })
         .collect();
-    let reps = match commit(ed, defs) {
+    let reps = match commit_with(ed, defs) {
         Ok(r) => r,
         Err((k, e)) => {
             let i = which.get(k).copied().unwrap_or(first);
@@ -111,6 +152,7 @@ pub(super) fn load_set(
             s.family = Some(r.family);
         }
         s.doc.dirty = false;
+        s.doc.mark_loaded();
         // the tick is for one load: the next load keeps project values unless ticked again
         s.overwrite_types = false;
         last = loaded_msg(cat, &name, rep);
@@ -243,6 +285,28 @@ mod tests {
         assert_eq!(names(&ed), before);
         ed.redo();
         assert!(has(&ed, "Alpha") && has(&ed, "Beta"));
+    }
+
+    #[test]
+    fn a_project_type_is_found_along_the_renames_in_both_directions() {
+        let own = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut d = FamDoc::new("family T\ntype \"A\"\n");
+        assert!(d.type_renames(&own(&["A"])).is_empty());
+        d.rename_type("A", "B").unwrap();
+        d.rename_type("B", "C").unwrap();
+        assert_eq!(d.type_renames(&own(&["A"])), [(0, "C".to_string())]);
+        assert!(d.type_renames(&own(&["X"])).is_empty(), "another type");
+        d.undo();
+        assert_eq!(d.type_renames(&own(&["A"])), [(0, "B".to_string())], "one undo");
+        d.redo();
+        d.mark_loaded();
+        d.undo();
+        d.undo();
+        assert_eq!(d.type_renames(&own(&["C"])), [(0, "A".to_string())], "undone after a load");
+        let mut d = FamDoc::new("family T\ntype \"A\"\ntype \"C\"\n");
+        d.set_text("family T\ntype \"A\"\n".into()).unwrap();
+        d.rename_type("A", "C").unwrap();
+        assert!(d.type_renames(&own(&["A", "C"])).is_empty(), "the name is taken in the project");
     }
 
     #[test]

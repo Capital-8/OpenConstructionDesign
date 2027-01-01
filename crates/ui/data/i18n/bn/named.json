@@ -1,0 +1,20 @@
+{
+ "named.title": "নামযুক্ত মান",
+ "named.one": "নামযুক্ত মান",
+ "named.empty": "এখনও কোনো নামযুক্ত মান নেই",
+ "named.empty_hint": "একবার একটি মাপের নাম দিন, সেটি কী নিয়ন্ত্রণ করে বলুন, আর পুরো ভবনের জন্য এখানে বদলান",
+ "named.field": "মান বা সূত্র",
+ "named.help": "3500 এর মতো দৈর্ঘ্য, অথবা এই নামগুলো দিয়ে সূত্র: {names}",
+ "named.drives": "নিয়ন্ত্রণ করে",
+ "named.storey": "{what} এর উপরের তলা",
+ "named.spacing": "গ্রিড দূরত্ব {what}",
+ "named.width": "{what} এর প্রস্থ",
+ "named.height": "{what} এর উচ্চতা",
+ "named.sill": "{what} এর সিলের উচ্চতা",
+ "named.add_storey": "তলার উচ্চতা যোগ করুন",
+ "named.add_spacing": "গ্রিড দূরত্ব যোগ করুন",
+ "named.add_openings": "দরজা বা জানালার মাপ নিয়ন্ত্রণ করতে মডেলে সেগুলো নির্বাচন করুন",
+ "named.release": "মুক্ত করুন",
+ "named.new": "নতুন মান",
+ "named.used_by": "ব্যবহার করে: {list}"
+}

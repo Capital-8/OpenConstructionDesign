@@ -1,0 +1,20 @@
+{
+ "named.title": "Navngivne værdier",
+ "named.one": "navngiven værdi",
+ "named.empty": "Ingen navngivne værdier endnu",
+ "named.empty_hint": "Navngiv et mål én gang, angiv hvad det styrer, og ret det her for hele bygningen",
+ "named.field": "Værdi eller formel",
+ "named.help": "En længde som 3500 eller en formel med disse navne: {names}",
+ "named.drives": "Styrer",
+ "named.storey": "Etage over {what}",
+ "named.spacing": "Modulafstand {what}",
+ "named.width": "Bredde af {what}",
+ "named.height": "Højde af {what}",
+ "named.sill": "Brystningshøjde af {what}",
+ "named.add_storey": "Tilføj etagehøjde",
+ "named.add_spacing": "Tilføj modulafstand",
+ "named.add_openings": "Vælg døre eller vinduer i modellen for at styre deres mål",
+ "named.release": "Frigør",
+ "named.new": "Ny værdi",
+ "named.used_by": "Bruges af: {list}"
+}

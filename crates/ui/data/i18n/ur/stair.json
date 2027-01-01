@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "اصول کے مطابق ٹریڈ",
  "stair.tread_auto_tip": "لکھا ہوا ٹریڈ ہٹائیں اور 2R + T اصول کو اسے طے کرنے دیں",
+ "stair.inner_going": "اندرونی کنارے پر ٹریڈ",
  "stair.broken": "یہ سیڑھی اپنی سطحوں میں فٹ نہیں بیٹھتی",
  "railing.host_stair": "سیڑھی #{id} پر میزبان",
  "railing.host_path": "اسکیچ ریلنگ",

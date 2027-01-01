@@ -1730,6 +1730,7 @@ fn storey_wants(
                     width: f.width,
                     max_riser: f.max_riser,
                     landing: f.landing,
+                    wind: None,
                 },
                 role: None,
                 wall_rel: None,

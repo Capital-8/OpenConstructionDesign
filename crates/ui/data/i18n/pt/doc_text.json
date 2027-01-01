@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Pacote de modelos não aplicado: {error}",
  "doctext.pack.hint": "Define os títulos dos documentos e os textos dos capítulos para o país; os seus próprios textos mantêm-se",
  "doctext.pack.none": "Escolha um pacote de modelos",
- "doctext.sec.register": "Desenhos"
+ "doctext.sec.register": "Desenhos",
+ "doctext.pack.load": "Carregar modelo…",
+ "doctext.pack.save": "Guardar como modelo…",
+ "doctext.pack.saved": "Modelo guardado: {path}",
+ "doctext.pack.empty": "Ainda não há textos próprios para guardar"
 }

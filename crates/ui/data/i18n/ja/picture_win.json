@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "画像",
+ "picture_win.button": "画像…",
+ "picture_win.morning": "朝",
+ "picture_win.midday": "昼",
+ "picture_win.evening": "夕方",
+ "picture_win.mono": "モノクロ",
+ "picture_win.drawing": "図面風",
+ "picture_win.size": "サイズ",
+ "picture_win.date": "太陽の日付",
+ "picture_win.make": "画像を作成",
+ "picture_win.recent": "最近の画像",
+ "picture_win.none": "まだありません"
+}

@@ -2,6 +2,7 @@
  "tags.gone": "Tunnistetta ei enää ole",
  "tags.readonly_wall": "Seinän tunniste näyttää tyypin eikä sitä voi muokata tässä: vaihda seinätyyppi",
  "tags.readonly_comp": "Komponentin tunniste näyttää perheen eikä sitä voi muokata tässä: vaihda tyyppi",
+ "tags.readonly_rebar": "Raudoitusmerkintä näyttää sarjan eikä sitä muokata tässä: muuta sarjaa",
  "tags.locked": "Elementti on lukittu: avaa lukitus muokataksesi tunnistetta",
  "tags.done": "Tunnisteen arvo kirjoitettu",
  "tags.failed": "Tunnistetta ei muutettu: {e}",

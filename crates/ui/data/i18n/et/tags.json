@@ -2,6 +2,7 @@
  "tags.gone": "Märgist enam ei ole",
  "tags.readonly_wall": "Seinamärgis näitab tüüpi ja seda ei saa siin muuta: muuda seinatüüpi",
  "tags.readonly_comp": "Komponendi märgis näitab perekonda ja seda ei saa siin muuta: muuda tüüpi",
+ "tags.readonly_rebar": "Armatuuri silt näitab komplekti ja seda siin ei muudeta: muutke komplekti",
  "tags.locked": "Element on lukus: tühista lukustus, et märgist muuta",
  "tags.done": "Märgise väärtus kirjutatud",
  "tags.failed": "Märgist ei muudetud: {e}",

@@ -65,5 +65,9 @@
  "doctext.pack.apply": "Aplicar",
  "doctext.pack.hint": "Define títulos y textos de capítulos para el país; sus textos se conservan",
  "doctext.pack.done": "Paquete de plantillas aplicado: {name}",
- "doctext.pack.failed": "Paquete de plantillas no aplicado: {error}"
+ "doctext.pack.failed": "Paquete de plantillas no aplicado: {error}",
+ "doctext.pack.load": "Cargar plantilla…",
+ "doctext.pack.save": "Guardar como plantilla…",
+ "doctext.pack.saved": "Plantilla guardada: {path}",
+ "doctext.pack.empty": "Aún no hay textos propios que guardar"
 }

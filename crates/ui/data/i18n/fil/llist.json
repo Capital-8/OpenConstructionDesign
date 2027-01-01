@@ -1,0 +1,13 @@
+{
+ "llist.title": "Mga lock at tuntunin",
+ "llist.empty": "Walang naka-lock o naka-pin.",
+ "llist.show": "Ipakita",
+ "llist.pinned": "Naka-pin: {what}",
+ "llist.value": "Naka-lock na halaga \"{name}\": {what}",
+ "llist.add_rule": "Bagong tuntunin sa layo",
+ "llist.cancel": "Kanselahin",
+ "llist.pick_first": "I-click ang isang pader sa plano.",
+ "llist.pick_second": "I-click ang isang ehe o kahanay na pader.",
+ "llist.rule_grid": "Nananatiling {d} ang {what} mula sa ehe {grid}",
+ "llist.rule_wall": "Nananatiling {d} ang {what} mula sa {other}"
+}

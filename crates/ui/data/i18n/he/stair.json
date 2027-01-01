@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "משטח הליכה לפי כלל",
  "stair.tread_auto_tip": "בטל את משטח ההליכה שהוקלד ותן לכלל 2R + T לקבוע אותו",
+ "stair.inner_going": "שלח בצד הפנימי",
  "stair.broken": "גרם מדרגות זה אינו מתאים למפלסים שלו",
  "railing.host_stair": "מחובר לגרם מדרגות #{id}",
  "railing.host_path": "מעקה בסקיצה",

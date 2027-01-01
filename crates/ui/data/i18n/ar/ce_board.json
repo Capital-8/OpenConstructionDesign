@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "الدوائر",
+ "ce.board.boards": "اللوحات",
+ "ce.board.places": "المواقع",
+ "ce.board.spare": "الشاغرة",
+ "ce.board.load": "الحمل، واط",
+ "ce.board.fed": "التغذية من",
+ "ce.board.total": "الإجمالي",
+ "ce.board.sheet": "الورقة",
+ "ce.board.diagram": "المخطط على الورقة",
+ "ce.board.no_sheet": "أضف ورقة أولاً ثم ضع مخطط اللوحة عليها.",
+ "ce.board.placed": "مخطط {board} موجود على الورقة {sheet}.",
+ "ce.board.sld_title": "مخطط أحادي الخط",
+ "ce.board.hint": "المواقع: اكتب عدد الأقطاب التي تتسع لها اللوحة. اللوحة المغذّاة تضيف حملها إلى اللوحة الأعلى.",
+ "mep.err.board_loop": "اللوحة المختارة تتغذى أصلاً من هذه اللوحة: اختر غيرها.",
+ "mep.err.board_no_power": "لا يوجد لهذه اللوحة موصل قدرة، فلا يمكن تغذيتها.",
+ "mep.err.board_places": "للوحة من 1 إلى 1000 موقع.",
+ "mep.err.sld_no_board": "هذه اللوحة غير موجودة في النموذج.",
+ "mep.err.sld_placed": "هذه الورقة تعرض مخطط هذه اللوحة بالفعل."
+}

@@ -2,6 +2,7 @@
  "tags.gone": "L'étiquette n'existe plus",
  "tags.readonly_wall": "Une étiquette de mur affiche le type et ne peut pas être modifiée ici : changez le type de mur",
  "tags.readonly_comp": "Une étiquette de composant affiche la famille et ne peut pas être modifiée ici : changez le type",
+ "tags.readonly_rebar": "L'étiquette d'armature montre l'ensemble et ne se modifie pas ici : modifiez l'ensemble",
  "tags.locked": "L'élément est verrouillé : déverrouillez-le pour modifier l'étiquette",
  "tags.done": "Valeur d'étiquette écrite",
  "tags.failed": "Étiquette non modifiée : {e}",

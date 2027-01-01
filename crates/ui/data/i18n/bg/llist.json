@@ -1,0 +1,13 @@
+{
+ "llist.title": "Заключвания и правила",
+ "llist.empty": "Нищо не е заключено или закачено.",
+ "llist.show": "Покажи",
+ "llist.pinned": "Закачено: {what}",
+ "llist.value": "Заключена стойност „{name}“: {what}",
+ "llist.add_rule": "Ново правило за разстояние",
+ "llist.cancel": "Отказ",
+ "llist.pick_first": "Щракнете стена в плана.",
+ "llist.pick_second": "Щракнете ос или успоредна стена.",
+ "llist.rule_grid": "{what} стои на {d} от ос {grid}",
+ "llist.rule_wall": "{what} стои на {d} от: {other}"
+}

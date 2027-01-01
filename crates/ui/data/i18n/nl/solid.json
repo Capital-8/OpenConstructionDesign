@@ -55,6 +55,7 @@
  "solid.opt.rise": "Stijging van pad",
  "hint.solid.hole": "Teken een gat binnen het profiel en sluit het; Enter zonder punten om door te gaan",
  "solid.opt.holes": "Met gaten",
+ "solid.opt.form_sketch": "Gaten, as, vlak",
  "solid.opt.face": "Op vlak",
  "solid.issue.no3d": "Volume {id}: de uitsparing wordt in 3D niet uit {what} gesneden (gedeeltelijk, geen prisma, of op de rand)",
  "solid.issue.host.wall": "wanden",

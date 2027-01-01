@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · las capas {a}/{b} pasan por{node}",
  "edit_panels.we.node": " · nudo de {n} muros",
  "edit_panels.we.enter_number": "introduzca un número",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioridad {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioridad {pr}{core}",
  "edit_panels.we.core": " · núcleo",
- "edit_panels.we.totals": "Retorno en huecos: {wrap}\nSalientes: {add} m³\nRanuras por capa: {cut}{layers}",
+ "edit_panels.we.totals": "Retorno en huecos: {wrap}\nSalientes: {add}\nRanuras por capa: {cut}{layers}",
  "edit_panels.sv.section": "Sección",
  "edit_panels.sv.elevation": "Alzado",
  "edit_panels.sv.mark.north": "N",
@@ -42,6 +42,8 @@
  "edit_panels.sec.compass_empty": "alzados: el modelo está vacío",
  "edit_panels.sec.compass_exist": "los alzados de brújula ya existen",
  "edit_panels.sec.compass_added": "alzados añadidos: {n}",
+ "edit_panels.sec.room_elevations": "Alzados del recinto",
+ "edit_panels.sec.room_exist": "Los alzados de este recinto ya existen",
  "edit_panels.imp.no_settings": "no se encontró la carpeta de ajustes",
  "edit_panels.imp.keys_inside": "la carpeta de claves está dentro de la carpeta de módulos",
  "edit_panels.imp.missing": "El módulo {label} no está instalado",
@@ -60,6 +62,7 @@
  "edit_panels.wt.first_pt": "indique primero el punto de inicio",
  "edit_panels.dim.min_refs": "indique al menos dos referencias",
  "edit_panels.dim.no_wall": "este eje no cruza ningún muro recto, y la cota necesita uno para fijarse",
+ "edit_panels.dim.angle_lines": "un ángulo necesita dos muros rectos que no sean paralelos",
  "edit_panels.dim.fail": "cota no creada: {e}",
  "edit_panels.sec.added_grips": "“{name}” añadida: arrastre la flecha para girar el lado y el borde discontinuo para fijar la profundidad"
 }

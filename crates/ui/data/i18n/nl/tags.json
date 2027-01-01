@@ -2,6 +2,7 @@
  "tags.gone": "Het merk bestaat niet meer",
  "tags.readonly_wall": "Een wandmerk toont het type en kan hier niet worden bewerkt: wijzig het wandtype",
  "tags.readonly_comp": "Een componentmerk toont de familie en kan hier niet worden bewerkt: wijzig het type",
+ "tags.readonly_rebar": "Een wapeningslabel toont de set en wordt hier niet bewerkt: wijzig de set",
  "tags.locked": "Het element is vergrendeld: ontgrendel het om het merk te bewerken",
  "tags.done": "Merkwaarde geschreven",
  "tags.failed": "Merk niet gewijzigd: {e}",

@@ -27,5 +27,12 @@
  "cls.from_family": "Mint a családban",
  "cls.pick": "Kód nélküli elemek kijelölése",
  "cls.all_coded": "Minden elemnek van kódja",
- "cls.own_codes": "Saját, eltérő kódjukat megtartó elemek: {n}"
+ "cls.own_codes": "Saját, eltérő kódjukat megtartó elemek: {n}",
+ "cls.rules.title": "Kódtábla szabályokkal",
+ "cls.rules.load": "Táblázat betöltése…",
+ "cls.rules.hint": "Saját CSV/XLSX-fájl, kódonként egy sor: kód; megnevezés; szabály. A szabály kategória (wall, door) vagy lekérdezés. A szabályok csak a kód nélküli elemeket töltik ki; az első illő sor érvényes.",
+ "cls.rules.apply": "Szabályok alkalmazása: {n}",
+ "cls.rules.done": "Kódok beírva {n} elemre.",
+ "cls.rules.bad": "A szabály nem érthető",
+ "cls.rules.file": "A táblázat nem olvasható be: {e}"
 }

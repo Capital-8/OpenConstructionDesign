@@ -6,6 +6,8 @@
 //! to the categories it is used on. Assign and clear are one undo step each. The table under it
 //! gives a category its code and its IFC class and lists what has no code.
 
+use crate::classify_rules::{Line, Plan};
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
@@ -44,6 +46,9 @@ pub struct Win {
     /// Codes being typed in the table: category -> text.
     drafts: BTreeMap<String, String>,
     gaps: Option<(u64, String, std::rc::Rc<Vec<Gap>>)>,
+    /// The table loaded from the user's file, and its preview by (revision, system).
+    rules: Vec<Line>,
+    plan: Option<(u64, String, std::rc::Rc<Plan>)>,
 }
 
 thread_local! {
@@ -161,64 +166,84 @@ pub fn assign(
     }
     let name = format!("{PREFIX}{}", system.trim());
     let code = code.map(|c| c.trim().to_string());
-    let ts: Vec<Target> = ts.to_vec();
-    let mut cats: Vec<String> = ts.iter().map(|t| t.2.to_string()).collect();
-    cats.sort();
-    cats.dedup();
     if code.is_none() && ed.model.param_by_name(&name).ok().flatten().is_none() {
         return Ok(0);
     }
-    let n = ts.len();
     let write = code.is_some();
-    // targets that are type rows need a type parameter, element targets a per-element one
-    let per_type = ts.iter().any(|t| ddc_model::PARAM_TYPE_OF.iter().any(|x| x.1 == t.0));
-    ed.run_op(OpFn(Arc::new(move |m| {
-        let id = match m.param_by_name(&name)? {
-            Some(d) => {
-                if d.spec.ptype != ParamType::Text {
-                    return Err(ddc_model::Error::Invalid("cls.err.not_text".into()));
-                }
-                if d.spec.per_type != per_type {
-                    return Err(ddc_model::Error::Invalid("cls.err.scope_kind".into()));
-                }
-                let missing: Vec<String> =
-                    cats.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect();
-                if write && !missing.is_empty() {
-                    let mut spec = d.spec.clone();
-                    spec.categories.extend(missing);
-                    m.edit_param(d.id, &spec)?;
-                }
-                d.id
-            }
-            None => m.add_param(&ParamSpec {
-                name: name.clone(),
-                ptype: ParamType::Text,
-                per_type,
-                unit: String::new(),
-                group: "Classification".into(),
-                guid: None,
-                categories: cats.clone(),
-            })?,
-        };
-        let bound = m.params()?.into_iter().find(|d| d.id == id).map(|d| d.spec.categories);
-        let bound = bound.unwrap_or_default();
-        let sets: Vec<ParamSet> = ts
-            .iter()
-            .filter(|t| bound.iter().any(|c| c == t.2))
-            .map(|&(kind, id_el, _)| ParamSet {
-                param: id,
-                kind: kind.to_string(),
-                id: id_el,
-                value: code.clone().map(PVal::Text),
-            })
-            .collect();
-        m.set_param_values(&sets)
-    })))
+    let n = write_codes(ed, system, ts.iter().map(|t| (*t, code.clone())).collect())?;
+    Ok(if write { n } else { 0 })
+}
+
+/// Writes each target its own code (None clears) as one undo step; how many targets.
+pub fn write_codes(
+    ed: &mut Editor,
+    system: &str,
+    list: Vec<(Target, Option<String>)>,
+) -> Result<usize, String> {
+    let ts: Vec<Target> = list.iter().map(|x| x.0).collect();
+    let any = list.first().and_then(|x| x.1.as_deref());
+    if let Some(k) = refusal(system, any, &ts) {
+        return Err(k.to_string());
+    }
+    let n = ts.len();
+    let name = system.trim().to_string();
+    ed.run_op(OpFn(Arc::new(move |m| set_codes(m, &name, &list))))
     .map_err(|e| match e {
         ddc_model::Error::Invalid(k) if k.starts_with("cls.") => k,
-        e => e.to_string(),
+        e => e.in_words(),
     })?;
-    Ok(if write { n } else { 0 })
+    Ok(n)
+}
+
+/// The model step of [`write_codes`], which the assistant's plan runs too.
+pub(crate) fn set_codes(m: &mut ddc_model::Model, system: &str, list: &[(Target, Option<String>)]) -> Result<(), ddc_model::Error> {
+    let name = format!("{PREFIX}{}", system.trim());
+    let mut cats: Vec<String> = list.iter().map(|x| x.0 .2.to_string()).collect();
+    cats.sort();
+    cats.dedup();
+    let write = list.iter().any(|x| x.1.is_some());
+    // targets that are type rows need a type parameter, element targets a per-element one
+    let per_type = list.iter().any(|x| ddc_model::PARAM_TYPE_OF.iter().any(|y| y.1 == x.0 .0));
+    let id = match m.param_by_name(&name)? {
+        Some(d) => {
+            if d.spec.ptype != ParamType::Text {
+                return Err(ddc_model::Error::Invalid("cls.err.not_text".into()));
+            }
+            if d.spec.per_type != per_type {
+                return Err(ddc_model::Error::Invalid("cls.err.scope_kind".into()));
+            }
+            let missing: Vec<String> =
+                cats.iter().filter(|c| !d.spec.categories.contains(c)).cloned().collect();
+            if write && !missing.is_empty() {
+                let mut spec = d.spec.clone();
+                spec.categories.extend(missing);
+                m.edit_param(d.id, &spec)?;
+            }
+            d.id
+        }
+        None => m.add_param(&ParamSpec {
+            name: name.clone(),
+            ptype: ParamType::Text,
+            per_type,
+            unit: String::new(),
+            group: "Classification".into(),
+            guid: None,
+            categories: cats.clone(),
+        })?,
+    };
+    let bound = m.params()?.into_iter().find(|d| d.id == id).map(|d| d.spec.categories);
+    let bound = bound.unwrap_or_default();
+    let sets: Vec<ParamSet> = list
+        .iter()
+        .filter(|(t, _)| bound.iter().any(|c| c == t.2))
+        .map(|((kind, id_el, _), code)| ParamSet {
+            param: id,
+            kind: kind.to_string(),
+            id: *id_el,
+            value: code.clone().map(PVal::Text),
+        })
+        .collect();
+    m.set_param_values(&sets)
 }
 
 /// Plural label of a parameter category ("Walls").
@@ -380,6 +405,80 @@ fn class_table(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) {
     }
 }
 
+fn load_rules(w: &mut Win, cat: &Catalog) {
+    let Some(path) = crate::file_pick::Dlg::new()
+        .set_title(cat.t("cls.rules.load"))
+        .add_filter("CSV, XLSX", &["csv", "tsv", "txt", "xlsx"])
+        .pick_file()
+    else {
+        return;
+    };
+    take_rules(w, cat, crate::classify_rules::read(&path));
+}
+
+fn take_rules(w: &mut Win, cat: &Catalog, read: Result<Vec<Line>, String>) {
+    match read {
+        Ok(lines) if !lines.is_empty() => {
+            w.rules = lines;
+            w.plan = None;
+            w.note = None;
+        }
+        Ok(_) => w.note = Some(cat.t("cls.rules.hint")),
+        Err(e) => w.note = Some(cat.tf("cls.rules.file", &[("e", &e)])),
+    }
+}
+
+/// The loaded table: what each rule would take, what stays without a code, and the button.
+fn rules_table(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) {
+    let th = ddc_ui::theme::of(ui.ctx());
+    kit::section_title(ui, cat.t("cls.rules.title"));
+    if w.rules.is_empty() {
+        ui.add(egui::Label::new(cat.t("cls.rules.hint")).wrap());
+    }
+    if kit::secondary_button(ui, cat.t("cls.rules.load")).clicked() {
+        load_rules(w, cat);
+    }
+    if w.rules.is_empty() {
+        return;
+    }
+    let system = w.system.trim().to_string();
+    if !w.plan.as_ref().is_some_and(|p| p.0 == ed.revision && p.1 == system) {
+        let p = crate::classify_rules::plan(ed, &system, &w.rules);
+        w.plan = Some((ed.revision, system.clone(), p.into()));
+    }
+    let Some(plan) = w.plan.as_ref().map(|p| p.2.clone()) else { return };
+    let mut pick = None;
+    kit::scroll_list(ui, "cls.rules", 8, th.d().control, |ui| {
+        for (l, hit) in w.rules.iter().zip(&plan.lines) {
+            ui.horizontal(|ui| {
+                if widgets::Button::quiet(&l.code).small().show(ui, &th).clicked() {
+                    pick = Some(l.code.clone());
+                }
+                ui.label(&l.title);
+                match hit {
+                    None => ui.label(cat.t("cls.rules.bad")).on_hover_text(&l.rule),
+                    Some(h) if !l.rule.is_empty() => ui.label(h.len().to_string()).on_hover_text(&l.rule),
+                    Some(_) => ui.label(""),
+                };
+            });
+        }
+    });
+    if let Some(c) = pick {
+        w.code = c;
+    }
+    kit::props(ui, "cls.rules.left", |ui| kit::kv(ui, &cat.t("cls.no_code"), plan.left.to_string()));
+    let n = plan.total();
+    let label = cat.tf("cls.rules.apply", &[("n", &n.to_string())]);
+    let go = crate::off_why::greyed(ui, n > 0, |ui| kit::secondary_button(ui, label)).inner;
+    if go.why_hover(cat.t("cls.rules.hint")).clicked() {
+        w.note = Some(match crate::classify_rules::apply(ed, &system, &w.rules) {
+            Ok(n) => cat.tf("cls.rules.done", &[("n", &n.to_string())]),
+            Err(k) if k.starts_with("cls.") => cat.t(&k),
+            Err(e) => cat.tf("cls.err.other", &[("e", &e)]),
+        });
+    }
+}
+
 fn told(cat: &Catalog, e: &str) -> String {
     if e.starts_with("cls.") {
         cat.t(e)
@@ -445,6 +544,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
             });
         });
     }
+    rules_table(ui, w, ed, cat);
     kit::section_title(ui, cat.t("cls.table"));
     if !w.system.trim().is_empty() {
         ui.add(egui::Label::new(cat.t("cls.table_lead")).wrap());
@@ -665,6 +765,8 @@ mod tests {
                 "cls.err.no_system", "cls.err.long_system", "cls.err.no_code", "cls.err.scope_kind",
                 "cls.err.not_text", "cls.err.other", "cls.table", "cls.table_lead", "cls.ifc_class",
                 "cls.from_family", "cls.pick", "cls.all_coded", "view_gfx.cat.wall", "dlg.close",
+                "cls.rules.title", "cls.rules.load", "cls.rules.hint", "cls.rules.apply",
+                "cls.rules.done", "cls.rules.bad", "cls.rules.file",
             ] {
                 assert_ne!(cat.t(k), k, "{lang:?} {k}");
             }

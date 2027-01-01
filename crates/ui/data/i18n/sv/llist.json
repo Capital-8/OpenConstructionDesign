@@ -1,0 +1,13 @@
+{
+ "llist.title": "Lås och regler",
+ "llist.empty": "Inget är låst eller fäst.",
+ "llist.show": "Visa",
+ "llist.pinned": "Fäst: {what}",
+ "llist.value": "Låst värde \"{name}\": {what}",
+ "llist.add_rule": "Ny avståndsregel",
+ "llist.cancel": "Avbryt",
+ "llist.pick_first": "Klicka på en vägg i planen.",
+ "llist.pick_second": "Klicka på en axel eller en parallell vägg.",
+ "llist.rule_grid": "{what} hålls {d} från axel {grid}",
+ "llist.rule_wall": "{what} hålls {d} från {other}"
+}

@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Circuito a partir de los aparatos seleccionados",
+ "ce.pick.board": "Cuadro",
+ "ce.pick.delete": "Eliminar circuito",
+ "ce.pick.hint": "Seleccione enchufes o luminarias en el modelo y cree aquí el circuito.",
+ "ce.pick.no_board": "Coloque primero un cuadro de distribución.",
+ "mep.err.circuit_nothing": "Nada de la selección consume energía: seleccione enchufes, luminarias o interruptores.",
+ "mep.err.circuit_mixed": "Alumbrado y enchufes van en circuitos separados: seleccione un solo tipo.",
+ "ce.pick.lost": "Se perderán los cambios sin guardar de este circuito. Pulse Eliminar otra vez para quitarlo.",
+ "ce.pick.keep": "Conservar"
+}

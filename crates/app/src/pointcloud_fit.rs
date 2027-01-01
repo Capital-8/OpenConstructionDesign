@@ -4,6 +4,7 @@
 //! floor heights for new levels, and the deviation of model elements from the scan. Slice and
 //! floors of a big cloud take seconds: they run as jobs, the UI thread only polls them.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::{v2, V2};
@@ -99,6 +100,20 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
                 j.cancel();
             }
         }
+        self.poll();
+        if let Some((k, t)) = &self.have {
+            if *k == key {
+                return Some(t.clone());
+            }
+        }
+        if self.run.is_none() && self.stop.as_ref().is_none_or(|s| s.0 != key) {
+            self.run = Some((key, Job::spawn(title, work)));
+        }
+        None
+    }
+
+    /// Takes in a job that has ended.
+    fn poll(&mut self) {
         if let Some((k, j)) = self.run.as_mut() {
             match j.poll() {
                 Poll::Running => {}
@@ -116,15 +131,6 @@ impl<K: PartialEq + Clone, T: Send + 'static> Bg<K, T> {
                 }
             }
         }
-        if let Some((k, t)) = &self.have {
-            if *k == key {
-                return Some(t.clone());
-            }
-        }
-        if self.run.is_none() && self.stop.as_ref().is_none_or(|s| s.0 != key) {
-            self.run = Some((key, Job::spawn(title, work)));
-        }
-        None
     }
 
     fn job_view(&self) -> Option<crate::jobs::JobView> {
@@ -151,6 +157,128 @@ pub struct Busy {
     pub fraction: f32,
     pub done: u64,
     pub total: u64,
+}
+
+/// Points the plan and section backgrounds draw at most; 0 leaves sections without the scan.
+/// Kept for the user between runs; `UNREAD` until first asked for.
+static FLAT_POINTS: AtomicUsize = AtomicUsize::new(UNREAD);
+const UNREAD: usize = usize::MAX;
+
+fn flat_file() -> Option<std::path::PathBuf> {
+    // tests neither read nor write the user's setting
+    (!cfg!(test))
+        .then(|| crate::gfx::data_dir())
+        .flatten()
+        .map(|d| d.join("scan_points.txt"))
+}
+
+pub fn flat_points() -> usize {
+    let n = FLAT_POINTS.load(Ordering::Relaxed);
+    if n != UNREAD {
+        return n;
+    }
+    let n = flat_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .and_then(|t| t.trim().parse::<usize>().ok())
+        .map_or(60_000, |n| n.min(SLICE_MAX));
+    FLAT_POINTS.store(n, Ordering::Relaxed);
+    n
+}
+
+pub fn set_flat_points(n: usize) {
+    let n = n.min(SLICE_MAX);
+    if n == flat_points() {
+        return;
+    }
+    FLAT_POINTS.store(n, Ordering::Relaxed);
+    if let Some(f) = flat_file() {
+        // a setting that cannot be written still holds for this run
+        let _ = std::fs::write(f, n.to_string());
+    }
+}
+
+/// A section shows the scan from this far in front of its cut to this far behind it, m.
+const SECTION_BAND: (f64, f64) = (-0.05, 0.1);
+
+type SectionJob = Bg<(u64, [u64; 4]), Slice>;
+/// One job per section view, the last asked at the end: open panes must not cancel each other,
+/// and a moved line takes the place of its own job only.
+type SectionJobs = Mutex<Vec<(i64, SectionJob)>>;
+/// Section views whose slices are kept.
+const SECTION_VIEWS: usize = 8;
+
+#[cfg(not(test))]
+fn section_jobs() -> &'static SectionJobs {
+    static JOBS: SectionJobs = Mutex::new(Vec::new());
+    &JOBS
+}
+
+#[cfg(test)]
+fn section_jobs() -> &'static SectionJobs {
+    thread_local! {
+        static TEST_SECTIONS: &'static SectionJobs = Box::leak(Box::new(Mutex::new(Vec::new())));
+    }
+    TEST_SECTIONS.with(|j| *j)
+}
+
+/// `p` as a section along a→b sees it: distance along the line, height, depth past the cut.
+fn section_coords(p: [f64; 3], a: V2, b: V2) -> [f64; 3] {
+    let d = b - a;
+    let u = d * (1.0 / d.len().max(1e-12));
+    let r = v2(p[0], p[1]) - a;
+    [r.dot(u), p[2], r.dot(v2(-u.y, u.x))]
+}
+
+/// The visible clouds cut by the section along a→b, in its drawing coordinates (s, z): `None`
+/// with nothing to show and while the job that cuts it runs.
+pub fn section_slice(view: i64, a: V2, b: V2) -> Option<Arc<Slice>> {
+    let vis = visible();
+    if vis.is_empty() || flat_points() == 0 {
+        return None;
+    }
+    let line = [a.x, a.y, b.x, b.y].map(f64::to_bits);
+    let key = (crate::pointcloud::rev(), line);
+    let mut all = section_jobs().lock().unwrap_or_else(|e| e.into_inner());
+    let mut job = match all.iter().position(|j| j.0 == view) {
+        Some(i) => all.remove(i),
+        None => (view, Bg::new()),
+    };
+    if all.len() >= SECTION_VIEWS {
+        all.remove(0).1.cancel();
+    }
+    let found = job.1.get(key, "job.title.pointcloud_slice", move |ctl| {
+        ctl.phase("pointcloud.phase.slice", 0.0, 1.0);
+        let len = (b - a).len();
+        let seen = counted(&vis, ctl)
+            .map(|p| section_coords(p, a, b))
+            .filter(|q| q[0] >= 0.0 && q[0] <= len);
+        let s = Slice::new(seen, SECTION_BAND.0, SECTION_BAND.1, SLICE_CELL, SLICE_MAX);
+        if ctl.is_cancelled() {
+            return Err(CANCELLED.into());
+        }
+        Ok(s)
+    });
+    all.push(job);
+    found.filter(|s| !s.pts.is_empty())
+}
+
+/// The section jobs, the ended ones taken in: a closed view never asks for its own again.
+fn section_polled() -> std::sync::MutexGuard<'static, Vec<(i64, SectionJob)>> {
+    let mut all = section_jobs().lock().unwrap_or_else(|e| e.into_inner());
+    all.iter_mut().for_each(|j| j.1.poll());
+    all
+}
+
+/// A section's slice is being cut.
+pub fn section_busy() -> bool {
+    // a cut taken in by this very call still asks for the frame that draws it
+    let mut all = section_jobs().lock().unwrap_or_else(|e| e.into_inner());
+    let mut busy = false;
+    for j in all.iter_mut() {
+        busy |= j.1.run.is_some();
+        j.1.poll();
+    }
+    busy
 }
 
 type SliceKey = (u64, u64, u64);
@@ -224,18 +352,21 @@ pub fn slice(z0: f64, z1: f64) -> Option<Arc<Slice>> {
 pub fn busy() -> Option<Busy> {
     let s = slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).view();
     s.or_else(|| floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).view())
+        .or_else(|| section_polled().iter().find_map(|j| j.1.view()))
 }
 
 /// The slice or floor job under way with its stage, time and counts, as [`busy`] picks it.
 pub fn busy_view() -> Option<crate::jobs::JobView> {
     let s = slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).job_view();
     s.or_else(|| floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).job_view())
+        .or_else(|| section_jobs().lock().unwrap_or_else(|e| e.into_inner()).iter().find_map(|j| j.1.job_view()))
 }
 
 /// Stops the slice and floor jobs; they stay stopped until the clouds change or a retry.
 pub fn cancel_busy() {
     cancel_slice();
     floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancel();
+    section_jobs().lock().unwrap_or_else(|e| e.into_inner()).iter_mut().for_each(|j| j.1.cancel());
 }
 
 /// Stops the slice job alone: the floor search goes on when slices are switched off.
@@ -254,9 +385,17 @@ pub fn floors_cancelled() -> bool {
     floor_jobs().lock().unwrap_or_else(|e| e.into_inner()).cancelled()
 }
 
+/// A section's slice was cancelled: its view shows no scan until a retry.
+pub fn sections_cancelled() -> bool {
+    !visible().is_empty()
+        && flat_points() > 0
+        && section_jobs().lock().unwrap_or_else(|e| e.into_inner()).iter().any(|j| j.1.cancelled())
+}
+
 /// Lets a stopped slice job start again.
 pub fn retry_slice() {
     slice_jobs().lock().unwrap_or_else(|e| e.into_inner()).stop = None;
+    section_jobs().lock().unwrap_or_else(|e| e.into_inner()).iter_mut().for_each(|j| j.1.stop = None);
 }
 
 /// Lets a stopped floor search start again.
@@ -478,6 +617,14 @@ mod tests {
 
     use crate::pointcloud::TEST_LOCK as ONE;
 
+    #[test]
+    fn a_section_sees_the_scan_along_its_line_height_and_depth() {
+        let (a, b) = (v2(1.0, 2.0), v2(1.0, 12.0));
+        // along +Y the view looks along -X: a point at x 0.9 lies 0.1 m past the cut
+        let q = section_coords([0.9, 5.0, 2.5], a, b);
+        assert!((q[0] - 3.0).abs() < 1e-9 && (q[1] - 2.5).abs() < 1e-9 && (q[2] - 0.1).abs() < 1e-9, "{q:?}");
+    }
+
     /// A wall face x = 0 (y 0..4, z 0..3) sampled every 5 cm, with `dx` added to x.
     fn wall(dx: f32) -> Entry {
         let mut c = Cloud::default();
@@ -591,6 +738,38 @@ mod tests {
         bg.stop = None;
         assert_eq!(*wait(|| bg.get(1, "job.title.pointcloud_slice", |_| Ok(2))), 2);
         assert_eq!(*wait(|| bg.get(2, "job.title.pointcloud_slice", |_| Ok(3))), 3);
+    }
+
+    /// Two section panes ask in turn every frame: each gets its own slice, and a cancelled one
+    /// starts again on retry.
+    #[test]
+    fn two_sections_asked_in_turn_both_get_the_scan() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        add(wall(0.0));
+        let cut = |y: f64| section_slice(y as i64, v2(-1.0, y), v2(1.0, y));
+        let (a, b) = wait(|| {
+            let (a, b) = (cut(1.0), cut(2.0));
+            a.zip(b)
+        });
+        assert!(a.pts.iter().chain(&b.pts).all(|p| (p[0] - 1.0).abs() < 1e-9));
+        assert!(Arc::ptr_eq(&a, &cut(1.0).unwrap()), "kept");
+        assert!(cut(3.0).is_none() && section_busy());
+        // the same view with its line moved: one job, not two
+        assert!(section_slice(3, v2(-1.0, 3.5), v2(1.0, 3.5)).is_none());
+        assert_eq!(section_jobs().lock().unwrap().len(), 3);
+        crate::pointcloud::set_slice_on(false);
+        cancel_busy();
+        assert!(sections_cancelled(), "said with the plan slice off too");
+        assert!(section_slice(3, v2(-1.0, 3.5), v2(1.0, 3.5)).is_none() && !section_busy(), "no restart by itself");
+        crate::pointcloud::set_slice_on(true);
+        retry_slice();
+        assert!(!sections_cancelled());
+        // a view closed while its cut runs is never asked again, and still ends
+        assert!(section_slice(4, v2(-1.0, 0.5), v2(1.0, 0.5)).is_none());
+        wait(|| (!section_busy()).then_some(()));
+        wait(|| section_slice(3, v2(-1.0, 3.5), v2(1.0, 3.5)));
+        clear();
     }
 
     #[test]

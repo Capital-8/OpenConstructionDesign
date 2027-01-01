@@ -447,7 +447,8 @@ pub enum MassMake {
     Curtain { spacing: f64 },
     Slab,
     Roof { slope: f64 },
-    Floors,
+    /// With a storey height the levels are added too.
+    Floors { height: Option<f64> },
     Paint { material: Option<String> },
 }
 
@@ -464,7 +465,7 @@ impl MassMakeArgs {
     /// The tag of the face, for the makes that take one.
     pub fn tag(&self, m: &Model, mass: i64) -> Result<Option<u32>, String> {
         match (&self.make, &self.face) {
-            (MassMake::Floors, _) => Ok(None),
+            (MassMake::Floors { .. }, _) => Ok(None),
             (_, Some(f)) => face_tag(m, mass, f).map(Some),
             _ => Err(bad("face", "needs a face tag, a side or [x, y, z] on it")),
         }
@@ -519,9 +520,13 @@ pub fn make_step(
             let st = slab_type_for(m, &a.kind)?;
             m.roof_by_face(mass, t, st, *slope)?.into_iter().map(|i| ("roof", i)).collect()
         }
-        MassMake::Floors => {
+        MassMake::Floors { height } => {
             let st = slab_type_for(m, &a.kind)?;
-            m.floor_slabs(mass, st)?.into_iter().map(|i| ("slab", i)).collect()
+            let made = match height {
+                Some(h) => m.storey_floors(mass, *h, st)?,
+                None => m.floor_slabs(mass, st)?,
+            };
+            made.into_iter().map(|i| ("slab", i)).collect()
         }
         MassMake::Paint { material } => {
             m.paint_face(mass, t, material.as_deref())?;
@@ -539,21 +544,30 @@ fn make_from_mass(c: &mut Core, a: &J, cx: &CallCx<'_>, mass: i64, word: &str) -
         "curtain" => MassMake::Curtain { spacing: num(1.5, "distance")? },
         "slab" => MassMake::Slab,
         "roof" => MassMake::Roof { slope: num(30.0, "angle")? },
-        "floors" => MassMake::Floors,
+        "floors" => MassMake::Floors { height: opt_num(a, "distance")? },
         _ => MassMake::Paint { material: a["material"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from) },
     };
     let faces = a["faces"].as_array().map(Vec::as_slice).unwrap_or_default();
-    if faces.len() > 1 || (word != "floors" && faces.is_empty()) {
-        return Err(bad("faces", &format!("{word} takes one face (floors none)")));
+    if (word == "floors" && faces.len() > 1) || (word != "floors" && faces.is_empty()) {
+        return Err(bad("faces", &format!("{word} takes faces (floors none)")));
     }
-    let face = match faces.first() {
-        None => None,
-        Some(v) => Some(face_sel(v).ok_or_else(|| bad("faces[0]", "needs a tag, a side or [x, y, z]"))?),
-    };
-    let args = MassMakeArgs { make, face, kind: None };
-    // refused now when the face does not resolve; the item resolves again on the copy
-    args.tag(&c.ed.model, mass)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::MassMake { mass, args }))
+    let mut all = vec![];
+    for (k, v) in faces.iter().enumerate() {
+        let face = face_sel(v).ok_or_else(|| bad(&format!("faces[{k}]"), "needs a tag, a side or [x, y, z]"))?;
+        all.push(MassMakeArgs { make: make.clone(), face: Some(face), kind: None });
+    }
+    if all.is_empty() {
+        all.push(MassMakeArgs { make, face: None, kind: None });
+    }
+    // refused now when a face does not resolve; each item resolves again on the copy
+    for args in &all {
+        args.tag(&c.ed.model, mass)?;
+    }
+    let last = all.pop().ok_or_else(|| bad("faces", "none"))?;
+    for args in all {
+        add_op(c, a, cx, PlanOp::Tool(ToolAct::MassMake { mass, args }))?;
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::MassMake { mass, args: last }))
 }
 
 // ---- mass_to_family -----------------------------------------------------------------------
@@ -589,6 +603,14 @@ mod tests {
         let spec = MassSpec { level, name: "Box".into(), void: false, inplace: false, form };
         let id = m.add_mass(&spec).unwrap();
         (m, id)
+    }
+
+    #[test]
+    fn floors_with_a_storey_height_add_the_levels() {
+        let (mut m, id) = boxed();
+        let a = MassMakeArgs { make: MassMake::Floors { height: Some(4.5) }, face: None, kind: None };
+        assert_eq!(make_step(&mut m, id, &a, None).unwrap().len(), 2);
+        assert!(m.level_list().unwrap().iter().any(|l| (l.2 - 7.5).abs() < 1e-9));
     }
 
     fn args(action: MassAction, faces: Vec<FaceSel>) -> MassEditArgs {

@@ -10,5 +10,11 @@
  "energy.stage.build": "Energiamudeli koostamine",
  "fmenu.export.gbxml": "gbXML energiamudel (.gbxml)",
  "fmenu.export.idf": "EnergyPlusi energiamudel (.idf)",
- "api.cmd.export_energy": "Eksportige energiamudel gbXML-i või EnergyPlusi"
+ "api.cmd.export_energy": "Eksportige energiamudel gbXML-i või EnergyPlusi",
+ "energy.preview.outside": "Väljas",
+ "energy.preview.ground": "Pinnas",
+ "energy.preview.between": "Ruumide vahel",
+ "energy.preview.attention": "Kontrollida",
+ "energy.preview.missing": "Puudu, enne kui faili saab kirjutada",
+ "energy.preview.notes": "Välja jäetud või eeldatud"
 }

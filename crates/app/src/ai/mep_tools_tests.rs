@@ -16,6 +16,7 @@ fn sched() -> PanelSchedule {
         devices: 4,
         load,
         current: load / 230.0,
+        split: None,
         length: 21.5,
         drop: 1.25,
         issues,

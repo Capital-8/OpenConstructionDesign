@@ -1,0 +1,20 @@
+{
+ "named.title": "Valores com nome",
+ "named.one": "valor com nome",
+ "named.empty": "Ainda não há valores com nome",
+ "named.empty_hint": "Dê nome a uma medida uma vez, diga o que ela controla e altere-a aqui para todo o edifício",
+ "named.field": "Valor ou fórmula",
+ "named.help": "Um comprimento como 3500 ou uma fórmula com estes nomes: {names}",
+ "named.drives": "Controla",
+ "named.storey": "Piso acima de {what}",
+ "named.spacing": "Espaçamento de eixos {what}",
+ "named.width": "Largura de {what}",
+ "named.height": "Altura de {what}",
+ "named.sill": "Peitoril de {what}",
+ "named.add_storey": "Adicionar altura de piso",
+ "named.add_spacing": "Adicionar espaçamento de eixos",
+ "named.add_openings": "Para controlar medidas de portas ou janelas, selecione-as no modelo",
+ "named.release": "Libertar",
+ "named.new": "Novo valor",
+ "named.used_by": "Usado por: {list}"
+}

@@ -59,6 +59,7 @@ impl EditorApp {
         th.set_palette(&p.0, &p.1);
         th.font = UiFont::parse(&self.prefs.font).unwrap_or_else(|| look.face());
         th.text_scale = self.prefs.text_size;
+        th.high_contrast = self.prefs.high_contrast;
         th.radius_scale *= look.radius_scale;
         let set = ddc_ui::icons::set(&self.prefs.icon_set)
             .or_else(|| ddc_ui::icons::set(&look.icons))
@@ -105,7 +106,17 @@ impl EditorApp {
     }
 
     fn set_pref(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {
+        let was = self.prefs.clone();
         f(&mut self.prefs);
+        // "light" while the system's theme already is light changes no picture either
+        let on_screen = match self.sh.theme.mode {
+            Mode::Light => "light",
+            Mode::Dark => "dark",
+        };
+        if self.prefs == was || (self.prefs.theme != was.theme && self.prefs.theme == on_screen) {
+            let msg = self.sh.cat.t("cmd_buttons.look.same");
+            self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+        }
         self.sh.theme.set_scale(self.prefs.ui_scale);
         self.prefs.save();
     }

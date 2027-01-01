@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuits",
+ "ce.board.boards": "Boards",
+ "ce.board.places": "Places",
+ "ce.board.spare": "Spare",
+ "ce.board.load": "Load, W",
+ "ce.board.fed": "Fed from",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Sheet",
+ "ce.board.diagram": "Diagram on sheet",
+ "ce.board.no_sheet": "Add a sheet first, then put a board's diagram on it.",
+ "ce.board.placed": "The diagram of {board} is on sheet {sheet}.",
+ "ce.board.sld_title": "Single-line diagram",
+ "ce.board.hint": "Places: type how many poles a board holds. A fed board adds its load to the one above.",
+ "mep.err.board_loop": "The chosen board is already fed by this one: pick another.",
+ "mep.err.board_no_power": "This board has no power connector, so nothing can feed it.",
+ "mep.err.board_places": "A board has 1 to 1000 places.",
+ "mep.err.sld_no_board": "This board is not in the model.",
+ "mep.err.sld_placed": "This sheet already shows the diagram of this board."
+}

@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · lapisan {a}/{b} melewati{node}",
  "edit_panels.we.node": " · node dari {n} dinding",
  "edit_panels.we.enter_number": "masukkan angka",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritas {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritas {pr}{core}",
  "edit_panels.we.core": " · inti",
- "edit_panels.we.totals": "Kembali pada bukaan: {wrap}\nProyeksi: {add} m³\nAlur per lapisan: {cut}{layers}",
+ "edit_panels.we.totals": "Kembali pada bukaan: {wrap}\nProyeksi: {add}\nAlur per lapisan: {cut}{layers}",
  "edit_panels.sv.section": "Potongan",
  "edit_panels.sv.elevation": "Elevasi",
  "edit_panels.sv.mark.north": "U",
@@ -42,6 +42,8 @@
  "edit_panels.sec.compass_empty": "elevasi: model kosong",
  "edit_panels.sec.compass_exist": "elevasi kompas sudah ada",
  "edit_panels.sec.compass_added": "elevasi ditambahkan: {n}",
+ "edit_panels.sec.room_elevations": "Tampak ruangan",
+ "edit_panels.sec.room_exist": "Tampak ruangan ini sudah ada",
  "edit_panels.imp.no_settings": "folder pengaturan tidak ditemukan",
  "edit_panels.imp.keys_inside": "folder kunci berada di dalam folder modul",
  "edit_panels.imp.missing": "Modul {label} tidak terpasang",
@@ -60,6 +62,7 @@
  "edit_panels.wt.first_pt": "tentukan titik awal terlebih dahulu",
  "edit_panels.dim.min_refs": "tentukan minimal dua referensi",
  "edit_panels.dim.no_wall": "garis grid ini tidak memotong dinding lurus, padahal dimensi memerlukannya sebagai pegangan",
+ "edit_panels.dim.angle_lines": "sudut memerlukan dua dinding lurus yang tidak sejajar",
  "edit_panels.dim.fail": "dimensi tidak dibuat: {e}",
  "edit_panels.sec.added_grips": "“{name}” ditambahkan: seret panah untuk memutar sisi dan tepi putus-putus untuk mengatur kedalaman"
 }

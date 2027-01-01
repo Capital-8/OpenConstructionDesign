@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Strujni krug od odabranih uređaja",
+ "ce.pick.board": "Razdjelnik",
+ "ce.pick.delete": "Izbriši strujni krug",
+ "ce.pick.hint": "Odaberite utičnice ili svjetiljke u modelu, zatim ovdje izradite krug.",
+ "ce.pick.no_board": "Najprije postavite razdjelnik.",
+ "mep.err.circuit_nothing": "Ništa u odabiru ne troši struju: odaberite utičnice, svjetiljke ili sklopke.",
+ "mep.err.circuit_mixed": "Rasvjeta i utičnice idu na odvojene krugove: odaberite jednu vrstu.",
+ "ce.pick.lost": "Nespremljene izmjene ovog strujnog kruga bit će izgubljene. Za uklanjanje ponovno pritisnite Izbriši.",
+ "ce.pick.keep": "Zadrži"
+}

@@ -3,6 +3,7 @@
 //! Classification of the built-in categories: walls, slabs and roofs get a DIN 276 cost group
 //! and a Uniclass 2015 system group (IfcClassification, IfcClassificationReference and one
 //! IfcRelAssociatesClassification per code). Other systems come in through bSDD.
+//! DIN 276 is a paid standard: its group numbers only, never its titles.
 
 use std::collections::BTreeMap;
 
@@ -16,19 +17,19 @@ const UNICLASS: &str = "Uniclass 2015";
 fn codes(kind: &str, external: bool) -> Option<[(&'static str, &'static str, &'static str); 2]> {
     Some(match (kind, external) {
         ("wall", true) => [
-            (DIN, "330", "Außenwände / Vertikale Baukonstruktionen, außen"),
+            (DIN, "330", ""),
             (UNICLASS, "Ss_25", "Wall and barrier systems"),
         ],
         ("wall", false) => [
-            (DIN, "340", "Innenwände / Vertikale Baukonstruktionen, innen"),
+            (DIN, "340", ""),
             (UNICLASS, "Ss_25", "Wall and barrier systems"),
         ],
         ("slab", _) => [
-            (DIN, "350", "Decken / Horizontale Baukonstruktionen"),
+            (DIN, "350", ""),
             (UNICLASS, "Ss_30", "Roof, floor and paving systems"),
         ],
         ("roof", _) => [
-            (DIN, "360", "Dächer"),
+            (DIN, "360", ""),
             (UNICLASS, "Ss_30", "Roof, floor and paving systems"),
         ],
         _ => return None,
@@ -99,4 +100,18 @@ pub(super) fn write(c: &mut Ctx, model: &ddc_model::Model, external: &BTreeMap<i
         c.rel("IFCRELASSOCIATESCLASSIFICATION", &key, 0, &[list(&ents), r(refe)]);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_paid_standard_gives_numbers_and_no_titles() {
+        for (kind, external) in [("wall", true), ("wall", false), ("slab", false), ("roof", false)] {
+            let [din, uni] = codes(kind, external).unwrap();
+            assert_eq!((din.0, din.2), (DIN, ""), "{kind}");
+            assert!(!din.1.is_empty() && !uni.2.is_empty(), "{kind}");
+        }
+    }
 }

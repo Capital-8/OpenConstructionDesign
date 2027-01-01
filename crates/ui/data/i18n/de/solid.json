@@ -55,6 +55,7 @@
  "solid.opt.rise": "Anstieg des Pfades",
  "hint.solid.hole": "Eine Öffnung innerhalb des Profils skizzieren und schließen; Enter ohne Punkte setzt fort",
  "solid.opt.holes": "Mit Öffnungen",
+ "solid.opt.form_sketch": "Löcher, Achse, Ebene",
  "solid.opt.face": "Auf Fläche",
  "solid.issue.no3d": "Volumenkörper {id}: die Aussparung ist in 3D nicht aus {what} geschnitten (teilweise, kein Prisma oder auf der Begrenzung)",
  "solid.issue.host.wall": "Wände",

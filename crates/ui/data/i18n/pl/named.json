@@ -1,0 +1,20 @@
+{
+ "named.title": "Nazwane wartości",
+ "named.one": "nazwana wartość",
+ "named.empty": "Brak nazwanych wartości",
+ "named.empty_hint": "Nazwij wymiar raz, wskaż, czym steruje, i zmieniaj go tutaj dla całego budynku",
+ "named.field": "Wartość lub formuła",
+ "named.help": "Długość, np. 3500, albo formuła z tymi nazwami: {names}",
+ "named.drives": "Steruje",
+ "named.storey": "Kondygnacja nad {what}",
+ "named.spacing": "Rozstaw osi {what}",
+ "named.width": "Szerokość: {what}",
+ "named.height": "Wysokość: {what}",
+ "named.sill": "Wysokość parapetu: {what}",
+ "named.add_storey": "Dodaj wysokość kondygnacji",
+ "named.add_spacing": "Dodaj rozstaw osi",
+ "named.add_openings": "Aby sterować wymiarami drzwi lub okien, zaznacz je w modelu",
+ "named.release": "Zwolnij",
+ "named.new": "Nowa wartość",
+ "named.used_by": "Używane przez: {list}"
+}

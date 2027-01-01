@@ -10,5 +10,11 @@
  "energy.saved_notes": "Modelo energético guardado: {path} ({what}); {n} avisos, el primero: {first}",
  "energy.failed": "Error al exportar el modelo energético: {error}",
  "energy.cancelled": "Exportación del modelo energético cancelada, no se escribió ningún archivo",
- "api.cmd.export_energy": "Exportar el modelo energético a gbXML o EnergyPlus"
+ "api.cmd.export_energy": "Exportar el modelo energético a gbXML o EnergyPlus",
+ "energy.preview.outside": "Exterior",
+ "energy.preview.ground": "Terreno",
+ "energy.preview.between": "Entre habitaciones",
+ "energy.preview.attention": "Revisar",
+ "energy.preview.missing": "Falta para poder escribir el archivo",
+ "energy.preview.notes": "Omitido o supuesto"
 }

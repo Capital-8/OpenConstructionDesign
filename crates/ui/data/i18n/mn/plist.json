@@ -1,0 +1,22 @@
+{
+ "plist.title": "Жагсаалт ба хүснэгт",
+ "plist.empty": "Бөглөх параметр хараахан алга.",
+ "plist.param": "Параметр",
+ "plist.values": "Утгын жагсаалт (хоосон: дурын бичвэр)",
+ "plist.new_value": "Шинэ утга",
+ "plist.add": "Утга нэмэх",
+ "plist.remove": "Хасах",
+ "plist.fill": "Хүснэгтээс бөглөх",
+ "plist.by": "Элемент хайх",
+ "plist.by_number": "Элементийн дугаараар",
+ "plist.paste": "Элемент бүрт нэг мөр: түлхүүр, таб эсвэл цэгтэй таслал, утга",
+ "plist.preview": "Өөрчлөлтийг харуулах",
+ "plist.apply": "Утгыг бичих",
+ "plist.matched": "Олдсон мөр: {n}",
+ "plist.to_write": "Бичих утга: {n}",
+ "plist.locked": "Түгжээтэй, хэвээр: {n}",
+ "plist.unmatched": "Олдоогүй мөр: {n}",
+ "plist.refused": "Татгалзсан мөр: {n}",
+ "plist.written": "Бичсэн утга: {n}",
+ "plist.not_in_list": "«{text}» утгын жагсаалтад алга"
+}

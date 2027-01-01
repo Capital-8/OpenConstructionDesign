@@ -2,6 +2,7 @@
  "tags.gone": "Etykieta już nie istnieje",
  "tags.readonly_wall": "Etykieta ściany pokazuje typ i nie można go tu edytować: zmień typ ściany",
  "tags.readonly_comp": "Etykieta komponentu pokazuje rodzinę i nie można go tu edytować: zmień typ",
+ "tags.readonly_rebar": "Etykieta zbrojenia pokazuje zestaw i nie jest tu edytowana: zmień zestaw",
  "tags.locked": "Element jest zablokowany: odblokuj go, aby edytować etykietę",
  "tags.done": "Wartość etykiety zapisana",
  "tags.failed": "Etykieta nie zmieniona: {e}",

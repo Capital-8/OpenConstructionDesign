@@ -1,0 +1,18 @@
+{
+ "view_why.title": "ซ่อนอยู่ในมุมมองนี้",
+ "view_why.by_hand": "ซ่อนด้วยมือ: {n}",
+ "view_why.category": "ปิด {name}: {n}",
+ "view_why.filter": "ตัวกรอง \"{name}\" ซ่อน: {n}",
+ "view_why.phase": "ตัวกรองเฟสซ่อน: {n}",
+ "view_why.other_phase": "สร้างหลังหรือรื้อก่อนเฟสของมุมมอง: {n}",
+ "view_why.wall": "ผนังของมันถูกซ่อน",
+ "view_why.selected": "องค์ประกอบที่เลือก",
+ "view_why.look_filter": "รูปแบบมาจากตัวกรอง \"{name}\"",
+ "view_why.look_category": "รูปแบบมาจากการตั้งค่าของ {name}",
+ "view_why.look_phase": "รูปแบบมาจากตัวกรองเฟส",
+ "view_why.none": "ไม่มีการตั้งค่ามุมมองที่ซ่อนหรือเปลี่ยนมัน หากไม่เห็นให้ตรวจช่วงมุมมองและการครอบตัด",
+ "view_why.filter_from_sel": "ตัวกรองใหม่จากองค์ประกอบที่เลือก",
+ "view_why.matches": "ตรงกันตอนนี้: {n}",
+ "view_why.will_change": "สิ่งที่จะเปลี่ยนเมื่อใช้",
+ "view_why.no_change": "ไม่เปลี่ยน"
+}

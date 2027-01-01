@@ -1556,3 +1556,45 @@ fn space_ends_the_chain_like_enter() {
     assert_eq!(n(&ed), before + 1, "Space finished the slab");
     assert!(ed.chain().is_empty());
 }
+
+fn type_in(ed: &mut Editor, s: &str) {
+    s.chars().for_each(|c| ed.handle(Event::Char(c)));
+}
+
+/// A right click with a length typed builds that wall and ends the chain; a refused entry stays.
+#[test]
+fn a_right_click_builds_the_typed_wall_and_ends_the_chain() {
+    let right = Input::Click(v2(9.0, 9.0).into(), Btn::Right);
+    let mut ed = wall_editor();
+    ed.handle(Event::Click(v2(0.0, 0.0)));
+    ed.handle(Event::Click(v2(4.0, 0.0)));
+    ed.handle(Event::Move(v2(4.0, 3.0)));
+    type_in(&mut ed, "3..5");
+    Interaction::update(&mut ed, right);
+    assert_eq!((ed.chain().len(), ed.wall_draft().input.as_str()), (2, "3..5"), "refused: to be corrected");
+    for _ in 0..4 {
+        ed.handle(Event::Key(Key::Backspace));
+    }
+    type_in(&mut ed, "2000");
+    ed.ix.rec = Some((None, vec![]));
+    Interaction::update(&mut ed, right);
+    assert!(ed.chain().is_empty(), "the chain is over: {:?}", ed.status);
+    let end = ed.walls.iter().map(|w| w.a.y.max(w.b.y)).fold(0.0, f64::max);
+    assert_eq!(ed.walls.len(), 2);
+    assert!((end - 2.0).abs() < 1e-6, "{end}");
+    let rec = ed.ix.rec.take().unwrap().1;
+    assert_eq!(rec.len(), 1, "the record holds the click alone: {rec:?}");
+}
+
+#[test]
+fn a_right_click_drops_an_arc_without_its_last_point() {
+    let mut ed = wall_editor();
+    ed.handle(Event::Key(Key::Arc));
+    assert!(ed.tool.arc);
+    ed.handle(Event::Click(v2(0.0, 0.0)));
+    ed.handle(Event::Click(v2(4.0, 0.0)));
+    assert_eq!(ed.chain().len(), 2);
+    Interaction::update(&mut ed, Input::Click(v2(9.0, 9.0).into(), Btn::Right));
+    assert!(ed.chain().is_empty() && ed.walls.is_empty());
+    assert!(ed.tool_armed(), "the tool stays for the next one");
+}

@@ -11,6 +11,7 @@ mod extra;
 pub mod fixture;
 mod images;
 mod propose;
+mod roles;
 mod source;
 mod textfmt;
 #[cfg(test)]
@@ -20,7 +21,7 @@ mod tests_blocks;
 #[cfg(any(test, feature = "dxf-write"))]
 mod write;
 
-pub use accept::{accept_proposals, AcceptOptions, AcceptReport};
+pub use accept::{accept_proposals, wall_type_name, AcceptOptions, AcceptReport};
 pub use blocks::{BlockSrc, UBlocks, URef};
 pub use extra::{
     glob, openings_from_blocks, openings_from_blocks_checked, propose_columns, propose_grids,
@@ -30,6 +31,7 @@ pub use extra::{
 pub use propose::{
     propose, propose_openings, propose_rooms, propose_walls, wall_types, WallProposal,
 };
+pub use roles::{leftovers, propose_by_layer, role_by_name, LayerRole, Leftovers};
 pub use source::{
     aci_rgb, guess_unit, Affine2, Pen, Pick, UArc, UBlockHint, UFill, UImage, UInsert, ULayer, ULine,
     UPoly, UText, Underlay,

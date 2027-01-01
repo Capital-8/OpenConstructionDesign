@@ -1,0 +1,13 @@
+{
+ "llist.title": "लॉक और नियम",
+ "llist.empty": "कुछ भी लॉक या पिन नहीं है।",
+ "llist.show": "दिखाएँ",
+ "llist.pinned": "पिन किया: {what}",
+ "llist.value": "लॉक मान \"{name}\": {what}",
+ "llist.add_rule": "नया दूरी नियम",
+ "llist.cancel": "रद्द करें",
+ "llist.pick_first": "प्लान में किसी दीवार पर क्लिक करें।",
+ "llist.pick_second": "किसी अक्ष या समानांतर दीवार पर क्लिक करें।",
+ "llist.rule_grid": "{what} अक्ष {grid} से {d} पर रहती है",
+ "llist.rule_wall": "{what} {other} से {d} पर रहती है"
+}

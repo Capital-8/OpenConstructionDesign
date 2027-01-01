@@ -55,6 +55,7 @@
  "solid.opt.rise": "Montée du tracé",
  "hint.solid.hole": "Esquissez un trou à l'intérieur du profil et fermez-le ; Entrée sans point pour continuer",
  "solid.opt.holes": "Avec trous",
+ "solid.opt.form_sketch": "Trous, axe, plan",
  "solid.opt.face": "Sur la face",
  "solid.issue.no3d": "Solide {id} : le vide n'est pas découpé dans {what} en 3D (partiel, pas un prisme, ou sur la limite)",
  "solid.issue.host.wall": "les murs",
