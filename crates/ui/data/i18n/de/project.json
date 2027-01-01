@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ ist in einem anderen Fenster des OpenConstructionDesign geöffnet und kann daher nicht geschrieben werden. Dort schließen oder einen anderen Namen wählen.",
  "project.newer.title": "Datei aus einer neueren Version",
  "project.newer.body": "Dieses Projekt wurde mit einer neueren Version des OpenConstructionDesign gespeichert (Format {found}, diese Version liest bis {supported}). Zum Öffnen das Programm aktualisieren. Die Datei wurde nicht verändert.",
+ "project.newer.page": "Diese Datei wurde mit einer neueren Version gespeichert. Laden Sie die Seite neu, um sie zu öffnen. Die Datei wurde nicht verändert.",
  "project.damaged.title": "Datei ist beschädigt",
  "project.damaged.body": "Das Projekt konnte nicht gelesen werden: {detail}. Die Datei wurde nicht verändert.",
  "project.damaged.prev": "Frühere Kopie: {name}, gespeichert {date}. Sie öffnet sich schreibgeschützt; Speichern fragt nach einem neuen Namen.",
