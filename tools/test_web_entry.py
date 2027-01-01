@@ -664,6 +664,13 @@ class WebDemo(unittest.TestCase):
         self.assertLess(run["waiting"], 5)
         self.assertIn("shown", run["log"])
 
+    def test_an_old_browser_can_read_the_page_and_say_so(self):
+        script = (WEB / "demo.html").read_text(encoding="utf-8").split('<script type="module">')[1].split("</script>")[0]
+        self.assertNotRegex(script, r"(\|\||&&|\?\?)=")
+        # a plain script has no await at the top
+        subprocess.run(["node", "-e", "new (require('vm').Script)(require('fs').readFileSync(0, 'utf8'))"],
+                       input=script, capture_output=True, encoding="utf-8", timeout=60, check=True)
+
     def test_a_cut_download_is_not_blamed_on_the_browser(self):
         texts = json.loads(re.search(r'^    ar: (\{.*\}),$', (WEB / "demo.html").read_text(encoding="utf-8"), re.M)[1])
         self.assertEqual(self.demo("cut")["said"], texts["broke"])

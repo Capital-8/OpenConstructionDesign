@@ -183,7 +183,8 @@
   const files = new Map(), pending = new Set();
   const ASSET_WAIT_MS = 8000;
   let manifest, arrived;
-  try {
+  // a function, not await at the top: a browser that cannot parse that would not even show the reason
+  (async () => { try {
     manifest = fetch(at("manifest.json"), { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null), () => null);
     // the first picture is in the person's language: its texts come down beside the program
     let size = 0; // the bar's whole, known when the manifest is in; no download waits for it
@@ -209,7 +210,7 @@
     const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`).catch(() => ({}));
     // each is awaited below; a file that did not arrive is the connection's fault, not the browser's
     for (const p of [wasm, model]) p.catch(() => { broke = true; });
-    glue.catch((e) => { broke ||= !(e instanceof SyntaxError); });
+    glue.catch((e) => { broke = broke || !(e instanceof SyntaxError); });
     const { default: init, WebEditor } = await glue;
     await init({ module_or_path: wasm });
     await arrived; await model;
@@ -273,7 +274,7 @@
       if (!broke && step < 2) await Promise.race([arrived, new Promise((r) => setTimeout(r, 500))]);
       if (!stopped) halt(broke || (step < 2 && navigator.onLine === false) ? t.broke : t.fail);
     }
-  }
+  } })();
 
   function hasGpu() {
     try {
