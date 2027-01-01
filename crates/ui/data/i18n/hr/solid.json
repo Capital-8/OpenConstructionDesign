@@ -55,6 +55,7 @@
  "solid.opt.rise": "Uspon putanje",
  "hint.solid.hole": "Skicirajte rupu unutar profila i zatvorite je; Enter bez točaka za nastavak",
  "solid.opt.holes": "S otvorima",
+ "solid.opt.form_sketch": "Otvori, os, ravnina",
  "solid.opt.face": "Na plohi",
  "solid.issue.no3d": "Tijelo {id}: šupljina nije izrezana u 3D iz „{what}” (djelomično, nije prizma ili je na granici)",
  "solid.issue.host.wall": "zidovi",

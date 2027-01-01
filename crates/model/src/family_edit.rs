@@ -208,6 +208,18 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no component family {family}")))
     }
 
+    /// The definition as it goes to a file or the library: with the types of the project.
+    pub fn family_def_with_types(&self, family: i64) -> Result<String, Error> {
+        let def = self.family_def(family)?;
+        let types = self.family_types(family)?;
+        let f = Family::parse(&def).map_err(|e| Error::Invalid(e.to_string()))?;
+        let mut doc = ddc_geom::component::doc::FamDoc::new(def);
+        doc.set_types(&f, &types)
+            .and_then(|()| doc.drop_types_but(&types))
+            .map_err(|e| Error::Invalid(e.to_string()))?;
+        Ok(doc.text().to_string())
+    }
+
     /// Types of a project family as in the definition (name, values).
     pub fn family_types(&self, family: i64) -> Result<Vec<FamilyType>, Error> {
         self.comp_types(family)?
@@ -263,7 +275,7 @@ impl Model {
         }
         self.db.execute(
             "INSERT INTO fam_doc(name, def, family) VALUES (?1,?2,?3) \
-             ON CONFLICT(name) DO UPDATE SET def=excluded.def, family=excluded.family",
+             ON CONFLICT(name) DO UPDATE SET def=excluded.def, family=excluded.family, type_log=NULL",
             params![name, def, family],
         )?;
         Ok(self
@@ -309,14 +321,14 @@ impl Model {
                     tx.execute("DELETE FROM fam_doc WHERE id=?1", [o])?;
                 }
                 tx.execute(
-                    "UPDATE fam_doc SET name=?2, def=?3, family=?4 WHERE id=?1",
+                    "UPDATE fam_doc SET name=?2, def=?3, family=?4, type_log=NULL WHERE id=?1",
                     params![i, name, def, family],
                 )?;
                 i
             }
             (None, Some(o)) => {
                 tx.execute(
-                    "UPDATE fam_doc SET def=?2, family=?3 WHERE id=?1",
+                    "UPDATE fam_doc SET def=?2, family=?3, type_log=NULL WHERE id=?1",
                     params![o, def, family],
                 )?;
                 o
@@ -347,6 +359,21 @@ impl Model {
             .query_row("SELECT def FROM fam_doc WHERE id=?1", [id], |r| r.get(0))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no family document {id}")))
+    }
+
+    /// Keeps `FamDoc::type_log` beside a draft; to be called after each save, which drops the
+    /// log of the text before.
+    pub fn set_fam_doc_log(&mut self, id: i64, log: &str) -> Result<(), Error> {
+        match self.db.execute("UPDATE fam_doc SET type_log=?2 WHERE id=?1", params![id, log])? {
+            0 => Err(Error::Invalid(format!("no family document {id}"))),
+            _ => Ok(()),
+        }
+    }
+
+    /// The stored log for `FamDoc::set_type_log`; `None`: no renames are known.
+    pub fn fam_doc_log(&self, id: i64) -> Result<Option<String>, Error> {
+        let log = self.db.query_row("SELECT type_log FROM fam_doc WHERE id=?1", [id], |r| r.get(0)).optional()?;
+        log.ok_or_else(|| Error::Invalid(format!("no family document {id}")))
     }
 
     /// Deletes a draft (outside the project journal, like saving).
@@ -409,6 +436,22 @@ mod tests {
     }
 
     #[test]
+    fn the_file_text_of_a_project_family_holds_the_projects_types() {
+        let (mut m, _) = model();
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.add_comp_type(fam, "Wide", &[("W".into(), ParamValue::Num(2.0))]).unwrap();
+        let std = m.comp_type_id(fam, "Std").unwrap().unwrap();
+        m.delete_comp_type(std).unwrap();
+        let text = m.family_def_with_types(fam).unwrap();
+        let mut other = Model::open(":memory:").unwrap();
+        let f = other.load_family(&text).unwrap();
+        let types = other.family_types(f).unwrap();
+        assert_eq!(types.len(), 1, "{text}");
+        assert_eq!(types[0].name, "Wide");
+        assert_eq!(types[0].values, [("W".to_string(), ParamValue::Num(2.0))]);
+    }
+
+    #[test]
     fn reload_updates_instances_and_undoes_in_one_step() {
         let (mut m, level) = model();
         assert_eq!(m.schema_version().unwrap(), crate::schema::VERSION);
@@ -440,6 +483,30 @@ mod tests {
         let bad = BOX.replace("dim W L R", "dim W L R\ndim 300mm L C");
         assert!(m.load_family_def(&bad, false).is_err());
         assert_eq!(m.family_def(ld.family).unwrap(), BOX);
+    }
+
+    #[test]
+    fn a_reload_takes_a_new_parameters_type_values_and_drops_a_removed_one() {
+        let (mut m, level) = model();
+        let tall = BOX
+            .replace("param W length type 1m\n", "param W length type 1m\nparam H length type 1m\nparam N length instance 1m\n")
+            .replace("type \"Std\" W=1m", "type \"Std\" W=1m, H=2m");
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.load_family_def(&tall, false).unwrap();
+        let value = |m: &Model, k: &str| {
+            m.family_types(fam).unwrap()[0].values.iter().find(|x| x.0 == k).map(|x| x.1.clone())
+        };
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)), "a new parameter's type value");
+        let t = m.comp_types(fam).unwrap()[0].0;
+        let mut spec = CompSpec::at(level, t, 0.0, 0.0);
+        spec.values = vec![("N".into(), ParamValue::Num(3.0))];
+        let c = m.add_component(&spec).unwrap();
+        m.load_family_def(BOX, false).unwrap();
+        assert_eq!(value(&m, "H"), None);
+        assert!(m.component(c).unwrap().values.is_empty());
+        m.undo().unwrap();
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)));
+        assert_eq!(m.component(c).unwrap().values, spec.values);
     }
 
     #[test]
@@ -628,6 +695,21 @@ mod tests {
             crate::DocSave::Saved(i) => i,
             other => panic!("expected Saved, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_draft_keeps_its_log_of_renames_until_another_text_is_saved() {
+        let (mut m, _) = model();
+        let a = id_of(m.save_fam_doc_as(None, "A", "da", None, false).unwrap());
+        assert_eq!(m.fam_doc_log(a).unwrap(), None);
+        m.set_fam_doc_log(a, "[1]").unwrap();
+        assert_eq!(m.fam_doc_log(a).unwrap().as_deref(), Some("[1]"));
+        m.save_fam_doc_as(Some(a), "B", "db", None, false).unwrap();
+        assert_eq!(m.fam_doc_log(a).unwrap(), None, "the log of the text before");
+        m.set_fam_doc_log(a, "[2]").unwrap();
+        m.save_fam_doc("B", "dc", None).unwrap();
+        assert_eq!(m.fam_doc_log(a).unwrap(), None);
+        assert!(m.set_fam_doc_log(a + 9, "[]").is_err() && m.fam_doc_log(a + 9).is_err());
     }
 
     #[test]

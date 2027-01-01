@@ -1,0 +1,22 @@
+{
+ "plist.title": "Loendid ja tabel",
+ "plist.empty": "Täidetavaid parameetreid veel pole.",
+ "plist.param": "Parameeter",
+ "plist.values": "Väärtuste loend (tühi: mis tahes tekst)",
+ "plist.new_value": "Uus väärtus",
+ "plist.add": "Lisa väärtus",
+ "plist.remove": "Eemalda",
+ "plist.fill": "Täida tabelist",
+ "plist.by": "Leia elemendid",
+ "plist.by_number": "Elemendi numbri järgi",
+ "plist.paste": "Rida elemendi kohta: võti, tabulaator või semikoolon, väärtus",
+ "plist.preview": "Näita muudatusi",
+ "plist.apply": "Kirjuta väärtused",
+ "plist.matched": "Leitud read: {n}",
+ "plist.to_write": "Kirjutatavaid väärtusi: {n}",
+ "plist.locked": "Lukus ja alles: {n}",
+ "plist.unmatched": "Leidmata read: {n}",
+ "plist.refused": "Tagasi lükatud read: {n}",
+ "plist.written": "Kirjutatud väärtusi: {n}",
+ "plist.not_in_list": "\"{text}\" pole väärtuste loendis"
+}

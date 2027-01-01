@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "Film a nézetekből",
+ "render_pro.film_tip": "Videó, amely sorban végigrepül a mentett 3D nézeteken",
+ "render_pro.film_few": "Először mentsen legalább két 3D nézetet: a film egyikről a másikra repül"
+}

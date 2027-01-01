@@ -10,5 +10,11 @@
  "energy.stage.build": "Enerji modeli oluşturuluyor",
  "fmenu.export.gbxml": "gbXML enerji modeli (.gbxml)",
  "fmenu.export.idf": "EnergyPlus enerji modeli (.idf)",
- "api.cmd.export_energy": "Enerji modelini gbXML veya EnergyPlus biçimine aktar"
+ "api.cmd.export_energy": "Enerji modelini gbXML veya EnergyPlus biçimine aktar",
+ "energy.preview.outside": "Dışarı",
+ "energy.preview.ground": "Zemin",
+ "energy.preview.between": "Odalar arası",
+ "energy.preview.attention": "Kontrol edilmeli",
+ "energy.preview.missing": "Dosya yazılmadan önce eksik olanlar",
+ "energy.preview.notes": "Atlanan veya varsayılan"
 }

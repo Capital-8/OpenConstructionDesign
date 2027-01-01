@@ -65,5 +65,9 @@
  "doctext.pack.apply": "Apply",
  "doctext.pack.hint": "Sets document titles and chapter texts for the country; your own texts stay",
  "doctext.pack.done": "Template pack applied: {name}",
- "doctext.pack.failed": "Template pack not applied: {error}"
+ "doctext.pack.failed": "Template pack not applied: {error}",
+ "doctext.pack.load": "Load template…",
+ "doctext.pack.save": "Save as template…",
+ "doctext.pack.saved": "Template saved: {path}",
+ "doctext.pack.empty": "No texts of your own to save yet"
 }

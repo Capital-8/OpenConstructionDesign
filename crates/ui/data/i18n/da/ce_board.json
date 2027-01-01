@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Kredse",
+ "ce.board.boards": "Tavler",
+ "ce.board.places": "Pladser",
+ "ce.board.spare": "Ledige",
+ "ce.board.load": "Belastning, W",
+ "ce.board.fed": "Forsynes fra",
+ "ce.board.total": "I alt",
+ "ce.board.sheet": "Tegning",
+ "ce.board.diagram": "Diagram på tegning",
+ "ce.board.no_sheet": "Tilføj først en tegning, og sæt derefter tavlens diagram på den.",
+ "ce.board.placed": "Diagrammet for {board} ligger på tegning {sheet}.",
+ "ce.board.sld_title": "Enstregsskema",
+ "ce.board.hint": "Pladser: skriv, hvor mange poler tavlen rummer. En forsynet tavle lægger sin belastning til den overordnede.",
+ "mep.err.board_loop": "Den valgte tavle forsynes allerede fra denne: vælg en anden.",
+ "mep.err.board_no_power": "Denne tavle har intet kraftstik og kan derfor ikke forsynes.",
+ "mep.err.board_places": "En tavle har 1 til 1000 pladser.",
+ "mep.err.sld_no_board": "Tavlen findes ikke i modellen.",
+ "mep.err.sld_placed": "Denne tegning viser allerede tavlens diagram."
+}

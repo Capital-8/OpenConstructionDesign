@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Tillbaka till standard",
+ "settings_keys.reset_named": "Tillbaka till standard: {name}",
+ "settings_keys.reset_page": "Återställ den här sidan",
+ "settings_keys.reset_done": "Inställningarna är tillbaka till standard.",
+ "settings_keys.this_project": "Sparas i projektfilen, inte med programinställningarna.",
+ "settings_keys.scope_note": "Inställningar hör till programmet på den här datorn, om inte en rad säger att den sparas i projektfilen.",
+ "settings_keys.motion": "Rörelse",
+ "settings_keys.motion_desc": "Animationer i gränssnittet. System följer datorns inställning.",
+ "settings_keys.motion.reduced": "Minskad",
+ "settings_keys.motion.full": "Full",
+ "settings_keys.transfer": "Flytta inställningar till en annan dator",
+ "settings_keys.transfer_desc": "Spara inställningarna i en fil eller hämta dem från en. Senaste filer, mappar, namn och AI-anslutningar stannar här.",
+ "settings_keys.exported": "Inställningarna sparades i {file}.",
+ "settings_keys.export_failed": "Det gick inte att spara {file}: {why}. Välj en annan mapp.",
+ "settings_keys.imported": "Inställningar hämtade från {file}. Ändrade: {n}.",
+ "settings_keys.import_bad": "{file} är inte en inställningsfil: inget ändrades. Välj en fil skapad med Exportera.",
+ "settings_keys.kept": "Vissa värden i {file} förstods inte. Den tidigare filen sparas som {copy}.",
+ "settings_keys.handle": "Handtag {i} av {n}",
+ "settings_keys.contrast": "Högre kontrast",
+ "settings_keys.contrast_desc": "Tydligare text och konturer i hela fönstret.",
+ "settings_keys.typed_lost": "Den skrivna texten går förlorad."
+}

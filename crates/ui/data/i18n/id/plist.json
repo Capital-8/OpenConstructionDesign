@@ -1,0 +1,22 @@
+{
+ "plist.title": "Daftar dan tabel",
+ "plist.empty": "Belum ada parameter untuk diisi.",
+ "plist.param": "Parameter",
+ "plist.values": "Daftar nilai (kosong: teks apa pun)",
+ "plist.new_value": "Nilai baru",
+ "plist.add": "Tambah nilai",
+ "plist.remove": "Hapus",
+ "plist.fill": "Isi dari tabel",
+ "plist.by": "Cari elemen menurut",
+ "plist.by_number": "Nomor elemen",
+ "plist.paste": "Satu baris per elemen: kunci, tab atau titik koma, nilai",
+ "plist.preview": "Tampilkan perubahan",
+ "plist.apply": "Tulis nilai",
+ "plist.matched": "Baris cocok: {n}",
+ "plist.to_write": "Nilai yang akan ditulis: {n}",
+ "plist.locked": "Terkunci dan dipertahankan: {n}",
+ "plist.unmatched": "Baris tidak cocok: {n}",
+ "plist.refused": "Baris ditolak: {n}",
+ "plist.written": "Nilai ditulis: {n}",
+ "plist.not_in_list": "\"{text}\" tidak ada dalam daftar nilai"
+}

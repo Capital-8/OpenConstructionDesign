@@ -1,0 +1,18 @@
+{
+ "view_why.title": "المخفي في هذا العرض",
+ "view_why.by_hand": "مخفي يدويًا: {n}",
+ "view_why.category": "{name} متوقفة: {n}",
+ "view_why.filter": "المرشح «{name}» يخفي: {n}",
+ "view_why.phase": "مخفي بمرشح المراحل: {n}",
+ "view_why.other_phase": "بُني بعد مرحلة العرض أو هُدم قبلها: {n}",
+ "view_why.wall": "جداره مخفي",
+ "view_why.selected": "العنصر المحدد",
+ "view_why.look_filter": "مظهره من المرشح «{name}»",
+ "view_why.look_category": "مظهره من إعدادات {name}",
+ "view_why.look_phase": "مظهره من مرشح المراحل",
+ "view_why.none": "لا يخفيه أو يغيره أي إعداد للعرض. إن كان مفقودًا فتحقق من نطاق العرض والقص.",
+ "view_why.filter_from_sel": "مرشح جديد من العنصر المحدد",
+ "view_why.matches": "المطابق الآن: {n}",
+ "view_why.will_change": "ما سيغيره التطبيق",
+ "view_why.no_change": "بلا تغيير"
+}

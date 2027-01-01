@@ -1196,6 +1196,16 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     out.put("current_a", &json!(fmt::num(s.current)));
     out.put("phase_current_a", &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()));
     out.list("circuits", &schedule_json(&s));
+    let all = c.ed.model.boards().map_err(|e| e.to_string())?;
+    let boards: Vec<J> = all
+        .rows
+        .iter()
+        .map(|b| {
+            json!({"panel": format!("comp:{}", b.id), "name": b.name, "load_w": fmt::num(b.load),
+                "places": b.places, "spare": b.spare(), "fed_by": b.fed_by.map(|f| format!("comp:{}", f.0))})
+        })
+        .collect();
+    out.list("boards", &boards);
     if by_model(&c.ed.model, panel)? {
         out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
     }

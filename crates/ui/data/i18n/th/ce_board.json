@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "วงจร",
+ "ce.board.boards": "ตู้ไฟ",
+ "ce.board.places": "ช่อง",
+ "ce.board.spare": "ว่าง",
+ "ce.board.load": "โหลด, W",
+ "ce.board.fed": "รับไฟจาก",
+ "ce.board.total": "รวม",
+ "ce.board.sheet": "แผ่นแบบ",
+ "ce.board.diagram": "วางไดอะแกรมบนแผ่นแบบ",
+ "ce.board.no_sheet": "เพิ่มแผ่นแบบก่อน แล้วจึงวางไดอะแกรมของตู้ไฟลงไป",
+ "ce.board.placed": "ไดอะแกรมของ {board} อยู่บนแผ่นแบบ {sheet}",
+ "ce.board.sld_title": "ไดอะแกรมเส้นเดียว",
+ "ce.board.hint": "ช่อง: พิมพ์จำนวนโพลที่ตู้ไฟรับได้ โหลดของตู้ย่อยจะรวมเข้ากับตู้ที่อยู่เหนือขึ้นไป",
+ "mep.err.board_loop": "ตู้ที่เลือกรับไฟจากตู้นี้อยู่แล้ว โปรดเลือกตู้อื่น",
+ "mep.err.board_no_power": "ตู้ไฟนี้ไม่มีขั้วต่อกำลัง จึงจ่ายไฟให้ไม่ได้",
+ "mep.err.board_places": "ตู้ไฟมีได้ 1 ถึง 1000 ช่อง",
+ "mep.err.sld_no_board": "ไม่มีตู้ไฟนี้ในโมเดล",
+ "mep.err.sld_placed": "แผ่นแบบนี้แสดงไดอะแกรมของตู้ไฟนี้อยู่แล้ว"
+}

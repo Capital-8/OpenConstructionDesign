@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Oculto en esta vista",
+ "view_why.by_hand": "Ocultos a mano: {n}",
+ "view_why.category": "{name} desactivado: {n}",
+ "view_why.filter": "El filtro «{name}» oculta: {n}",
+ "view_why.phase": "Ocultos por el filtro de fases: {n}",
+ "view_why.other_phase": "Construidos después o demolidos antes de la fase de la vista: {n}",
+ "view_why.wall": "Su muro está oculto",
+ "view_why.selected": "Elemento seleccionado",
+ "view_why.look_filter": "Aspecto dado por el filtro «{name}»",
+ "view_why.look_category": "Aspecto dado por los ajustes de {name}",
+ "view_why.look_phase": "Aspecto dado por el filtro de fases",
+ "view_why.none": "Ningún ajuste de la vista lo oculta ni lo cambia. Si falta, revise el rango de vista y el recorte.",
+ "view_why.filter_from_sel": "Nuevo filtro a partir del elemento seleccionado",
+ "view_why.matches": "Coinciden ahora: {n}",
+ "view_why.will_change": "Qué cambiará al aplicar",
+ "view_why.no_change": "sin cambios"
+}

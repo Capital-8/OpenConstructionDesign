@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Към стандартното",
+ "settings_keys.reset_named": "Към стандартното: {name}",
+ "settings_keys.reset_page": "Нулиране на тази страница",
+ "settings_keys.reset_done": "Настройките са върнати към стандартните.",
+ "settings_keys.this_project": "Записва се във файла на проекта, не с настройките на програмата.",
+ "settings_keys.scope_note": "Настройките са на програмата на този компютър, освен ако редът не казва, че се записва във файла на проекта.",
+ "settings_keys.motion": "Движение",
+ "settings_keys.motion_desc": "Анимации в интерфейса. Системно следва настройката на компютъра.",
+ "settings_keys.motion.reduced": "Намалено",
+ "settings_keys.motion.full": "Пълно",
+ "settings_keys.transfer": "Пренасяне на настройките на друг компютър",
+ "settings_keys.transfer_desc": "Запишете тези настройки във файл или ги вземете от файл. Скорошните файлове, папки, имена и AI връзки остават тук.",
+ "settings_keys.exported": "Настройките са записани в {file}.",
+ "settings_keys.export_failed": "{file} не можа да се запише: {why}. Изберете друга папка.",
+ "settings_keys.imported": "Настройките са взети от {file}. Променени: {n}.",
+ "settings_keys.import_bad": "{file} не е файл с настройки: нищо не е променено. Изберете файл, създаден с Експорт.",
+ "settings_keys.kept": "Някои стойности в {file} не са разбрани. Предишният файл е запазен като {copy}.",
+ "settings_keys.handle": "Манипулатор {i} от {n}",
+ "settings_keys.contrast": "По-висок контраст",
+ "settings_keys.contrast_desc": "По-ясен текст и контури в целия прозорец.",
+ "settings_keys.typed_lost": "Въведеният текст ще бъде загубен."
+}

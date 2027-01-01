@@ -27,5 +27,12 @@
  "cls.from_family": "As in the family",
  "cls.pick": "Select elements without a code",
  "cls.all_coded": "Every element has a code",
- "cls.own_codes": "Elements that keep their own, different code: {n}"
+ "cls.own_codes": "Elements that keep their own, different code: {n}",
+ "cls.rules.title": "Code table with rules",
+ "cls.rules.load": "Load table…",
+ "cls.rules.hint": "A CSV/XLSX file of your own, one line per code: code; title; rule. A rule is a category (wall, door) or a query. Rules fill only elements without a code; the first matching line wins.",
+ "cls.rules.apply": "Apply rules: {n}",
+ "cls.rules.done": "Codes written on {n} elements.",
+ "cls.rules.bad": "Rule not understood",
+ "cls.rules.file": "The table was not read: {e}"
 }

@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuiti",
+ "ce.board.boards": "Quadri",
+ "ce.board.places": "Moduli",
+ "ce.board.spare": "Liberi",
+ "ce.board.load": "Carico, W",
+ "ce.board.fed": "Alimentato da",
+ "ce.board.total": "Totale",
+ "ce.board.sheet": "Tavola",
+ "ce.board.diagram": "Schema sulla tavola",
+ "ce.board.no_sheet": "Aggiungi prima una tavola, poi mettici lo schema del quadro.",
+ "ce.board.placed": "Lo schema di {board} è sulla tavola {sheet}.",
+ "ce.board.sld_title": "Schema unifilare",
+ "ce.board.hint": "Moduli: digita quanti poli contiene il quadro. Un quadro alimentato somma il suo carico a quello a monte.",
+ "mep.err.board_loop": "Il quadro scelto è già alimentato da questo: scegline un altro.",
+ "mep.err.board_no_power": "Questo quadro non ha un connettore di potenza, quindi non si può alimentare.",
+ "mep.err.board_places": "Un quadro ha da 1 a 1000 moduli.",
+ "mep.err.sld_no_board": "Questo quadro non è nel modello.",
+ "mep.err.sld_placed": "Questa tavola mostra già lo schema di questo quadro."
+}

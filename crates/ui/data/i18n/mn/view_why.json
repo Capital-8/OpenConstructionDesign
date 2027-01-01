@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Энэ харагдацад нуугдсан",
+ "view_why.by_hand": "Гараар нуусан: {n}",
+ "view_why.category": "{name} унтраалттай: {n}",
+ "view_why.filter": "«{name}» шүүлтүүр нууна: {n}",
+ "view_why.phase": "Үе шатны шүүлтүүр нуусан: {n}",
+ "view_why.other_phase": "Харагдацын үе шатнаас хойш барьсан эсвэл өмнө нь нураасан: {n}",
+ "view_why.wall": "Ханыг нь нуусан",
+ "view_why.selected": "Сонгосон элемент",
+ "view_why.look_filter": "Дүрслэл нь «{name}» шүүлтүүрээс",
+ "view_why.look_category": "Дүрслэл нь {name}-ийн тохиргооноос",
+ "view_why.look_phase": "Дүрслэл нь үе шатны шүүлтүүрээс",
+ "view_why.none": "Харагдацын ямар ч тохиргоо үүнийг нуухгүй, өөрчлөхгүй. Харагдахгүй бол харагдацын хүрээ, таслалтыг шалгана уу.",
+ "view_why.filter_from_sel": "Сонгосон элементээс шинэ шүүлтүүр",
+ "view_why.matches": "Одоо тохирно: {n}",
+ "view_why.will_change": "Хэрэглэхэд юу өөрчлөгдөх",
+ "view_why.no_change": "өөрчлөлтгүй"
+}

@@ -27,5 +27,12 @@
  "cls.from_family": "Podle rodiny",
  "cls.pick": "Vybrat prvky bez kódu",
  "cls.all_coded": "Každý prvek má kód",
- "cls.own_codes": "Prvky, které si ponechají vlastní, odlišný kód: {n}"
+ "cls.own_codes": "Prvky, které si ponechají vlastní, odlišný kód: {n}",
+ "cls.rules.title": "Tabulka kódů s pravidly",
+ "cls.rules.load": "Načíst tabulku…",
+ "cls.rules.hint": "Vlastní soubor CSV/XLSX, jeden řádek na kód: kód; název; pravidlo. Pravidlo je kategorie (wall, door) nebo dotaz. Pravidla vyplní jen prvky bez kódu; platí první vyhovující řádek.",
+ "cls.rules.apply": "Použít pravidla: {n}",
+ "cls.rules.done": "Kódy zapsány na prvky: {n}.",
+ "cls.rules.bad": "Nesrozumitelné pravidlo",
+ "cls.rules.file": "Tabulka nebyla načtena: {e}"
 }

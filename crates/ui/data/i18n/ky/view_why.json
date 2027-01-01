@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Бул көрүнүштө жашырылган",
+ "view_why.by_hand": "Кол менен жашырылган: {n}",
+ "view_why.category": "{name} өчүк: {n}",
+ "view_why.filter": "«{name}» чыпкасы жашырат: {n}",
+ "view_why.phase": "Баскыч чыпкасы жашырган: {n}",
+ "view_why.other_phase": "Көрүнүш баскычынан кийин курулган же мурун бузулган: {n}",
+ "view_why.wall": "Анын дубалы жашырылган",
+ "view_why.selected": "Тандалган элемент",
+ "view_why.look_filter": "Көрүнүшү «{name}» чыпкасынан",
+ "view_why.look_category": "Көрүнүшү {name} жөндөөлөрүнөн",
+ "view_why.look_phase": "Көрүнүшү баскыч чыпкасынан",
+ "view_why.none": "Көрүнүш жөндөөлөрүнүн эч бири аны жашырбайт жана өзгөртпөйт. Көрүнбөсө, көрүнүш диапазонун жана кесүүнү текшериңиз.",
+ "view_why.filter_from_sel": "Тандалган элементтен жаңы чыпка",
+ "view_why.matches": "Азыр дал келет: {n}",
+ "view_why.will_change": "Колдонуу эмнени өзгөртөт",
+ "view_why.no_change": "өзгөрүү жок"
+}

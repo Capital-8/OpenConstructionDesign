@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Hidden in this view",
+ "view_why.by_hand": "Hidden by hand: {n}",
+ "view_why.category": "{name} switched off: {n}",
+ "view_why.filter": "Filter \"{name}\" hides: {n}",
+ "view_why.phase": "Hidden by the phase filter: {n}",
+ "view_why.other_phase": "Built later or demolished earlier than the view's phase: {n}",
+ "view_why.wall": "Its wall is hidden",
+ "view_why.selected": "Selected element",
+ "view_why.look_filter": "Drawn differently by filter \"{name}\"",
+ "view_why.look_category": "Drawn differently by the settings of {name}",
+ "view_why.look_phase": "Drawn differently by the phase filter",
+ "view_why.none": "No view setting hides or changes it. If it is missing, check the view range and crop.",
+ "view_why.filter_from_sel": "New filter from the selected element",
+ "view_why.matches": "Matches now: {n}",
+ "view_why.will_change": "What applying will change",
+ "view_why.no_change": "no change"
+}

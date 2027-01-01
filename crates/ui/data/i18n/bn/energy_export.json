@@ -10,5 +10,11 @@
  "energy.stage.build": "শক্তি মডেল তৈরি হচ্ছে",
  "fmenu.export.gbxml": "gbXML শক্তি মডেল (.gbxml)",
  "fmenu.export.idf": "EnergyPlus শক্তি মডেল (.idf)",
- "api.cmd.export_energy": "শক্তি মডেল gbXML বা EnergyPlus-এ রপ্তানি"
+ "api.cmd.export_energy": "শক্তি মডেল gbXML বা EnergyPlus-এ রপ্তানি",
+ "energy.preview.outside": "বাইরে",
+ "energy.preview.ground": "মাটি",
+ "energy.preview.between": "কক্ষের মাঝে",
+ "energy.preview.attention": "যাচাই করুন",
+ "energy.preview.missing": "ফাইল লেখার আগে যা নেই",
+ "energy.preview.notes": "বাদ দেওয়া বা ধরে নেওয়া"
 }

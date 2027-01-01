@@ -65,5 +65,9 @@
  "doctext.pack.apply": "適用",
  "doctext.pack.hint": "国ごとの文書タイトルと章の文を設定します。入力済みの文は残ります",
  "doctext.pack.done": "テンプレートパックを適用しました: {name}",
- "doctext.pack.failed": "テンプレートパックを適用できませんでした: {error}"
+ "doctext.pack.failed": "テンプレートパックを適用できませんでした: {error}",
+ "doctext.pack.load": "テンプレートを読み込む…",
+ "doctext.pack.save": "テンプレートとして保存…",
+ "doctext.pack.saved": "テンプレートを保存しました: {path}",
+ "doctext.pack.empty": "保存できる独自の文章はまだありません"
 }

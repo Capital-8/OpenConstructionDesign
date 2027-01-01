@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Circuito dagli apparecchi selezionati",
+ "ce.pick.board": "Quadro",
+ "ce.pick.delete": "Elimina circuito",
+ "ce.pick.hint": "Selezionate prese o apparecchi di illuminazione nel modello, poi create qui il circuito.",
+ "ce.pick.no_board": "Posizionate prima un quadro di distribuzione.",
+ "mep.err.circuit_nothing": "Nulla nella selezione assorbe corrente: selezionate prese, lampade o interruttori.",
+ "mep.err.circuit_mixed": "Luci e prese vanno su circuiti separati: selezionate un solo tipo.",
+ "ce.pick.lost": "Le modifiche non salvate di questo circuito andranno perse. Premi di nuovo Elimina per rimuoverlo.",
+ "ce.pick.keep": "Mantieni"
+}

@@ -44,7 +44,7 @@ fn with_set() -> Set {
         .find_map(|(id, _)| {
             ed.model.viewports(id).unwrap().into_iter().find_map(|(vp, v)| match v.view {
                 ViewRef::View(view) => Some((id, vp, view)),
-                ViewRef::Plan { .. } | ViewRef::View3d(_) => None,
+                ViewRef::Plan { .. } | ViewRef::View3d(_) | ViewRef::Iso { .. } => None,
             })
         })
         .expect("a section or elevation on a sheet");

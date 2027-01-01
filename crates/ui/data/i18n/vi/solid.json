@@ -55,6 +55,7 @@
  "solid.opt.rise": "Độ dốc đường dẫn",
  "hint.solid.hole": "Phác thảo một lỗ bên trong biên dạng và khép kín; Enter khi không có điểm để tiếp tục",
  "solid.opt.holes": "Có lỗ",
+ "solid.opt.form_sketch": "Lỗ, trục, mặt phẳng",
  "solid.opt.face": "Trên mặt",
  "solid.issue.no3d": "Khối {id}: khoảng rỗng không cắt được khỏi {what} trong 3D (cắt một phần, không phải lăng trụ, hoặc nằm trên biên)",
  "solid.issue.host.wall": "các tường",

@@ -1,0 +1,13 @@
+{
+ "llist.title": "Zárak és szabályok",
+ "llist.empty": "Semmi sincs zárolva vagy rögzítve.",
+ "llist.show": "Mutatás",
+ "llist.pinned": "Rögzítve: {what}",
+ "llist.value": "Zárolt érték \"{name}\": {what}",
+ "llist.add_rule": "Új távolságszabály",
+ "llist.cancel": "Mégse",
+ "llist.pick_first": "Kattintson egy falra az alaprajzon.",
+ "llist.pick_second": "Kattintson egy tengelyre vagy párhuzamos falra.",
+ "llist.rule_grid": "{what} {d} távolságra marad a(z) {grid} tengelytől",
+ "llist.rule_wall": "{what} {d} távolságra marad innen: {other}"
+}

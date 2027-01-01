@@ -192,6 +192,11 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         crate::solids::regenerate(&tx)?;
         dropped.push(Dropped { table: "solid".into(), column: Some("chamfered or rounded edges".into()), rows: edged });
     }
+    // no release reads winders: the stair goes over with its landing and the figures of one
+    let wound = crate::stairs::unwind(&tx)?;
+    if wound > 0 {
+        dropped.push(Dropped { table: "stair".into(), column: Some("winders of the turn".into()), rows: wound });
+    }
     for (t, cols) in &have.tables {
         match target.tables.get(t) {
             None => {

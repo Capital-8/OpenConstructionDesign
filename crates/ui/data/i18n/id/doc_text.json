@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Paket templat tidak diterapkan: {error}",
  "doctext.pack.hint": "Menetapkan judul dokumen dan teks bab untuk negara; teks Anda sendiri tetap",
  "doctext.pack.none": "Pilih paket templat",
- "doctext.sec.register": "Gambar"
+ "doctext.sec.register": "Gambar",
+ "doctext.pack.load": "Muat templat…",
+ "doctext.pack.save": "Simpan sebagai templat…",
+ "doctext.pack.saved": "Templat disimpan: {path}",
+ "doctext.pack.empty": "Belum ada teks Anda sendiri untuk disimpan"
 }

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listák és táblázat",
+ "plist.empty": "Még nincs kitölthető paraméter.",
+ "plist.param": "Paraméter",
+ "plist.values": "Értéklista (üres: bármilyen szöveg)",
+ "plist.new_value": "Új érték",
+ "plist.add": "Érték hozzáadása",
+ "plist.remove": "Eltávolítás",
+ "plist.fill": "Kitöltés táblázatból",
+ "plist.by": "Elemek keresése",
+ "plist.by_number": "Elemszám alapján",
+ "plist.paste": "Elemenként egy sor: kulcs, tabulátor vagy pontosvessző, érték",
+ "plist.preview": "Változások megjelenítése",
+ "plist.apply": "Értékek beírása",
+ "plist.matched": "Talált sorok: {n}",
+ "plist.to_write": "Beírandó értékek: {n}",
+ "plist.locked": "Zárolt, változatlan: {n}",
+ "plist.unmatched": "Nem talált sorok: {n}",
+ "plist.refused": "Elutasított sorok: {n}",
+ "plist.written": "Beírt értékek: {n}",
+ "plist.not_in_list": "A(z) \"{text}\" nincs az értéklistában"
+}

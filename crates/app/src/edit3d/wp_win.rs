@@ -227,7 +227,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
         }
         Act::Ref => {
             let rps = a.ed.model.ref_planes().unwrap_or_default();
-            let Some(wp) = rps.get(w.rp).and_then(|r| WorkPlane::vertical(r.0, r.1, r.2)) else {
+            let Some(wp) = rps.get(w.rp).and_then(|r| WorkPlane::vertical_at(r.0, r.1, r.2, a.view.e3.plane_zero)) else {
                 a.ed.status = Some(super::tr(ru, "e3d.wp.no_ref"));
                 return false;
             };
@@ -423,6 +423,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     kit::Dialog::new("workplane", title, kit::DialogSize::Tool)
         .open(&mut open)
         .scroll_body()
+        .holds_text(!w.name.trim().is_empty())
         .show(ctx, |ui| act = body(ui, &mut w, &a.view.e3, &a.ed, &a.sh.cat));
     // picking a face or points happens in the 3D view: the window steps aside
     if let Some(x) = act {

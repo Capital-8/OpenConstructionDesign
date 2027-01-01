@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Mga circuit",
+ "ce.board.boards": "Mga board",
+ "ce.board.places": "Puwesto",
+ "ce.board.spare": "Bakante",
+ "ce.board.load": "Karga, W",
+ "ce.board.fed": "Pinapakain mula sa",
+ "ce.board.total": "Kabuuan",
+ "ce.board.sheet": "Sheet",
+ "ce.board.diagram": "Diagram sa sheet",
+ "ce.board.no_sheet": "Magdagdag muna ng sheet, saka ilagay rito ang diagram ng board.",
+ "ce.board.placed": "Nasa sheet {sheet} ang diagram ng {board}.",
+ "ce.board.sld_title": "Single-line diagram",
+ "ce.board.hint": "Puwesto: i-type kung ilang pole ang kasya sa board. Idinaragdag ng pinapakaing board ang karga nito sa nasa itaas.",
+ "mep.err.board_loop": "Pinapakain na ng board na ito ang napiling board: pumili ng iba.",
+ "mep.err.board_no_power": "Walang power connector ang board na ito, kaya hindi ito mapapakain.",
+ "mep.err.board_places": "May 1 hanggang 1000 puwesto ang isang board.",
+ "mep.err.sld_no_board": "Wala sa modelo ang board na ito.",
+ "mep.err.sld_placed": "Ipinapakita na ng sheet na ito ang diagram ng board na ito."
+}

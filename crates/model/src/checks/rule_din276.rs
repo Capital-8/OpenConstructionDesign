@@ -23,7 +23,7 @@ pub fn is_din276(param: &str) -> bool {
     matches!(s.as_str(), "DIN276" | "KG" | "KOSTENGRUPPE")
 }
 
-/// `331`, `KG 331`, `331.10` or `331 Tragende Außenwände`: three digits, the first 1 to 8.
+/// `331`, `KG 331`, `331.10` or `331 Wand`: three digits, the first 1 to 8.
 pub fn cost_group_ok(v: &str) -> bool {
     let v = v.trim();
     let v = v.strip_prefix("KG").or_else(|| v.strip_prefix("kg")).unwrap_or(v).trim_start();
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn cost_groups_are_three_digits_from_100_to_899() {
-        for ok in ["331", "KG 331", "kg331", "300", "331.10", "331 Tragende Außenwände", " 410 "] {
+        for ok in ["331", "KG 331", "kg331", "300", "331.10", "331 Wand", " 410 "] {
             assert!(cost_group_ok(ok), "{ok}");
         }
         for bad in ["31", "3310", "931", "033", "33a", "331.", "Wand", "KG", "3 31"] {

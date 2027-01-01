@@ -21,6 +21,10 @@ pub struct View {
     pub center: [f64; 2],
     /// The plane being dragged: name, x axis, current position.
     pub drag: Option<(String, bool, f64)>,
+    /// The body picked by a click.
+    pub body: Option<String>,
+    /// The picked dimension: its place among the constraints.
+    pub dim: Option<usize>,
 }
 
 struct Plane {
@@ -57,6 +61,13 @@ fn planes(f: &Family, r: &Resolved) -> Vec<Plane> {
     v
 }
 
+/// Says that the picture is of a value that is not entered yet.
+pub(super) fn preview_mark(painter: &egui::Painter, th: &Theme) {
+    let at = painter.clip_rect().left_top() + egui::vec2(8.0, 6.0);
+    let font = FontId::proportional(ddc_ui::theme::type_size::BODY);
+    painter.text(at, Align2::LEFT_TOP, crate::tr("fe.drag.preview", &[]), font, th.c("accent"));
+}
+
 /// Drawing; `Some((plane, position))` means the drag is finished.
 pub fn show(
     ui: &mut egui::Ui,
@@ -71,7 +82,8 @@ pub fn show(
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     let rect = resp.rect;
     painter.rect_filled(rect, ddc_ui::theme::radius::MD, th.c("canvas.paper"));
-    let (Some(f), Some(r0)) = (s.eval.family.as_ref(), s.eval.resolved.as_ref()) else {
+    let eval = s.ahead.eval().unwrap_or(&s.eval);
+    let (Some(f), Some(r0)) = (eval.family.as_ref(), eval.resolved.as_ref()) else {
         painter.text(
             rect.center(),
             Align2::CENTER_CENTER,
@@ -86,9 +98,9 @@ pub fn show(
         .flex
         .last
         .as_ref()
-        .filter(|_| s.flex.show)
+        .filter(|_| s.flex.show && s.ahead.eval().is_none())
         .and_then(|o| o.resolved.as_ref().map(|r| (r, o.built.as_ref())));
-    let (r, built) = flex.unwrap_or((r0, s.eval.built.as_ref()));
+    let (r, built) = flex.unwrap_or((r0, eval.built.as_ref()));
     let pl = planes(f, r);
     let origin = f.ext.origin_at(r).unwrap_or_default();
     let plan: Vec<[f64; 4]> = built
@@ -167,7 +179,10 @@ pub fn show(
         painter.line_segment([to(l[0], l[1]), to(l[2], l[3])], line);
     }
     // planes
-    let rig = s.eval.rig.as_ref();
+    let rig = eval.rig.as_ref();
+    if s.ahead.eval().is_some() {
+        preview_mark(&painter, th);
+    }
     // a plane in an inconsistent set: by constraint indices from the solver
     let bad = |n: &str| {
         rig.is_some_and(|g| {
@@ -298,7 +313,8 @@ pub fn show(
     let at_of = |n: &str| pl.iter().find(|q| q.name == n);
     let dim_col = th.c("accent");
     let mut row = 0f32;
-    for c in &f.ext.cons {
+    let mut labels: Vec<(egui::Rect, usize)> = vec![];
+    for (ci, c) in f.ext.cons.iter().enumerate() {
         match c {
             Cons::Dim { a, b, .. } => {
                 let (Some(qa), Some(qb)) = (at_of(a), at_of(b)) else {
@@ -313,13 +329,14 @@ pub fn show(
                         Pos2::new(to(qb.at, 0.0).x, y),
                     );
                     arrow(&painter, p0, p1, dim_col);
-                    painter.text(
+                    let r = painter.text(
                         Pos2::new((p0.x + p1.x) / 2.0, y - 2.0),
                         Align2::CENTER_BOTTOM,
                         label,
                         font.clone(),
                         dim_col,
                     );
+                    labels.push((r.expand(3.0), ci));
                 } else {
                     let x = rect.right() - 8.0 - 16.0 * row;
                     let (p0, p1) = (
@@ -327,13 +344,14 @@ pub fn show(
                         Pos2::new(x, to(0.0, qb.at).y),
                     );
                     arrow(&painter, p0, p1, dim_col);
-                    painter.text(
+                    let r = painter.text(
                         Pos2::new(x - 3.0, (p0.y + p1.y) / 2.0),
                         Align2::RIGHT_CENTER,
                         label,
                         font.clone(),
                         dim_col,
                     );
+                    labels.push((r.expand(3.0), ci));
                 }
             }
             Cons::Eq(names) => {
@@ -400,6 +418,38 @@ pub fn show(
             }
         }
     }
+    for (r, i) in &labels {
+        let hot = v.dim == Some(*i) || resp.hover_pos().is_some_and(|p| r.contains(p));
+        painter.rect_stroke(*r, 3.0, Stroke::new(if v.dim == Some(*i) { 2.0 } else { 0.8 }, if hot { dim_col } else { dim_col.gamma_multiply(0.4) }), egui::StrokeKind::Outside);
+        if resp.hover_pos().is_some_and(|p| r.contains(p)) {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+    }
+    if let Some([x0, y0, x1, y1]) = built.zip(v.body.as_deref()).and_then(|(b, n)| super::picked::bounds(b, origin, n)) {
+        let mark = egui::Rect::from_two_pos(to(x0, y0), to(x1, y1));
+        painter.rect_filled(mark, 0.0, dim_col.gamma_multiply(0.15));
+        painter.rect_stroke(mark, 0.0, Stroke::new(2.0, dim_col), egui::StrokeKind::Middle);
+    }
+    if resp.clicked() && !key_pan {
+        if let Some(p) = resp.interact_pointer_pos() {
+            v.dim = labels.iter().find(|l| l.0.contains(p)).map(|l| l.1);
+            v.body = match (v.dim, built) {
+                (None, Some(b)) => {
+                    let (x, y) = from(p);
+                    super::picked::at(b, origin, [x, y], v.body.as_deref())
+                }
+                _ => None,
+            };
+        }
+    }
+    let hint = if plan.is_empty() { "fe.canvas.empty" } else { "fe.canvas.click_hint" };
+    painter.text(
+        Pos2::new(rect.center().x, rect.bottom() - 22.0),
+        Align2::CENTER_BOTTOM,
+        cat.t(hint),
+        font.clone(),
+        th.c("text.secondary"),
+    );
     // insertion point
     let o = to(origin.x, origin.y);
     let oc = th.c("canvas.cut");

@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuitos",
+ "ce.board.boards": "Cuadros",
+ "ce.board.places": "Módulos",
+ "ce.board.spare": "Libres",
+ "ce.board.load": "Carga, W",
+ "ce.board.fed": "Alimentado desde",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Plano",
+ "ce.board.diagram": "Esquema en un plano",
+ "ce.board.no_sheet": "Añada primero un plano y después coloque en él el esquema del cuadro.",
+ "ce.board.placed": "El esquema de {board} está en el plano {sheet}.",
+ "ce.board.sld_title": "Esquema unifilar",
+ "ce.board.hint": "Módulos: escriba cuántos polos admite el cuadro. Un cuadro alimentado suma su carga al superior.",
+ "mep.err.board_loop": "El cuadro elegido ya se alimenta desde este: elija otro.",
+ "mep.err.board_no_power": "Este cuadro no tiene conector de fuerza y no se puede alimentar.",
+ "mep.err.board_places": "Un cuadro tiene de 1 a 1000 módulos.",
+ "mep.err.sld_no_board": "Este cuadro no está en el modelo.",
+ "mep.err.sld_placed": "Este plano ya muestra el esquema de este cuadro."
+}

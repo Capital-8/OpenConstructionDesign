@@ -8,6 +8,7 @@
  "stair.comfort": "2R + T",
  "stair.tread_auto": "Kuralla basamak derinliği",
  "stair.tread_auto_tip": "Yazılan basamak derinliğini bırakın ve 2R + T kuralının belirlemesine izin verin",
+ "stair.inner_going": "İç kenarda basamak genişliği",
  "stair.broken": "Bu merdiven katlarına uymuyor",
  "railing.host_stair": "{id} numaralı merdivene bağlı",
  "railing.host_path": "Eskiz korkuluk",

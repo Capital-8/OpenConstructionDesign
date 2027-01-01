@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Kurser",
+ "ce.board.boards": "Tavler",
+ "ce.board.places": "Plasser",
+ "ce.board.spare": "Ledige",
+ "ce.board.load": "Last, W",
+ "ce.board.fed": "Mates fra",
+ "ce.board.total": "Totalt",
+ "ce.board.sheet": "Tegning",
+ "ce.board.diagram": "Skjema på tegning",
+ "ce.board.no_sheet": "Legg til en tegning først, og plasser så tavlens skjema på den.",
+ "ce.board.placed": "Skjemaet for {board} ligger på tegning {sheet}.",
+ "ce.board.sld_title": "Enlinjeskjema",
+ "ce.board.hint": "Plasser: skriv hvor mange poler tavlen rommer. En matet tavle legger lasten sin til den over.",
+ "mep.err.board_loop": "Den valgte tavlen mates allerede fra denne: velg en annen.",
+ "mep.err.board_no_power": "Denne tavlen har ingen krafttilkobling og kan ikke mates.",
+ "mep.err.board_places": "En tavle har 1 til 1000 plasser.",
+ "mep.err.sld_no_board": "Tavlen finnes ikke i modellen.",
+ "mep.err.sld_placed": "Denne tegningen viser allerede skjemaet for denne tavlen."
+}

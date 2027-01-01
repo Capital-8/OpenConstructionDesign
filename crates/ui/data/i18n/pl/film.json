@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "Film z widoków",
+ "render_pro.film_tip": "Film przelatujący kolejno przez zapisane widoki 3D",
+ "render_pro.film_few": "Najpierw zapisz co najmniej dwa widoki 3D: film leci od jednego do następnego"
+}

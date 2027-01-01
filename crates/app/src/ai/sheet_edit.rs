@@ -117,7 +117,7 @@ impl SheetsStep {
                     m.set_view_category_visible(*view, category, *visible)?;
                 }
                 // a 3D view is a picture of the model: no dimension chains of its own
-                Op::Dims(Some(ViewRef::View3d(_))) => {}
+                Op::Dims(Some(ViewRef::View3d(_) | ViewRef::Iso { .. })) => {}
                 Op::Dims(Some(ViewRef::Plan { level, .. })) => {
                     made.extend(m.dimension_level(*level)?.into_iter().map(|id| ("dim", id)));
                 }
@@ -766,7 +766,7 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
                 ViewRef::Plan { level, .. } => ViewKey::Plan(*level),
                 ViewRef::View(id) => ViewKey::Section(*id),
                 // a saved 3D view keeps its category rules in its own spec
-                ViewRef::View3d(_) => continue,
+                ViewRef::View3d(_) | ViewRef::Iso { .. } => continue,
             };
             let now = m.view_gfx(key).map_err(|e| e.to_string())?;
             for &category in list.iter() {
@@ -1053,6 +1053,7 @@ fn same_view(a: &ViewRef, b: &ViewRef) -> bool {
     match (a, b) {
         (ViewRef::Plan { level: a, .. }, ViewRef::Plan { level: b, .. }) => a == b,
         (ViewRef::View(a), ViewRef::View(b)) | (ViewRef::View3d(a), ViewRef::View3d(b)) => a == b,
+        (ViewRef::Iso { system: a, page: p }, ViewRef::Iso { system: b, page: q }) => a == b && p == q,
         _ => false,
     }
 }

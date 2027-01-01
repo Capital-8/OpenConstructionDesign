@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "freies Stabende",
  "rebar.an.issue.short": "Stab ist zu kurz",
  "rebar.an.issue.close_nodes": "Knoten liegen nahe beieinander, sind aber nicht zusammengeführt",
- "rebar.an.issue.unsupported": "kein Pfad zu einem Auflager"
+ "rebar.an.issue.unsupported": "kein Pfad zu einem Auflager",
+ "rebar.type.new": "Neuer Stabtyp",
+ "rebar.type.mandrel": "Biegerollen-Ø, × d",
+ "rebar.type.save": "Stabtyp speichern"
 }

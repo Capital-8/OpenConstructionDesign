@@ -153,6 +153,15 @@ pub(crate) fn index(t: ParamType, v: &str, names: &[String]) -> usize {
     }
 }
 
+/// Position of a held value in [`choices`] or in a value list, which reads in project units.
+pub(crate) fn picked(t: ParamType, v: &Option<ddc_model::PVal>, names: &[String], u: Units, ru: bool) -> usize {
+    let held = match t {
+        ParamType::YesNo => v.as_ref().map(|v| v.text()).unwrap_or_default(),
+        t => super::shown(v, t, u, ru),
+    };
+    index(t, &held, names)
+}
+
 /// Text that stores the picked position; empty clears the value.
 pub(crate) fn commit(t: ParamType, at: usize, names: &[String]) -> String {
     match t {
@@ -236,7 +245,28 @@ pub(crate) fn info(ed: &Editor, d: &ParamDef, at: Option<(&str, i64)>, ru: bool)
             tip.push(crate::tr_str(ru, "params_ext.is_default").to_string());
         }
     }
-    Info { formula: x.formula.is_some(), tip: tip.join("\n"), fault, choices: Arc::new(choices(ed, d.spec.ptype, ru)) }
+    let mut names = choices(ed, d.spec.ptype, ru);
+    // yes/no and material lists keep their own positions
+    if !matches!(d.spec.ptype, ParamType::YesNo | ParamType::Material | ParamType::Reference) {
+        let read = |t: &str| {
+            let v = ddc_model::parse_value(d.spec.ptype, t).ok();
+            super::shown(&v, d.spec.ptype, ed.tool.units, ru)
+        };
+        names = ed.model.param_list(d.id).unwrap_or_default().iter().map(|t| read(t)).collect();
+        if !names.is_empty() {
+            // a value from before the list is still shown as it is
+            let row = at.and_then(|(k, i)| match d.spec.per_type {
+                true => ed.model.type_of(k, i).ok().flatten().map(|(t, i)| (t.to_string(), i)),
+                false => Some((k.to_string(), i)),
+            });
+            let held = row.and_then(|(k, i)| ed.model.param_value(d.id, &k, i).ok().flatten());
+            if let Some(h) = held.map(|v| super::shown(&Some(v), d.spec.ptype, ed.tool.units, ru)).filter(|h| !h.is_empty() && !names.contains(h)) {
+                names.push(h);
+            }
+            names.push(crate::tr_str(ru, "params_list.not_set").to_string());
+        }
+    }
+    Info { formula: x.formula.is_some(), tip: tip.join("\n"), fault, choices: Arc::new(names) }
 }
 
 /// The value cell of a computed parameter: read only, the reason in place of a missing value.

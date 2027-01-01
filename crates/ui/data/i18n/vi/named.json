@@ -1,0 +1,20 @@
+{
+ "named.title": "Giá trị đặt tên",
+ "named.one": "giá trị đặt tên",
+ "named.empty": "Chưa có giá trị đặt tên",
+ "named.empty_hint": "Đặt tên cho một kích thước một lần, chỉ ra nó điều khiển gì và đổi tại đây cho cả công trình",
+ "named.field": "Giá trị hoặc công thức",
+ "named.help": "Một chiều dài như 3500, hoặc công thức dùng các tên này: {names}",
+ "named.drives": "Điều khiển",
+ "named.storey": "Tầng phía trên {what}",
+ "named.spacing": "Bước trục {what}",
+ "named.width": "Chiều rộng {what}",
+ "named.height": "Chiều cao {what}",
+ "named.sill": "Chiều cao bậu {what}",
+ "named.add_storey": "Thêm chiều cao tầng",
+ "named.add_spacing": "Thêm bước trục",
+ "named.add_openings": "Để điều khiển kích thước cửa đi hoặc cửa sổ, hãy chọn chúng trong mô hình",
+ "named.release": "Bỏ liên kết",
+ "named.new": "Giá trị mới",
+ "named.used_by": "Dùng bởi: {list}"
+}

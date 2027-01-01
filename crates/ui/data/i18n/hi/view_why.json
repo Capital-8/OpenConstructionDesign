@@ -1,0 +1,18 @@
+{
+ "view_why.title": "इस दृश्य में छिपे",
+ "view_why.by_hand": "हाथ से छिपाए: {n}",
+ "view_why.category": "{name} बंद: {n}",
+ "view_why.filter": "फ़िल्टर \"{name}\" छिपाता है: {n}",
+ "view_why.phase": "चरण फ़िल्टर से छिपे: {n}",
+ "view_why.other_phase": "दृश्य के चरण के बाद बने या पहले गिराए गए: {n}",
+ "view_why.wall": "इसकी दीवार छिपी है",
+ "view_why.selected": "चुना हुआ तत्व",
+ "view_why.look_filter": "रूप फ़िल्टर \"{name}\" से है",
+ "view_why.look_category": "रूप {name} की सेटिंग से है",
+ "view_why.look_phase": "रूप चरण फ़िल्टर से है",
+ "view_why.none": "दृश्य की कोई सेटिंग इसे न छिपाती है न बदलती है। न दिखे तो दृश्य सीमा और क्रॉप जाँचें।",
+ "view_why.filter_from_sel": "चुने हुए तत्व से नया फ़िल्टर",
+ "view_why.matches": "अभी मेल खाते: {n}",
+ "view_why.will_change": "लागू करने से क्या बदलेगा",
+ "view_why.no_change": "कोई बदलाव नहीं"
+}

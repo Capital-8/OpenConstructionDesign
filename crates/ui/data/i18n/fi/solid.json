@@ -55,6 +55,7 @@
  "solid.opt.rise": "Polun nousu",
  "hint.solid.hole": "Piirrä reikä profiilin sisään ja sulje se; Enter ilman pisteitä jatkaa",
  "solid.opt.holes": "Aukkojen kanssa",
+ "solid.opt.form_sketch": "Aukot, akseli, taso",
  "solid.opt.face": "Pinnalle",
  "solid.issue.no3d": "Kappale {id}: tyhjää tilaa ei leikata kohteesta {what} 3D-tilassa (osittainen, ei prisma tai reunalla)",
  "solid.issue.host.wall": "seinät",

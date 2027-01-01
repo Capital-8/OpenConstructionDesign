@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Jeu de modèles non appliqué : {error}",
  "doctext.pack.hint": "Définit les titres des documents et les textes des chapitres pour le pays ; vos propres textes sont conservés",
  "doctext.pack.none": "Choisissez un jeu de modèles",
- "doctext.sec.register": "Plans"
+ "doctext.sec.register": "Plans",
+ "doctext.pack.load": "Charger un modèle…",
+ "doctext.pack.save": "Enregistrer comme modèle…",
+ "doctext.pack.saved": "Modèle enregistré : {path}",
+ "doctext.pack.empty": "Aucun texte personnel à enregistrer pour l'instant"
 }

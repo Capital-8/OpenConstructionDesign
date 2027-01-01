@@ -1157,6 +1157,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             width: spec.width,
             max_riser: spec.max_riser,
             landing: spec.landing,
+            wind: None,
         });
     }
     for (i, s) in list(&a["shafts"], "shafts", &mut p).iter().enumerate() {
@@ -1461,7 +1462,7 @@ fn lacks(
 
 /// Doors in the straight walls of a level, as their two ends on the wall axis.
 fn old_doors(m: &Model, level: i64) -> Vec<(P2, P2)> {
-    let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 AND lower(o.kind) LIKE '%door%' AND COALESCE(w.bulge, 0)=0";
+    let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 AND lower(o.kind) LIKE '%door%' AND COALESCE(w.bulge, 0)=0 ORDER BY w.id, o.id";
     let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
     let rows = st.query_map([level], |r| {
         let f = |k: usize| r.get::<_, f64>(k);

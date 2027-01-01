@@ -1,0 +1,13 @@
+{
+ "llist.title": "লক ও নিয়ম",
+ "llist.empty": "কিছুই লক বা পিন করা নেই।",
+ "llist.show": "দেখান",
+ "llist.pinned": "পিন করা: {what}",
+ "llist.value": "লক করা মান \"{name}\": {what}",
+ "llist.add_rule": "নতুন দূরত্ব নিয়ম",
+ "llist.cancel": "বাতিল",
+ "llist.pick_first": "প্ল্যানে একটি দেয়ালে ক্লিক করুন।",
+ "llist.pick_second": "একটি অক্ষ বা সমান্তরাল দেয়ালে ক্লিক করুন।",
+ "llist.rule_grid": "{what} অক্ষ {grid} থেকে {d} দূরে থাকে",
+ "llist.rule_wall": "{what} {other} থেকে {d} দূরে থাকে"
+}

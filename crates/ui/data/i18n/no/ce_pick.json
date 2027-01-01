@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Kurs fra valgte enheter",
+ "ce.pick.board": "Tavle",
+ "ce.pick.delete": "Slett kurs",
+ "ce.pick.hint": "Velg stikkontakter eller armaturer i modellen, og opprett kursen her.",
+ "ce.pick.no_board": "Plasser først en fordelingstavle.",
+ "mep.err.circuit_nothing": "Ingenting i utvalget bruker strøm: velg stikkontakter, armaturer eller brytere.",
+ "mep.err.circuit_mixed": "Lys og stikkontakter går på egne kurser: velg én type.",
+ "ce.pick.lost": "Ulagrede endringer i denne kursen går tapt. Trykk Slett en gang til for å fjerne den.",
+ "ce.pick.keep": "Behold den"
+}

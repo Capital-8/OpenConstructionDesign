@@ -27,5 +27,12 @@
  "cls.from_family": "Kao u obitelji",
  "cls.pick": "Odaberi elemente bez kôda",
  "cls.all_coded": "Svaki element ima kôd",
- "cls.own_codes": "Elementi koji zadržavaju vlastiti, drukčiji kôd: {n}"
+ "cls.own_codes": "Elementi koji zadržavaju vlastiti, drukčiji kôd: {n}",
+ "cls.rules.title": "Tablica kodova s pravilima",
+ "cls.rules.load": "Učitaj tablicu…",
+ "cls.rules.hint": "Vlastita CSV/XLSX datoteka, jedan redak po kodu: kod; naziv; pravilo. Pravilo je kategorija (wall, door) ili upit. Pravila popunjavaju samo elemente bez koda; vrijedi prvi odgovarajući redak.",
+ "cls.rules.apply": "Primijeni pravila: {n}",
+ "cls.rules.done": "Kodovi upisani na elemente: {n}.",
+ "cls.rules.bad": "Pravilo nije razumljivo",
+ "cls.rules.file": "Tablica nije pročitana: {e}"
 }

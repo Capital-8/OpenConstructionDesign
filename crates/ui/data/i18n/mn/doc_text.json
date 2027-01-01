@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Загварын багц хэрэглэгдсэнгүй: {error}",
  "doctext.pack.hint": "Тухайн улсын баримтын гарчиг, бүлгийн текстийг тохируулна; таны өөрийн текст хэвээр үлдэнэ",
  "doctext.pack.none": "Загварын багц сонгох",
- "doctext.sec.register": "Зургууд"
+ "doctext.sec.register": "Зургууд",
+ "doctext.pack.load": "Загвар ачих…",
+ "doctext.pack.save": "Загвараар хадгалах…",
+ "doctext.pack.saved": "Загвар хадгалагдлаа: {path}",
+ "doctext.pack.empty": "Хадгалах өөрийн текст одоогоор алга"
 }

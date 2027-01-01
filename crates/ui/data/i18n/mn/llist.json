@@ -1,0 +1,13 @@
+{
+ "llist.title": "Түгжээ ба дүрэм",
+ "llist.empty": "Түгжсэн эсвэл бэхэлсэн зүйл алга.",
+ "llist.show": "Харуулах",
+ "llist.pinned": "Бэхэлсэн: {what}",
+ "llist.value": "Түгжсэн утга «{name}»: {what}",
+ "llist.add_rule": "Шинэ зайн дүрэм",
+ "llist.cancel": "Болих",
+ "llist.pick_first": "Планд хана дээр дарна уу.",
+ "llist.pick_second": "Тэнхлэг эсвэл параллель хана дээр дарна уу.",
+ "llist.rule_grid": "{what} {grid} тэнхлэгээс {d} зайд байна",
+ "llist.rule_wall": "{what} {other}-аас {d} зайд байна"
+}

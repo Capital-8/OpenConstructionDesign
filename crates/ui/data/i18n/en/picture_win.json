@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Picture",
+ "picture_win.button": "Picture…",
+ "picture_win.morning": "Morning",
+ "picture_win.midday": "Midday",
+ "picture_win.evening": "Evening",
+ "picture_win.mono": "Monochrome",
+ "picture_win.drawing": "Drawing",
+ "picture_win.size": "Size",
+ "picture_win.date": "Date of the sun",
+ "picture_win.make": "Make picture",
+ "picture_win.recent": "Last pictures",
+ "picture_win.none": "None yet"
+}

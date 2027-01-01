@@ -1,0 +1,22 @@
+{
+ "plist.title": "รายการและตาราง",
+ "plist.empty": "ยังไม่มีพารามิเตอร์ให้กรอก",
+ "plist.param": "พารามิเตอร์",
+ "plist.values": "รายการค่า (ว่าง: ข้อความใดก็ได้)",
+ "plist.new_value": "ค่าใหม่",
+ "plist.add": "เพิ่มค่า",
+ "plist.remove": "เอาออก",
+ "plist.fill": "กรอกจากตาราง",
+ "plist.by": "ค้นหาชิ้นส่วนตาม",
+ "plist.by_number": "หมายเลขชิ้นส่วน",
+ "plist.paste": "หนึ่งแถวต่อชิ้นส่วน: คีย์ แท็บหรืออัฒภาค (;) ค่า",
+ "plist.preview": "แสดงการเปลี่ยนแปลง",
+ "plist.apply": "เขียนค่า",
+ "plist.matched": "แถวที่พบ: {n}",
+ "plist.to_write": "ค่าที่จะเขียน: {n}",
+ "plist.locked": "ล็อกไว้และคงเดิม: {n}",
+ "plist.unmatched": "แถวที่ไม่พบ: {n}",
+ "plist.refused": "แถวที่ถูกปฏิเสธ: {n}",
+ "plist.written": "ค่าที่เขียนแล้ว: {n}",
+ "plist.not_in_list": "\"{text}\" ไม่อยู่ในรายการค่า"
+}

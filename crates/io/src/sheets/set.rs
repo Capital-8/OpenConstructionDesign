@@ -86,6 +86,8 @@ pub struct Placed {
 }
 
 pub struct Composed {
+    /// Stairs and ramps seen on the sheet that cannot be built; their words are in `warnings` too.
+    pub unbuilt: Vec<Unbuilt>,
     pub drawing: SheetDrawing,
     pub placed: Vec<Placed>,
     /// What did not fit on the sheet: shown on the canvas, in the preview and in the print report.
@@ -94,19 +96,69 @@ pub struct Composed {
     pub unfilled: Vec<String>,
     /// How many of the first `unfilled` are tables the model has nothing to list in.
     pub blank: usize,
+    /// Views drawn beside their stored centre, for a legend or to clear the frame and the title
+    /// block: viewport, the stored centre, the whole shift and the legend's part of it, mm.
+    pub moved: Vec<(i64, (f64, f64), [f64; 2], [f64; 2])>,
+}
+
+impl Composed {
+    /// The sheet point the middle of viewport `vp` is drawn at, mm. A centre stored after this
+    /// sheet was composed is returned as it is.
+    pub fn centre_of(&self, vp: i64, def: &ViewportDef) -> (f64, f64) {
+        let c = def.center;
+        let shift = self.moved.iter().find(|m| m.0 == vp && m.1 == c).map_or([0.0, 0.0], |m| m.2);
+        (c.0 + shift[0], c.1 + shift[1])
+    }
+
+    /// The centre to store so that `vp` is drawn at `drawn`: a legend widens the frame on one
+    /// side, and that offset is added again when the sheet is composed.
+    pub fn stored_at(&self, vp: i64, drawn: (f64, f64)) -> (f64, f64) {
+        let legend = self.moved.iter().find(|m| m.0 == vp).map_or([0.0, 0.0], |m| m.3);
+        (drawn.0 - legend[0], drawn.1 - legend[1])
+    }
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
 }
 
+/// Table and id of an element that cannot be built, and the words that name it.
+pub type Unbuilt = (&'static str, i64, String);
+
+/// The stairs and ramps that `views` show as a stand-in, each once.
+fn unbuilt_on(vps: &[(i64, ViewportDef)], views: &[PlanView], ctx: &Ctx) -> Vec<Unbuilt> {
+    let mut seen = std::collections::BTreeSet::new();
+    for ((_, v), d) in vps.iter().zip(views) {
+        for p in &d.prims {
+            if let ViewPrim::Edge { table, element, class: ddc_model::LineClass::Unbuilt, .. } = p {
+                if super::dset::draws_in(p, v.crop) {
+                    seen.insert((*table, *element));
+                }
+            }
+        }
+    }
+    let words = |(table, id): (&'static str, i64)| {
+        let (name, why) = match table {
+            "ramp" => ("tool.ramp", "core_tools.ramp.broken_mark"),
+            _ => ("tool.stair", "stair.broken"),
+        };
+        let why = (ctx.text)(why);
+        let why = why.trim_start_matches(['\u{26a0}', '\u{fe0f}', ' ']);
+        (table, id, format!("{} #{id}: {why}", (ctx.text)(name)))
+    };
+    seen.into_iter().map(words).collect()
+}
+
 /// The crop a viewport draws with: its own, the view's crop region, or where both are set the
 /// part they share (an empty overlap keeps the viewport's own).
 pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
+    if matches!(v.view, ViewRef::Iso { .. }) {
+        return Ok(v.crop);
+    }
     let key = match v.view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
-        ViewRef::View3d(_) => ddc_model::ViewKey::ThreeD,
+        ViewRef::View3d(_) | ViewRef::Iso { .. } => ddc_model::ViewKey::ThreeD,
     };
     let view = m.view_crop(key).map_err(me)?;
     Ok(match (v.crop, view) {
@@ -129,12 +181,33 @@ pub fn placed_crop(m: &Model, id: Option<i64>, v: &ViewportDef) -> Result<Option
     effective_crop(m, v)
 }
 
+/// Room beside and above the crop of a section for the head of a level or of a grid, mm.
+const HEAD_BESIDE: f64 = 45.0;
+const HEAD_OVER: f64 = 15.0;
+
+/// Levels and grids of a cropped section end at the crop, so that their heads are drawn there;
+/// those wholly outside it go.
+fn heads_at_crop(prims: &mut Vec<ViewPrim>, c: [f64; 4]) {
+    let [x0, y0, x1, y1] = c;
+    prims.retain_mut(|p| match p {
+        ViewPrim::Level { a, b, .. } => {
+            (a.0, b.0) = (a.0.max(x0), b.0.min(x1));
+            a.1 >= y0 - 1e-6 && a.1 <= y1 + 1e-6 && a.0 < b.0
+        }
+        ViewPrim::Grid { a, b, .. } => {
+            (a.1, b.1) = (a.1.clamp(y0, y1), b.1.clamp(y0, y1));
+            a.0 >= x0 - 1e-6 && a.0 <= x1 + 1e-6 && (a.1 - b.1).abs() > 1e-9
+        }
+        _ => true,
+    });
+}
+
 /// How far, mm, the annotations of a view reach past its crop on paper.
 pub(super) fn annotation_crop(m: &Model, view: &ViewRef) -> Result<f64, SheetError> {
     let key = match *view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
-        ViewRef::View3d(_) => return Ok(0.0),
+        ViewRef::View3d(_) | ViewRef::Iso { .. } => return Ok(0.0),
     };
     Ok(m.annotation_crop(key).map_err(me)?.unwrap_or(0.0))
 }
@@ -208,7 +281,56 @@ fn plain_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
             .draw_view_def(id, &m.grid_axes(None).map_err(me)?)
             .map_err(me),
         ViewRef::View3d(id) => m.draw_view3d(id).map_err(me),
+        ViewRef::Iso { system, page } => iso_view(m, v, system, page, ddc_model::IsoWords::default()),
     }
+}
+
+/// A page of the isometric of a system as a view: paper millimetres turned into model metres at
+/// the viewport's scale, so that it prints at its own size whatever that scale is.
+fn iso_view(m: &Model, v: &ViewportDef, system: i64, page: u32, words: ddc_model::IsoWords) -> Result<PlanView, SheetError> {
+    use ddc_model::{Anno, AnnoShape, AnnoView, IsoStyle, LineStyle, TextNote, TextStyle};
+    let paper = ddc_model::IsoPaper::on_sheet(&m.sheet(v.sheet).map_err(me)?.paper);
+    let drawing = m.mep_iso_of_system(system, paper, words.clone()).map_err(me)?;
+    let (w, h) = paper.size();
+    let k = v.scale / 1000.0;
+    let at = |p: (f64, f64)| ((p.0 - w / 2.0) * k, (p.1 - h / 2.0) * k);
+    let item = |shape, height_mm, weight_mm| ViewPrim::Anno {
+        item: Anno {
+            id: 0,
+            view: AnnoView::Plan(0),
+            shape,
+            text_style: None,
+            line_style: None,
+            text: TextStyle { height_mm, ..Default::default() },
+            line: LineStyle { weight_mm, ..Default::default() },
+            detail: None,
+            spot: None,
+            dim: None,
+        },
+    };
+    let mut prims = vec![];
+    if drawing.sheets.get(page as usize).is_none() {
+        // the system got shorter or the paper larger: say which page is missing
+        let total = drawing.sheets.len().to_string();
+        let text = words.sheet.replace("{n}", &(page + 1).to_string()).replace("{total}", &total);
+        prims.push(item(AnnoShape::Text(TextNote::new(at((w / 2.0 - 30.0, h / 2.0)), &text)), 5.0, 0.13));
+    }
+    if let Some(sheet) = drawing.sheets.get(page as usize) {
+        for l in &sheet.lines {
+            let weight = match l.style {
+                IsoStyle::Pipe => 0.7,
+                IsoStyle::Symbol => 0.35,
+                IsoStyle::Thin => 0.13,
+            };
+            prims.push(item(AnnoShape::Line { pts: vec![at(l.a), at(l.b)], closed: false }, 2.5, weight));
+        }
+        for t in &sheet.texts {
+            // a note hangs from the top of its line
+            let note = TextNote::new(at((t.at.0, t.at.1 + t.h)), &t.text);
+            prims.push(item(AnnoShape::Text(note), t.h, 0.13));
+        }
+    }
+    Ok(PlanView { prims, bbox: [-w / 2.0 * k, -h / 2.0 * k, w / 2.0 * k, h / 2.0 * k], dims: None })
 }
 
 /// The plans, sections and elevations of a drawing set are drawings of the building.
@@ -310,6 +432,31 @@ pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: O
         }
     }
     bb
+}
+
+/// A legend beside a placed plan does not move the building: the viewport grows on the legend's
+/// side. The sheet mm from the stored centre to the middle of the grown rectangle.
+fn legend_shift(v: &ViewportDef, d: &PlanView, standard: &str, pens: Option<&super::PenSet>) -> [f64; 2] {
+    let ViewRef::Plan { level, .. } = v.view else { return [0.0; 2] };
+    let own = ddc_model::AnnoView::Plan(level);
+    let note = |p: &ViewPrim| matches!(p, ViewPrim::Anno { item } if item.id == 0 && item.view == own);
+    if v.crop.is_some() || !d.prims.iter().any(note) {
+        return [0.0; 2];
+    }
+    let mut bare = d.clone();
+    bare.prims.retain(|p| !note(p) && !matches!(p, ViewPrim::AreaFill { room: 0, .. }));
+    let [all, b] = [d, &bare].map(|d| extent_with_pens(d, v.scale, standard, pens));
+    [0, 1].map(|k| (all[k] + all[k + 2] - b[k] - b[k + 2]) / 2.0 * 1000.0 / v.scale)
+}
+
+/// [`legend_shift`] of viewport `v` with the pens its sheet is composed with; none on a set sheet.
+pub fn legend_shift_on(m: &Model, v: &ViewportDef) -> Result<[f64; 2], SheetError> {
+    let s = m.sheet(v.sheet).map_err(me)?;
+    if s.fields.contains_key(ddc_model::DSET_FIELD) {
+        return Ok([0.0; 2]);
+    }
+    let (pens, _) = super::sheet_pens(m, &s)?;
+    Ok(legend_shift(v, &view_drawing(m, v)?, &s.standard, pens.as_ref()))
 }
 
 /// Viewport rectangle on the sheet from its model box `bx`.
@@ -416,7 +563,8 @@ fn auto_fields(
         }
     };
     put("title", s.name.clone());
-    let mut scales: Vec<f64> = vps.iter().map(|v| v.1.scale).collect();
+    // an isometric is not to scale: its viewport states none
+    let mut scales: Vec<f64> = vps.iter().filter(|v| !matches!(v.1.view, ViewRef::Iso { .. })).map(|v| v.1.scale).collect();
     scales.sort_by(f64::total_cmp);
     scales.dedup();
     let gost = s.standard == "gost";
@@ -529,16 +677,64 @@ impl SheetDrawing {
     /// has the room colours of an area plan, which end with the model.
     pub(super) fn clip_view(&mut self, k: usize, r: [f64; 4], more: f64, areas: bool) {
         let wide = [r[0] - more, r[1] - more, r[2] + 2.0 * more, r[3] + 2.0 * more];
-        let marks = std::mem::take(&mut self.marks);
+        let mut marks = std::mem::take(&mut self.marks);
+        // the frame of a tag the edge cuts goes whole, with its words and the leader drawn after it
+        let cut: Vec<[f64; 4]> = marks
+            .iter()
+            .filter_map(|(v, m)| match m {
+                Mark::Line { pts, closed: true, layer: TAGS, .. } if *v == Some(k) => Some((super::dset::mark_box(m), pts)),
+                _ => None,
+            })
+            .filter(|(b, pts)| b[2] - b[0] < 30.0 && b[3] - b[1] < 30.0 && pts.iter().any(|&p| inside(p, wide)) && !pts.iter().all(|&p| inside(p, wide)))
+            .map(|(b, _)| b)
+            .collect();
+        // a section or an elevation: its level and grid heads stand just outside the crop
+        let upright = marks.iter().any(|(v, m)| *v == Some(k) && super::mask::layer_of(m) == LEVELS);
+        let heads = [wide[0] - HEAD_BESIDE, wide[1] - HEAD_OVER, wide[2] + 2.0 * HEAD_BESIDE, wide[3] + 2.0 * HEAD_OVER];
+        let mut framed: Option<[f64; 4]> = None;
+        marks.retain(|(v, m)| {
+            let b = super::dset::mark_box(m);
+            let held = framed.take();
+            if let (true, Mark::Line { pts, closed: false, layer: TAGS, .. }, Some(f)) = (*v == Some(k), m, held) {
+                if [pts.first(), pts.last()].into_iter().flatten().any(|p| f[0] - 0.05 <= p[0] && p[0] <= f[2] + 0.05 && f[1] - 0.05 <= p[1] && p[1] <= f[3] + 0.05) {
+                    return false;
+                }
+            }
+            if matches!(m, Mark::Line { closed: true, layer: TAGS, .. }) && *v == Some(k) {
+                framed = cut.iter().find(|c| **c == b).copied();
+            }
+            let on = |c: &[f64; 4]| c[0] - 0.01 <= b[0] && c[1] - 0.01 <= b[1] && b[2] <= c[2] + 0.01 && b[3] <= c[3] + 0.01;
+            *v != Some(k) || super::mask::layer_of(m) != TAGS || !cut.iter().any(on)
+        });
         clip_each(marks, &mut self.marks, k, |m| match m {
             Mark::Fill { rgb: Some(_), layer: DETAIL, .. } if areas => r,
+            m if upright && [GRID, LEVELS].contains(&super::mask::layer_of(m)) => heads,
             m if [TAGS, DIMS, GRID, LEVELS, DETAIL, NOTES].contains(&super::mask::layer_of(m)) => wide,
             _ => r,
         });
         let r = wide;
+        // a figure whose line the crop took away measures nothing
+        let gone: Vec<usize> = (0..self.marks.len()).filter(|&i| self.marks[i].0 == Some(k) && lone_figure(&self.marks, i, r)).collect();
+        for i in gone.into_iter().rev() {
+            self.marks.remove(i);
+        }
         // a mark cut away takes its link with it
         self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
+}
+
+/// Whether mark `i` is the figure of a size at the edge of the crop `r` with no size line left by it.
+fn lone_figure(marks: &[(Option<usize>, Mark)], i: usize, r: [f64; 4]) -> bool {
+    let (vp, Mark::Text { pos, h, rot, s, layer: DIMS, .. }) = &marks[i] else { return false };
+    let b = super::annot::text_rect(*pos, *h, *rot, s);
+    let b = [b[0] - h, b[1] - h, b[2] + h, b[3] + h];
+    if b[0] > r[0] && b[1] > r[1] && b[2] < r[0] + r[2] && b[3] < r[1] + r[3] {
+        return false;
+    }
+    !marks.iter().any(|(v, m)| {
+        let Mark::Line { pts, layer: DIMS, .. } = m else { return false };
+        v == vp && pts.windows(2).any(|w| super::declutter::crosses(&(w[0], w[1]), b))
+    })
 }
 
 /// [`SheetDrawing::clip`] of `marks` into `out`.
@@ -1067,12 +1263,26 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
-        let mut d = ddc_model::perf::timed("sheet.views", || view_drawing(m, v))?;
+        if let ViewRef::View3d(of) = &v.view {
+            let only = super::assembly::sheet_elements(m, v.sheet)?;
+            let n = m.view3d_simplified(*of, only.as_ref()).map_err(me)?;
+            if n > 0 {
+                warnings.push(fill(ctx, "warn_simpler", &v.title, n));
+            }
+        }
+        let mut d = ddc_model::perf::timed("sheet.views", || match v.view {
+            ViewRef::Iso { system, page } => {
+                let mut words = ddc_model::IsoWords::from_text(&|k| (ctx.text)(k));
+                words.imperial = ctx.units == super::LengthUnits::Imperial;
+                iso_view(m, v, system, page, words)
+            }
+            _ => view_drawing(m, v),
+        })?;
         // what a set sheet shows of the view; room numbers are read before, off the model's plan
         let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
-            ViewRef::View(_) | ViewRef::View3d(_) => None,
+            ViewRef::View(_) | ViewRef::View3d(_) | ViewRef::Iso { .. } => None,
         };
         let note = match typical.filter(|_| rooms) {
             Some(t) => match typical_room_numbers(m, v, &t, &levels, &mut d, ctx)? {
@@ -1084,6 +1294,15 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             },
             None => None,
         };
+        // room colours belong to the user's own view: a set shows them on the room use plan only
+        if let ViewRef::Plan { level, .. } = v.view {
+            if s.fields.contains_key(ddc_model::DSET_FIELD) && content != Some(Content::RoomUse) {
+                m.without_room_colours(level, &mut d).map_err(me)?;
+            }
+        }
+        if let (ViewRef::Plan { level, .. }, Some(c)) = (v.view, v.crop) {
+            ddc_model::legend_inside(level, &mut d, c);
+        }
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
             super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
@@ -1096,14 +1315,29 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             }
             None => None,
         });
+        if let (ViewRef::View(_), Some(c)) = (&v.view, v.crop) {
+            heads_at_crop(&mut d.prims, c);
+        }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
         notes.push(note);
     }
+    let legends: Vec<[f64; 2]> = vps
+        .iter()
+        .zip(&views)
+        .map(|((_, v), d)| match s.fields.contains_key(ddc_model::DSET_FIELD) {
+            true => [0.0; 2],
+            false => legend_shift(v, d, &s.standard, pens.as_ref()),
+        })
+        .collect();
     let mut rects: Vec<[f64; 4]> = vps
         .iter()
         .zip(&views)
-        .map(|((_, v), d)| rect_of(v, d.bbox))
+        .zip(&legends)
+        .map(|(((_, v), d), l)| {
+            let r = rect_of(v, d.bbox);
+            [r[0] + l[0], r[1] + l[1], r[2], r[3]]
+        })
         .collect();
     let mut fields = auto_fields(m, id, &s, &vps, ctx)?;
     if tpl.is_some() {
@@ -1150,7 +1384,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     });
     let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
     warnings.extend(super::family_sheet::redraw(&mut dr.marks, m, &s, ctx)?);
+    let unbuilt = unbuilt_on(&vps, &views, ctx);
+    warnings.extend(unbuilt.iter().map(|u| u.2.clone()));
     let mut placed = vec![];
+    let mut moved = vec![];
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,
         false => None,
@@ -1186,7 +1423,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if content.as_ref().is_none_or(|c| *c == Content::Floor) {
             let on = match v.view {
                 ViewRef::Plan { level, .. } => typical_of(&s, level).unwrap_or_else(|| vec![level]),
-                ViewRef::View(_) | ViewRef::View3d(_) => vec![],
+                ViewRef::View(_) | ViewRef::View3d(_) | ViewRef::Iso { .. } => vec![],
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }
@@ -1211,7 +1448,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             .find(|x| x.0 == *vid)
             .map_or("", |x| x.1.as_str());
         let origin = refs.origins.get(vid);
-        view_title(&mut pen, below, detail, origin.map(|o| o.1.as_str()), &v.title, v.scale, ctx.units);
+        // an isometric says itself that it is not to scale: no view title under it
+        if !matches!(v.view, ViewRef::Iso { .. }) {
+            view_title(&mut pen, below, detail, origin.map(|o| o.1.as_str()), &v.title, v.scale, ctx.units);
+        }
         if let Some((sheet, _)) = origin.filter(|_| !v.title.is_empty()) {
             let (x, cy) = title_line(below);
             let r = BUBBLE_R;
@@ -1242,6 +1482,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             move_viewport(&mut dr, k, shift);
             rects[k][0] += shift[0];
             rects[k][1] += shift[1];
+        }
+        let l = legends[k];
+        let whole = [l[0] + shift[0], l[1] + shift[1]];
+        if whole != [0.0, 0.0] {
+            moved.push((*vid, v.center, whole, l));
         }
         let of_paper = |w: f64, h: f64| DrawArea::of(&s.standard, w, h).own(tpl.as_ref());
         // the revision table stands on the title block and takes its share of the height
@@ -1341,6 +1586,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         bottom: frame_bottom,
         stamp: [stamp_left, room_top],
     };
+    // frames may share room (a detail in an empty part of a plan); only drawn content is remarked on
+    if let Some((a, b)) = drawn_over(&dr.marks) {
+        // an untitled view is named by its number on the sheet
+        let name = |k: usize| vps.get(k).map(|v| v.1.title.trim()).filter(|t| !t.is_empty()).map_or_else(|| (k + 1).to_string(), str::to_string);
+        warnings.push(fill(ctx, "warn_overlap", &format!("{} / {}", name(a), name(b)), 0));
+    }
     let mut places = vec![];
     for (pid, p) in m.schedule_places(id).map_err(me)? {
         places.push((pid, p, m.schedule_split(pid).map_err(me)?));
@@ -1475,11 +1726,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     }
     let (unfilled, blank) = super::unfilled::of(&dr, empty, lost, ctx.text);
     Ok(Composed {
+        unbuilt,
         drawing: dr,
         placed,
         warnings,
         unfilled,
         blank,
+        moved,
     })
 }
 
@@ -1599,6 +1852,55 @@ fn fill(ctx: &Ctx, key: &str, title: &str, n: usize) -> String {
         .replace("{n}", &n.to_string())
 }
 
+/// The first two viewports whose lines or texts share several square millimetres of paper.
+fn drawn_over(marks: &[(Option<usize>, Mark)]) -> Option<(usize, usize)> {
+    /// Fewer shared cells than this are a touch, not a clash.
+    const CLASH: usize = 4;
+    let mut owner: std::collections::HashMap<(i32, i32), usize> = Default::default();
+    let mut shared: std::collections::HashMap<(usize, usize), std::collections::HashSet<(i32, i32)>> = Default::default();
+    let mut found = None;
+    for (vp, mark) in marks {
+        let Some(vp) = *vp else { continue };
+        let mut at = |p: [f64; 2]| {
+            let cell = (p[0].floor() as i32, p[1].floor() as i32);
+            let first = *owner.entry(cell).or_insert(vp);
+            if first != vp {
+                let cells = shared.entry((first, vp)).or_default();
+                cells.insert(cell);
+                if cells.len() >= CLASH {
+                    found.get_or_insert((first, vp));
+                }
+            }
+        };
+        let mut along = |pts: &[[f64; 2]], closed: bool| {
+            let back = pts.first().filter(|_| closed);
+            for (a, b) in pts.iter().zip(pts.iter().skip(1).chain(back)) {
+                // a sheet is at most a few metres: longer is off it
+                let n = ((b[0] - a[0]).hypot(b[1] - a[1]) * 2.0).ceil().clamp(1.0, 8000.0);
+                for k in 0..=n as u32 {
+                    let t = f64::from(k) / n;
+                    at([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                }
+            }
+        };
+        match mark {
+            Mark::Line { pts, closed, .. } => along(pts, *closed),
+            Mark::Arc { .. } => along(&mark.stroke_points(0.1), false),
+            Mark::Fill { rings, .. } => rings.iter().for_each(|r| along(r, true)),
+            Mark::Text { pos, h, rot, s, .. } => {
+                let c = super::dset::text_corners(*pos, *h, *rot, s);
+                along(&c, true);
+                along(&[c[0], c[2]], false);
+                along(&[c[1], c[3]], false);
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
+    found
+}
+
 /// Lower limit of line weight when fitting to a smaller format, mm.
 const MIN_PRINT_WEIGHT: f64 = 0.1;
 
@@ -1659,7 +1961,8 @@ pub fn print_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<SheetDrawing, SheetE
     Ok(print_composed(m, id, ctx)?.drawing)
 }
 
-/// A sheet set in order → one multi-page PDF (a page per sheet, "Sheet N" numbered within the set).
+/// Sheets in the order given → one multi-page PDF (a page per sheet; "Sheet N of M" is the sheet's
+/// place in the project).
 /// Interactive printing goes through `PdfBook` to a file; here it is the same path into memory.
 pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, SheetError> {
     if ids.is_empty() {
@@ -1673,9 +1976,11 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
     book.set_credit(&pi.author, &pi.issue_date);
     let mut index = super::SetIndex::of(m, ids)?;
+    let all = m.sheets().map_err(me)?;
     for (k, id) in ids.iter().enumerate() {
+        let at = all.iter().position(|s| s.0 == *id);
         let c = Ctx {
-            index: Some((k + 1, ids.len())),
+            index: Some(at.map_or((k + 1, ids.len()), |at| (at + 1, all.len()))),
             refs: Some(&refs),
             ..*ctx
         };
@@ -1704,7 +2009,7 @@ fn printed(m: &Model, id: i64, ctx: &Ctx) -> Result<(pdf::Sheet, Vec<super::Shee
         d.fit_to(w, h);
     }
     let mut page = d.to_pdf_sheet();
-    markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm))?.add_to(&mut page);
+    markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm), ctx.units)?.add_to(&mut page);
     Ok((page, d.links))
 }
 
@@ -1726,14 +2031,7 @@ impl MarkupOverlay {
         page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
         for it in &self.0 {
             let mut it = it.clone();
-            match &mut it {
-                pdf::Item::Polyline { layer, .. }
-                | pdf::Item::Arc { layer, .. }
-                | pdf::Item::Text { layer, .. }
-                | pdf::Item::Fill { layer, .. }
-                | pdf::Item::Image { layer, .. }
-                | pdf::Item::Picture { layer, .. } => *layer = li,
-            }
+            *it.layer_mut() = li;
             page.items.push(it);
         }
     }
@@ -1746,8 +2044,14 @@ pub fn sheet_size(m: &Model, id: i64) -> Result<(f64, f64), SheetError> {
 }
 
 /// Open markups of sheet `id` for a page of `page` mm; `sheet` is the sheet before fitting,
-/// so the shapes move and scale with the drawing.
-pub fn markup_overlay(m: &Model, id: i64, sheet: (f64, f64), page: (f64, f64)) -> Result<MarkupOverlay, SheetError> {
+/// so the shapes move and scale with the drawing. Lengths over a view are written in `units`.
+pub fn markup_overlay(
+    m: &Model,
+    id: i64,
+    sheet: (f64, f64),
+    page: (f64, f64),
+    units: super::LengthUnits,
+) -> Result<MarkupOverlay, SheetError> {
     let (w0, h0) = sheet;
     let q = ddc_model::MarkupQuery { space: Some(ddc_model::MarkupSpace::Sheet(id)), ..Default::default() };
     let rows: Vec<_> = m
@@ -1775,8 +2079,8 @@ pub fn markup_overlay(m: &Model, id: i64, sheet: (f64, f64), page: (f64, f64)) -
                 layer,
             });
         }
-        // a sheet measures paper millimetres
-        let label = mk.label(|v| format!("{v:.1}"));
+        // bare paper is measured in millimetres
+        let label = mk.label(|v| mk.real_unit().map_or_else(|| format!("{v:.1}"), |k| super::format_length(v * k, units)));
         if label.is_empty() {
             continue;
         }
@@ -1884,6 +2188,36 @@ mod tests {
         })
     }
 
+    #[test]
+    fn an_isometric_states_no_scale_in_the_title_block() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let system = m.add_mep_system("HS", ddc_model::SystemKind::Heating).unwrap();
+        let sheet = m.add_sheet(&SheetDef::new("A-101", "Iso")).unwrap();
+        let put = |m: &mut Model, view, scale| {
+            let v = ViewportDef { sheet, view, scale, center: (100.0, 100.0), crop: None, title: String::new() };
+            m.add_viewport(&v).unwrap();
+        };
+        let none = |_: &str| None;
+        let c = ctx(&none);
+        put(&mut m, ViewRef::Iso { system, page: 0 }, 1.0);
+        let stated = |m: &Model| {
+            let (s, vps) = (m.sheet(sheet).unwrap(), m.viewports(sheet).unwrap());
+            auto_fields(m, sheet, &s, &vps, &c).unwrap().get("scale").cloned()
+        };
+        assert_eq!(stated(&m), None);
+        let v = ViewportDef {
+            sheet,
+            view: ViewRef::Plan { level, cut: DEFAULT_CUT },
+            scale: 100.0,
+            center: (200.0, 150.0),
+            crop: None,
+            title: String::new(),
+        };
+        m.add_viewport(&v).unwrap();
+        assert_eq!(stated(&m), Some("1:100".to_string()));
+    }
+
     fn ctx(f: &dyn Fn(&str) -> Option<Table>) -> Ctx<'_> {
         Ctx {
             units: LengthUnits::Metric,
@@ -1904,6 +2238,23 @@ mod tests {
             crop: None,
             title: ru("plan_floor1").into(),
         }
+    }
+
+    #[test]
+    fn views_drawn_over_each_other_are_remarked_on_once_and_apart_ones_are_not() {
+        let (mut m, lv, _) = house();
+        let plan = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        let none: &dyn Fn(&str) -> Option<Table> = &|_| None;
+        let both = format!("{0} / {0}", ru("plan_floor1"));
+        let mut remarks = |number: &str, second: (f64, f64)| {
+            let a = m.add_sheet(&SheetDef::new(number, ru("plan_cap"))).unwrap();
+            m.add_viewport(&vp(a, plan, 200.0, (110.0, 170.0))).unwrap();
+            m.add_viewport(&vp(a, plan, 200.0, second)).unwrap();
+            let c = compose_sheet(&m, a, &ctx(none)).unwrap();
+            c.warnings.iter().filter(|w| w.contains(&both)).count()
+        };
+        assert_eq!(remarks("A-1", (111.0, 170.0)), 1);
+        assert_eq!(remarks("A-2", (290.0, 170.0)), 0);
     }
 
     /// A plan placed over the title block is moved so the view, its dimension chains and title
@@ -1934,6 +2285,34 @@ mod tests {
             assert!(inside && !on_stamp, "{mk:?} at {b:?}, stamp {st:?}");
         }
         assert_eq!(keep_in_area(&d.marks, 0, &area), [0.0, 0.0]);
+    }
+
+    /// A view kept off the title block tells where it is drawn; stored there, it stays there.
+    #[test]
+    fn a_view_moved_off_the_title_block_tells_its_drawn_centre() {
+        let (mut m, lv, _) = house();
+        let sd = SheetDef::new("A-101", "Plan");
+        let std = sd.standard.clone();
+        let a = m.add_sheet(&sd).unwrap();
+        let none: &dyn Fn(&str) -> Option<Table> = &|_| None;
+        let empty = compose_sheet(&m, a, &ctx(none)).unwrap().drawing;
+        let st = DrawArea::of(&std, empty.width, empty.height).stamp;
+        let at = ((st[0] + st[2]) / 2.0, (st[1] + st[3]) / 2.0);
+        let mut def = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 50.0, at);
+        let id = m.add_viewport(&def).unwrap();
+        let middle = |c: &Composed| {
+            let r = c.placed[0].rect;
+            (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0)
+        };
+        let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
+        let c = compose_sheet(&m, a, &ctx(none)).unwrap();
+        let drawn = middle(&c);
+        assert!(!near(drawn, at), "the view was not moved off the title block");
+        assert!(near(c.centre_of(id, &def), drawn), "{:?} != {drawn:?}", c.centre_of(id, &def));
+        def.center = drawn;
+        assert_eq!(c.centre_of(id, &def), drawn, "a centre stored later takes no shift");
+        m.update_viewport(id, &def).unwrap();
+        assert!(near(middle(&compose_sheet(&m, a, &ctx(none)).unwrap()), drawn));
     }
 
     /// View hiding and overrides reach the sheet, PDF and DXF.
@@ -2058,6 +2437,31 @@ mod tests {
     }
 
     #[test]
+    fn a_tag_the_crop_cuts_goes_whole() {
+        let mut d = SheetDrawing { width: 100.0, height: 100.0, marks: vec![], transforms: vec![], logo: None, links: vec![] };
+        for x in [5.0, 50.0] {
+            let pts = vec![[x, 40.0], [x + 10.0, 40.0], [x + 10.0, 45.0], [x, 45.0]];
+            d.marks.push((Some(0), Mark::Line { pts, closed: true, weight: 0.18, rgb: None, layer: TAGS }));
+            d.marks.push((Some(0), Mark::Line { pts: vec![[x + 10.0, 42.0], [x + 20.0, 42.0]], closed: false, weight: 0.18, rgb: None, layer: TAGS }));
+            d.marks.push((Some(0), Mark::Text { pos: [x + 6.0, 41.0], h: 2.5, rot: 0.0, s: "W".into(), rgb: None, layer: TAGS }));
+        }
+        d.clip(0, [10.0, 10.0, 80.0, 80.0]);
+        assert_eq!(d.marks.len(), 3, "{:?}", d.marks);
+    }
+
+    #[test]
+    fn a_figure_goes_with_the_size_line_the_crop_cuts_away() {
+        let mut d = SheetDrawing { width: 100.0, height: 100.0, marks: vec![], transforms: vec![], logo: None, links: vec![] };
+        for y in [9.0, 50.0] {
+            d.marks.push((Some(0), Mark::Line { pts: vec![[0.0, y], [100.0, y]], closed: false, weight: 0.18, rgb: None, layer: DIMS }));
+            d.marks.push((Some(0), Mark::Text { pos: [40.0, y + 1.2], h: 2.5, rot: 0.0, s: format!("{y}"), rgb: None, layer: DIMS }));
+        }
+        d.clip(0, [10.0, 10.0, 80.0, 80.0]);
+        let left: Vec<&str> = d.marks.iter().filter_map(|m| if let Mark::Text { s, .. } = &m.1 { Some(s.as_str()) } else { None }).collect();
+        assert_eq!(left, ["50"]);
+    }
+
+    #[test]
     fn clip_cuts_lines_fills_and_texts_to_the_viewport() {
         let mut d = SheetDrawing {
             width: 100.0,
@@ -2126,6 +2530,34 @@ mod tests {
             assert!(inside(*p, [20.0, 20.0, 60.0, 60.0]), "{p:?}");
         }
         assert!(matches!(&d.marks[2], (None, Mark::Text { s, .. }) if s == "frame"));
+    }
+
+    /// 30 mm of paper on a view at 1:100 print as the 3000 they stand for.
+    #[test]
+    fn a_dimension_check_prints_the_real_size() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace};
+        let (mut m, _lv, _sec) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let mut d = Markup::new(MarkupKind::DimCheck, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [50.0, 20.0, 0.0]]);
+        (d.scale, d.stated) = (Some(100.0), Some(32.0));
+        let paper = Markup { scale: None, stated: None, ..d.clone() };
+        m.markup_add("Check", "Ann", &[d, paper], &[]).unwrap();
+        let f = doors;
+        let words = |units| {
+            let page = print_page(&m, a, &Ctx { units, ..ctx(&f) }).unwrap();
+            let li = page.layers.iter().position(|l| l.name == MARKUP_LAYER).unwrap();
+            page.items
+                .iter()
+                .filter_map(|i| match i {
+                    pdf::Item::Text { layer, string, .. } if *layer == li => Some(string.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        use crate::sheets::LengthUnits::{Imperial, Metric};
+        assert_eq!(words(Metric), ["3000 \u{2260} 3200", "30.0"]);
+        let ft = ddc_model::feet_inches;
+        assert_eq!(words(Imperial)[0], format!("{} \u{2260} {}", ft(3.0), ft(3.2)));
     }
 
     #[test]
@@ -2617,6 +3049,19 @@ mod tests {
         assert_eq!(notes(&m), (1, model), "the note stands, the walls end where they did");
         m.set_annotation_crop(ViewKey::Plan(lv), Some(1.0)).unwrap();
         assert_eq!(notes(&m).0, 0, "too far out");
+    }
+
+    #[test]
+    fn a_cropped_section_keeps_its_level_marks_at_the_crop() {
+        let (mut m, _, sec) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Section")).unwrap();
+        let mut v = vp(a, ViewRef::View(sec), 50.0, (200.0, 150.0));
+        v.crop = Some([0.0, -0.5, 3.0, 4.0]);
+        m.add_viewport(&v).unwrap();
+        let none: &dyn Fn(&str) -> Option<Table> = &|_| None;
+        let d = compose_sheet(&m, a, &ctx(none)).unwrap().drawing;
+        let marks = d.marks.iter().filter(|(v, mk)| *v == Some(0) && matches!(mk, Mark::Text { s, .. } if s.starts_with('\u{b1}')));
+        assert_eq!(marks.count(), 1, "the height of the only level is written");
     }
 
     #[test]

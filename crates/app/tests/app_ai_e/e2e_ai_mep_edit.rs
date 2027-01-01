@@ -118,3 +118,21 @@ fn a_circuit_edit_the_window_would_block_is_an_error() {
     assert!(results.iter().all(|r| r.1), "{results:?}");
     assert_eq!(ed.model.circuits(None).unwrap(), before);
 }
+
+#[test]
+fn a_board_feed_by_the_tool_equals_the_window_and_places_show_in_the_schedule() {
+    let ((mut ai, panel), (mut ui, _)) = (rooms_with_fixtures(), rooms_with_fixtures());
+    circuit(&mut ai, panel);
+    circuit(&mut ui, panel);
+    let second = crate::e2e_ai_registry::put(&mut ai, "Distribution Board", "400x600", 10.0, 1.2);
+    assert_eq!(crate::e2e_ai_registry::put(&mut ui, "Distribution Board", "400x600", 10.0, 1.2), second);
+    let (child, top) = (format!("comp:{panel}"), format!("comp:{second}"));
+    by_tool(&mut ai, "electrical_plan", json!({"title": "Feed", "action": "feed_board", "panel": child, "from": top}));
+    by_tool(&mut ai, "electrical_plan", json!({"title": "Places", "action": "board_places", "panel": top, "places": 12}));
+    ui.run_op(OpFn(Arc::new(move |m| m.feed_board(panel, Some(second))))).unwrap();
+    ui.run_op(OpFn(Arc::new(move |m| m.set_board_places(second, Some(12))))).unwrap();
+    assert_eq!(ai.model.boards().unwrap(), ui.model.boards().unwrap());
+    let all = ai.model.boards().unwrap();
+    let above = all.rows.iter().find(|b| b.id == second).unwrap();
+    assert_eq!((above.taken, above.spare()), (3, Some(9)));
+}

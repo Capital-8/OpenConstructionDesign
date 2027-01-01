@@ -1,0 +1,20 @@
+{
+ "named.title": "Imenovane vrijednosti",
+ "named.one": "imenovana vrijednost",
+ "named.empty": "Još nema imenovanih vrijednosti",
+ "named.empty_hint": "Jednom imenujte mjeru, odredite čime upravlja i mijenjajte je ovdje za cijelu zgradu",
+ "named.field": "Vrijednost ili formula",
+ "named.help": "Duljina poput 3500 ili formula s ovim nazivima: {names}",
+ "named.drives": "Upravlja",
+ "named.storey": "Kat iznad {what}",
+ "named.spacing": "Razmak osi {what}",
+ "named.width": "Širina: {what}",
+ "named.height": "Visina: {what}",
+ "named.sill": "Visina parapeta: {what}",
+ "named.add_storey": "Dodaj visinu kata",
+ "named.add_spacing": "Dodaj razmak osi",
+ "named.add_openings": "Za upravljanje mjerama vrata ili prozora odaberite ih u modelu",
+ "named.release": "Otpusti",
+ "named.new": "Nova vrijednost",
+ "named.used_by": "Koristi: {list}"
+}

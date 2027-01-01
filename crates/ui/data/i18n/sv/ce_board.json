@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Grupper",
+ "ce.board.boards": "Centraler",
+ "ce.board.places": "Platser",
+ "ce.board.spare": "Lediga",
+ "ce.board.load": "Last, W",
+ "ce.board.fed": "Matas från",
+ "ce.board.total": "Totalt",
+ "ce.board.sheet": "Ritning",
+ "ce.board.diagram": "Schema på ritning",
+ "ce.board.no_sheet": "Lägg först till en ritning och placera sedan centralens schema på den.",
+ "ce.board.placed": "Schemat för {board} finns på ritning {sheet}.",
+ "ce.board.sld_title": "Enlinjeschema",
+ "ce.board.hint": "Platser: skriv hur många poler centralen rymmer. En matad central lägger sin last till den överordnade.",
+ "mep.err.board_loop": "Den valda centralen matas redan från denna: välj en annan.",
+ "mep.err.board_no_power": "Centralen saknar kraftanslutning och kan därför inte matas.",
+ "mep.err.board_places": "En central har 1 till 1000 platser.",
+ "mep.err.sld_no_board": "Centralen finns inte i modellen.",
+ "mep.err.sld_placed": "Ritningen visar redan schemat för den här centralen."
+}

@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Ahel valitud seadmetest",
+ "ce.pick.board": "Kilp",
+ "ce.pick.delete": "Kustuta ahel",
+ "ce.pick.hint": "Valige mudelis pistikupesad või valgustid ja looge siin ahel.",
+ "ce.pick.no_board": "Paigutage esmalt jaotuskilp.",
+ "mep.err.circuit_nothing": "Valikus pole ühtegi voolutarbijat: valige pistikupesad, valgustid või lülitid.",
+ "mep.err.circuit_mixed": "Valgustus ja pistikupesad käivad eraldi ahelatesse: valige ühte liiki.",
+ "ce.pick.lost": "Selle ahela salvestamata muudatused lähevad kaotsi. Eemaldamiseks vajutage uuesti Kustuta.",
+ "ce.pick.keep": "Jäta alles"
+}

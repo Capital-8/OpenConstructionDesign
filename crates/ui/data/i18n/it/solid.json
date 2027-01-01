@@ -55,6 +55,7 @@
  "solid.opt.rise": "Salita del percorso",
  "hint.solid.hole": "Disegna un foro dentro il profilo e chiudilo; Invio senza punti per continuare",
  "solid.opt.holes": "Con fori",
+ "solid.opt.form_sketch": "Fori, asse, piano",
  "solid.opt.face": "Su faccia",
  "solid.issue.no3d": "Solido {id}: il vuoto non è tagliato da {what} in 3D (parziale, non un prisma, o sul bordo)",
  "solid.issue.host.wall": "i muri",

@@ -4,5 +4,21 @@
  "room_place.placed": "הוצבו חדרים: {n}. אזורים שכבר היה להם חדר: {m}. לולאות פתוחות שדולגו: {k}",
  "room_place.all_had": "לא הוצב דבר: לכל {m} האזורים הסגורים יש כבר חדר. לולאות פתוחות שדולגו: {k}",
  "room_place.none": "לא הוצב דבר: למפלס אין אזורי קירות סגורים",
- "room_place.none_open": "לא הוצב דבר: למפלס אין אזורי קירות סגורים. לולאות פתוחות שדולגו: {k}"
+ "room_place.none_open": "לא הוצב דבר: למפלס אין אזורי קירות סגורים. לולאות פתוחות שדולגו: {k}",
+ "room_number.along": "מספור לאורך מסלול",
+ "room_number.hint": "לחצו על החדרים לפי הסדר ואז הקישו Enter",
+ "room_number.done": "חדרים שמוספרו: {n}",
+ "room_number.none": "המסלול אינו נכנס לאף חדר",
+ "room_number.first": "המספר הראשון צריך להסתיים בספרות, למשל A-01.",
+ "room_number.per_level": "ייחודי לכל מפלס",
+ "colour_plan.menu": "צביעת חדרים…",
+ "colour_plan.title": "צביעת חדרים לפי",
+ "colour_plan.use": "שימוש (שם החדר)",
+ "colour_plan.area": "שטח",
+ "colour_plan.other": "אחר",
+ "colour_plan.none": "ללא צבעים",
+ "colour_plan.word": "תוכנית צבעים",
+ "colour_plan.links": "חדרים של מודלים מקושרים אינם נצבעים.",
+ "room.close_gap": "סגירת הפער",
+ "room.close_gap_tip": "מוסיף כאן קו הפרדה בין חדרים"
 }

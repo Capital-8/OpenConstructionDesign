@@ -10,5 +10,11 @@
  "energy.stage.build": "正在构建能耗模型",
  "fmenu.export.gbxml": "gbXML 能耗模型（.gbxml）",
  "fmenu.export.idf": "EnergyPlus 能耗模型（.idf）",
- "api.cmd.export_energy": "将能耗模型导出为 gbXML 或 EnergyPlus"
+ "api.cmd.export_energy": "将能耗模型导出为 gbXML 或 EnergyPlus",
+ "energy.preview.outside": "室外",
+ "energy.preview.ground": "地面",
+ "energy.preview.between": "房间之间",
+ "energy.preview.attention": "需检查",
+ "energy.preview.missing": "写入文件前缺少的内容",
+ "energy.preview.notes": "忽略或假定的内容"
 }

@@ -85,14 +85,31 @@ pub fn label(lang: Lang, label: &str) -> String {
     }
 }
 
-/// The name or its Russian form contains the lowercase query: search works in either language.
+/// The name or its shown or Russian form contains the lowercase query. Only those tables:
+/// asking every language would parse all of them on the window thread at the first letter.
 pub fn matches(name: &str, q: &str) -> bool {
-    name.to_lowercase().contains(q) || family(Lang::Ru, name).to_lowercase().contains(q)
+    matches_in(ddc_ui::i18n::current(), name, q)
+}
+
+fn matches_in(lang: Lang, name: &str, q: &str) -> bool {
+    name.to_lowercase().contains(q) || [lang, Lang::Ru].iter().any(|&l| family(l, name).to_lowercase().contains(q))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_family_is_found_by_its_shown_name_and_other_tables_stay_unread() {
+        for lang in [Lang::En, Lang::Ru, Lang::De, Lang::Ja] {
+            let shown = family(lang, "Ceiling Light").to_lowercase();
+            assert!(matches_in(lang, "Ceiling Light", &shown), "{shown}");
+            assert!(matches_in(lang, "Ceiling Light", "ceiling"));
+        }
+        let german = family(Lang::De, "Ceiling Light").to_lowercase();
+        assert!(!matches_in(Lang::Ja, "Ceiling Light", &german), "{german}");
+        assert!(!matches_in(Lang::En, "Ceiling Light", "zzqx"));
+    }
 
     #[test]
     fn built_in_names_follow_the_language_and_keep_sizes() {

@@ -253,9 +253,9 @@ fn layer_tokens(s: &str) -> Vec<String> {
 }
 
 pub(crate) const WALL_WORDS: [&str; 3] = ["wall", "\u{441}\u{442}\u{435}\u{43d}", "mur"];
-const GRID_WORDS: [&str; 6] = ["axis", "grid", "\u{43e}\u{441}\u{44c}", "\u{43e}\u{441}\u{438}", "\u{441}\u{435}\u{442}\u{43a}", "axes"];
-const COLUMN_WORDS: [&str; 5] = ["colu", "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}", "col", "cols", "\u{43f}\u{438}\u{43b}\u{43e}\u{43d}"];
-const ROOM_WORDS: [&str; 7] = ["room", "area", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}", "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}", "\u{437}\u{43e}\u{43d}\u{430}", "space", "\u{44d}\u{43a}\u{441}\u{43f}\u{43b}"];
+pub(super) const GRID_WORDS: [&str; 6] = ["axis", "grid", "\u{43e}\u{441}\u{44c}", "\u{43e}\u{441}\u{438}", "\u{441}\u{435}\u{442}\u{43a}", "axes"];
+pub(super) const COLUMN_WORDS: [&str; 5] = ["colu", "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}", "col", "cols", "\u{43f}\u{438}\u{43b}\u{43e}\u{43d}"];
+pub(super) const ROOM_WORDS: [&str; 7] = ["room", "area", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}", "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}", "\u{437}\u{43e}\u{43d}\u{430}", "space", "\u{44d}\u{43a}\u{441}\u{43f}\u{43b}"];
 
 fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
@@ -264,6 +264,11 @@ fn dist(a: P, b: P) -> f64 {
 /// Axes: long (≥ 3 m) lines on axis layers, collinear pieces merged; the name is the text in
 /// the tag circle at the end, otherwise digits left to right for vertical axes and letters bottom to top.
 pub fn propose_grids(u: &Underlay, mem: &Memory) -> Vec<GridCand> {
+    grids_in(u, mem, "")
+}
+
+/// As [`propose_grids`]; letters of axes without a tag follow the script of `lang`.
+pub(super) fn grids_in(u: &Underlay, mem: &Memory, lang: &str) -> Vec<GridCand> {
     let mut segs: Vec<(P, P)> = u
         .lines
         .iter()
@@ -341,10 +346,16 @@ pub fn propose_grids(u: &Underlay, mem: &Memory) -> Vec<GridCand> {
             vertical,
         ));
     }
-    const LETTERS: [&str; 22] = [
+    // I and O read as digits and stay out
+    const LATIN: [&str; 24] = [
+        "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+    ];
+    const CYRILLIC: [&str; 22] = [
         "\u{410}", "\u{411}", "\u{412}", "\u{413}", "\u{414}", "\u{415}", "\u{416}", "\u{418}", "\u{41a}", "\u{41b}", "\u{41c}", "\u{41d}", "\u{41f}", "\u{420}", "\u{421}", "\u{422}", "\u{423}", "\u{424}",
         "\u{428}", "\u{42d}", "\u{42e}", "\u{42f}",
     ];
+    let cyrillic = ["bg", "kk", "ky", "mn", "ru", "uk"].contains(&lang);
+    let letters: &[&str] = if cyrillic { &CYRILLIC } else { &LATIN };
     let mut vert: Vec<usize> = (0..out.len()).filter(|&k| out[k].1).collect();
     vert.sort_by(|&x, &y| out[x].0.a.0.total_cmp(&out[y].0.a.0));
     let mut hor: Vec<usize> = (0..out.len()).filter(|&k| !out[k].1).collect();
@@ -370,12 +381,12 @@ pub fn propose_grids(u: &Underlay, mem: &Memory) -> Vec<GridCand> {
     }
     for &k in &hor {
         if !out[k].0.named {
-            out[k].0.name = fresh(&mut (0..LETTERS.len() * 10).map(|n| {
-                let base = LETTERS[n % LETTERS.len()];
-                if n < LETTERS.len() {
+            out[k].0.name = fresh(&mut (0..letters.len() * 10).map(|n| {
+                let base = letters[n % letters.len()];
+                if n < letters.len() {
                     base.to_string()
                 } else {
-                    format!("{base}{}", n / LETTERS.len())
+                    format!("{base}{}", n / letters.len())
                 }
             }));
         }

@@ -209,6 +209,8 @@ pub fn show(
     }
     let mut open = true;
     let mut go: Option<String> = None;
+    // Enter in the search field opens the first row of the list
+    let mut enter = false;
     if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, egui::Key::ArrowLeft)) {
         p.go_back();
     }
@@ -228,6 +230,8 @@ pub fn show(
                 let hint = cat.t("help.search");
                 let name = cat.t("help_nav.help.search_label");
                 let field_id = egui::Id::new(SEARCH_ID);
+                let typing = ui.memory(|m| m.has_focus(field_id));
+                enter = typing && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 TextField::new(&mut p.query)
                     .id(field_id)
                     .hint(&hint)
@@ -301,11 +305,28 @@ pub fn show(
                         .auto_shrink([false, false])
                         .kit_show(ui, |ui| {
                             let found = lib.search(&p.query);
-                            if found.is_empty() {
+                            let cmds = super::command::search(cat, reg, &p.query, COMMAND_HITS);
+                            if found.is_empty() && cmds.is_empty() {
                                 let msg = th.rich(Role::Body, &cat.t("help.empty"));
                                 ui.label(msg.color(th.c("text.secondary")));
                             }
                             ui.spacing_mut().item_spacing.y = space::XXS;
+                            if enter && !p.query.trim().is_empty() {
+                                go = cmds
+                                    .first()
+                                    .map(|(id, _)| format!("{}{id}", super::command::PREFIX))
+                                    .or_else(|| found.first().map(|t| t.id.clone()));
+                            }
+                            for (id, label) in &cmds {
+                                let page = format!("{}{id}", super::command::PREFIX);
+                                let on = p.topic.as_deref() == Some(page.as_str());
+                                if topic_row(ui, &th, label, on).clicked() && !on {
+                                    go = Some(page);
+                                }
+                            }
+                            if !cmds.is_empty() && !found.is_empty() {
+                                ui.separator();
+                            }
                             for t in found {
                                 let on = p.topic.as_deref() == Some(t.id.as_str());
                                 if topic_row(ui, &th, &t.title, on).clicked() && !on {
@@ -314,7 +335,8 @@ pub fn show(
                             }
                         });
                 });
-                ui.separator();
+                // egui's own takes 6 points: the row outgrew the window and widened it each frame
+                ui.add(egui::Separator::default().vertical().spacing(DIVIDER_W));
                 crate::ui_kit::column(ui, |ui| {
                     // what the list and the divider left, or the far edge of the topic is cut
                     ui.set_width(ui.available_width().max(layout::PROP_KEY_MIN));
@@ -323,10 +345,14 @@ pub fn show(
                         .max_height(h)
                         .auto_shrink([false, false])
                         .kit_show(ui, |ui| {
-                            let topic = p
+                            let page = p
                                 .topic
                                 .as_deref()
-                                .and_then(|id| lib.get(id))
+                                .and_then(|id| id.strip_prefix(super::command::PREFIX))
+                                .and_then(|id| super::command::page(cat, reg, lib, id));
+                            let topic = page
+                                .as_ref()
+                                .or_else(|| p.topic.as_deref().and_then(|id| lib.get(id)))
                                 .or_else(|| lib.get("interface"))
                                 .or(lib.topics.first());
                             if let Some(t) = topic {
@@ -346,6 +372,12 @@ pub fn show(
     }
 }
 
+/// Commands listed above the topics for a search.
+const COMMAND_HITS: usize = 8;
+
+/// Width of the line between the list and the topic.
+const DIVIDER_W: f32 = 1.0;
+
 /// A whole topic; returns the topic whose link was clicked.
 pub fn body(
     ui: &mut egui::Ui,
@@ -364,6 +396,10 @@ pub fn body(
     let th = theme::of(ui.ctx());
     ui.heading(&t.title);
     ui.add_space(space::XS);
+    if let Some(g) = t.commands.iter().find_map(|id| super::anim::gesture(id)) {
+        super::anim::show(ui, &th, g);
+        ui.add_space(space::XS);
+    }
     for b in &t.blocks {
         match b {
             Block::Heading(h) => {
@@ -562,6 +598,36 @@ mod tests {
 
     fn langs() -> [Catalog; 2] {
         [Catalog::new(Lang::En), Catalog::new(Lang::Ru)]
+    }
+
+    #[test]
+    fn enter_in_the_search_opens_the_first_row() {
+        let (reg, cat) = (Registry::builtin(), Catalog::new(Lang::En));
+        let lib = Library::builtin(Lang::En);
+        let mut p = Panel { open: true, query: "WA".into(), ..Panel::default() };
+        p.focus_search();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let frame = |p: &mut Panel, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0))),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| show(ctx, p, &lib, &cat, &reg, &mut vec![]));
+        };
+        for _ in 0..3 {
+            frame(&mut p, vec![]);
+        }
+        assert_eq!(p.topic, None);
+        let enter = egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(&mut p, vec![enter]);
+        assert_eq!(p.topic.as_deref(), Some("cmd:arch.wall"));
     }
 
     #[test]

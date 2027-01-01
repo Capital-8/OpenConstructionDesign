@@ -1,0 +1,20 @@
+{
+ "named.title": "Benoemde waarden",
+ "named.one": "benoemde waarde",
+ "named.empty": "Nog geen benoemde waarden",
+ "named.empty_hint": "Geef een maat één keer een naam, zeg wat die stuurt en wijzig hem hier voor het hele gebouw",
+ "named.field": "Waarde of formule",
+ "named.help": "Een lengte zoals 3500, of een formule met deze namen: {names}",
+ "named.drives": "Stuurt",
+ "named.storey": "Verdieping boven {what}",
+ "named.spacing": "Stramienmaat {what}",
+ "named.width": "Breedte van {what}",
+ "named.height": "Hoogte van {what}",
+ "named.sill": "Borstwering van {what}",
+ "named.add_storey": "Verdiepingshoogte toevoegen",
+ "named.add_spacing": "Stramienmaat toevoegen",
+ "named.add_openings": "Selecteer deuren of ramen in het model om hun maten te sturen",
+ "named.release": "Loskoppelen",
+ "named.new": "Nieuwe waarde",
+ "named.used_by": "Gebruikt door: {list}"
+}

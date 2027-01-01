@@ -1,0 +1,18 @@
+{
+ "view_why.title": "このビューで非表示",
+ "view_why.by_hand": "手動で非表示: {n}",
+ "view_why.category": "{name}がオフ: {n}",
+ "view_why.filter": "フィルタ「{name}」が非表示: {n}",
+ "view_why.phase": "フェーズフィルタで非表示: {n}",
+ "view_why.other_phase": "ビューのフェーズより後に建設または前に解体: {n}",
+ "view_why.wall": "壁が非表示です",
+ "view_why.selected": "選択中の要素",
+ "view_why.look_filter": "フィルタ「{name}」による表示",
+ "view_why.look_category": "{name}の設定による表示",
+ "view_why.look_phase": "フェーズフィルタによる表示",
+ "view_why.none": "非表示や変更をするビュー設定はありません。見えない場合はビュー範囲とトリミングを確認してください。",
+ "view_why.filter_from_sel": "選択要素からフィルタを作成",
+ "view_why.matches": "現在の該当数: {n}",
+ "view_why.will_change": "適用で変わる内容",
+ "view_why.no_change": "変更なし"
+}

@@ -1,0 +1,20 @@
+{
+ "named.title": "Valori denumite",
+ "named.one": "valoare denumită",
+ "named.empty": "Încă nu există valori denumite",
+ "named.empty_hint": "Denumiți o cotă o singură dată, spuneți ce controlează și modificați-o aici pentru toată clădirea",
+ "named.field": "Valoare sau formulă",
+ "named.help": "O lungime ca 3500 sau o formulă cu aceste nume: {names}",
+ "named.drives": "Controlează",
+ "named.storey": "Etaj peste {what}",
+ "named.spacing": "Distanța dintre axe {what}",
+ "named.width": "Lățimea: {what}",
+ "named.height": "Înălțimea: {what}",
+ "named.sill": "Parapetul: {what}",
+ "named.add_storey": "Adaugă înălțime de etaj",
+ "named.add_spacing": "Adaugă distanța dintre axe",
+ "named.add_openings": "Pentru a controla cotele ușilor sau ferestrelor, selectați-le în model",
+ "named.release": "Eliberează",
+ "named.new": "Valoare nouă",
+ "named.used_by": "Folosită de: {list}"
+}

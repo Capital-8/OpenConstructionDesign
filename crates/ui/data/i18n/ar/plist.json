@@ -1,0 +1,22 @@
+{
+ "plist.title": "القوائم والجدول",
+ "plist.empty": "لا توجد معلمات للتعبئة بعد.",
+ "plist.param": "المعلمة",
+ "plist.values": "قائمة القيم (فارغة: أي نص)",
+ "plist.new_value": "قيمة جديدة",
+ "plist.add": "إضافة قيمة",
+ "plist.remove": "إزالة",
+ "plist.fill": "التعبئة من جدول",
+ "plist.by": "البحث عن العناصر حسب",
+ "plist.by_number": "رقم العنصر",
+ "plist.paste": "صف لكل عنصر: المفتاح ثم علامة جدولة أو فاصلة منقوطة (;) ثم القيمة",
+ "plist.preview": "عرض التغييرات",
+ "plist.apply": "كتابة القيم",
+ "plist.matched": "الصفوف المطابقة: {n}",
+ "plist.to_write": "القيم المراد كتابتها: {n}",
+ "plist.locked": "مقفلة ولم تتغير: {n}",
+ "plist.unmatched": "الصفوف غير المطابقة: {n}",
+ "plist.refused": "الصفوف المرفوضة: {n}",
+ "plist.written": "القيم المكتوبة: {n}",
+ "plist.not_in_list": "\"{text}\" غير موجود في قائمة القيم"
+}

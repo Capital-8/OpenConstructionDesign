@@ -1,0 +1,22 @@
+{
+ "plist.title": "Elenchi e tabella",
+ "plist.empty": "Non ci sono ancora parametri da compilare.",
+ "plist.param": "Parametro",
+ "plist.values": "Elenco di valori (vuoto: qualsiasi testo)",
+ "plist.new_value": "Nuovo valore",
+ "plist.add": "Aggiungi valore",
+ "plist.remove": "Rimuovi",
+ "plist.fill": "Compila da una tabella",
+ "plist.by": "Trova gli elementi per",
+ "plist.by_number": "Numero elemento",
+ "plist.paste": "Una riga per elemento: chiave, tabulazione o punto e virgola, valore",
+ "plist.preview": "Mostra le modifiche",
+ "plist.apply": "Scrivi i valori",
+ "plist.matched": "Righe trovate: {n}",
+ "plist.to_write": "Valori da scrivere: {n}",
+ "plist.locked": "Bloccati e invariati: {n}",
+ "plist.unmatched": "Righe non trovate: {n}",
+ "plist.refused": "Righe rifiutate: {n}",
+ "plist.written": "Valori scritti: {n}",
+ "plist.not_in_list": "\"{text}\" non è nell'elenco dei valori"
+}

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Popisi i tablica",
+ "plist.empty": "Još nema parametara za popunjavanje.",
+ "plist.param": "Parametar",
+ "plist.values": "Popis vrijednosti (prazan: bilo koji tekst)",
+ "plist.new_value": "Nova vrijednost",
+ "plist.add": "Dodaj vrijednost",
+ "plist.remove": "Ukloni",
+ "plist.fill": "Popuni iz tablice",
+ "plist.by": "Pronađi elemente prema",
+ "plist.by_number": "Broju elementa",
+ "plist.paste": "Redak po elementu: ključ, tabulator ili točka-zarez, vrijednost",
+ "plist.preview": "Prikaži promjene",
+ "plist.apply": "Upiši vrijednosti",
+ "plist.matched": "Pronađeni redci: {n}",
+ "plist.to_write": "Vrijednosti za upis: {n}",
+ "plist.locked": "Zaključane i zadržane: {n}",
+ "plist.unmatched": "Nepronađeni redci: {n}",
+ "plist.refused": "Odbijeni redci: {n}",
+ "plist.written": "Upisane vrijednosti: {n}",
+ "plist.not_in_list": "\"{text}\" nije na popisu vrijednosti"
+}

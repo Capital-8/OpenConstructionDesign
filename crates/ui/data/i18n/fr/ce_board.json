@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Circuits",
+ "ce.board.boards": "Tableaux",
+ "ce.board.places": "Modules",
+ "ce.board.spare": "Libres",
+ "ce.board.load": "Puissance, W",
+ "ce.board.fed": "Alimenté par",
+ "ce.board.total": "Total",
+ "ce.board.sheet": "Feuille",
+ "ce.board.diagram": "Schéma sur feuille",
+ "ce.board.no_sheet": "Ajoutez d'abord une feuille, puis posez-y le schéma du tableau.",
+ "ce.board.placed": "Le schéma de {board} est sur la feuille {sheet}.",
+ "ce.board.sld_title": "Schéma unifilaire",
+ "ce.board.hint": "Modules : saisissez le nombre de pôles que reçoit le tableau. Un tableau alimenté ajoute sa charge à celui du dessus.",
+ "mep.err.board_loop": "Le tableau choisi est déjà alimenté par celui-ci : prenez-en un autre.",
+ "mep.err.board_no_power": "Ce tableau n'a pas de connecteur de puissance et ne peut pas être alimenté.",
+ "mep.err.board_places": "Un tableau a de 1 à 1000 modules.",
+ "mep.err.sld_no_board": "Ce tableau n'est pas dans le modèle.",
+ "mep.err.sld_placed": "Cette feuille montre déjà le schéma de ce tableau."
+}

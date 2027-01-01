@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Skabelonpakke ikke anvendt: {error}",
  "doctext.pack.hint": "Sætter dokumenttitler og kapiteltekster for landet; dine egne tekster bevares",
  "doctext.pack.none": "Vælg en skabelonpakke",
- "doctext.sec.register": "Tegninger"
+ "doctext.sec.register": "Tegninger",
+ "doctext.pack.load": "Indlæs skabelon…",
+ "doctext.pack.save": "Gem som skabelon…",
+ "doctext.pack.saved": "Skabelon gemt: {path}",
+ "doctext.pack.empty": "Der er endnu ingen egne tekster at gemme"
 }

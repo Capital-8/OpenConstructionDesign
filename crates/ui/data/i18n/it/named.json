@@ -1,0 +1,20 @@
+{
+ "named.title": "Valori con nome",
+ "named.one": "valore con nome",
+ "named.empty": "Ancora nessun valore con nome",
+ "named.empty_hint": "Date un nome a una misura una volta, indicate cosa controlla e modificatela qui per tutto l'edificio",
+ "named.field": "Valore o formula",
+ "named.help": "Una lunghezza come 3500 o una formula con questi nomi: {names}",
+ "named.drives": "Controlla",
+ "named.storey": "Piano sopra {what}",
+ "named.spacing": "Interasse griglia {what}",
+ "named.width": "Larghezza di {what}",
+ "named.height": "Altezza di {what}",
+ "named.sill": "Davanzale di {what}",
+ "named.add_storey": "Aggiungi altezza di piano",
+ "named.add_spacing": "Aggiungi interasse",
+ "named.add_openings": "Per controllare le misure di porte o finestre, selezionatele nel modello",
+ "named.release": "Svincola",
+ "named.new": "Nuovo valore",
+ "named.used_by": "Usato da: {list}"
+}

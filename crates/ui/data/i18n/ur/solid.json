@@ -55,6 +55,7 @@
  "solid.opt.rise": "راستے کی بلندی",
  "hint.solid.hole": "پروفائل کے اندر سوراخ اسکیچ کریں اور بند کریں؛ جاری رکھنے کے لیے بغیر نقطوں کے Enter",
  "solid.opt.holes": "سوراخوں کے ساتھ",
+ "solid.opt.form_sketch": "سوراخ، محور، سطح",
  "solid.opt.face": "سطح پر",
  "solid.issue.no3d": "ٹھوس {id}: خلا کو {what} سے 3D میں نہیں کاٹا گیا (جزوی، پرزم نہیں، یا سرحد پر)",
  "solid.issue.host.wall": "دیواریں",

@@ -27,5 +27,12 @@
  "cls.from_family": "Como na família",
  "cls.pick": "Selecionar elementos sem código",
  "cls.all_coded": "Todos os elementos têm código",
- "cls.own_codes": "Elementos que mantêm o seu próprio código, diferente: {n}"
+ "cls.own_codes": "Elementos que mantêm o seu próprio código, diferente: {n}",
+ "cls.rules.title": "Tabela de códigos com regras",
+ "cls.rules.load": "Carregar tabela…",
+ "cls.rules.hint": "Um ficheiro CSV/XLSX seu, uma linha por código: código; título; regra. Uma regra é uma categoria (wall, door) ou uma consulta. As regras só preenchem elementos sem código; vale a primeira linha que corresponde.",
+ "cls.rules.apply": "Aplicar regras: {n}",
+ "cls.rules.done": "Códigos escritos em {n} elementos.",
+ "cls.rules.bad": "Regra não compreendida",
+ "cls.rules.file": "A tabela não foi lida: {e}"
 }

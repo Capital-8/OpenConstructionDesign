@@ -198,6 +198,8 @@ pub struct EnergyModel {
     pub constructions: Vec<Construction>,
     pub materials: Vec<Material>,
     pub warnings: Vec<String>,
+    /// Rooms to look at: left out, or with an outline edge that has no wall and no neighbour.
+    pub problem_rooms: Vec<i64>,
 }
 
 /// Counts and areas of a model, for the status line, the tool answer and the tests.
@@ -1096,11 +1098,13 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     // spaces
     let mut rooms = vec![];
     let mut rings_of: Vec<Vec<Vec<V>>> = vec![];
-    let mut skipped = 0;
+    let mut skipped: Vec<String> = vec![];
+    let mut problem_rooms: Vec<i64> = vec![];
     for r in read_rooms(m)? {
         let mut rings: Vec<Vec<V>> = r.rings.iter().cloned().map(clean).filter(|g| g.len() >= 3).collect();
         if rings.is_empty() || !(r.area > 0.0) || !(r.height > 0.0) || !z_of.contains_key(&r.level) {
-            skipped += 1;
+            problem_rooms.push(r.id);
+            skipped.push(format!("{} {}", r.number, r.name).trim().to_string());
             continue;
         }
         let outer = ccw(rings.remove(0));
@@ -1109,8 +1113,12 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
         rings_of.push(all);
         rooms.push(r);
     }
-    if skipped > 0 {
-        warnings.push(format!("{skipped} rooms without an outline, area or height are left out"));
+    if !skipped.is_empty() {
+        warnings.push(format!(
+            "{} rooms without an outline, area or height are left out: {}",
+            skipped.len(),
+            listed(&skipped)
+        ));
     }
     if rooms.is_empty() {
         return Err("nothing to export: the project has no room with an outline (make rooms first)".into());
@@ -1360,6 +1368,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                     };
                     if wall.is_none() && neighbour.is_none() && s1 - s0 > 0.5 {
                         gaps += 1;
+                        if !problem_rooms.contains(&r.id) {
+                            problem_rooms.push(r.id);
+                        }
                     }
                     // an interior surface belongs to the room with the smaller index
                     if let Boundary::Space(q) = boundary {
@@ -1555,6 +1566,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
         constructions: book.cons,
         materials: book.out_mats,
         warnings,
+        problem_rooms,
     };
     for g in missing_data(&e).into_iter().filter(|g| !g.idf_only) {
         e.warnings.push(format!("no {} for {}: {}", g.what, g.names.len(), g.how));

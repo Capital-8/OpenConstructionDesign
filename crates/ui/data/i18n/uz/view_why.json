@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Bu koʻrinishda yashirilgan",
+ "view_why.by_hand": "Qoʻlda yashirilgan: {n}",
+ "view_why.category": "{name} oʻchirilgan: {n}",
+ "view_why.filter": "«{name}» filtri yashiradi: {n}",
+ "view_why.phase": "Bosqich filtri yashirgan: {n}",
+ "view_why.other_phase": "Koʻrinish bosqichidan keyin qurilgan yoki oldin buzilgan: {n}",
+ "view_why.wall": "Uning devori yashirilgan",
+ "view_why.selected": "Tanlangan element",
+ "view_why.look_filter": "Koʻrinishi «{name}» filtridan",
+ "view_why.look_category": "Koʻrinishi {name} sozlamalaridan",
+ "view_why.look_phase": "Koʻrinishi bosqich filtridan",
+ "view_why.none": "Hech bir koʻrinish sozlamasi uni yashirmaydi yoki oʻzgartirmaydi. Koʻrinmasa, koʻrish oraligʻi va kesishni tekshiring.",
+ "view_why.filter_from_sel": "Tanlangan elementdan yangi filtr",
+ "view_why.matches": "Hozir mos: {n}",
+ "view_why.will_change": "Qoʻllash nimani oʻzgartiradi",
+ "view_why.no_change": "oʻzgarish yoʻq"
+}

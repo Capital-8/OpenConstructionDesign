@@ -10,5 +10,11 @@
  "energy.stage.build": "Energetik model yaratilmoqda",
  "fmenu.export.gbxml": "gbXML energetik modeli (.gbxml)",
  "fmenu.export.idf": "EnergyPlus energetik modeli (.idf)",
- "api.cmd.export_energy": "Energetik modelni gbXML yoki EnergyPlus formatiga eksport qilish"
+ "api.cmd.export_energy": "Energetik modelni gbXML yoki EnergyPlus formatiga eksport qilish",
+ "energy.preview.outside": "Tashqi",
+ "energy.preview.ground": "Yer",
+ "energy.preview.between": "Xonalar orasi",
+ "energy.preview.attention": "Tekshirish kerak",
+ "energy.preview.missing": "Fayl yozilishidan oldin yetishmayotgani",
+ "energy.preview.notes": "Tashlab ketilgan yoki faraz qilingan"
 }

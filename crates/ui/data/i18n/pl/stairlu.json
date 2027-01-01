@@ -8,5 +8,8 @@
  "tool.stair.flights": "{n} stopni (razem {m})",
  "tool.stair.err_split": "Każdy bieg wymaga co najmniej 2 stopni: pierwszy bieg ma {n} z {m}",
  "tool.stair.err_comfort": "Stopnica i podstopnica łamią regułę wygody (2R + T)",
- "tool.stair.err_input": "Wymiar schodów poza zakresem: sprawdź szerokość, wysokość i spocznik"
+ "tool.stair.err_input": "Wymiar schodów poza zakresem: sprawdź szerokość, wysokość i spocznik",
+ "tool.stair.err_winders": "Za mało stopni zabiegowych na zakręt: {n}, potrzeba co najmniej {m}",
+ "tool.stair.err_winders_fit": "Stopnie zabiegowe nie mieszczą się w zakręcie: dodaj stopnie, przesuń linię biegu na zewnątrz lub zmniejsz najmniejszą szerokość stopnia po stronie wewnętrznej",
+ "tool.stair.no_well": "Strop powyżej nie dostał otworu; wytnij go ręcznie ({why})."
 }

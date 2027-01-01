@@ -1,0 +1,20 @@
+{
+ "named.title": "Mga pinangalanang halaga",
+ "named.one": "pinangalanang halaga",
+ "named.empty": "Wala pang pinangalanang halaga",
+ "named.empty_hint": "Pangalanan ang isang sukat nang minsan, sabihin kung ano ang kinokontrol nito, at baguhin dito para sa buong gusali",
+ "named.field": "Halaga o pormula",
+ "named.help": "Haba gaya ng 3500, o pormulang may mga pangalang ito: {names}",
+ "named.drives": "Kinokontrol",
+ "named.storey": "Palapag sa itaas ng {what}",
+ "named.spacing": "Pagitan ng grid {what}",
+ "named.width": "Lapad ng {what}",
+ "named.height": "Taas ng {what}",
+ "named.sill": "Taas ng pasimano ng {what}",
+ "named.add_storey": "Magdagdag ng taas ng palapag",
+ "named.add_spacing": "Magdagdag ng pagitan ng grid",
+ "named.add_openings": "Para kontrolin ang sukat ng pinto o bintana, piliin ang mga ito sa modelo",
+ "named.release": "Pakawalan",
+ "named.new": "Bagong halaga",
+ "named.used_by": "Ginagamit ng: {list}"
+}

@@ -11,7 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::integrity::Issue;
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{AnnoShape, AnnoView, Error, Model};
 
 mod dset;
 mod numbers;
@@ -22,10 +22,10 @@ mod tests;
 
 pub use dset::{
     ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_CONTENT, DSET_FIELD,
-    DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD,
+    DSET_COPY, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, dset_line,
 };
 pub use numbers::{number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX};
-pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
+pub use output::{next_revision_mark, ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
 /// Sheet tables; created on open if missing (independent of the migration order of other migrations).
 pub(crate) const DDL: [(&str, &str); 7] = [
@@ -73,11 +73,12 @@ pub(crate) const DDL: [(&str, &str); 7] = [
 ];
 
 /// Sheet table references (child, column, parent); they extend `integrity::REFS`.
-pub(crate) const REFS: [(&str, &str, &str); 12] = [
+pub(crate) const REFS: [(&str, &str, &str); 13] = [
     ("viewport", "sheet", "sheet"),
     ("viewport", "level", "level"),
     ("viewport", "view_def", "view_def"),
     ("viewport", "dependent", "dependent_view"),
+    ("viewport", "drafting", "anno_drafting"),
     ("dependent_view", "level", "level"),
     ("sheet_rev", "sheet", "sheet"),
     ("sheet_schedule", "sheet", "sheet"),
@@ -152,6 +153,8 @@ pub enum ViewRef {
     Plan { level: i64, cut: f64 },
     View(i64),
     View3d(i64),
+    /// Sheet `page` of the isometric of a piped or ducted system.
+    Iso { system: i64, page: u32 },
 }
 
 /// A viewport: `center` is the centre on the sheet, mm from the lower-left corner; `crop` is the
@@ -368,6 +371,11 @@ fn check_viewport(db: &Connection, v: &ViewportDef) -> Result<(), Error> {
                 return no_such("view", id);
             }
         }
+        ViewRef::Iso { system, .. } => {
+            if !exists(db, "mep_system", system)? {
+                return no_such("view", system);
+            }
+        }
         ViewRef::View3d(id) => {
             if crate::views3d::read_spec(db, id)?.is_none() {
                 return no_such("3D view", id);
@@ -433,10 +441,12 @@ fn read_viewport(db: &Connection, id: i64) -> Result<Option<ViewportDef>, Error>
         [Option<f64>; 4],
         String,
         Option<i64>,
+        Option<i64>,
+        Option<u32>,
     );
     let r: Option<Row> = db
         .query_row(
-            "SELECT sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d FROM viewport WHERE id=?1",
+            "SELECT sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d,iso_system,iso_page FROM viewport WHERE id=?1",
             [id],
             |r| {
                 Ok((
@@ -449,14 +459,17 @@ fn read_viewport(db: &Connection, id: i64) -> Result<Option<ViewportDef>, Error>
                     [r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?],
                     r.get(11)?,
                     r.get(12)?,
+                    r.get(13)?,
+                    r.get(14)?,
                 ))
             },
         )
         .optional()?;
-    let Some((sheet, level, view_def, cut, scale, center, c, title, view3d)) = r else {
+    let Some((sheet, level, view_def, cut, scale, center, c, title, view3d, iso, page)) = r else {
         return Ok(None);
     };
     let view = match (level, view_def, view3d) {
+        (None, None, None) if iso.is_some() => ViewRef::Iso { system: iso.unwrap_or_default(), page: page.unwrap_or(0) },
         (Some(level), None, None) => ViewRef::Plan {
             level,
             cut: cut.unwrap_or(DEFAULT_CUT),
@@ -484,19 +497,24 @@ fn write_viewport(db: &Connection, id: Option<i64>, v: &ViewportDef) -> Result<i
         ViewRef::Plan { level, cut } => (Some(level), None, Some(cut), None),
         ViewRef::View(id) => (None, Some(id), None, None),
         ViewRef::View3d(id) => (None, None, None, Some(id)),
+        ViewRef::Iso { .. } => (None, None, None, None),
+    };
+    let (iso, page) = match v.view {
+        ViewRef::Iso { system, page } => (Some(system), Some(page)),
+        _ => (None, None),
     };
     let c = v.crop.map_or([None; 4], |c| c.map(Some));
     db.execute(
         // upsert, not REPLACE: columns outside the definition (the view number) survive a viewport edit
-        "INSERT INTO viewport(id,sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+        "INSERT INTO viewport(id,sheet,level,view_def,cut,scale,x,y,cx0,cy0,cx1,cy1,title,view3d,iso_system,iso_page)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)
          ON CONFLICT(id) DO UPDATE SET sheet=excluded.sheet, level=excluded.level,
             view_def=excluded.view_def, cut=excluded.cut, scale=excluded.scale, x=excluded.x,
             y=excluded.y, cx0=excluded.cx0, cy0=excluded.cy0, cx1=excluded.cx1, cy1=excluded.cy1,
-            title=excluded.title, view3d=excluded.view3d",
+            title=excluded.title, view3d=excluded.view3d, iso_system=excluded.iso_system, iso_page=excluded.iso_page",
         params![
             id, v.sheet, level, view_def, cut, v.scale, v.center.0, v.center.1, c[0], c[1], c[2],
-            c[3], v.title, view3d
+            c[3], v.title, view3d, iso, page
         ],
     )?;
     let id = id.unwrap_or_else(|| db.last_insert_rowid());
@@ -560,6 +578,108 @@ fn write_revisions(db: &Connection, sheet: i64, revs: &[Revision]) -> Result<Inv
     Ok(Inv::default().delete("sheet_rev", "sheet", sheet).then(inv))
 }
 
+/// (mark, date, description, author) of the revisions of `sheet`, in table order.
+fn revision_keys(db: &Connection, sheet: i64) -> Result<Vec<[String; 4]>, Error> {
+    let mut st = db.prepare_cached("SELECT mark,date,description,author FROM sheet_rev WHERE sheet=?1 ORDER BY idx")?;
+    let v = st
+        .query_map([sheet], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+        .collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// What giving revisions of a sheet other marks does beyond that sheet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RevRename {
+    /// (old mark, new mark).
+    pub marks: Vec<(String, String)>,
+    /// Other sheets renamed with it.
+    pub sheets: Vec<i64>,
+    /// Sheets that have a later revision after the renamed one: what went out stays.
+    pub left: Vec<i64>,
+    /// Sheets that list another revision under an old mark.
+    pub kept: Vec<i64>,
+}
+
+fn rev_rename(db: &Connection, sheet: i64, before: &[[String; 4]], revs: &[Revision]) -> Result<RevRename, Error> {
+    let mut out = RevRename::default();
+    for (k, [old, date, description, author]) in before.iter().enumerate() {
+        if old.trim().is_empty() || revs.iter().any(|r| r.mark == *old) {
+            continue;
+        }
+        // the same revision under another mark: everything but the mark is as it was
+        let same = |r: &Revision| {
+            r.date == *date && r.description == *description && r.author == *author && !before.iter().any(|b| b[0] == r.mark)
+        };
+        let new = revs.get(k).filter(|r| same(r)).or_else(|| {
+            let mut all = revs.iter().filter(|r| same(r));
+            all.next().filter(|_| all.next().is_none())
+        });
+        let Some(new) = new.filter(|r| !r.mark.trim().is_empty()) else { continue };
+        out.marks.push((old.clone(), new.mark.clone()));
+        let rows: Vec<(i64, bool, bool)> = {
+            // the same revision only: another sheet's own "1" is not this one
+            let mut st = db.prepare_cached(
+                "SELECT sheet, date=?3 AND description=?4 AND author=?5,
+                        EXISTS(SELECT 1 FROM sheet_rev l WHERE l.sheet=r.sheet AND l.idx>r.idx)
+                 FROM sheet_rev r WHERE mark=?1 AND sheet<>?2 ORDER BY sheet",
+            )?;
+            let v = st
+                .query_map(params![old, sheet, date, description, author], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        for (s, same_one, later) in rows {
+            let list = match (same_one, later) {
+                (false, _) => &mut out.kept,
+                (true, true) => &mut out.left,
+                (true, false) => &mut out.sheets,
+            };
+            if !list.contains(&s) {
+                list.push(s);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The other sheets' rows and the clouds take the new marks.
+fn apply_rename(db: &Connection, plan: &RevRename, stay: &[i64]) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if plan.marks.is_empty() {
+        return Ok(inv);
+    }
+    for sheet in &plan.sheets {
+        let rows: Vec<(i64, String)> = {
+            let mut st = db.prepare_cached("SELECT idx, mark FROM sheet_rev WHERE sheet=?1")?;
+            let v = st.query_map([sheet], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for (idx, mark) in rows {
+            let Some(m) = plan.marks.iter().find(|m| m.0 == mark) else { continue };
+            db.execute("UPDATE sheet_rev SET mark=?1 WHERE sheet=?2 AND idx=?3", params![m.1, sheet, idx])?;
+            inv = Inv::default()
+                .sql(
+                    "UPDATE sheet_rev SET mark=?1 WHERE sheet=?2 AND idx=?3",
+                    vec![mark.into(), (*sheet).into(), idx.into()],
+                )
+                .then(inv);
+        }
+    }
+    let clouds: Vec<(i64, String)> = {
+        let mut st = db.prepare_cached("SELECT id, data FROM anno WHERE kind='cloud'")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        v
+    };
+    for (id, data) in clouds.into_iter().filter(|c| !stay.contains(&c.0)) {
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&data) else { continue };
+        let Some(new) = plan.marks.iter().find(|m| v["mark"].as_str() == Some(m.0.as_str())).map(|m| m.1.clone()) else { continue };
+        inv = inv.restore(db, "anno", "id", id)?;
+        v["mark"] = new.into();
+        db.execute("UPDATE anno SET data=?2 WHERE id=?1", params![id, v.to_string()])?;
+    }
+    Ok(inv)
+}
+
 /// Rows of `table` of sheet `from` are copied to sheet `to` with all columns except id.
 fn clone_rows(db: &Connection, table: &str, from: i64, to: i64) -> Result<(), Error> {
     let cols: Vec<String> = {
@@ -608,13 +728,27 @@ pub(crate) fn drop_viewports(db: &Connection, col: &str, id: i64) -> Result<Inv,
 pub(crate) fn issues(db: &Connection) -> Result<Vec<Issue>, Error> {
     let mut out = vec![];
     let mut st = db.prepare(
-        "SELECT id FROM viewport WHERE (level IS NOT NULL) + (view_def IS NOT NULL) + (view3d IS NOT NULL) <> 1 ORDER BY id",
+        "SELECT id FROM viewport WHERE (level IS NOT NULL) + (view_def IS NOT NULL) + (view3d IS NOT NULL) + (iso_system IS NOT NULL) + (drafting IS NOT NULL) <> 1 ORDER BY id",
     )?;
     for id in st.query_map([], |r| r.get::<_, i64>(0))? {
         out.push(Issue {
             table: "viewport".into(),
             id: id?,
             problem: "viewport must show exactly one view".into(),
+        });
+    }
+    let mut st = db.prepare(
+        // NULL NOT IN (an empty table) is true, hence the NULL tests
+        "SELECT id FROM viewport
+            WHERE (iso_system IS NOT NULL AND iso_system NOT IN (SELECT id FROM mep_system))
+               OR (view3d IS NOT NULL AND view3d NOT IN (SELECT id FROM view_def))
+            ORDER BY id",
+    )?;
+    for id in st.query_map([], |r| r.get::<_, i64>(0))? {
+        out.push(Issue {
+            table: "viewport".into(),
+            id: id?,
+            problem: "viewport shows a view that is gone".into(),
         });
     }
     let mut st = db.prepare("SELECT id, paper FROM sheet ORDER BY id")?;
@@ -819,6 +953,10 @@ impl Model {
         s: &SheetDef,
         revs: &[Revision],
     ) -> Result<i64, Error> {
+        let stay = match id {
+            Some(i) if self.sheet(i).is_ok() => self.clouds_staying(i, &self.revision_rename(i, revs)?)?,
+            _ => vec![],
+        };
         self.op("sheet_save", |db| {
             let (id, inv) = match id {
                 None => {
@@ -836,10 +974,85 @@ impl Model {
                     (id, inv)
                 }
             };
+            let before = revision_keys(db, id)?;
             // Revisions roll back before the sheet: on creation, the sheet row is deleted last.
             let inv = write_revisions(db, id, revs)?.then(inv);
+            let plan = rev_rename(db, id, &before, revs)?;
+            let inv = apply_rename(db, &plan, &stay)?.then(inv);
             Ok((id, id, inv))
         })
+    }
+
+    /// Of `plan.kept`, the sheets that show a cloud the renamed sheets show too: whose it is
+    /// cannot be told, so it keeps its mark.
+    pub fn clouds_shared(&self, sheet: i64, plan: &RevRename) -> Result<Vec<i64>, Error> {
+        let old: Vec<&str> = plan.marks.iter().map(|m| m.0.as_str()).collect();
+        let on = |sheets: &[i64]| -> Result<Vec<i64>, Error> {
+            let mut out = vec![];
+            for s in sheets {
+                for (_, vp) in self.viewports(*s)? {
+                    let view = match vp.view {
+                        ViewRef::Plan { level, .. } => AnnoView::Plan(level),
+                        ViewRef::View(id) => AnnoView::Section(id),
+                        ViewRef::View3d(_) | ViewRef::Iso { .. } => continue,
+                    };
+                    out.extend(
+                        self.annos(view)?
+                            .into_iter()
+                            .filter(|a| matches!(&a.shape, AnnoShape::Cloud { mark, .. } if old.contains(&mark.as_str())))
+                            .map(|a| a.id),
+                    );
+                }
+            }
+            Ok(out)
+        };
+        let mut renamed = plan.sheets.clone();
+        renamed.push(sheet);
+        let mine = on(&renamed)?;
+        let mut out = vec![];
+        for s in &plan.kept {
+            if on(&[*s])?.iter().any(|c| mine.contains(c)) {
+                out.push(*s);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Clouds that keep their mark when `sheet` renames: those of another revision, and those only
+    /// seen on sheets left as they went out.
+    fn clouds_staying(&self, sheet: i64, plan: &RevRename) -> Result<Vec<i64>, Error> {
+        if plan.left.is_empty() && plan.kept.is_empty() {
+            return Ok(vec![]);
+        }
+        let seen = |sheets: &[i64]| -> Result<Vec<i64>, Error> {
+            let mut out = vec![];
+            for s in sheets {
+                for (_, vp) in self.viewports(*s)? {
+                    let view = match vp.view {
+                        ViewRef::Plan { level, .. } => AnnoView::Plan(level),
+                        ViewRef::View(id) => AnnoView::Section(id),
+                        ViewRef::View3d(_) | ViewRef::Iso { .. } => continue,
+                    };
+                    out.extend(self.annos(view)?.into_iter().filter(|a| matches!(a.shape, AnnoShape::Cloud { .. })).map(|a| a.id));
+                }
+            }
+            Ok(out)
+        };
+        let mut renamed = plan.sheets.clone();
+        renamed.push(sheet);
+        let (mine, left, other) = (seen(&renamed)?, seen(&plan.left)?, seen(&plan.kept)?);
+        let all: Vec<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM anno WHERE kind='cloud'")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let moves = |c: &i64| !other.contains(c) && (mine.contains(c) || (!left.contains(c) && plan.kept.is_empty()));
+        Ok(all.into_iter().filter(|c| !moves(c)).collect())
+    }
+
+    /// What saving `revs` on `sheet` renames elsewhere, asked before it is done.
+    pub fn revision_rename(&self, sheet: i64, revs: &[Revision]) -> Result<RevRename, Error> {
+        rev_rename(&self.db, sheet, &revision_keys(&self.db, sheet)?, revs)
     }
 
     /// Moving a sheet's viewports and schedules: one undo step (an error rolls back everything).
@@ -912,6 +1125,47 @@ impl Model {
         Ok(v)
     }
 
+    /// New sheets that show the isometric of a system, one per page of it, as one undo step.
+    /// Returns the sheet ids; none for a system without runs.
+    pub fn mep_iso_to_sheets(&mut self, system: i64, paper: crate::IsoPaper, words: crate::IsoWords) -> Result<Vec<i64>, Error> {
+        let pages = self.mep_iso_of_system(system, paper, words)?.sheets.len();
+        if pages == 0 {
+            return Ok(vec![]);
+        }
+        let name = self.mep_systems()?.into_iter().find(|s| s.id == system).map(|s| s.name).unwrap_or_default();
+        let taken: Vec<String> = self.sheets()?.into_iter().map(|s| s.1.number).collect();
+        let mut number = self.next_sheet_number()?;
+        let (size, w, h) = paper.carrier();
+        let drawing = paper.size();
+        self.batch_in("mep_iso_sheets", &["sheet", "viewport"], |db, _| {
+            let mut made = vec![];
+            for page in 0..pages {
+                while taken.contains(&number) {
+                    number = increment_number(&number);
+                }
+                let title = if pages > 1 { format!("{name} {}/{pages}", page + 1) } else { name.clone() };
+                let mut sheet = SheetDef::new(&number, &title);
+                sheet.paper = size.into();
+                check_sheet(db, &sheet, None)?;
+                let id = insert_sheet(db, &sheet)?;
+                let view = ViewportDef {
+                    sheet: id,
+                    view: ViewRef::Iso { system, page: page as u32 },
+                    scale: 1.0,
+                    // above the title block, whatever its height
+                    center: (w / 2.0, h - drawing.1 / 2.0 - 10.0),
+                    crop: None,
+                    title,
+                };
+                check_viewport(db, &view)?;
+                write_viewport(db, None, &view)?;
+                made.push(id);
+                number = increment_number(&number);
+            }
+            Ok(made)
+        })
+    }
+
     pub fn add_viewport(&mut self, v: &ViewportDef) -> Result<i64, Error> {
         self.op("viewport_add", |db| {
             check_viewport(db, v)?;
@@ -947,6 +1201,38 @@ impl Model {
                 )? == 0
                 {
                     return no_such("viewport", *id);
+                }
+            }
+            Ok(((), 0, inv))
+        })
+    }
+
+    /// Views and tables carried to another sheet, each to its place there: one undo step.
+    pub fn move_to_sheet(
+        &mut self,
+        to: i64,
+        views: &[(i64, (f64, f64))],
+        tables: &[(i64, (f64, f64))],
+    ) -> Result<(), Error> {
+        self.op("sheet_items_move", |db| {
+            if !exists(db, "sheet", to)? {
+                return no_such("sheet", to);
+            }
+            let mut inv = Inv::default();
+            for (table, what, list) in [("viewport", "viewport", views), ("sheet_schedule", "schedule placement", tables)] {
+                for (id, (x, y)) in list {
+                    if !(x.is_finite() && y.is_finite()) {
+                        return Err(SheetErr::BadPosition.into());
+                    }
+                    inv = inv.restore(db, table, "id", *id)?;
+                    let sql = format!("UPDATE {table} SET sheet=?2, x=?3, y=?4 WHERE id=?1");
+                    if db.execute(&sql, params![id, to, x, y])? == 0 {
+                        return no_such(what, *id);
+                    }
+                    // a view number taken on that sheet gives way to a free one
+                    if table == "viewport" {
+                        output::settle_detail(db, *id, to)?;
+                    }
                 }
             }
             Ok(((), 0, inv))
@@ -992,6 +1278,10 @@ impl Model {
             ViewRef::View3d(v) => (
                 "SELECT id, sheet FROM viewport WHERE view3d=?1 ORDER BY id",
                 v,
+            ),
+            ViewRef::Iso { system, page } => (
+                "SELECT id, sheet FROM viewport WHERE iso_system*100000+iso_page=?1 ORDER BY id",
+                system * 100_000 + i64::from(page),
             ),
         };
         let mut st = self.db.prepare_cached(sql)?;

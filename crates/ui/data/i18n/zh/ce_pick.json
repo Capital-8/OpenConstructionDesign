@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "用所选设备创建回路",
+ "ce.pick.board": "配电箱",
+ "ce.pick.delete": "删除回路",
+ "ce.pick.hint": "在模型中选择插座或灯具，然后在此创建回路。",
+ "ce.pick.no_board": "请先放置配电箱。",
+ "mep.err.circuit_nothing": "所选内容中没有用电设备：请选择插座、灯具或开关。",
+ "mep.err.circuit_mixed": "照明与插座分属不同回路：请只选一类。",
+ "ce.pick.lost": "此回路未保存的更改将丢失。再次点击删除即可移除。",
+ "ce.pick.keep": "保留"
+}

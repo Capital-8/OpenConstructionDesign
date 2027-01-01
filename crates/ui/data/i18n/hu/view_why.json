@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Rejtve ebben a nézetben",
+ "view_why.by_hand": "Kézzel elrejtve: {n}",
+ "view_why.category": "{name} kikapcsolva: {n}",
+ "view_why.filter": "A(z) „{name}” szűrő elrejt: {n}",
+ "view_why.phase": "A fázisszűrő által elrejtve: {n}",
+ "view_why.other_phase": "A nézet fázisánál később épült vagy korábban bontott: {n}",
+ "view_why.wall": "A fala el van rejtve",
+ "view_why.selected": "Kijelölt elem",
+ "view_why.look_filter": "Megjelenését a(z) „{name}” szűrő adja",
+ "view_why.look_category": "Megjelenését ennek beállításai adják: {name}",
+ "view_why.look_phase": "Megjelenését a fázisszűrő adja",
+ "view_why.none": "Semmilyen nézetbeállítás nem rejti el vagy módosítja. Ha hiányzik, ellenőrizze a nézettartományt és a vágást.",
+ "view_why.filter_from_sel": "Új szűrő a kijelölt elemből",
+ "view_why.matches": "Most egyezik: {n}",
+ "view_why.will_change": "Mit változtat az alkalmazás",
+ "view_why.no_change": "nincs változás"
+}

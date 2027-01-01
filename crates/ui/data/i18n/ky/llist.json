@@ -1,0 +1,13 @@
+{
+ "llist.title": "Кулпулар жана эрежелер",
+ "llist.empty": "Эч нерсе кулпуланган же бекитилген эмес.",
+ "llist.show": "Көрсөтүү",
+ "llist.pinned": "Бекитилген: {what}",
+ "llist.value": "Кулпуланган маани «{name}»: {what}",
+ "llist.add_rule": "Жаңы аралык эрежеси",
+ "llist.cancel": "Жокко чыгаруу",
+ "llist.pick_first": "Пландагы дубалды басыңыз.",
+ "llist.pick_second": "Окту же параллель дубалды басыңыз.",
+ "llist.rule_grid": "{what} {grid} огунан {d} аралыкта калат",
+ "llist.rule_wall": "{what} {other} элементинен {d} аралыкта калат"
+}

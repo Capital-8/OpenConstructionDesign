@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Skryto v tomto pohledu",
+ "view_why.by_hand": "Skryto ručně: {n}",
+ "view_why.category": "{name} vypnuto: {n}",
+ "view_why.filter": "Filtr „{name}“ skrývá: {n}",
+ "view_why.phase": "Skryto filtrem fází: {n}",
+ "view_why.other_phase": "Postaveno později nebo zbouráno dříve než fáze pohledu: {n}",
+ "view_why.wall": "Jeho stěna je skrytá",
+ "view_why.selected": "Vybraný prvek",
+ "view_why.look_filter": "Vzhled dává filtr „{name}“",
+ "view_why.look_category": "Vzhled dává nastavení: {name}",
+ "view_why.look_phase": "Vzhled dává filtr fází",
+ "view_why.none": "Žádné nastavení pohledu ho neskrývá ani nemění. Pokud chybí, zkontrolujte rozsah pohledu a ořez.",
+ "view_why.filter_from_sel": "Nový filtr z vybraného prvku",
+ "view_why.matches": "Nyní odpovídá: {n}",
+ "view_why.will_change": "Co se použitím změní",
+ "view_why.no_change": "beze změny"
+}

@@ -379,8 +379,11 @@ pub fn propose_walls(
         &opt.ignore_geom_layers,
     );
     let mut lines: Vec<(V2, V2)> = vec![];
+    let mut glass: Vec<(V2, V2)> = vec![];
     for l in &u.lines {
-        if skip_geom[&l.layer] {
+        if l.layer == super::roles::OPENING {
+            glass.push((v2(l.a.0, l.a.1), v2(l.b.0, l.b.1)));
+        } else if skip_geom[&l.layer] {
             rep.ignored_layer_lines += 1;
         } else if l.dashed && opt.skip_dashed {
             rep.dashed_lines += 1;
@@ -609,6 +612,8 @@ pub fn propose_walls(
         }
     }
     rep.walls = walls.len();
+    let mut lines = lines;
+    lines.append(&mut glass);
     WallProposal {
         walls,
         report: rep,
@@ -959,7 +964,7 @@ pub fn propose(
     );
     let (mut rooms, sk_r, unlabeled, bad_numbers) = rooms_impl(u, &wp, opt, mem);
     super::extra::rooms_from_outlines(u, &mut rooms, mem, &opt.lang);
-    let grids = super::extra::propose_grids(u, mem);
+    let grids = super::extra::grids_in(u, mem, &opt.lang);
     let columns = super::extra::propose_columns(u, &grids, &wp.walls, mem);
     let mut report = wp.report.clone();
     report.remembered_skipped += sk_o + sk_r;

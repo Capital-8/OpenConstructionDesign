@@ -231,28 +231,93 @@ pub fn material_row(ui: &mut egui::Ui, key: &str, name: &str) {
         ui.horizontal(|ui| {
             let side = ui.spacing().interact_size.y - 4.0;
             let (rect, _) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::hover());
-            let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-            match look_picture(ui.ctx(), name, None) {
-                Some((id, true)) => {
-                    ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
-                }
-                Some((id, false)) => {
-                    ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
-                    framed(ui, rect);
-                }
-                None => {
-                    ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.inactive.bg_fill);
-                    framed(ui, rect);
-                }
-            }
+            swatch_at(ui, rect, name);
             ui.add(egui::Label::new(super::materials_win::label(name)).truncate());
         });
     });
 }
 
+fn swatch_at(ui: &egui::Ui, rect: egui::Rect, name: &str) {
+    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+    match look_picture(ui.ctx(), name, None) {
+        Some((id, true)) => {
+            ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
+        }
+        Some((id, false)) => {
+            ui.painter().image(id, rect, uv, egui::Color32::WHITE); // design-lint: data
+            framed(ui, rect);
+        }
+        None => {
+            ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.inactive.bg_fill);
+            framed(ui, rect);
+        }
+    }
+}
+
+/// A swatch that opens the materials with their pictures; returns the one pressed. The list is
+/// asked for only while it is open.
+pub fn material_pick(ui: &mut egui::Ui, current: &str, names: impl FnOnce() -> Vec<String>) -> Option<String> {
+    let side = ui.spacing().interact_size.y;
+    let (rect, button) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
+    swatch_at(ui, rect.shrink(2.0), current);
+    let title = crate::tr("sp.material", &[]);
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &title));
+    let button = button.on_hover_text(title.clone());
+    let mut picked = None;
+    egui::Popup::menu(&button).show(|ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.set_min_width(side * 9.0);
+        egui::ScrollArea::vertical().max_height(side * 10.0).show(ui, |ui| {
+            let names = names();
+            if names.is_empty() {
+                ui.label(crate::tr("materials.mat.empty_title", &[]));
+            }
+            for name in names {
+                ui.horizontal(|ui| {
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(side * 1.5, side * 1.5), egui::Sense::hover());
+                    swatch_at(ui, rect, &name);
+                    let label = super::materials_win::label(&name);
+                    if ddc_ui::widgets::Button::quiet(&label).show(ui, &th).clicked() {
+                        picked = Some(name.clone());
+                    }
+                });
+            }
+        });
+    });
+    picked
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_material_list_is_asked_for_once_the_swatch_is_pressed() {
+        let ctx = egui::Context::default();
+        let asked = std::cell::Cell::new(false);
+        let at = std::cell::Cell::new(egui::Pos2::ZERO);
+        let frame = |events: Vec<egui::Event>| {
+            let input = egui::RawInput { events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let side = ui.spacing().interact_size.y;
+                    at.set(ui.cursor().min + egui::vec2(side / 2.0, side / 2.0));
+                    material_pick(ui, "Brick", || {
+                        asked.set(true);
+                        vec!["Brick".to_string()]
+                    });
+                });
+            });
+        };
+        frame(vec![]);
+        assert!(!asked.get());
+        let pos = at.get();
+        let press = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::default() };
+        frame(vec![egui::Event::PointerMoved(pos), press(true)]);
+        frame(vec![press(false)]);
+        frame(vec![]);
+        assert!(asked.get());
+    }
 
     fn mean(img: &[u8]) -> [f32; 3] {
         let n = (img.len() / 4) as f32;

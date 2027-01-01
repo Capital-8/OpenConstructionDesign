@@ -171,6 +171,7 @@ fn every_elem() -> Vec<NewElem> {
             dn: 50,
             points: vec![(0.0, 0.0, 2.5), (3.0, 0.0, 2.5)],
             section: None,
+            insulation: 0.0,
         },
         NewElem::Curtain {
             level: 1,
@@ -198,6 +199,7 @@ fn every_elem() -> Vec<NewElem> {
             width: 1.2,
             max_riser: 0.18,
             landing: 1.3,
+            wind: Some(ddc_model::StairWind { steps: 10, walk: Some(0.5), inner: None }),
         },
         NewElem::Shaft {
             level: 1,

@@ -20,6 +20,8 @@ pub(super) fn open(app: &mut EditorApp, ctx: &egui::Context, name: &str) -> Resu
         "tags" if ask => crate::modify_tools::tag_types_ui::open_asking(&mut app.ed)?,
         "tags" => crate::modify_tools::tag_types_ui::open(&app.ed, &[]),
         "share" => crate::star::share::open_empty(app),
+        // `help:walls`, `help:cmd:arch.door`: one page of the help window
+        x if x.starts_with("help:") => crate::help::open_topic(&x["help:".len()..]),
         "numbers" => {
             let mut ids = vec![];
             for n in ["1", "2", "3"] {

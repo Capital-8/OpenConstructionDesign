@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "按视图生成影片",
+ "render_pro.film_tip": "按顺序飞越已保存三维视图的视频",
+ "render_pro.film_few": "请先保存至少两个三维视图：影片从一个飞到下一个"
+}

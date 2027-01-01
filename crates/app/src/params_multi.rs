@@ -107,10 +107,12 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
         crate::tr_str(ru, "sketch_edit.props_title"),
         Some(rows.len()),
     );
-    if open {
+    if let Some(mut rows_ui) = kit::rows_of(ui, open, "sel.pparam.multi") {
+        let ui = rows_ui.ui();
         kit::props(ui, "sel.pparam.multi", |ui| {
             for r in &rows {
                 let d = &r.def;
+                kit::pins::own_name(&d.spec.name);
                 let mut key = d.spec.name.clone();
                 if d.spec.per_type {
                     key += crate::tr_str(ru, "sketch_edit.per_type_suffix");
@@ -135,10 +137,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
                     let mut items: Vec<&str> = r.ext.choices.iter().map(String::as_str).collect();
                     let n = items.len();
                     let mut at = match &r.common {
-                        Some(v) => {
-                            let held = v.as_ref().map(|v| v.text()).unwrap_or_default();
-                            pext::index(d.spec.ptype, &held, &r.ext.choices)
-                        }
+                        Some(v) => pext::picked(d.spec.ptype, v, &r.ext.choices, u, ru),
                         None => {
                             items.push(varies);
                             n
@@ -228,6 +227,25 @@ mod tests {
             .unwrap();
         ed.reload().unwrap();
         pid
+    }
+
+    #[test]
+    fn a_length_list_shows_the_value_two_elements_share() {
+        let mut ed = room();
+        let pid = mark(&mut ed, ParamType::Length);
+        ed.model.set_param_list(pid, &["2.1".into(), "2.4".into()]).unwrap();
+        let v = Some(ddc_model::PVal::Num(2.4));
+        let sets: Vec<ddc_model::ParamSet> = ed
+            .walls
+            .iter()
+            .take(2)
+            .map(|w| ddc_model::ParamSet { param: pid, kind: "wall".into(), id: w.id, value: v.clone() })
+            .collect();
+        assert_eq!(sets.len(), 2);
+        ed.model.set_param_values(&sets).unwrap();
+        let d = ed.model.param_by_name("Mark").unwrap().unwrap();
+        let names = pext::info(&ed, &d, None, false).choices;
+        assert_eq!(pext::picked(ParamType::Length, &v, &names, ed.tool.units, false), 1);
     }
 
     #[test]

@@ -1,0 +1,22 @@
+{
+ "plist.title": "Listas e tabela",
+ "plist.empty": "Ainda não há parâmetros para preencher.",
+ "plist.param": "Parâmetro",
+ "plist.values": "Lista de valores (vazia: qualquer texto)",
+ "plist.new_value": "Novo valor",
+ "plist.add": "Adicionar valor",
+ "plist.remove": "Remover",
+ "plist.fill": "Preencher a partir de uma tabela",
+ "plist.by": "Localizar elementos por",
+ "plist.by_number": "Número do elemento",
+ "plist.paste": "Uma linha por elemento: chave, tabulação ou ponto e vírgula, valor",
+ "plist.preview": "Ver alterações",
+ "plist.apply": "Gravar valores",
+ "plist.matched": "Linhas encontradas: {n}",
+ "plist.to_write": "Valores a gravar: {n}",
+ "plist.locked": "Bloqueados e mantidos: {n}",
+ "plist.unmatched": "Linhas não encontradas: {n}",
+ "plist.refused": "Linhas recusadas: {n}",
+ "plist.written": "Valores gravados: {n}",
+ "plist.not_in_list": "\"{text}\" não está na lista de valores"
+}

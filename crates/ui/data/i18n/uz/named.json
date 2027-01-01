@@ -1,0 +1,20 @@
+{
+ "named.title": "Nomlangan qiymatlar",
+ "named.one": "nomlangan qiymat",
+ "named.empty": "Hozircha nomlangan qiymatlar yoʻq",
+ "named.empty_hint": "Oʻlchamga bir marta nom bering, nimani boshqarishini koʻrsating va butun bino uchun shu yerda oʻzgartiring",
+ "named.field": "Qiymat yoki formula",
+ "named.help": "3500 kabi uzunlik yoki shu nomlar bilan formula: {names}",
+ "named.drives": "Boshqaradi",
+ "named.storey": "{what} ustidagi qavat",
+ "named.spacing": "Oʻqlar oraligʻi {what}",
+ "named.width": "{what} kengligi",
+ "named.height": "{what} balandligi",
+ "named.sill": "{what} tokcha balandligi",
+ "named.add_storey": "Qavat balandligini qoʻshish",
+ "named.add_spacing": "Oʻqlar oraligʻini qoʻshish",
+ "named.add_openings": "Eshik yoki deraza oʻlchamlarini boshqarish uchun ularni modelda tanlang",
+ "named.release": "Boʻshatish",
+ "named.new": "Yangi qiymat",
+ "named.used_by": "Foydalanadi: {list}"
+}

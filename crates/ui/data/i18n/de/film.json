@@ -1,0 +1,5 @@
+{
+ "render_pro.film": "Film aus Ansichten",
+ "render_pro.film_tip": "Ein Video, das die gespeicherten 3D-Ansichten der Reihe nach abfliegt",
+ "render_pro.film_few": "Speichern Sie zuerst mindestens zwei 3D-Ansichten: Der Film fliegt von einer zur nächsten"
+}

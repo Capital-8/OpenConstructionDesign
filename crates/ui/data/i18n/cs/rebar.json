@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "volný konec prutu",
  "rebar.an.issue.short": "prut je příliš krátký",
  "rebar.an.issue.close_nodes": "uzly jsou blízko, ale nesloučeny",
- "rebar.an.issue.unsupported": "žádná cesta k podpoře"
+ "rebar.an.issue.unsupported": "žádná cesta k podpoře",
+ "rebar.type.new": "Nový typ prutu",
+ "rebar.type.mandrel": "Ø trnu, × d",
+ "rebar.type.save": "Uložit typ prutu"
 }

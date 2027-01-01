@@ -1,0 +1,20 @@
+{
+ "named.title": "Valores con nombre",
+ "named.one": "valor con nombre",
+ "named.empty": "Aún no hay valores con nombre",
+ "named.empty_hint": "Ponga nombre a una medida una vez, indique qué controla y cámbiela aquí para todo el edificio",
+ "named.field": "Valor o fórmula",
+ "named.help": "Una longitud como 3500 o una fórmula con estos nombres: {names}",
+ "named.drives": "Controla",
+ "named.storey": "Planta sobre {what}",
+ "named.spacing": "Separación de ejes {what}",
+ "named.width": "Anchura de {what}",
+ "named.height": "Altura de {what}",
+ "named.sill": "Antepecho de {what}",
+ "named.add_storey": "Añadir altura de planta",
+ "named.add_spacing": "Añadir separación de ejes",
+ "named.add_openings": "Para controlar medidas de puertas o ventanas, selecciónelas en el modelo",
+ "named.release": "Liberar",
+ "named.new": "Valor nuevo",
+ "named.used_by": "Usado por: {list}"
+}

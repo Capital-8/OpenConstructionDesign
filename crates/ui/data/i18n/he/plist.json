@@ -1,0 +1,22 @@
+{
+ "plist.title": "רשימות וטבלה",
+ "plist.empty": "אין עדיין פרמטרים למילוי.",
+ "plist.param": "פרמטר",
+ "plist.values": "רשימת ערכים (ריקה: כל טקסט)",
+ "plist.new_value": "ערך חדש",
+ "plist.add": "הוספת ערך",
+ "plist.remove": "הסרה",
+ "plist.fill": "מילוי מטבלה",
+ "plist.by": "איתור רכיבים לפי",
+ "plist.by_number": "מספר רכיב",
+ "plist.paste": "שורה לכל רכיב: מפתח, טאב או נקודה-פסיק, ערך",
+ "plist.preview": "הצגת השינויים",
+ "plist.apply": "כתיבת הערכים",
+ "plist.matched": "שורות שנמצאו: {n}",
+ "plist.to_write": "ערכים לכתיבה: {n}",
+ "plist.locked": "נעולים ונשמרו: {n}",
+ "plist.unmatched": "שורות שלא נמצאו: {n}",
+ "plist.refused": "שורות שנדחו: {n}",
+ "plist.written": "ערכים שנכתבו: {n}",
+ "plist.not_in_list": "\"{text}\" אינו ברשימת הערכים"
+}

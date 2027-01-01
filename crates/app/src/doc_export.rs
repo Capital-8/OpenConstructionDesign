@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The text documents of the project as one PDF, in its document language, or as a Word file when
-//! the name ends in .docx, or an OpenDocument file when it ends in .odt. The command `data.export_documents` asks which ones; the assistant's
+//! the name ends in .docx, an OpenDocument file for .odt, a workbook for .xlsx. The command `data.export_documents` asks which ones; the assistant's
 //! card has them chosen.
 
 use crate::off_why::Why as _;
@@ -140,7 +140,7 @@ fn title(ed: &crate::editor::Editor, key: &str) -> String {
 
 /// "Save (PDF, Word)" in the language of the interface.
 pub fn save_label(c: &ddc_ui::Catalog) -> String {
-    format!("{} (PDF, Word, ODT)", c.t("dlg.save"))
+    format!("{} (PDF, Word, ODT, XLSX)", c.t("dlg.save"))
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -168,6 +168,7 @@ enum Format {
     Pdf,
     Word,
     Odt,
+    Excel,
 }
 
 impl Format {
@@ -177,6 +178,8 @@ impl Format {
             Format::Word
         } else if ends("odt") {
             Format::Odt
+        } else if ends("xlsx") {
+            Format::Excel
         } else {
             Format::Pdf
         }
@@ -188,9 +191,15 @@ fn made(ed: &Editor, keys: &[&str], format: Format, ctl: Option<&Progress>) -> R
     crate::sheet_view::with_doc_ctx(ed, |x| match format {
         Format::Word => io::documents_docx_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
         Format::Odt => io::documents_odt_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
+        Format::Excel => io::documents_xlsx(&ed.model, keys, x.units, x.text),
         Format::Pdf => io::documents_pdf_ctl(&ed.model, keys, x.units, x.text, ctl),
     })
     .map_err(|e| e.0)
+}
+
+/// The documents `keys` as one workbook.
+pub fn xlsx(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+    made(ed, keys, Format::Excel, None)
 }
 
 /// Both documents on sheets of their own at the end of the project, cut over as many as they
@@ -276,12 +285,16 @@ fn command(a: &mut EditorApp) {
 }
 
 /// Applies the template pack `id` to the project's documents in one undo step, keeping what a
-/// person wrote. The message for the status line.
+/// person wrote. Its name.
 fn apply_pack(a: &mut EditorApp, id: &str) -> Result<String, String> {
     let new = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::doc_pack_texts(&a.ed.model, id, true, x.units, x.text))
         .map_err(|e| e.0)?;
-    let step = crate::ai::doc_tool::DocStep { add: new };
     let name = io::doc_packs().into_iter().find(|p| p.id == id).map_or_else(|| id.to_string(), |p| p.name);
+    apply_texts(a, new, name)
+}
+
+fn apply_texts(a: &mut EditorApp, new: ddc_model::DocTexts, name: String) -> Result<String, String> {
+    let step = crate::ai::doc_tool::DocStep { add: new };
     let pushes = a.ed.pushes;
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| step.run(m).map(|_| ())));
     a.ed.run_op(f).map_err(|e| e.to_string())?;
@@ -291,10 +304,31 @@ fn apply_pack(a: &mut EditorApp, id: &str) -> Result<String, String> {
     Ok(name)
 }
 
+/// Applies a template file a person saved, as [`apply_pack`] does a built-in one.
+fn load_template(a: &mut EditorApp, path: &std::path::Path) -> Result<String, String> {
+    let json = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let (name, new) = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::file_pack_texts(&a.ed.model, &json, true, x.units, x.text))
+        .map_err(|e| e.0)?;
+    apply_texts(a, new, name)
+}
+
+/// Writes the project's own titles and texts as a template file. False: it has none.
+fn save_template(a: &EditorApp, path: &std::path::Path) -> Result<bool, String> {
+    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let Some(json) = io::own_doc_pack(&a.ed.model, &name).map_err(|e| e.0)? else { return Ok(false) };
+    std::fs::write(path, json).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+fn template_dialog(a: &EditorApp, title: &str) -> crate::file_pick::Dlg {
+    crate::file_pick::Dlg::new().set_title(a.sh.cat.t(title)).add_filter("JSON", &["json"])
+}
+
 /// Which documents go into the file; a save that does not start leaves the window up.
 pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(mut dlg) = a.data.docs.take() else { return };
     let (mut open, mut go, mut cancel, mut pack) = (true, false, false, false);
+    let (mut keep_own, mut load_own) = (false, false);
     let packs = io::doc_packs();
     {
         let (c, th) = (&a.sh.cat, &a.sh.theme);
@@ -315,13 +349,18 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     let names: Vec<&str> = std::iter::once(none.as_str()).chain(packs.iter().map(|p| p.name.as_str())).collect();
                     let items = names;
                     let mut at = packs.iter().position(|p| p.id == dlg.pack).map_or(0, |i| i + 1);
-                    ddc_ui::widgets::dropdown(ui, th, "doc_pack", &mut at, &items, None);
+                    ddc_ui::widgets::field::dropdown_named(ui, th, &c.t("doctext.pack"), "doc_pack", &mut at, &items, None);
                     dlg.pack = at.checked_sub(1).and_then(|i| packs.get(i)).map_or_else(String::new, |p| p.id.clone());
                     ui.add_enabled_ui(!dlg.pack.is_empty(), |ui| {
                         let r = kit::secondary_button(ui, c.t("doctext.pack.apply"));
                         pack = r.clone().on_hover_text(c.t("doctext.pack.hint")).clicked();
                         r.why_hover(c.t("doctext.pack.none"));
                     });
+                    // a browser has no files to keep a template in
+                    if !crate::web_files::in_browser() {
+                        load_own = kit::secondary_button(ui, c.t("doctext.pack.load")).clicked();
+                        keep_own = kit::secondary_button(ui, c.t("doctext.pack.save")).clicked();
+                    }
                 });
                 let any = dlg.list.iter().any(|d| d.on);
                 kit::dialog_footer(ui, |ui| {
@@ -339,6 +378,27 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
         a.sh.toasts.push(level, text, None);
         let on: Vec<String> = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
         dlg.list = choices(a, Some(&on));
+    }
+    if load_own {
+        if let Some(p) = template_dialog(a, "doctext.pack.load").pick_file() {
+            let (level, text) = match load_template(a, &p) {
+                Ok(name) => (Level::Success, a.sh.cat.tf("doctext.pack.done", &[("name", &name)])),
+                Err(e) => (Level::Error, a.sh.cat.tf("doctext.pack.failed", &[("error", &e)])),
+            };
+            a.sh.toasts.push(level, text, None);
+            let on: Vec<String> = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
+            dlg.list = choices(a, Some(&on));
+        }
+    }
+    if keep_own {
+        if let Some(p) = template_dialog(a, "doctext.pack.save").set_file_name("documents-template.json").save_file() {
+            let (level, text) = match save_template(a, &p) {
+                Ok(true) => (Level::Success, a.sh.cat.tf("doctext.pack.saved", &[("path", &p.to_string_lossy())])),
+                Ok(false) => (Level::Warning, a.sh.cat.t("doctext.pack.empty").to_string()),
+                Err(e) => (Level::Error, a.sh.cat.tf("doctext.pdf.failed", &[("error", &e)])),
+            };
+            a.sh.toasts.push(level, text, None);
+        }
     }
     if go {
         let keys = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
@@ -372,6 +432,7 @@ fn save(a: &mut EditorApp, keys: Vec<String>, path: Option<PathBuf>, ending: End
                 .add_filter("PDF", &["pdf"])
                 .add_filter("Word", &["docx"])
                 .add_filter("OpenDocument", &["odt"])
+                .add_filter("Excel", &["xlsx"])
                 .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
                 .save_file();
             let Some(p) = picked else {
@@ -429,6 +490,30 @@ mod tests {
 
     fn app() -> EditorApp {
         EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+    }
+
+    #[test]
+    fn the_ending_of_the_name_picks_the_workbook() {
+        assert_eq!(Format::of(std::path::Path::new("a/b.XLSX")), Format::Excel);
+        let a = app();
+        assert!(xlsx(&a.ed, &[io::DOCUMENTS[0]]).unwrap().starts_with(b"PK"));
+    }
+
+    #[test]
+    fn own_texts_are_saved_as_a_template_and_loaded_elsewhere() {
+        let dir = std::env::temp_dir().join(format!("ocd-doc-template-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("office.json");
+        let mut a = app();
+        assert!(!save_template(&a, &file).unwrap());
+        let mut own = ddc_model::DocTexts::default();
+        own.texts.insert("construction".into(), "Solid walls.".into());
+        a.ed.model.set_doc_texts(&own).unwrap();
+        assert!(save_template(&a, &file).unwrap());
+        let mut other = app();
+        assert_eq!(load_template(&mut other, &file).unwrap(), "office");
+        assert_eq!(other.ed.model.doc_texts().unwrap().texts, own.texts);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

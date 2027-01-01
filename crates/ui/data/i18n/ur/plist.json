@@ -1,0 +1,22 @@
+{
+ "plist.title": "فہرستیں اور جدول",
+ "plist.empty": "ابھی بھرنے کے لیے کوئی پیرامیٹر نہیں۔",
+ "plist.param": "پیرامیٹر",
+ "plist.values": "اقدار کی فہرست (خالی: کوئی بھی متن)",
+ "plist.new_value": "نئی قدر",
+ "plist.add": "قدر شامل کریں",
+ "plist.remove": "ہٹائیں",
+ "plist.fill": "جدول سے بھریں",
+ "plist.by": "عناصر تلاش کریں بذریعہ",
+ "plist.by_number": "عنصر نمبر",
+ "plist.paste": "ہر عنصر کی ایک سطر: کلید، ٹیب یا سیمی کولن (;)، قدر",
+ "plist.preview": "تبدیلیاں دکھائیں",
+ "plist.apply": "اقدار لکھیں",
+ "plist.matched": "ملنے والی سطریں: {n}",
+ "plist.to_write": "لکھی جانے والی اقدار: {n}",
+ "plist.locked": "مقفل اور برقرار: {n}",
+ "plist.unmatched": "نہ ملنے والی سطریں: {n}",
+ "plist.refused": "مسترد سطریں: {n}",
+ "plist.written": "لکھی گئی اقدار: {n}",
+ "plist.not_in_list": "\"{text}\" اقدار کی فہرست میں نہیں"
+}

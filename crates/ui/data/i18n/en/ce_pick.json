@@ -1,0 +1,11 @@
+{
+ "ce.pick.new": "Circuit from selected devices",
+ "ce.pick.board": "Board",
+ "ce.pick.delete": "Delete circuit",
+ "ce.pick.hint": "Select sockets or luminaires in the model, then create a circuit here.",
+ "ce.pick.no_board": "Place a distribution board first.",
+ "mep.err.circuit_nothing": "Nothing in the selection takes power: select sockets, luminaires or switches.",
+ "mep.err.circuit_mixed": "Lights and sockets go on separate circuits: select one kind.",
+ "ce.pick.lost": "Unsaved changes of this circuit will be lost. Press Delete again to remove it.",
+ "ce.pick.keep": "Keep it"
+}

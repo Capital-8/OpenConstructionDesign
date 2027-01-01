@@ -1,0 +1,20 @@
+{
+ "ce.board.circuits": "Mạch",
+ "ce.board.boards": "Tủ điện",
+ "ce.board.places": "Vị trí",
+ "ce.board.spare": "Dự phòng",
+ "ce.board.load": "Tải, W",
+ "ce.board.fed": "Cấp từ",
+ "ce.board.total": "Tổng",
+ "ce.board.sheet": "Tờ bản vẽ",
+ "ce.board.diagram": "Đưa sơ đồ lên tờ",
+ "ce.board.no_sheet": "Hãy thêm một tờ bản vẽ trước, rồi đặt sơ đồ tủ lên đó.",
+ "ce.board.placed": "Sơ đồ của {board} nằm trên tờ {sheet}.",
+ "ce.board.sld_title": "Sơ đồ một sợi",
+ "ce.board.hint": "Vị trí: nhập số cực mà tủ chứa được. Tủ được cấp nguồn cộng tải của nó vào tủ phía trên.",
+ "mep.err.board_loop": "Tủ đã chọn vốn được cấp từ tủ này: hãy chọn tủ khác.",
+ "mep.err.board_no_power": "Tủ này không có đầu nối nguồn nên không thể cấp cho nó.",
+ "mep.err.board_places": "Một tủ có từ 1 đến 1000 vị trí.",
+ "mep.err.sld_no_board": "Tủ này không có trong mô hình.",
+ "mep.err.sld_placed": "Tờ này đã có sơ đồ của tủ này."
+}

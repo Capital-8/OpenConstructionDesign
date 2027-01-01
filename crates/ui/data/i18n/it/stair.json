@@ -8,6 +8,7 @@
  "stair.comfort": "2A + P",
  "stair.tread_auto": "Pedata secondo regola",
  "stair.tread_auto_tip": "Annulla la pedata digitata e lascia che la regola 2A + P la imposti",
+ "stair.inner_going": "Pedata sul lato interno",
  "stair.broken": "Questa scala non si adatta ai suoi livelli",
  "railing.host_stair": "Ospitato sulla scala #{id}",
  "railing.host_path": "Parapetto a schizzo",

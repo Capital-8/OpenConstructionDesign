@@ -27,5 +27,12 @@
  "cls.from_family": "Zoals in de familie",
  "cls.pick": "Elementen zonder code selecteren",
  "cls.all_coded": "Elk element heeft een code",
- "cls.own_codes": "Elementen die hun eigen, afwijkende code houden: {n}"
+ "cls.own_codes": "Elementen die hun eigen, afwijkende code houden: {n}",
+ "cls.rules.title": "Codetabel met regels",
+ "cls.rules.load": "Tabel laden…",
+ "cls.rules.hint": "Een eigen CSV/XLSX-bestand, één regel per code: code; titel; regel. Een regel is een categorie (wall, door) of een query. Regels vullen alleen elementen zonder code; de eerste passende lijn geldt.",
+ "cls.rules.apply": "Regels toepassen: {n}",
+ "cls.rules.done": "Codes geschreven op {n} elementen.",
+ "cls.rules.bad": "Regel niet begrepen",
+ "cls.rules.file": "De tabel is niet gelezen: {e}"
 }

@@ -6,7 +6,8 @@
 //! the category. New tags take the default type of their category. Table and column are added by
 //! presence (nullable); an older build shows the built-in text and keeps both.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value as Json};
@@ -15,6 +16,7 @@ use super::super::Ctx;
 use super::{HostInfo, TagCat, TagHost, TagText};
 use crate::ops::Inv;
 use crate::params::{ParamDef, ParamType, PVal};
+use crate::rebar::tag::{set_tag, SetTag};
 use crate::{Error, Model};
 
 /// Lines of a tag, and parts of a line, at most.
@@ -43,7 +45,7 @@ pub(super) fn there(db: &Connection) -> Result<bool, Error> {
 }
 
 impl TagCat {
-    pub const ALL: [TagCat; 5] = [TagCat::Door, TagCat::Window, TagCat::Room, TagCat::Wall, TagCat::Comp];
+    pub const ALL: [TagCat; 6] = [TagCat::Door, TagCat::Window, TagCat::Room, TagCat::Wall, TagCat::Comp, TagCat::Rebar];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -52,6 +54,7 @@ impl TagCat {
             TagCat::Room => "room",
             TagCat::Wall => "wall",
             TagCat::Comp => "comp",
+            TagCat::Rebar => "rebar",
         }
     }
     pub fn from_key(s: &str) -> Option<Self> {
@@ -78,6 +81,10 @@ pub enum TagSrc {
     Sill,
     Length,
     Thickness,
+    /// Number of bars of a reinforcement set.
+    Count,
+    Diameter,
+    Spacing,
     /// Project parameter: its id here and its name (a type carried to another model finds it by name).
     Param(i64, String),
     /// Property of the element by key (imported models).
@@ -92,11 +99,13 @@ impl TagSrc {
         const ROOM: &[TagSrc] = &[Mark, Name, Area, Finish, Height, Level];
         const WALL: &[TagSrc] = &[Mark, Type, Length, Height, Thickness, Level];
         const COMP: &[TagSrc] = &[Mark, Type, Level];
+        const REBAR: &[TagSrc] = &[Mark, Count, Diameter, Spacing];
         match cat {
             TagCat::Door | TagCat::Window => OPENING,
             TagCat::Room => ROOM,
             TagCat::Wall => WALL,
             TagCat::Comp => COMP,
+            TagCat::Rebar => REBAR,
         }
     }
     pub fn key(&self) -> &'static str {
@@ -112,6 +121,9 @@ impl TagSrc {
             TagSrc::Sill => "sill",
             TagSrc::Length => "length",
             TagSrc::Thickness => "thickness",
+            TagSrc::Count => "count",
+            TagSrc::Diameter => "diameter",
+            TagSrc::Spacing => "spacing",
             TagSrc::Param(..) => "param",
             TagSrc::Prop(_) => "prop",
         }
@@ -181,6 +193,7 @@ impl TagType {
         let p = TagPart::new;
         let rows = match cat {
             TagCat::Room => vec![vec![p(TagSrc::Mark), p(TagSrc::Name)], vec![p(TagSrc::Area)]],
+            TagCat::Rebar => vec![rebar_line()],
             _ => vec![vec![p(TagSrc::Mark)]],
         };
         Self { id: 0, name: name.into(), cat, text_style: None, default: false, rows }
@@ -234,6 +247,43 @@ fn rows_of(data: &str) -> Vec<Vec<TagPart>> {
     };
     let rows = v["rows"].as_array().cloned().unwrap_or_default();
     rows.iter().map(|r| r.as_array().into_iter().flatten().filter_map(part).collect()).collect()
+}
+
+/// What a rebar tag says unless its type orders it otherwise: "31 Ø8 (1) @200".
+fn rebar_line() -> Vec<TagPart> {
+    let part = |src, prefix: &str, suffix: &str| TagPart {
+        prefix: prefix.into(),
+        suffix: suffix.into(),
+        symbol: false,
+        ..TagPart::new(src)
+    };
+    vec![
+        part(TagSrc::Count, "", ""),
+        part(TagSrc::Diameter, "\u{d8}", ""),
+        part(TagSrc::Mark, "(", ")"),
+        part(TagSrc::Spacing, "@", ""),
+    ]
+}
+
+fn rebar_value(s: &SetTag, src: &TagSrc) -> Option<TagVal> {
+    match src {
+        TagSrc::Mark => Some(TagVal::Mark),
+        TagSrc::Count => Some(TagVal::Number(s.count as f64)),
+        TagSrc::Diameter => Some(TagVal::Metres(s.d)),
+        TagSrc::Spacing => match &s.spacings {
+            Some(two) => Some(TagVal::Text(two.clone())),
+            None => s.spacing.map(TagVal::Metres),
+        },
+        _ => None,
+    }
+}
+
+/// The lines of a rebar tag without a type.
+pub(super) fn rebar_rows(s: &SetTag) -> Vec<Vec<TagCell>> {
+    vec![rebar_line()
+        .into_iter()
+        .filter_map(|part| rebar_value(s, &part.src).map(|val| TagCell { val, part }))
+        .collect()]
 }
 
 /// The value of a part for one element.
@@ -369,6 +419,11 @@ pub(super) struct Types {
     heights: BTreeMap<i64, f64>,
     of_tag: BTreeMap<i64, i64>,
     params: Vec<ParamDef>,
+    formulas: crate::params::Pass,
+    /// Ids of the hosts of this pass by table, in order.
+    hosts: BTreeMap<&'static str, Vec<i64>>,
+    /// What the parts say about them, by table and source, read together with the first of them.
+    read: RefCell<HashMap<(&'static str, String), HashMap<i64, TagVal>>>,
 }
 
 fn all(db: &Connection) -> Result<BTreeMap<i64, TagType>, Error> {
@@ -403,7 +458,7 @@ impl Types {
     pub(super) fn load(db: &Connection) -> Result<Self, Error> {
         let list = all(db)?;
         if list.is_empty() {
-            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![] });
+            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![], formulas: Default::default(), hosts: BTreeMap::new(), read: Default::default() });
         }
         let pairs = |sql: &str| -> Result<Vec<(i64, i64)>, Error> {
             let mut st = db.prepare_cached(sql)?;
@@ -414,7 +469,42 @@ impl Types {
         let heights = crate::annot_text::text_styles_in(db)?.into_iter().map(|s| (s.id, s.height_mm)).collect();
         let named = list.values().flat_map(|t| t.rows.iter().flatten()).any(|p| matches!(p.src, TagSrc::Param(..)));
         let params = if named { crate::params::load_defs(db)? } else { vec![] };
-        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params })
+        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params, formulas: Default::default(), hosts: BTreeMap::new(), read: Default::default() })
+    }
+
+    /// Names the hosts [`Types::fill`] will be asked for: `tags` with their hosts and the hosts
+    /// of `new` tags. Any other host is read alone.
+    pub(super) fn expect(&mut self, tags: impl IntoIterator<Item = (i64, TagHost)>, new: &[TagHost]) {
+        if self.list.is_empty() {
+            return;
+        }
+        let typed = tags.into_iter().filter(|(id, _)| self.of_tag.contains_key(id)).map(|x| x.1);
+        let all: BTreeSet<(&'static str, i64)> = typed.chain(new.iter().copied()).map(|h| (h.table(), h.id())).collect();
+        self.hosts.clear();
+        self.read.borrow_mut().clear();
+        for (table, id) in all {
+            self.hosts.entry(table).or_default().push(id);
+        }
+    }
+
+    /// What `src` says about row `id`; `read` gives it for many rows at once.
+    fn together(
+        &self,
+        (table, id): (&'static str, i64),
+        src: String,
+        read: impl FnOnce(&[i64]) -> Result<HashMap<i64, TagVal>, Error>,
+    ) -> Result<Option<TagVal>, Error> {
+        let Some(ids) = self.hosts.get(table).filter(|v| v.binary_search(&id).is_ok()) else {
+            return Ok(read(&[id])?.remove(&id));
+        };
+        let at = (table, src);
+        if let Some(m) = self.read.borrow().get(&at) {
+            return Ok(m.get(&id).cloned());
+        }
+        let m = read(ids)?;
+        let v = m.get(&id).cloned();
+        self.read.borrow_mut().insert(at, m);
+        Ok(v)
     }
 
     pub(super) fn of_tag(&self, tag: i64) -> Option<i64> {
@@ -450,37 +540,47 @@ impl Types {
     fn value(&self, cx: &mut Ctx, host: TagHost, src: &TagSrc) -> Result<Option<TagVal>, Error> {
         let (table, id) = (host.table(), host.id());
         let db = cx.db;
+        if let TagHost::Rebar(set) = host {
+            return Ok(set_tag(db, set)?.and_then(|s| rebar_value(&s, src)));
+        }
         let word = |sql: &str| -> Result<Option<TagVal>, Error> {
-            let s: Option<Option<String>> = db.prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?;
-            Ok(s.flatten().map(TagVal::Text))
+            self.together((table, id), sql.into(), |ids| {
+                let mut st = db.prepare_cached(sql)?;
+                let rows = st.query_map([json!(ids).to_string()], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)))?;
+                rows.filter_map(|r| r.map(|(id, s)| s.map(|s| (id, TagVal::Text(s)))).transpose()).map(|r| r.map_err(Error::from)).collect()
+            })
         };
         let metres = |sql: &str| -> Result<Option<TagVal>, Error> {
-            let v: Option<Option<f64>> = db.prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?;
-            Ok(v.flatten().map(TagVal::Metres))
+            self.together((table, id), sql.into(), |ids| {
+                let mut st = db.prepare_cached(sql)?;
+                let rows = st.query_map([json!(ids).to_string()], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<f64>>(1)?)))?;
+                rows.filter_map(|r| r.map(|(id, x)| x.map(|x| (id, TagVal::Metres(x)))).transpose()).map(|r| r.map_err(Error::from)).collect()
+            })
         };
         Ok(match (src, host) {
             (TagSrc::Mark, _) => Some(TagVal::Mark),
             (TagSrc::Name, _) => Some(TagVal::Name),
             (TagSrc::Area, _) => Some(TagVal::Area),
             (TagSrc::Finish, _) => Some(TagVal::Finish),
-            (TagSrc::Type, TagHost::Wall(_)) => word("SELECT t.name FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE w.id=?1")?,
-            (TagSrc::Type, TagHost::Comp(_)) => word("SELECT t.name FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id=?1")?,
+            (TagSrc::Type, TagHost::Wall(_)) => word("SELECT w.id, t.name FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE w.id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Type, TagHost::Comp(_)) => word("SELECT c.id, t.name FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id IN (SELECT value FROM json_each(?1))")?,
             // the opening's own type, else the type of the component that fills it
             (TagSrc::Type, TagHost::Opening(_)) => word(
-                "SELECT COALESCE((SELECT t.name FROM elem_type t WHERE t.id=o.etype),
+                "SELECT o.id, COALESCE((SELECT t.name FROM elem_type t WHERE t.id=o.etype),
                     (SELECT t.name FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN comp_type t ON t.id=c.ctype WHERE l.opening=o.id))
-                 FROM opening o WHERE o.id=?1",
+                 FROM opening o WHERE o.id IN (SELECT value FROM json_each(?1))",
             )?,
-            (TagSrc::Type, TagHost::Room(_)) => None,
+            (TagSrc::Type, TagHost::Room(_) | TagHost::Rebar(_)) => None,
+            (TagSrc::Count | TagSrc::Diameter | TagSrc::Spacing, _) => None,
             (TagSrc::Level, TagHost::Opening(_)) => {
-                word("SELECT l.name FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id=?1")?
+                word("SELECT o.id, l.name FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id IN (SELECT value FROM json_each(?1))")?
             }
-            (TagSrc::Level, _) => word(&format!("SELECT l.name FROM {table} e JOIN level l ON l.id=e.level WHERE e.id=?1"))?,
-            (TagSrc::Width, TagHost::Opening(_)) => metres("SELECT width FROM opening WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Opening(_)) => metres("SELECT height FROM opening WHERE id=?1")?,
-            (TagSrc::Sill, TagHost::Opening(_)) => metres("SELECT sill FROM opening WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Room(_)) => metres("SELECT height FROM room WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Wall(_)) => metres("SELECT height FROM wall WHERE id=?1")?,
+            (TagSrc::Level, _) => word(&format!("SELECT e.id, l.name FROM {table} e JOIN level l ON l.id=e.level WHERE e.id IN (SELECT value FROM json_each(?1))"))?,
+            (TagSrc::Width, TagHost::Opening(_)) => metres("SELECT id, width FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Opening(_)) => metres("SELECT id, height FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Sill, TagHost::Opening(_)) => metres("SELECT id, sill FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Room(_)) => metres("SELECT id, height FROM room WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Wall(_)) => metres("SELECT id, height FROM wall WHERE id IN (SELECT value FROM json_each(?1))")?,
             (TagSrc::Length, TagHost::Wall(_)) => cx.wall(id)?.map(|w| TagVal::Metres(w.len())),
             (TagSrc::Thickness, TagHost::Wall(_)) => cx.wall(id)?.map(|w| TagVal::Metres(w.total)),
             (TagSrc::Width | TagSrc::Height | TagSrc::Sill | TagSrc::Length | TagSrc::Thickness, _) => None,
@@ -492,26 +592,32 @@ impl Types {
                 let Some(d) = d.or_else(|| self.params.iter().find(|d| d.id == *pid)) else {
                     return Ok(None);
                 };
-                let v = crate::params::value_of(db, d, table, id)?;
-                v.map(|v| match (d.spec.ptype, v) {
+                let shown = |v: PVal| match (d.spec.ptype, v) {
                     (ParamType::YesNo, PVal::Bool(b)) => TagVal::Text(if b { "+" } else { "\u{2013}" }.into()),
                     (ParamType::Length, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::Metres),
                     (ParamType::Area, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::SquareMetres),
                     (ParamType::Volume, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::CubicMetres),
                     (ParamType::Number, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::Number),
                     (_, v) => TagVal::Text(v.text()),
-                })
+                };
+                self.together((table, id), format!("parameter {}", d.id), |ids| {
+                    let vals = crate::params::values_of(&*self.formulas.book(db)?, db, d.id, table, ids)?;
+                    Ok(vals.into_iter().map(|(id, v)| (id, shown(v))).collect())
+                })?
             }
-            (TagSrc::Prop(key), _) => {
-                let v: Option<rusqlite::types::Value> = db
-                    .prepare_cached("SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
-                    .query_row(params![table, id, key], |r| r.get(0))
-                    .optional()?;
-                v.map(|v| match v {
-                    rusqlite::types::Value::Real(x) => TagVal::Number(x),
-                    v => TagVal::Text(super::val_text(v)),
-                })
-            }
+            (TagSrc::Prop(key), _) => self.together((table, id), format!("property {key}"), |ids| {
+                let mut st = db.prepare_cached(
+                    "SELECT ref, value FROM prop WHERE kind=?1 AND key=?2 AND ref IN (SELECT value FROM json_each(?3))",
+                )?;
+                let rows = st.query_map(params![table, key, json!(ids).to_string()], |r| {
+                    let v = match r.get::<_, rusqlite::types::Value>(1)? {
+                        rusqlite::types::Value::Real(x) => TagVal::Number(x),
+                        v => TagVal::Text(super::val_text(v)),
+                    };
+                    Ok((r.get::<_, i64>(0)?, v))
+                })?;
+                Ok(rows.collect::<Result<_, _>>()?)
+            })?,
         })
     }
 }
@@ -522,6 +628,7 @@ pub(super) fn cat_of(db: &Connection, h: TagHost) -> Result<Option<TagCat>, Erro
         TagHost::Wall(_) => Some(TagCat::Wall),
         TagHost::Room(_) => Some(TagCat::Room),
         TagHost::Comp(_) => Some(TagCat::Comp),
+        TagHost::Rebar(_) => Some(TagCat::Rebar),
         TagHost::Opening(id) => {
             let k: Option<String> = db.prepare_cached("SELECT kind FROM opening WHERE id=?1")?.query_row([id], |r| r.get(0)).optional()?;
             k.map(|k| if k == "door" { TagCat::Door } else { TagCat::Window })

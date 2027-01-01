@@ -65,5 +65,9 @@
  "doctext.pack.failed": "টেমপ্লেট প্যাক প্রয়োগ হয়নি: {error}",
  "doctext.pack.hint": "দেশ অনুযায়ী নথির শিরোনাম ও অধ্যায়ের টেক্সট বসায়; আপনার নিজের টেক্সট থেকে যায়",
  "doctext.pack.none": "টেমপ্লেট প্যাক বাছুন",
- "doctext.sec.register": "ড্রয়িং"
+ "doctext.sec.register": "ড্রয়িং",
+ "doctext.pack.load": "টেমপ্লেট লোড করুন…",
+ "doctext.pack.save": "টেমপ্লেট হিসেবে সংরক্ষণ করুন…",
+ "doctext.pack.saved": "টেমপ্লেট সংরক্ষিত হয়েছে: {path}",
+ "doctext.pack.empty": "সংরক্ষণ করার মতো নিজের কোনো লেখা এখনও নেই"
 }

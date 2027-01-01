@@ -8,7 +8,7 @@
 //! slab, a slab cuts an architectural column, a slab cuts a beam (the part of the section within the slab).
 //! Inclined columns and beams and arc beams do not take part in deductions.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::member::{catalog, miter, Cap, Just, Member, Path, Shape};
 use ddc_geom::mesh::Mesh;
@@ -216,6 +216,60 @@ fn col_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, ColumnSpec)> {
             top_at: tx.zip(ty),
         },
     ))
+}
+
+/// Column property: 1 takes the column's section off the rooms it stands in. Absent means no,
+/// so the figures of earlier projects stay; columns placed by hand or by the assistant get 1.
+pub const LIMITS_ROOMS: &str = "DDC_Column.LimitsRooms";
+
+/// Plan sections at height `z` of the columns that limit rooms.
+pub(crate) fn room_columns(db: &Connection, z: f64) -> Result<Vec<Vec<V2>>, Error> {
+    let mut st = db.prepare_cached(&format!(
+        "{COL_SEL} WHERE id IN (SELECT ref FROM prop WHERE kind='col' AND key=?1 AND value=1) ORDER BY id"
+    ))?;
+    let cols: Vec<(i64, ColumnSpec)> = st.query_map([LIMITS_ROOMS], col_row)?.collect::<Result<_, _>>()?;
+    if cols.is_empty() {
+        return Ok(vec![]);
+    }
+    let (ty, lv) = (types(db)?, levels(db)?);
+    Ok(cols
+        .iter()
+        .filter_map(|(_, s)| column_member(ty.get(&s.member_type)?.0.clone(), s, &lv).plan_section(z))
+        .collect())
+}
+
+/// Whether a change of column `id` can change a room: it has the switch, or it is gone.
+pub(crate) fn column_touches_rooms(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2) \
+             OR NOT EXISTS(SELECT 1 FROM col WHERE id=?1)",
+        )?
+        .query_row(params![id, LIMITS_ROOMS], |r| r.get(0))?)
+}
+
+/// Lowest and highest point of a stored column; None if it is gone.
+pub(crate) fn column_rise(db: &Connection, id: i64) -> Result<Option<(f64, f64)>, Error> {
+    let col = db.prepare_cached(&format!("{COL_SEL} WHERE id=?1"))?.query_row([id], col_row).optional()?;
+    let Some((_, s)) = col else { return Ok(None) };
+    let (ty, lv) = (types(db)?, levels(db)?);
+    Ok(ty.get(&s.member_type).and_then(|t| column_member(t.0.clone(), &s, &lv).rise()))
+}
+
+/// The switch goes with its column: its number is given to the next one. Returns what undoes it.
+pub(crate) fn drop_limits_rooms(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let old = crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?;
+    db.execute("DELETE FROM prop WHERE kind='col' AND ref=?1 AND key=?2", params![id, LIMITS_ROOMS])?;
+    Ok(old)
+}
+
+fn put_limits_rooms(db: &Connection, id: i64, on: bool) -> Result<(), Error> {
+    db.execute("DELETE FROM prop WHERE kind='col' AND ref=?1 AND key=?2", params![id, LIMITS_ROOMS])?;
+    db.execute(
+        "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('col',?1,?2,?3,'')",
+        params![id, LIMITS_ROOMS, i64::from(on)],
+    )?;
+    Ok(())
 }
 
 const COL_SEL: &str =
@@ -1138,6 +1192,26 @@ pub(crate) struct ColumnCut {
     pub volume: f64,
 }
 
+fn take_from_wall(db: &Connection, taken: &mut Vec<ColumnCut>, cut: ColumnCut) -> Result<(), Error> {
+    db.prepare_cached("UPDATE wall_qty SET volume = volume - ?3 WHERE wall=?1 AND pos=?2")?
+        .execute(params![cut.wall, cut.pos, cut.volume])?;
+    taken.push(cut);
+    Ok(())
+}
+
+/// Tiers of a stacked wall and the thickness its layers are drawn with; `None` for any other wall.
+type Stack = Option<(Vec<ddc_geom::wall_edit::Tier>, f64)>;
+
+fn stack_of(db: &Connection, wall: i64, height: f64) -> Result<Stack, Error> {
+    let Some(tiers) = crate::wall_edit::wall_tiers(db, wall, height)? else {
+        return Ok(None);
+    };
+    let wtype: i64 =
+        db.prepare_cached("SELECT wtype FROM wall WHERE id=?1")?.query_row([wall], |r| r.get(0))?;
+    let drawn = Model::type_thickness(db, wtype)?.iter().sum();
+    Ok(Some((tiers.into_iter().map(|t| t.0).collect(), drawn)))
+}
+
 /// Plan section of a vertical column: convex pieces, area correction, extents, z.
 pub(crate) type ColPlan = (Vec<Vec<V2>>, f64, [f64; 4], (f64, f64));
 /// A flat slab: id, rings, top, layer thicknesses (top to bottom).
@@ -1246,6 +1320,10 @@ pub(crate) fn apply(
     if !plans.is_empty() {
         let mut shapes = crate::cuts::Shapes::default();
         let mut ends: HashMap<i64, Option<WallEnds>> = HashMap::new();
+        // a stacked wall has a row per tier, not per layer: the plan area its layers share with a
+        // column (by wall and place in `plans`, with the wall base) is taken from the tiers below
+        let mut stacks: HashMap<i64, Stack> = HashMap::new();
+        let mut shared: BTreeMap<(i64, usize), (f64, f64)> = BTreeMap::new();
         for (wall, pos, rings, z0, z1, crossed) in walls.iter().copied().flatten() {
             let wb = rings.iter().map(|r| bbox(r)).fold(
                 [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
@@ -1258,8 +1336,15 @@ pub(crate) fn apply(
                     ]
                 },
             );
-            for &(i, (pieces, ratio, bb, zr)) in plans {
+            for (k, &(i, (pieces, ratio, bb, zr))) in plans.iter().enumerate() {
                 if !boxes_meet(wb, *bb) {
+                    continue;
+                }
+                if !stacks.contains_key(wall) {
+                    stacks.insert(*wall, stack_of(db, *wall, z1 - z0)?);
+                }
+                if stacks[wall].is_some() {
+                    shared.entry((*wall, k)).or_insert((0.0, *z0)).0 += region_overlap(rings, pieces) * ratio;
                     continue;
                 }
                 if !ends.contains_key(wall) {
@@ -1279,11 +1364,21 @@ pub(crate) fn apply(
                     }
                 };
                 if v > 0.0 {
-                    db.prepare_cached(
-                        "UPDATE wall_qty SET volume = volume - ?3 WHERE wall=?1 AND pos=?2",
-                    )?
-                    .execute(params![wall, pos, v])?;
-                    taken.push(ColumnCut { wall: *wall, pos: *pos, col: built[i].id, volume: v });
+                    let cut = ColumnCut { wall: *wall, pos: *pos, col: built[i].id, volume: v };
+                    take_from_wall(db, &mut taken, cut)?;
+                }
+            }
+        }
+        for ((wall, k), (area, z0)) in shared {
+            let Some(Some((tiers, drawn))) = stacks.get(&wall) else { continue };
+            let (i, (pieces, ratio, _, zr)) = plans[k];
+            let section = pieces.iter().map(|p| poly::area(p)).sum::<f64>().abs() * ratio;
+            for (n, t) in tiers.iter().enumerate() {
+                // the share of the tier's thickness, never more than the whole column
+                let v = (area * t.thickness / drawn).min(section) * z_overlap(*zr, (z0 + t.z0, z0 + t.z1));
+                if v > 0.0 {
+                    let pos = crate::wall_edit::TIER_POS + n as i64;
+                    take_from_wall(db, &mut taken, ColumnCut { wall, pos, col: built[i].id, volume: v })?;
                 }
             }
         }
@@ -1318,6 +1413,7 @@ pub(crate) fn apply(
         }
     }
     let mut ins = db.prepare_cached("INSERT INTO member_qty VALUES (?1,?2,?3,?4,?5,?6)")?;
+    let (tick, mut told) = (crate::tick::current(), 0);
     for b in built.iter() {
         if !redo(b) {
             continue;
@@ -1327,9 +1423,15 @@ pub(crate) fn apply(
                 .execute(params![b.kind, b.id])?;
         }
         let q = b.m.quantities();
+        // the outline has no root fillets, the steel does
+        let gross = q.volume * ddc_geom::steel::rolled::fillet_factor(&b.m.shape);
         // overlapping slabs or columns deduct the same stretch twice: never more than the member has
-        let cut = b.cut.min(q.volume.max(0.0));
-        ins.execute(params![b.kind, b.id, q.length, q.volume - cut, q.surface, cut])?;
+        let cut = if b.cut >= q.volume { gross.max(0.0) } else { b.cut };
+        ins.execute(params![b.kind, b.id, q.length, gross - cut, q.surface, cut])?;
+        told += 1;
+        if let Some(t) = &tick {
+            t("member", told, built.len() as u64);
+        }
     }
     Ok(taken)
 }
@@ -1504,6 +1606,56 @@ impl Model {
         })
     }
 
+    /// [`Self::add_columns`] for columns a user places: each takes its section off its rooms.
+    pub fn add_room_columns(&mut self, ss: &[ColumnSpec]) -> Result<Vec<i64>, Error> {
+        for s in ss {
+            check_column(&self.db, s)?;
+        }
+        self.op("col_add", |db| {
+            let mut ids = vec![];
+            let mut inv = Inv::default();
+            for s in ss {
+                let id = insert_column(db, s, None)?;
+                // a number used before may still carry the switch of the deleted column
+                let old = crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?;
+                put_limits_rooms(db, id, true)?;
+                inv = inv.delete("col", "id", id).then(old);
+                ids.push(id);
+            }
+            let first = ids.first().copied().unwrap_or(0);
+            Ok((ids, first, inv))
+        })
+    }
+
+    pub fn column_limits_rooms(&self, id: i64) -> Result<bool, Error> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2 AND value=1)",
+            params![id, LIMITS_ROOMS],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub fn set_column_limits_rooms(&mut self, id: i64, on: bool) -> Result<(), Error> {
+        self.op("col_edit", |db| {
+            if !exists(db, "col", id)? {
+                return invalid(format!("no such column {id}"));
+            }
+            // a stored "off" reads as none, and undo keeps it: the recompute then sees the column
+            db.execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) SELECT 'col',?1,?2,0,'' WHERE NOT EXISTS\
+                 (SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2)",
+                params![id, LIMITS_ROOMS],
+            )?;
+            // the column row is written too: the recompute looks at it, not at properties
+            let inv = Inv::default()
+                .restore(db, "col", "id", id)?
+                .then(crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?);
+            put_limits_rooms(db, id, on)?;
+            db.execute("UPDATE col SET id=id WHERE id=?1", [id])?;
+            Ok(((), id, inv))
+        })
+    }
+
     pub fn update_column(&mut self, id: i64, s: &ColumnSpec) -> Result<(), Error> {
         check_column(&self.db, s)?;
         self.op("col_edit", |db| {
@@ -1522,7 +1674,7 @@ impl Model {
             if db.execute("DELETE FROM col WHERE id=?1", [id])? == 0 {
                 return invalid(format!("no such column {id}"));
             }
-            Ok(((), id, inv))
+            Ok(((), id, inv.then(drop_limits_rooms(db, id)?)))
         })
     }
 
@@ -1701,6 +1853,43 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_file_of_2_1_5_is_weighed_anew_from_the_tables() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let ipe = m.add_catalog_member_type("IPE 300").unwrap();
+        let id = m.add_beam(&beam(l0, ipe, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0))).unwrap();
+        let section = ddc_geom::steel::rolled::find("IPE 300").unwrap();
+        // as 2.1.5 left it: plate volume, its stamp, no seal of this version
+        m.sql().execute("UPDATE member_qty SET volume=?1", [section.shape.area() * 6.0]).unwrap();
+        m.sql().execute("UPDATE meta SET value='ddc 2.1.5' WHERE key='writer_stamp'", []).unwrap();
+        m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+        let bytes = m.to_bytes().unwrap();
+
+        let mut m = Model::from_bytes(&bytes).unwrap();
+        near(m.beam_quantities(id).unwrap().volume, section.shape.area() * 6.0, "opening counts nothing");
+        assert!(m.weigh_anew().unwrap());
+        near(m.beam_quantities(id).unwrap().volume, section.props.area * 6.0, "from the table");
+        assert!(m.old_figures() && m.weights_refigured());
+        assert!(!m.weigh_anew().unwrap(), "once");
+    }
+
+    #[test]
+    fn rolled_members_weigh_what_their_table_says_less_what_is_cut_off() {
+        let (mut m, l0, l1) = setup();
+        let ipe = m.add_catalog_member_type("IPE 300").unwrap();
+        let c = m.add_member_type("C", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        let p = ddc_geom::steel::rolled::find("IPE 300").unwrap().props;
+        let free = m.add_beam(&beam(l0, ipe, (0.0, 5.0, 3.0), (6.0, 5.0, 3.0))).unwrap();
+        let q = m.beam_quantities(free).unwrap();
+        near(q.volume, p.area * 6.0, "volume with fillets");
+        near(m.member_weight("beam", free).unwrap().unwrap(), p.mass * 6.0, "kg");
+        m.add_column(&col(l0, l1, c, (0.0, 0.0))).unwrap();
+        m.add_column(&col(l0, l1, c, (6.0, 0.0))).unwrap();
+        let held = m.add_beam(&beam(l0, ipe, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0))).unwrap();
+        near(m.beam_quantities(held).unwrap().volume, p.area * 5.6, "cut back at the columns");
+    }
+
     /// Two beams run through a node and a third comes from the side: it ends at their face,
     /// whatever the order they were drawn in.
     #[test]
@@ -1813,6 +2002,69 @@ mod tests {
         m.assert_integrity();
     }
 
+    /// Wall 6 x 3 m of 0.2 + 0.1, column 0.4 x 0.4 on its axis: 0.4 * 0.3 = 0.12 m2 of plan inside a
+    /// tier of 0.3 and 0.06 m2 inside one of 0.15. Tiers of 1 m and 2 m hold 1.8 and 3.6 m3 before it.
+    #[test]
+    fn a_column_comes_off_the_tiers_of_a_stacked_wall() {
+        // `upper`: None - no stack, else the thickness of the upper tier; `top`: of the column
+        let run = |upper: Option<f64>, top: f64, column_first: bool, join: Option<bool>| -> Vec<f64> {
+            let (mut m, l0, l1) = setup();
+            let layer = |material: &str, thickness| LayerSpec { material: material.into(), thickness };
+            let t = m.add_wall_type("W300", &[layer("Brick", 0.2), layer("Insulation", 0.1)]).unwrap();
+            let spec = WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: l0,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            };
+            let w = m.add_wall(&spec).unwrap();
+            let ct = m.add_catalog_member_type("R 400x400").unwrap();
+            let at = ColumnSpec { top_offset: top - 3.0, ..col(l0, l1, ct, (3.0, 0.0)) };
+            let early = column_first.then(|| m.add_column(&at).unwrap());
+            if let Some(x) = upper {
+                let u = if x == 0.3 { t } else { m.add_wall_type("Thin", &[layer("Brick", x)]).unwrap() };
+                let s = m.add_stack_type("S", &[(t, Some(1.0), 0.0), (u, None, 0.0)]).unwrap();
+                m.set_wall_stack(w, Some(s)).unwrap();
+            }
+            let c = early.unwrap_or_else(|| m.add_column(&at).unwrap());
+            match join {
+                Some(true) => m.join_geometry(("col", c), ("wall", w)).unwrap(),
+                Some(false) => m.cut_geometry(("wall", w), ("col", c)).unwrap(),
+                None => {}
+            }
+            let rows = |m: &Model| -> Vec<f64> {
+                let mut st = m.sql().prepare("SELECT volume FROM wall_qty WHERE wall=?1 ORDER BY pos").unwrap();
+                let v = st.query_map([w], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            let v = rows(&m);
+            crate::regen::full(&m.db).unwrap();
+            for (a, b) in v.iter().zip(rows(&m)) {
+                near(*a, b, "edited and measured in full");
+            }
+            m.assert_integrity();
+            v
+        };
+        let same = |got: Vec<f64>, want: [f64; 2], what: &str| {
+            assert_eq!(got.len(), 2, "{what}: {got:?}");
+            near(got[0], want[0], what);
+            near(got[1], want[1], what);
+        };
+        for first in [false, true] {
+            same(run(None, 3.0, first, None), [3.6 - 0.24, 1.8 - 0.12], "plain layers");
+            same(run(Some(0.3), 3.0, first, None), [1.8 - 0.12, 3.6 - 0.24], "tiers of one type");
+            same(run(Some(0.15), 3.0, first, None), [1.8 - 0.12, 1.8 - 0.12], "a thin upper tier");
+            same(run(Some(0.3), 1.0, first, None), [1.8 - 0.12, 3.6], "a column of the lower tier only");
+            // thicker than the drawn wall: 0.16 of the column, not 0.4 * 0.6
+            same(run(Some(0.6), 3.0, first, None), [1.8 - 0.12, 7.2 - 0.32], "a thick upper tier");
+            same(run(Some(0.3), 3.0, first, Some(true)), [1.8 - 0.12, 3.6 - 0.24], "joined");
+            same(run(Some(0.3), 3.0, first, Some(false)), [1.8, 3.6], "the wall cuts the column");
+        }
+    }
+
     #[test]
     fn i_beam_between_columns_trimmed_and_cut_by_slab() {
         let (mut m, l0, l1) = setup();
@@ -1870,6 +2122,26 @@ mod tests {
         m.assert_integrity();
     }
 
+    /// Ends at different heights: the length runs along the slope, after a change of one end too.
+    #[test]
+    fn a_sloped_beam_is_as_long_as_its_axis() {
+        let (mut m, l0, _) = setup();
+        let rt = m.add_member_type("R", &Shape::Rect { b: 0.2, h: 0.4 }, "Timber").unwrap();
+        let mut s = beam(l0, rt, (0.0, 0.0, 3.0), (4.0, 0.0, 6.0));
+        let id = m.add_beam(&s).unwrap();
+        let q = m.beam_quantities(id).unwrap();
+        near(q.length, 5.0, "4 along, 3 up");
+        near(q.volume, 0.08 * 5.0, "volume along the slope");
+        s.b = (12.0, 0.0, 8.0);
+        m.update_beam(id, &s).unwrap();
+        near(m.beam_quantities(id).unwrap().length, 13.0, "12 along, 5 up");
+        m.undo().unwrap();
+        near(m.beam_quantities(id).unwrap().length, 5.0, "undo");
+        s.b = (4.0, 0.0, 3.0);
+        m.update_beam(id, &s).unwrap();
+        near(m.beam_quantities(id).unwrap().length, 4.0, "level again");
+    }
+
     #[test]
     fn beams_miter_butt_and_cope() {
         let (mut m, l0, _) = setup();
@@ -1909,7 +2181,7 @@ mod tests {
         let q = m.beam_quantities(butt).unwrap();
         near(q.length, 4.0 - 0.00355, "cope to web");
         // cut: (0.075 - 0.00355) x (IPE 200 area outside the clearance 0.3 - 2*0.0107 of the main beam)
-        let a200 = 2.0 * 0.1 * 0.0085 + (0.2 - 0.017) * 0.0056;
+        let a200 = ddc_geom::steel::rolled::find("IPE 200").unwrap().props.area;
         // IPE 200 top at 3.0, main beam clearance: 2.7107...2.9893, so outside: the top 0.0107 of the flange
         let out = 0.1 * 0.0085 + 0.0056 * (0.0107 - 0.0085);
         near(q.cut, (0.075 - 0.00355) * out, "cope cut");

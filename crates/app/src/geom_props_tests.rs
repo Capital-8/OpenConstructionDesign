@@ -556,6 +556,13 @@ fn every_row_changes_geometry_and_undoes_exactly() {
             };
             ed.model.update_stair(id, &st).unwrap();
         }
+        if matches!(r.key, "geom.winders_walk" | "geom.winders_inner") {
+            // only a stair with winders has them; 10 carry this U round
+            let mut st = ed.model.stair(id).unwrap();
+            st.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+            st.wind = Some(ddc_model::StairWind { steps: 10, walk: None, inner: None });
+            ed.model.update_stair(id, &st).unwrap();
+        }
         if r.key == "geom.spiral_post" {
             // only a spiral stair stands on a post
             let mut st = ed.model.stair(id).unwrap();
@@ -582,6 +589,10 @@ fn every_row_changes_geometry_and_undoes_exactly() {
                 assert_ne!(p0, p1, "{who}: plan did not change");
             }
             Effect::Qty => assert_ne!(q0, q1, "{who}: quantity did not change"),
+            Effect::Limit => {
+                assert_eq!(s0, s1, "{who}: 3D changed");
+                assert_eq!(p0, p1, "{who}: plan changed");
+            }
         }
         ed.undo();
         assert_eq!(

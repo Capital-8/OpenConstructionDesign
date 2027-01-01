@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Скрыто на этом виде",
+ "view_why.by_hand": "Скрыто вручную: {n}",
+ "view_why.category": "{name} выключены: {n}",
+ "view_why.filter": "Фильтр «{name}» скрывает: {n}",
+ "view_why.phase": "Скрыто фильтром стадий: {n}",
+ "view_why.other_phase": "Построено позже или снесено раньше стадии вида: {n}",
+ "view_why.wall": "Скрыта его стена",
+ "view_why.selected": "Выбранный элемент",
+ "view_why.look_filter": "Вид задан фильтром «{name}»",
+ "view_why.look_category": "Вид задан настройками: {name}",
+ "view_why.look_phase": "Вид задан фильтром стадий",
+ "view_why.none": "Настройки вида его не скрывают и не меняют. Если его нет, проверьте секущий диапазон и обрезку.",
+ "view_why.filter_from_sel": "Новый фильтр по выбранному элементу",
+ "view_why.matches": "Сейчас подходит: {n}",
+ "view_why.will_change": "Что изменится после применения",
+ "view_why.no_change": "без изменений"
+}

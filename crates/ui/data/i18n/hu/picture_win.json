@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Kép",
+ "picture_win.button": "Kép…",
+ "picture_win.morning": "Reggel",
+ "picture_win.midday": "Dél",
+ "picture_win.evening": "Este",
+ "picture_win.mono": "Egyszínű",
+ "picture_win.drawing": "Rajz",
+ "picture_win.size": "Méret",
+ "picture_win.date": "Nap dátuma",
+ "picture_win.make": "Kép készítése",
+ "picture_win.recent": "Legutóbbi képek",
+ "picture_win.none": "Még nincs"
+}

@@ -1,0 +1,13 @@
+{
+ "llist.title": "Zámky a pravidla",
+ "llist.empty": "Nic není uzamčeno ani připnuto.",
+ "llist.show": "Ukázat",
+ "llist.pinned": "Připnuto: {what}",
+ "llist.value": "Uzamčená hodnota „{name}“: {what}",
+ "llist.add_rule": "Nové pravidlo vzdálenosti",
+ "llist.cancel": "Zrušit",
+ "llist.pick_first": "Klikněte na stěnu v půdorysu.",
+ "llist.pick_second": "Klikněte na osu nebo rovnoběžnou stěnu.",
+ "llist.rule_grid": "{what} zůstává {d} od osy {grid}",
+ "llist.rule_wall": "{what} zůstává {d} od: {other}"
+}

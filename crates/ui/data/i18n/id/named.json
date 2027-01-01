@@ -1,0 +1,20 @@
+{
+ "named.title": "Nilai bernama",
+ "named.one": "nilai bernama",
+ "named.empty": "Belum ada nilai bernama",
+ "named.empty_hint": "Beri nama satu ukuran sekali, tentukan apa yang dikendalikannya, lalu ubah di sini untuk seluruh bangunan",
+ "named.field": "Nilai atau rumus",
+ "named.help": "Panjang seperti 3500, atau rumus dengan nama ini: {names}",
+ "named.drives": "Mengendalikan",
+ "named.storey": "Lantai di atas {what}",
+ "named.spacing": "Jarak grid {what}",
+ "named.width": "Lebar {what}",
+ "named.height": "Tinggi {what}",
+ "named.sill": "Tinggi ambang {what}",
+ "named.add_storey": "Tambah tinggi lantai",
+ "named.add_spacing": "Tambah jarak grid",
+ "named.add_openings": "Untuk mengendalikan ukuran pintu atau jendela, pilih di model",
+ "named.release": "Lepaskan",
+ "named.new": "Nilai baru",
+ "named.used_by": "Dipakai oleh: {list}"
+}

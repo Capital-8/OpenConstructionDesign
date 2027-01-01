@@ -454,6 +454,8 @@ pub struct Theme {
     pub scale: f32,
     /// Motion off (system setting or preference): animations become instant.
     pub reduced_motion: bool,
+    /// Stronger text and outlines (preference).
+    pub high_contrast: bool,
     /// Corner-radius multiplier from the layout (`TokenOverrides::radius_scale`).
     pub radius_scale: f32,
     /// Interface face (settings "Appearance").
@@ -467,7 +469,7 @@ pub struct Theme {
     /// Patches currently over the embedded palettes.
     palette_key: Option<Arc<(BTreeMap<String, String>, BTreeMap<String, String>)>>,
     applied_zoom: f32,
-    applied_style: Option<(Mode, Density, bool, u32, UiFont, u32, u32)>,
+    applied_style: Option<(Mode, Density, (bool, bool), u32, UiFont, u32, u32)>,
 }
 
 impl Theme {
@@ -479,6 +481,7 @@ impl Theme {
             density,
             scale: 1.0,
             reduced_motion: false,
+            high_contrast: false,
             radius_scale: 1.0,
             font: UiFont::Sans,
             text_scale: 1.0,
@@ -526,6 +529,15 @@ impl Theme {
     }
     /// Colour by token name; unknown names render magenta so they are visible in QA.
     pub fn c(&self, name: &str) -> Color32 {
+        let name = match name {
+            "text.secondary" if self.high_contrast => "text.primary",
+            "text.placeholder" | "text.disabled" | "border.subtle" | "border.control" | "border.overlay"
+                if self.high_contrast =>
+            {
+                "text.secondary"
+            }
+            _ => name,
+        };
         self.tokens
             .color(self.mode, name)
             .unwrap_or(Color32::from_rgb(255, 0, 255))
@@ -762,7 +774,7 @@ impl Theme {
         let key = (
             self.mode,
             self.density,
-            self.reduced_motion,
+            (self.reduced_motion, self.high_contrast),
             self.radius_scale.to_bits(),
             self.font,
             self.text_scale.to_bits(),
@@ -1021,6 +1033,33 @@ mod tests {
             t.color(Mode::Light, "bg.panel").unwrap(),
         );
         assert!((r - 15.54).abs() < 0.01, "{r}");
+    }
+
+    #[test]
+    fn higher_contrast_strengthens_text_and_outlines() {
+        let mut th = Theme::new(Mode::Light, Density::Compact);
+        for mode in [Mode::Light, Mode::Dark] {
+            th.mode = mode;
+            th.high_contrast = false;
+            let soft = contrast(th.c("border.subtle"), th.c("bg.panel"));
+            th.high_contrast = true;
+            assert_eq!(th.c("text.secondary"), th.c("text.primary"));
+            for (name, min) in [("text.secondary", 7.0), ("text.disabled", 4.5), ("border.subtle", 4.5), ("border.control", 4.5)] {
+                let r = contrast(th.c(name), th.c("bg.panel"));
+                assert!(r >= min, "{mode:?} {name}: {r:.2} < {min}");
+            }
+            assert!(contrast(th.c("border.subtle"), th.c("bg.panel")) > soft);
+        }
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |c| {
+            th.apply(c);
+        });
+        let on = ctx.style().visuals.widgets.noninteractive.bg_stroke.color;
+        th.high_contrast = false;
+        let _ = ctx.run(Default::default(), |c| {
+            th.apply(c);
+        });
+        assert_ne!(ctx.style().visuals.widgets.noninteractive.bg_stroke.color, on, "applied at once");
     }
 
     #[test]

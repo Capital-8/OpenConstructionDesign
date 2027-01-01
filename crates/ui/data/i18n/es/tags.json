@@ -2,6 +2,7 @@
  "tags.gone": "La etiqueta ya no existe",
  "tags.readonly_wall": "La etiqueta de un muro muestra el tipo y no se puede editar aquí: cambie el tipo de muro",
  "tags.readonly_comp": "La etiqueta de un componente muestra la familia y no se puede editar aquí: cambie el tipo",
+ "tags.readonly_rebar": "La etiqueta de armadura muestra el conjunto y no se edita aquí: cambie el conjunto",
  "tags.locked": "El elemento está bloqueado: desbloquéelo para editar la etiqueta",
  "tags.done": "Valor de etiqueta escrito",
  "tags.failed": "Etiqueta no cambiada: {e}",

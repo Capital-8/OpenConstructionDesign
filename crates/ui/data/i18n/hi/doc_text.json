@@ -65,5 +65,9 @@
  "doctext.pack.failed": "टेम्पलेट पैक लागू नहीं हुआ: {error}",
  "doctext.pack.hint": "देश के अनुसार दस्तावेज़ शीर्षक और अध्याय के पाठ तय करता है; आपके अपने पाठ वैसे ही रहते हैं",
  "doctext.pack.none": "टेम्पलेट पैक चुनें",
- "doctext.sec.register": "ड्रॉइंग"
+ "doctext.sec.register": "ड्रॉइंग",
+ "doctext.pack.load": "टेम्पलेट लोड करें…",
+ "doctext.pack.save": "टेम्पलेट के रूप में सहेजें…",
+ "doctext.pack.saved": "टेम्पलेट सहेजा गया: {path}",
+ "doctext.pack.empty": "सहेजने के लिए अभी आपका अपना कोई पाठ नहीं है"
 }

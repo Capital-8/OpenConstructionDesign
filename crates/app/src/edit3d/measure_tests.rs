@@ -362,6 +362,35 @@ fn a_saved_measurement_is_picked_by_its_value_and_deleted() {
     assert_eq!(r.saved().len(), 1);
 }
 
+/// After the first pick the value to the cursor shows before the second click, and saves nothing.
+#[test]
+fn the_value_shows_before_the_second_click() {
+    let mut r = Rig::new(&PAIR, Mode::Distance);
+    let (h, t) = r.wall_size();
+    r.hover([6.0, t, h]);
+    assert!(!r.texts().contains("Δx"));
+    r.click([0.0, t, h]);
+    r.hover([6.0, t, h]);
+    let six = crate::units::format_length(6.0, r.ed.tool.units);
+    let line = r.texts().lines().find(|l| l.contains("Δx")).map(str::to_owned);
+    assert!(line.as_ref().is_some_and(|l| l.contains(&six)), "{line:?} / {six}");
+    assert!(r.saved().is_empty());
+
+    let mut r = Rig::new(&PAIR, Mode::Clear);
+    (r.view.camera.yaw, r.view.camera.pitch) = (-std::f32::consts::FRAC_PI_2, 0.6);
+    r.compose();
+    r.click([2.0, -t, 1.5]);
+    assert_eq!(r.view.e3.ms.picks.anchors.len(), 1, "a wall face is picked");
+    let second = [2.5, 4.0 - t, 1.5];
+    r.hover(second);
+    let live = r.texts();
+    assert!(r.saved().is_empty());
+    r.click(second);
+    let saved = r.saved();
+    let want = crate::tools::measure::value_text(&r.ed, saved[0].spec.kind, saved[0].value);
+    assert!(live.contains(&want), "{want} is not in {live}");
+}
+
 /// The tool says its mode, and its hint names the keys of the quick value and of leaving.
 #[test]
 fn the_tool_shows_its_mode_and_keys() {
@@ -393,6 +422,47 @@ fn a_point_reads_its_coordinates() {
         "{said}"
     );
     assert!(r.saved().is_empty());
+}
+
+/// The scene's zero is the model point 1000;500: what is measured and said is of the model, and
+/// the saved value is drawn between the clicked points.
+#[test]
+fn a_measurement_stands_right_with_the_scene_away_from_zero() {
+    fn at(s: &egui::Shape, text: &str, out: &mut Vec<egui::Pos2>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.text().contains(text) => out.push(t.pos),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| at(s, text, out)),
+            _ => {}
+        }
+    }
+    let far = PAIR.map(|(a, b)| ((a.0 + 1000.0, a.1 + 500.0), (b.0 + 1000.0, b.1 + 500.0)));
+    let mut r = Rig::new(&far, Mode::Distance);
+    r.ed.plan_origin = crate::scene_origin::SceneOrigin { x: 1000.0, y: 500.0, z: 0.0 };
+    r.ed.reload().unwrap();
+    r.compose();
+    let (h, t) = r.wall_size();
+    // the points of the rig are those of the scene
+    let (a, b) = ([0.0, t, h], [6.0, 4.0 - t, h]);
+    r.click(a);
+    r.click(b);
+    let saved = r.saved();
+    assert_eq!(saved.len(), 1, "{:?}", r.ed.status);
+    for (got, want) in saved[0].points.iter().zip([a, b]) {
+        let off = (got[0] - want[0] - 1000.0).hypot(got[1] - want[1] - 500.0).hypot(got[2] - want[2]);
+        assert!(off < 1e-2, "{got:?} for {want:?}");
+    }
+    r.frame(vec![]);
+    let text = crate::tools::measure::label_text(&r.ed, &saved[0]);
+    let mut found = vec![];
+    r.shapes.iter().for_each(|s| at(&s.shape, &text, &mut found));
+    let mid = r.screen([3.0, 2.0, h]);
+    assert!(found.iter().any(|p| (*p - mid).length() < 150.0), "{text} at {found:?}, not near {mid}");
+
+    r.view.e3.ms.mode = Mode::Point;
+    r.click(b);
+    let said = r.ed.status.clone().unwrap_or_default();
+    let x = crate::units::display_length(1006.0, r.ed.tool.units);
+    assert!(said.contains(&x), "{said} without {x}");
 }
 
 #[test]
@@ -736,7 +806,7 @@ fn cut_wall(mut r: Rig, layers: usize, width: f64) {
     };
     let mut bodies = Bodies::build(&r.ed, &scene);
     let hit = bodies.hits_in(&scene, &ray, &q)[0];
-    let surface = || Some(Surface::of(&bodies, &scene, &hit, 0.0));
+    let surface = || Some(Surface::of(&bodies, &scene, &hit, Default::default()));
     let full = crate::measure_api::volume(&surface().unwrap().tris).expect("a closed wall").value;
     let mut picks = super::measure_saved::Picks::default();
     face_click(&mut r.ed, &mut picks, Mode::Volume, None, surface()).unwrap();

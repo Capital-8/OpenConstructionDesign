@@ -7,12 +7,15 @@
 mod cost_map;
 mod estimate;
 mod layers;
+pub mod sheet;
 mod workbook;
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wall_side_tests;
+#[cfg(test)]
+mod sheet_tests;
 #[cfg(test)]
 mod workbook_words_tests;
 

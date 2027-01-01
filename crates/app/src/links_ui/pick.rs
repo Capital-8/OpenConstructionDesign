@@ -55,6 +55,27 @@ pub fn name(st: &State, el: LinkEl) -> Option<(String, String)> {
     Some((link.name.clone(), ld.data.elems.get(el.1 as usize)?.name.clone()))
 }
 
+/// Why an element of a linked file does not change here, and what to do instead.
+pub fn why_not_here(ru: bool) -> String {
+    let cmd = crate::tr_lang(ru, "cmd.mgr.link_reload", &[]);
+    crate::tr_lang(ru, "links.not_here", &[("cmd", &cmd)])
+}
+
+/// The picked link element in the properties, where its values would be; true: reload the links.
+pub fn note(ui: &mut egui::Ui, st: &State, ed: &Editor) -> bool {
+    let Some(el) = ed.link_pick.filter(|_| ed.selection.is_empty()) else {
+        return false;
+    };
+    let ru = crate::ui_lang_now();
+    let th = ddc_ui::theme::of(ui.ctx());
+    if let Some((link, name)) = name(st, el) {
+        ui.add(egui::Label::new(egui::RichText::new(format!("{link} · {name}")).strong()).wrap());
+    }
+    ui.add(egui::Label::new(why_not_here(ru)).wrap());
+    let label = crate::tr_lang(ru, "cmd.mgr.link_reload", &[]);
+    ddc_ui::widgets::Button::secondary(&label).show(ui, &th).clicked()
+}
+
 /// A link element as another run of the program finds it again. The number of a load is its
 /// own, and places in it move when the file changes.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -134,5 +155,38 @@ pub fn frame(a: &mut EditorApp) {
         if !a.ed.selection.is_empty() || name(&a.links, e).is_none() {
             a.ed.link_pick = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout_contract::{app_in, driven_ctx, own_folder, pass_on, Probe};
+
+    /// A picked wall of a linked file says why it does not change here and how it does.
+    #[test]
+    fn a_linked_element_is_refused_with_the_way_out() {
+        own_folder();
+        let mut a = app_in(ddc_ui::Lang::En);
+        let (ctx, mut th) = driven_ctx();
+        crate::links_ui::link_walls(&mut a, &ctx, &[((0.0, 2.0), (4.0, 2.0))], 0.0);
+        let serial = a.links.loaded.values().next().expect("the link is loaded").data.source.serial;
+        a.ed.selection.clear();
+        let tip = |a: &EditorApp, cmd: &str| crate::modify_tools::select_first_tip(&a.ed, cmd, false);
+        assert_eq!(tip(&a, "mod.delete").as_deref(), Some("Select elements first"));
+        a.ed.link_pick = Some((serial, 0));
+        let said = tip(&a, "mod.delete").unwrap();
+        assert!(said.contains("linked file") && said.contains("Reload links"), "{said}");
+        assert_eq!(tip(&a, "mod.hide"), None, "hiding works on a linked element");
+        let mut p = Probe::default();
+        for _ in 0..4 {
+            let mut hit = false;
+            p = pass_on(&ctx, &mut th, egui::Id::new("link_note"), (500.0, 600.0), vec![], &mut |c: &egui::Context| {
+                egui::CentralPanel::default().show(c, |ui| hit |= note(ui, &a.links, &a.ed));
+            });
+            assert!(!hit);
+        }
+        assert!(p.text.iter().any(|t| t.contains("site")), "whose it is: {:?}", p.text);
+        assert!(p.controls.iter().any(|c| c.label == "Reload links"), "{:?}", p.text);
     }
 }

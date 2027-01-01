@@ -1,0 +1,13 @@
+{
+ "llist.title": "الأقفال والقواعد",
+ "llist.empty": "لا شيء مقفل أو مثبت.",
+ "llist.show": "إظهار",
+ "llist.pinned": "مثبت: {what}",
+ "llist.value": "قيمة مقفلة \"{name}\": {what}",
+ "llist.add_rule": "قاعدة مسافة جديدة",
+ "llist.cancel": "إلغاء",
+ "llist.pick_first": "انقر جدارًا في المسقط.",
+ "llist.pick_second": "انقر محورًا أو جدارًا موازيًا.",
+ "llist.rule_grid": "{what} يبقى على بعد {d} من المحور {grid}",
+ "llist.rule_wall": "{what} يبقى على بعد {d} من {other}"
+}

@@ -183,12 +183,9 @@ impl Model {
                     ));
                 }
                 let mesh = self.mass_body(id)?.to_mesh();
-                let mut paint: BTreeMap<u32, String> = BTreeMap::new();
-                let mut st = self.db.prepare("SELECT face, material FROM mass_paint WHERE mass=?1")?;
-                for r in st.query_map([id], |r| Ok((r.get::<_, u32>(0)?, r.get::<_, String>(1)?)))? {
-                    let (f, m) = r?;
-                    paint.insert(f, m);
-                }
+                // through the faces, which also know the paint an older program put on a whole solid
+                let paint: BTreeMap<u32, String> =
+                    self.mass_faces(id)?.into_iter().filter_map(|f| Some((f.tag, f.material?))).collect();
                 let mut mats: Vec<Option<String>> =
                     mesh.face_of.iter().map(|f| paint.get(f).cloned()).collect();
                 let tri_mat = mats.clone();

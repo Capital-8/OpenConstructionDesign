@@ -1,0 +1,22 @@
+{
+ "plist.title": "Luettelot ja taulukko",
+ "plist.empty": "Täytettäviä parametreja ei vielä ole.",
+ "plist.param": "Parametri",
+ "plist.values": "Arvoluettelo (tyhjä: mikä tahansa teksti)",
+ "plist.new_value": "Uusi arvo",
+ "plist.add": "Lisää arvo",
+ "plist.remove": "Poista",
+ "plist.fill": "Täytä taulukosta",
+ "plist.by": "Etsi elementit",
+ "plist.by_number": "Elementin numerolla",
+ "plist.paste": "Rivi elementtiä kohti: avain, sarkain tai puolipiste, arvo",
+ "plist.preview": "Näytä muutokset",
+ "plist.apply": "Kirjoita arvot",
+ "plist.matched": "Löydetyt rivit: {n}",
+ "plist.to_write": "Kirjoitettavat arvot: {n}",
+ "plist.locked": "Lukitut, ennallaan: {n}",
+ "plist.unmatched": "Löytymättömät rivit: {n}",
+ "plist.refused": "Hylätyt rivit: {n}",
+ "plist.written": "Kirjoitetut arvot: {n}",
+ "plist.not_in_list": "\"{text}\" ei ole arvoluettelossa"
+}

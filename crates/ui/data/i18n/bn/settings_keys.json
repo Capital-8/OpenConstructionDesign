@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "ডিফল্টে ফিরুন",
+ "settings_keys.reset_named": "ডিফল্টে ফিরুন: {name}",
+ "settings_keys.reset_page": "এই পৃষ্ঠা রিসেট করুন",
+ "settings_keys.reset_done": "সেটিংস ডিফল্টে ফিরে গেছে।",
+ "settings_keys.this_project": "প্রকল্প ফাইলে সংরক্ষিত হয়, প্রোগ্রাম সেটিংসে নয়।",
+ "settings_keys.scope_note": "সেটিংস এই কম্পিউটারের প্রোগ্রামের, যদি না কোনো সারি বলে যে তা প্রকল্প ফাইলে সংরক্ষিত হয়।",
+ "settings_keys.motion": "গতি",
+ "settings_keys.motion_desc": "ইন্টারফেসের অ্যানিমেশন। সিস্টেম কম্পিউটারের সেটিং মেনে চলে।",
+ "settings_keys.motion.reduced": "কম",
+ "settings_keys.motion.full": "পূর্ণ",
+ "settings_keys.transfer": "সেটিংস অন্য কম্পিউটারে নিন",
+ "settings_keys.transfer_desc": "এই সেটিংস ফাইলে সংরক্ষণ করুন বা ফাইল থেকে নিন। সাম্প্রতিক ফাইল, ফোল্ডার, নাম ও AI সংযোগ এখানেই থাকে।",
+ "settings_keys.exported": "সেটিংস {file}-এ সংরক্ষিত হয়েছে।",
+ "settings_keys.export_failed": "{file} সংরক্ষণ করা যায়নি: {why}। অন্য ফোল্ডার বেছে নিন।",
+ "settings_keys.imported": "সেটিংস {file} থেকে নেওয়া হয়েছে। বদলেছে: {n}।",
+ "settings_keys.import_bad": "{file} সেটিংস ফাইল নয়: কিছু বদলায়নি। এক্সপোর্ট দিয়ে তৈরি ফাইল বেছে নিন।",
+ "settings_keys.kept": "{file}-এর কিছু মান বোঝা যায়নি। আগের ফাইলটি {copy} নামে রাখা হয়েছে।",
+ "settings_keys.handle": "হ্যান্ডেল {i}, মোট {n}",
+ "settings_keys.contrast": "বেশি কনট্রাস্ট",
+ "settings_keys.contrast_desc": "পুরো উইন্ডোতে আরও স্পষ্ট লেখা ও সীমারেখা।",
+ "settings_keys.typed_lost": "টাইপ করা লেখা হারিয়ে যাবে।"
+}

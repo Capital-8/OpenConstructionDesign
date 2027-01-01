@@ -1,0 +1,20 @@
+{
+ "named.title": "命名值",
+ "named.one": "命名值",
+ "named.empty": "还没有命名值",
+ "named.empty_hint": "为一个尺寸命名一次，指定它控制什么，然后在此为整栋建筑修改",
+ "named.field": "值或公式",
+ "named.help": "长度（如 3500），或使用这些名称的公式：{names}",
+ "named.drives": "控制对象",
+ "named.storey": "{what} 上方的层高",
+ "named.spacing": "轴网间距 {what}",
+ "named.width": "{what} 的宽度",
+ "named.height": "{what} 的高度",
+ "named.sill": "{what} 的窗台高度",
+ "named.add_storey": "添加层高",
+ "named.add_spacing": "添加轴网间距",
+ "named.add_openings": "要控制门窗尺寸，请在模型中选择它们",
+ "named.release": "解除",
+ "named.new": "新值",
+ "named.used_by": "使用者：{list}"
+}

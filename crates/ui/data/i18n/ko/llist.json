@@ -1,0 +1,13 @@
+{
+ "llist.title": "잠금과 규칙",
+ "llist.empty": "잠기거나 고정된 항목이 없습니다.",
+ "llist.show": "보기",
+ "llist.pinned": "고정됨: {what}",
+ "llist.value": "잠긴 값 \"{name}\": {what}",
+ "llist.add_rule": "새 거리 규칙",
+ "llist.cancel": "취소",
+ "llist.pick_first": "평면도에서 벽을 클릭하세요.",
+ "llist.pick_second": "축 또는 평행한 벽을 클릭하세요.",
+ "llist.rule_grid": "{what}: {grid} 축에서 {d} 유지",
+ "llist.rule_wall": "{what}: {other}에서 {d} 유지"
+}

@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · các lớp {a}/{b} đi qua{node}",
  "edit_panels.we.node": " · nút của {n} tường",
  "edit_panels.we.enter_number": "nhập một số",
- "edit_panels.we.layer": "\n{name} {mm} mm · ưu tiên {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · ưu tiên {pr}{core}",
  "edit_panels.we.core": " · lõi",
- "edit_panels.we.totals": "Đường quay lại tại lỗ mở: {wrap}\nPhần nhô ra: {add} m³\nRãnh theo lớp: {cut}{layers}",
+ "edit_panels.we.totals": "Đường quay lại tại lỗ mở: {wrap}\nPhần nhô ra: {add}\nRãnh theo lớp: {cut}{layers}",
  "edit_panels.sv.section": "Mặt cắt",
  "edit_panels.sv.elevation": "Mặt đứng",
  "edit_panels.sv.mark.north": "B",
@@ -42,6 +42,8 @@
  "edit_panels.sec.compass_empty": "mặt đứng: mô hình đang trống",
  "edit_panels.sec.compass_exist": "mặt đứng theo hướng la bàn đã tồn tại",
  "edit_panels.sec.compass_added": "đã thêm mặt đứng: {n}",
+ "edit_panels.sec.room_elevations": "Mặt đứng trong phòng",
+ "edit_panels.sec.room_exist": "Mặt đứng của phòng này đã có",
  "edit_panels.imp.no_settings": "không tìm thấy thư mục cài đặt",
  "edit_panels.imp.keys_inside": "thư mục khóa nằm trong thư mục module",
  "edit_panels.imp.missing": "Module {label} chưa được cài đặt",
@@ -60,6 +62,7 @@
  "edit_panels.wt.first_pt": "hãy chỉ định điểm đầu trước",
  "edit_panels.dim.min_refs": "chỉ định ít nhất hai tham chiếu",
  "edit_panels.dim.no_wall": "đường lưới này không cắt tường thẳng nào, còn kích thước cần một tường để bám vào",
+ "edit_panels.dim.angle_lines": "góc cần hai tường thẳng không song song",
  "edit_panels.dim.fail": "chưa tạo kích thước: {e}",
  "edit_panels.sec.added_grips": "Đã thêm “{name}”: kéo mũi tên để đổi phía và cạnh nét đứt để đặt độ sâu"
 }

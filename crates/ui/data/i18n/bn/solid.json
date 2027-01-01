@@ -55,6 +55,7 @@
  "solid.opt.rise": "পথের ঢাল",
  "hint.solid.hole": "প্রোফাইলের ভেতরে একটি ছিদ্র স্কেচ করে বন্ধ করুন; বিন্দু ছাড়া Enter চাপলে চলতে থাকবে",
  "solid.opt.holes": "ছিদ্রসহ",
+ "solid.opt.form_sketch": "ছিদ্র, অক্ষ, তল",
  "solid.opt.face": "তলের উপর",
  "solid.issue.no3d": "কঠিন বস্তু {id}: ফাঁকা অংশ 3D-তে {what} থেকে কাটা হয়নি (আংশিক, প্রিজম নয়, বা সীমানায়)",
  "solid.issue.host.wall": "দেয়াল",

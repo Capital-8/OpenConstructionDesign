@@ -1,0 +1,14 @@
+{
+ "picture_win.title": "Pilt",
+ "picture_win.button": "Pilt…",
+ "picture_win.morning": "Hommik",
+ "picture_win.midday": "Keskpäev",
+ "picture_win.evening": "Õhtu",
+ "picture_win.mono": "Ühevärviline",
+ "picture_win.drawing": "Joonis",
+ "picture_win.size": "Suurus",
+ "picture_win.date": "Päikese kuupäev",
+ "picture_win.make": "Tee pilt",
+ "picture_win.recent": "Viimased pildid",
+ "picture_win.none": "Veel pole"
+}

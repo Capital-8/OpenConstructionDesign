@@ -1,0 +1,22 @@
+{
+ "plist.title": "Seznamy a tabulka",
+ "plist.empty": "Zatím nejsou žádné parametry k vyplnění.",
+ "plist.param": "Parametr",
+ "plist.values": "Seznam hodnot (prázdný: libovolný text)",
+ "plist.new_value": "Nová hodnota",
+ "plist.add": "Přidat hodnotu",
+ "plist.remove": "Odebrat",
+ "plist.fill": "Vyplnit z tabulky",
+ "plist.by": "Hledat prvky podle",
+ "plist.by_number": "Čísla prvku",
+ "plist.paste": "Řádek na prvek: klíč, tabulátor nebo středník, hodnota",
+ "plist.preview": "Ukázat změny",
+ "plist.apply": "Zapsat hodnoty",
+ "plist.matched": "Nalezené řádky: {n}",
+ "plist.to_write": "Hodnoty k zápisu: {n}",
+ "plist.locked": "Uzamčené a ponechané: {n}",
+ "plist.unmatched": "Nenalezené řádky: {n}",
+ "plist.refused": "Odmítnuté řádky: {n}",
+ "plist.written": "Zapsané hodnoty: {n}",
+ "plist.not_in_list": "„{text}“ není v seznamu hodnot"
+}

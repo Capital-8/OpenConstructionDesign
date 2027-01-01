@@ -1,0 +1,18 @@
+{
+ "view_why.title": "Ukryte w tym widoku",
+ "view_why.by_hand": "Ukryte ręcznie: {n}",
+ "view_why.category": "{name} wyłączone: {n}",
+ "view_why.filter": "Filtr „{name}” ukrywa: {n}",
+ "view_why.phase": "Ukryte przez filtr faz: {n}",
+ "view_why.other_phase": "Zbudowane później lub rozebrane wcześniej niż faza widoku: {n}",
+ "view_why.wall": "Jego ściana jest ukryta",
+ "view_why.selected": "Wybrany element",
+ "view_why.look_filter": "Wygląd nadany przez filtr „{name}”",
+ "view_why.look_category": "Wygląd nadany przez ustawienia: {name}",
+ "view_why.look_phase": "Wygląd nadany przez filtr faz",
+ "view_why.none": "Żadne ustawienie widoku go nie ukrywa ani nie zmienia. Jeśli go brak, sprawdź zakres widoku i kadr.",
+ "view_why.filter_from_sel": "Nowy filtr z wybranego elementu",
+ "view_why.matches": "Pasuje teraz: {n}",
+ "view_why.will_change": "Co zmieni zastosowanie",
+ "view_why.no_change": "bez zmian"
+}

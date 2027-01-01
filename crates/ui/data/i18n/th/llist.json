@@ -1,0 +1,13 @@
+{
+ "llist.title": "การล็อกและกฎ",
+ "llist.empty": "ไม่มีสิ่งใดถูกล็อกหรือปักหมุด",
+ "llist.show": "แสดง",
+ "llist.pinned": "ปักหมุด: {what}",
+ "llist.value": "ค่าที่ล็อก \"{name}\": {what}",
+ "llist.add_rule": "กฎระยะห่างใหม่",
+ "llist.cancel": "ยกเลิก",
+ "llist.pick_first": "คลิกผนังในแปลน",
+ "llist.pick_second": "คลิกแนวแกนหรือผนังที่ขนานกัน",
+ "llist.rule_grid": "{what} อยู่ห่างจากแนวแกน {grid} เป็น {d}",
+ "llist.rule_wall": "{what} อยู่ห่างจาก {other} เป็น {d}"
+}

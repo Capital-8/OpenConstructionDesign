@@ -10,5 +10,11 @@
  "energy.saved_notes": "エネルギーモデルを保存しました: {path} ({what})、注記 {n} 件、最初の注記: {first}",
  "energy.failed": "エネルギーモデルの書き出しに失敗しました: {error}",
  "energy.cancelled": "エネルギーモデルの書き出しを中止しました。ファイルは書き込まれていません",
- "api.cmd.export_energy": "エネルギーモデルを gbXML または EnergyPlus に書き出す"
+ "api.cmd.export_energy": "エネルギーモデルを gbXML または EnergyPlus に書き出す",
+ "energy.preview.outside": "屋外",
+ "energy.preview.ground": "地盤",
+ "energy.preview.between": "室間",
+ "energy.preview.attention": "要確認",
+ "energy.preview.missing": "ファイルを書き出す前に不足しているもの",
+ "energy.preview.notes": "除外または仮定した内容"
 }

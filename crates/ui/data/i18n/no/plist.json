@@ -1,0 +1,22 @@
+{
+ "plist.title": "Lister og tabell",
+ "plist.empty": "Det finnes ingen parametere å fylle ut ennå.",
+ "plist.param": "Parameter",
+ "plist.values": "Verdiliste (tom: all tekst)",
+ "plist.new_value": "Ny verdi",
+ "plist.add": "Legg til verdi",
+ "plist.remove": "Fjern",
+ "plist.fill": "Fyll ut fra en tabell",
+ "plist.by": "Finn elementer etter",
+ "plist.by_number": "Elementnummer",
+ "plist.paste": "Én rad per element: nøkkel, tabulator eller semikolon, verdi",
+ "plist.preview": "Vis endringer",
+ "plist.apply": "Skriv verdier",
+ "plist.matched": "Treff på rader: {n}",
+ "plist.to_write": "Verdier som skrives: {n}",
+ "plist.locked": "Låste og beholdt: {n}",
+ "plist.unmatched": "Rader uten treff: {n}",
+ "plist.refused": "Avviste rader: {n}",
+ "plist.written": "Skrevne verdier: {n}",
+ "plist.not_in_list": "\"{text}\" står ikke i verdilisten"
+}

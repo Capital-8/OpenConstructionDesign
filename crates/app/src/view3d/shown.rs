@@ -29,6 +29,11 @@ pub struct Shown {
     hidden_parts: Vec<Part>,
     /// Elements of linked models in the temporary set, and those hidden for good.
     links: Vec<Named>,
+    /// Taken out of the isolation by hiding.
+    #[serde(default)]
+    less: Keys,
+    #[serde(default)]
+    less_parts: Vec<Part>,
     hidden_links: Vec<Named>,
     cats: Option<TempCats>,
 }
@@ -46,6 +51,8 @@ impl Shown {
             parts: vis.parts.iter().copied().collect(),
             hidden_parts: vis.hidden_parts.iter().copied().collect(),
             links: a.links.names(&vis.links),
+            less: keys(&vis.less.sels),
+            less_parts: vis.less.parts.iter().copied().collect(),
             hidden_links: a.links.names(&vis.hidden_links),
             cats: a.view.nav.temp.clone(),
         }
@@ -60,6 +67,7 @@ impl Shown {
             Some(Set::Hide(k)) => Temp::Hide(sels(k)),
             Some(Set::Isolate(k)) => Temp::Isolate(sels(k)),
         };
+        vis.less = crate::isolate::Less { sels: sels(&self.less), parts: self.less_parts.iter().copied().collect() };
         vis.parts = self.parts.iter().copied().collect();
         vis.hidden_parts = self.hidden_parts.iter().copied().collect();
         a.view.nav.temp = self.cats.clone();

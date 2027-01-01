@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · слоевете {a}/{b} преминават през{node}",
  "edit_panels.we.node": " · възел на {n} стени",
  "edit_panels.we.enter_number": "въведете число",
- "edit_panels.we.layer": "\n{name} {mm} mm · приоритет {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · приоритет {pr}{core}",
  "edit_panels.we.core": " · ядро",
- "edit_panels.we.totals": "Завръщане при отворите: {wrap}\nИзпъкналости: {add} m³\nКанали по слой: {cut}{layers}",
+ "edit_panels.we.totals": "Завръщане при отворите: {wrap}\nИзпъкналости: {add}\nКанали по слой: {cut}{layers}",
  "edit_panels.sv.section": "Разрез",
  "edit_panels.sv.elevation": "Фасада",
  "edit_panels.sv.mark.north": "С",
@@ -42,6 +42,8 @@
  "edit_panels.sec.compass_empty": "фасади: моделът е празен",
  "edit_panels.sec.compass_exist": "фасадите по компас вече съществуват",
  "edit_panels.sec.compass_added": "добавени фасади: {n}",
+ "edit_panels.sec.room_elevations": "Изгледи на помещението",
+ "edit_panels.sec.room_exist": "Изгледите на това помещение вече съществуват",
  "edit_panels.imp.no_settings": "папката с настройки не е намерена",
  "edit_panels.imp.keys_inside": "папката с ключове е в папката на модулите",
  "edit_panels.imp.missing": "Модул {label} не е инсталиран",
@@ -60,6 +62,7 @@
  "edit_panels.wt.first_pt": "първо посочете началната точка",
  "edit_panels.dim.min_refs": "посочете поне две референции",
  "edit_panels.dim.no_wall": "тази ос не пресича права стена, а размерът се нуждае от такава, за да се закрепи",
+ "edit_panels.dim.angle_lines": "за ъгъл са нужни две прави стени, които не са успоредни",
  "edit_panels.dim.fail": "размерът не е създаден: {e}",
  "edit_panels.sec.added_grips": "Добавен „{name}“: плъзнете стрелката, за да обърнете страната, и пунктираната линия, за да зададете дълбочината"
 }

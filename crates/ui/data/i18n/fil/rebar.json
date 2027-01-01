@@ -57,7 +57,7 @@
  "rebar.host.wall": "Pader",
  "rebar.host.slab": "Plato",
  "rebar.host.footing": "Pundasyon",
- "rebar.host.raft": "Raft",
+ "rebar.host.raft": "Slab ng pundasyon",
  "rebar.host.strip_footing": "Strip footing",
  "rebar.host.pile": "Pile",
  "rebar.host.brace": "Pansuporta",
@@ -120,5 +120,8 @@
  "rebar.an.issue.free_end": "malayang dulo ng member",
  "rebar.an.issue.short": "masyadong maikli ang member",
  "rebar.an.issue.close_nodes": "magkalapit ang nodes pero hindi pinagsama",
- "rebar.an.issue.unsupported": "walang daan papunta sa support"
+ "rebar.an.issue.unsupported": "walang daan papunta sa support",
+ "rebar.type.new": "Bagong uri ng bakal",
+ "rebar.type.mandrel": "Ø ng mandrel, × d",
+ "rebar.type.save": "I-save ang uri ng bakal"
 }

@@ -270,14 +270,16 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
         ));
     }
     let scene = r.ed.scene();
-    let cam = camera_of(p);
+    let zero = r.ed.scene_origin();
+    let drawn = p.in_scene(zero);
+    let cam = camera_of(&drawn);
     let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
     let look = Look {
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
-        clip: p.section_box.map(|b| b.map(|v| v as f32)),
-        turn: p.turn as f32,
-        plane: p.clip().plane,
+        clip: drawn.section_box.map(|b| b.map(|v| v as f32)),
+        turn: drawn.turn as f32,
+        plane: drawn.clip().plane,
         quality: Quality::High,
         ..Look::default()
     };
@@ -293,7 +295,8 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
                     .ok()
                     .and_then(|e| pose::sel_of(&e))
                     .and_then(|s| r.ed.scene_range(s));
-                label_hidden(&scene, p, l.world, own)
+                let at = [l.world[0] - zero.x, l.world[1] - zero.y, l.world[2] - zero.z];
+                label_hidden(&scene, &drawn, at, own)
             })
         })
         .collect();
@@ -611,6 +614,7 @@ mod tests {
             views: vec![],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 6.0]),
             view_cut: ddc_render::Clip::default(),
+            view_zero: Default::default(),
         }
     }
 
@@ -970,6 +974,31 @@ mod tests {
         );
     }
 
+    /// The scene's zero moves the numbers the card gets, never the picture: far from the model's
+    /// zero in plan, and above the ground level.
+    #[test]
+    fn a_3d_picture_does_not_depend_on_the_zero_of_the_scene() {
+        if ddc_render::test_env::gpu_or_skip(render_off::gpu()).is_none() {
+            return;
+        }
+        let mut ed = gpu_scene();
+        let facts = pose::facts_of(&ed);
+        let shot = |ed: &Editor| {
+            let s = take(&mut HeadlessSource::new(), ed, Units::default(), &facts, &Pose::Top, &[], &[], 320).unwrap();
+            ddc_io_png(&s.rendered.image.bytes)
+        };
+        let off = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 24).count() * 100 / a.len();
+        let ground = shot(&ed);
+        ed.plan_origin = crate::scene_origin::SceneOrigin { x: 1000.0, y: -2000.0, z: 0.0 };
+        let moved = shot(&ed);
+        assert!(off(&ground, &moved) < 1, "{} percent differ with a plan zero", off(&ground, &moved));
+        ed.plan_origin = Default::default();
+        let upper = ed.levels().into_iter().max_by(|a, b| a.2.total_cmp(&b.2)).unwrap().0;
+        ed.set_level(upper);
+        let high = shot(&ed);
+        assert!(off(&ground, &high) < 1, "{} percent differ on the upper level", off(&ground, &high));
+    }
+
     /// RGBA rows of a PNG made by `encode_png`.
     fn ddc_io_png(bytes: &[u8]) -> Vec<u8> {
         let mut r = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
@@ -977,4 +1006,60 @@ mod tests {
         r.next_frame(&mut buf).unwrap();
         buf
     }
+
+    /// One wall on a level `floor` metres up, that level current.
+    fn one_wall(floor: f64) -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        if floor != 0.0 {
+            let level = ed.model.add_level("Upper", floor).unwrap();
+            ed.reload().unwrap();
+            ed.set_level(level);
+        }
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        ed.reload().unwrap();
+        assert_eq!((ed.walls.len(), ed.elevation), (1, floor));
+        ed
+    }
+
+    #[test]
+    fn a_3d_picture_of_an_upper_level_has_its_element_in_the_middle() {
+        if ddc_render::test_env::gpu_or_skip(render_off::gpu()).is_none() {
+            return;
+        }
+        let shot = |floor: f64, cut: bool| {
+            let ed = one_wall(floor);
+            let mut facts = pose::facts_of(&ed);
+            if cut {
+                // the person's cut: half the wall's height, in the scene of the open view
+                let up = ddc_render::glam::Vec3::Z;
+                facts.view_cut.plane = ddc_render::HalfSpace::through(up * 1.5, up);
+            }
+            let want = Pose::Iso { az_deg: 135.0 };
+            let s = take(&mut HeadlessSource::new(), &ed, Units::default(), &facts, &want, &[], &[], 320).unwrap();
+            (ddc_io_png(&s.rendered.image.bytes), s.rendered.image.width as usize)
+        };
+        // the middle of what differs from the left edge of its row, in shares of the picture
+        let middle = |(rgba, w): &(Vec<u8>, usize)| {
+            let h = rgba.len() / 4 / w;
+            let (mut x0, mut y0, mut x1, mut y1) = (*w, h, 0, 0);
+            for (i, p) in rgba.chunks(4).enumerate() {
+                let (x, y) = (i % w, i / w);
+                if p.iter().zip(&rgba[y * w * 4..]).any(|(a, b)| a.abs_diff(*b) > 24) {
+                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+                }
+            }
+            assert!(x1 > x0 && y1 > y0, "nothing is drawn");
+            [(x0 + x1) as f64 / 2.0 / *w as f64, (y0 + y1) as f64 / 2.0 / h as f64]
+        };
+        for floor in [0.0, 3.0] {
+            let m = middle(&shot(floor, false));
+            assert!(m.iter().all(|v| (v - 0.5).abs() < 0.1), "level {floor}: the wall is at {m:?}");
+        }
+        for cut in [false, true] {
+            let (a, b) = (shot(0.0, cut).0, shot(3.0, cut).0);
+            let off = a.iter().zip(&b).filter(|(x, y)| x.abs_diff(**y) > 24).count();
+            assert!(off * 100 < a.len(), "cut {cut}: {off} of {} values differ", a.len());
+        }
+    }
+
 }

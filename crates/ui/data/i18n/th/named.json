@@ -1,0 +1,20 @@
+{
+ "named.title": "ค่าที่ตั้งชื่อ",
+ "named.one": "ค่าที่ตั้งชื่อ",
+ "named.empty": "ยังไม่มีค่าที่ตั้งชื่อ",
+ "named.empty_hint": "ตั้งชื่อขนาดเพียงครั้งเดียว ระบุว่าควบคุมอะไร แล้วเปลี่ยนที่นี่สำหรับทั้งอาคาร",
+ "named.field": "ค่าหรือสูตร",
+ "named.help": "ความยาว เช่น 3500 หรือสูตรที่ใช้ชื่อเหล่านี้: {names}",
+ "named.drives": "ควบคุม",
+ "named.storey": "ชั้นเหนือ {what}",
+ "named.spacing": "ระยะเส้นกริด {what}",
+ "named.width": "ความกว้างของ {what}",
+ "named.height": "ความสูงของ {what}",
+ "named.sill": "ความสูงวงกบล่างของ {what}",
+ "named.add_storey": "เพิ่มความสูงชั้น",
+ "named.add_spacing": "เพิ่มระยะเส้นกริด",
+ "named.add_openings": "เลือกประตูหรือหน้าต่างในโมเดลเพื่อควบคุมขนาด",
+ "named.release": "ปลดออก",
+ "named.new": "ค่าใหม่",
+ "named.used_by": "ใช้โดย: {list}"
+}

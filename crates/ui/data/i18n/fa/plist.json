@@ -1,0 +1,22 @@
+{
+ "plist.title": "فهرست‌ها و جدول",
+ "plist.empty": "هنوز پارامتری برای پر کردن نیست.",
+ "plist.param": "پارامتر",
+ "plist.values": "فهرست مقادیر (خالی: هر متنی)",
+ "plist.new_value": "مقدار جدید",
+ "plist.add": "افزودن مقدار",
+ "plist.remove": "حذف",
+ "plist.fill": "پر کردن از جدول",
+ "plist.by": "یافتن اجزا بر اساس",
+ "plist.by_number": "شمارهٔ جزء",
+ "plist.paste": "هر جزء یک سطر: کلید، تب یا نقطه‌ویرگول (;)، مقدار",
+ "plist.preview": "نمایش تغییرات",
+ "plist.apply": "نوشتن مقادیر",
+ "plist.matched": "سطرهای یافت‌شده: {n}",
+ "plist.to_write": "مقادیر برای نوشتن: {n}",
+ "plist.locked": "قفل‌شده و بدون تغییر: {n}",
+ "plist.unmatched": "سطرهای یافت‌نشده: {n}",
+ "plist.refused": "سطرهای ردشده: {n}",
+ "plist.written": "مقادیر نوشته‌شده: {n}",
+ "plist.not_in_list": "«{text}» در فهرست مقادیر نیست"
+}

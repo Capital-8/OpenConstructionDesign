@@ -10,5 +10,11 @@
  "energy.stage.build": "กำลังสร้างโมเดลพลังงาน",
  "fmenu.export.gbxml": "โมเดลพลังงาน gbXML (.gbxml)",
  "fmenu.export.idf": "โมเดลพลังงาน EnergyPlus (.idf)",
- "api.cmd.export_energy": "ส่งออกโมเดลพลังงานเป็น gbXML หรือ EnergyPlus"
+ "api.cmd.export_energy": "ส่งออกโมเดลพลังงานเป็น gbXML หรือ EnergyPlus",
+ "energy.preview.outside": "ภายนอก",
+ "energy.preview.ground": "พื้นดิน",
+ "energy.preview.between": "ระหว่างห้อง",
+ "energy.preview.attention": "ควรตรวจสอบ",
+ "energy.preview.missing": "สิ่งที่ขาดก่อนจะเขียนไฟล์ได้",
+ "energy.preview.notes": "ที่ละไว้หรือสมมติ"
 }

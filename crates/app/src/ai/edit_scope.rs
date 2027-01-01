@@ -129,7 +129,9 @@ fn named_act(act: &ToolAct) -> Named<'_> {
         | A::DisplayUnits(..)
         | A::MepFitting { .. }
         | A::EditCircuit { .. }
+        | A::Electrical(..)
         | A::ViewVisibility { .. }
+        | A::ViewHidden { .. }
         | A::ViewCrop { .. }
         | A::View3dSave(..)
         | A::View3dDelete(..)

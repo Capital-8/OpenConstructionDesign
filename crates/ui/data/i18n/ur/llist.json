@@ -1,0 +1,13 @@
+{
+ "llist.title": "تالے اور قواعد",
+ "llist.empty": "کچھ بھی مقفل یا پن نہیں۔",
+ "llist.show": "دکھائیں",
+ "llist.pinned": "پن شدہ: {what}",
+ "llist.value": "مقفل قدر \"{name}\": {what}",
+ "llist.add_rule": "فاصلے کا نیا قاعدہ",
+ "llist.cancel": "منسوخ",
+ "llist.pick_first": "پلان میں کسی دیوار پر کلک کریں۔",
+ "llist.pick_second": "کسی محور یا متوازی دیوار پر کلک کریں۔",
+ "llist.rule_grid": "{what} محور {grid} سے {d} پر رہتی ہے",
+ "llist.rule_wall": "{what} {other} سے {d} پر رہتی ہے"
+}

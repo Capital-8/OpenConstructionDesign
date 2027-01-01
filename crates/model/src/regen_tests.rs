@@ -12,6 +12,8 @@ use crate::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, LayerSpec, Model, OpeningSpec,
     RoomSpec, SepSpec, ShaftSpec, SlabSpec, StairSpec, Target, WallSpec,
 };
+use crate::{CompSpec, RoofKind, RoofSpec, SolidSpec};
+use ddc_geom::gsolid::{Form, Frame, Section};
 
 struct Rng(u64);
 impl Rng {
@@ -317,6 +319,186 @@ fn step(r: &mut Rng, m: &mut Model, b: &Base) {
     };
 }
 
+/// A component type for the random edits.
+fn probe_type(m: &mut Model) -> i64 {
+    let def = "family RegenProbe\ncategory generic\nhost none\nparam Size length type 100mm\ntype \"T\" Size=100mm\nextrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n";
+    let fam = m.load_family(def).unwrap();
+    m.comp_types(fam).unwrap()[0].0
+}
+
+fn roof(r: &mut Rng, b: &Base) -> RoofSpec {
+    let (x, y) = node(r);
+    RoofSpec {
+        level: b.lv[r.below(2)],
+        slab_type: b.st,
+        offset: 3.0,
+        overhang: 0.3,
+        fascia: 0.2,
+        kind: RoofKind::Footprint {
+            ring: rect(x, y, r.f(3.0, 6.0), r.f(3.0, 6.0)),
+            slopes: vec![Some(30.0); 4],
+            mansard: None,
+        },
+    }
+}
+
+fn body(r: &mut Rng, b: &Base) -> SolidSpec {
+    let (x, y) = node(r);
+    let ring = rect(x, y, r.f(0.5, 2.0), r.f(0.5, 2.0)).into_iter().map(|(x, y)| ddc_geom::v2(x, y)).collect();
+    SolidSpec {
+        level: b.lv[r.below(2)],
+        name: "box".into(),
+        void: r.below(3) == 0,
+        material: "Concrete".into(),
+        ifc: None,
+        frame: Frame::default(),
+        form: Form::Extrusion { profile: Section::polygon(ring), start: 0.0, end: r.f(0.5, 3.5) },
+    }
+}
+
+/// Adds, changes and deletes roofs, bodies and components; `added` counts what went in.
+fn step_dims(r: &mut Rng, m: &mut Model, b: &Base) {
+    let walls = ids(m, "wall");
+    let (Some(w), Some(v)) = (pick(r, &walls), pick(r, &walls)) else {
+        let _ = m.add_wall(&wall(r, b));
+        return;
+    };
+    let dim = |kind, refs| DimSpec { level: b.lv[0], kind, refs, dir: (0.0, 0.0), side: 1.0, offset: 0.5, tier: -1, auto: false };
+    let end = |wall, end| DimRef::WallEnd { wall, face: 0, end };
+    match r.below(11) {
+        0 => {
+            if let Some(o) = pick(r, &ids(m, "opening")) {
+                let edge = |edge| DimRef::OpeningEdge { opening: o, edge, face: 0 };
+                let _ = m.add_dim(&dim(DimKind::Linear, vec![edge(0), edge(1)]));
+            }
+        }
+        // a chain over two walls
+        1 => {
+            let _ = m.add_dims(&[dim(DimKind::Linear, vec![end(w, 0), end(w, 1)]), dim(DimKind::Linear, vec![end(w, 1), end(v, 0)])]);
+        }
+        2 => {
+            let _ = m.add_dim(&dim(DimKind::Angular, vec![DimRef::AxisLine { wall: w }, DimRef::AxisLine { wall: v }]));
+        }
+        3 => {
+            let _ = m.add_dim(&dim(DimKind::Radial, vec![DimRef::ArcFace { wall: w, face: 0 }]));
+        }
+        4 => {
+            let _ = m.add_dim(&dim(DimKind::ArcLength, vec![end(w, 0), end(v, 1)]));
+        }
+        5 => {
+            if let Some(d) = pick(r, &ids(m, "dim")) {
+                let _ = m.delete_dim(d);
+            }
+        }
+        // the newest wall goes and the next one takes its number
+        6 => {
+            if let Some(&last) = walls.last() {
+                let _ = m.delete_walls(&[last]);
+                let _ = m.add_wall(&wall(r, b));
+            }
+        }
+        7 => {
+            let _ = m.set_wall_bulge(w, if r.below(2) == 0 { 0.2 } else { 0.0 });
+        }
+        8 => {
+            let _ = m.divide_wall(w, 2 + r.below(2));
+        }
+        9 => {
+            if let Some(o) = pick(r, &ids(m, "opening")) {
+                let _ = m.delete_opening(o);
+            }
+        }
+        _ => {
+            let _ = m.undo();
+        }
+    }
+}
+
+fn step_more(r: &mut Rng, m: &mut Model, b: &Base, ct: i64, added: &mut [u64; 3]) {
+    let any = |r: &mut Rng, m: &Model, t: &str| pick(r, &ids(m, t));
+    let at = |r: &mut Rng, b: &Base| {
+        let (x, y) = node(r);
+        CompSpec::at(b.lv[r.below(2)], ct, x, y)
+    };
+    match r.below(9) {
+        0 => added[0] += u64::from(m.add_roof(&roof(r, b)).is_ok()),
+        1 => {
+            if let Some(x) = any(r, m, "roof") {
+                let _ = m.update_roof(x, &roof(r, b));
+            }
+        }
+        2 => {
+            if let Some(x) = any(r, m, "roof") {
+                let _ = m.delete_roof(x);
+            }
+        }
+        3 => added[1] += u64::from(m.add_solid(&body(r, b)).is_ok()),
+        4 => {
+            if let Some(x) = any(r, m, "solid") {
+                let _ = m.update_solid(x, &body(r, b));
+            }
+        }
+        5 => {
+            if let Some(x) = any(r, m, "solid") {
+                let _ = m.delete_solid(x);
+            }
+        }
+        6 => added[2] += u64::from(m.add_component(&at(r, b)).is_ok()),
+        7 => {
+            if let Some(x) = any(r, m, "comp") {
+                let _ = m.update_component(x, &at(r, b));
+            }
+        }
+        _ => {
+            if let Some(x) = any(r, m, "comp") {
+                let _ = m.delete_component(x);
+            }
+        }
+    }
+}
+
+/// Dimensions resolved by `edit`.
+fn dims_resolved(edit: impl FnOnce()) -> u64 {
+    let (_, phases) = crate::perf::scoped(edit);
+    phases.iter().filter(|p| p.name == "regen.dims").map(|p| p.calls).sum()
+}
+
+/// Five walls apart, four dimensions along each: what one edit of one wall resolves.
+#[test]
+fn an_edit_of_one_wall_among_many_dimensions() {
+    let (mut m, b) = base();
+    let walls: Vec<i64> = (0..5)
+        .map(|k| {
+            let y = 10.0 * k as f64;
+            let w = WallSpec { a: (0.0, y), b: (8.0, y), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None };
+            m.add_wall(&w).unwrap()
+        })
+        .collect();
+    for &w in &walls {
+        for k in 0..4 {
+            let end = |end| DimRef::WallEnd { wall: w, face: 0, end };
+            let d = DimSpec { level: b.lv[0], kind: DimKind::Linear, refs: vec![end(0), end(1)], dir: (0.0, 0.0), side: 1.0, offset: 0.5 + 0.3 * k as f64, tier: -1, auto: false };
+            m.add_dim(&d).unwrap();
+        }
+    }
+    let door = OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let n = dims_resolved(|| {
+        m.add_opening(walls[2], &door).unwrap();
+    });
+    assert_eq!(n, 4, "only the dimensions of the wall that has the door");
+    let n = dims_resolved(|| {
+        m.undo().unwrap();
+    });
+    assert_eq!(n, 4);
+    // a deleted wall orphans its dimensions; the next wall under its number takes them over
+    m.delete_walls(&[walls[4]]).unwrap();
+    let orphans = |m: &Model| -> i64 { m.sql().query_row("SELECT count(*) FROM dim_geo WHERE orphan=1", [], |r| r.get(0)).unwrap() };
+    assert_eq!(orphans(&m), 4);
+    let w = WallSpec { a: (0.0, 40.0), b: (6.0, 40.0), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None };
+    assert_eq!(m.add_wall(&w).unwrap(), walls[4]);
+    assert_eq!(orphans(&m), 0);
+}
+
 #[test]
 fn incremental_matches_full_on_random_edits() {
     set_verify(true);
@@ -325,13 +507,22 @@ fn incremental_matches_full_on_random_edits() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(6);
     let (i0, _) = stats();
+    let mut added = [0; 3];
     for seed in 0..seqs {
         let (mut m, b) = base();
+        let ct = probe_type(&mut m);
         let mut r = Rng(0x9E37_79B9_7F4A_7C15 ^ (seed + 1).wrapping_mul(0x2545_F491_4F6C_DD1D));
-        for _ in 0..80 {
-            step(&mut r, &mut m, &b);
+        for k in 0..160 {
+            // the last line before a failure names the sequence to run again
+            eprintln!("incremental seed {seed} step {k}");
+            match r.below(8) {
+                0 | 1 => step_more(&mut r, &mut m, &b, ct, &mut added),
+                2 | 3 => step_dims(&mut r, &mut m, &b),
+                _ => step(&mut r, &mut m, &b),
+            }
         }
     }
+    assert!(added.iter().all(|&n| n > 0), "roofs, bodies, components added: {added:?}");
     let (i1, _) = stats();
     assert!(i1 - i0 > seqs * 25, "incremental passes: {}", i1 - i0);
     set_verify(false);

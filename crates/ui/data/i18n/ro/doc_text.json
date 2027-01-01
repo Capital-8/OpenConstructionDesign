@@ -65,5 +65,9 @@
  "doctext.pack.failed": "Pachetul de șabloane nu a fost aplicat: {error}",
  "doctext.pack.hint": "Stabilește titlurile documentelor și textele capitolelor pentru țară; textele proprii rămân",
  "doctext.pack.none": "Alegeți un pachet de șabloane",
- "doctext.sec.register": "Planșe"
+ "doctext.sec.register": "Planșe",
+ "doctext.pack.load": "Încarcă șablon…",
+ "doctext.pack.save": "Salvează ca șablon…",
+ "doctext.pack.saved": "Șablon salvat: {path}",
+ "doctext.pack.empty": "Încă nu există texte proprii de salvat"
 }

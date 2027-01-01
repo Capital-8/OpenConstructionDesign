@@ -107,6 +107,22 @@ fn keynotes_are_defined_assigned_tagged_and_an_unknown_code_names_the_table() {
 }
 
 #[test]
+fn rules_classify_elements_without_a_code_in_one_step() {
+    let (mut ed, _) = fixture();
+    let ask = |rule: &str| json!({"title": "Codes", "action": "classify", "system": "Own", "rules": [{"code": "331", "rule": rule}]});
+    let r = run_all(&mut ed, vec![("edit_keynotes", ask("wall"))]);
+    assert!(!r[0].1, "{}", r[0].0);
+    let reply = parsed(&r[0].0);
+    assert_eq!(reply["rules"][0]["elements"], json!(1), "{reply}");
+    assert_eq!(reply["without_code"], json!(0), "{reply}");
+    let def = ed.model.param_by_name("Classification.Own").unwrap().expect("the system");
+    let code = ed.model.param_value_of(&def, "wall", 1).unwrap().map(|v| v.text());
+    assert_eq!(code.as_deref(), Some("331"));
+    let (_s, p) = run(&mut ed, vec![tool("edit_keynotes", ask("wall"))]);
+    assert_eq!(code_of(&tool_results(&p)[0].0), ErrorCode::NoEffect);
+}
+
+#[test]
 fn a_zone_made_by_the_tool_equals_the_one_the_model_calls_make() {
     let (mut ed, level) = fixture();
     let (a, b) = (room(&mut ed.model, level, 1.0), room(&mut ed.model, level, 3.0));

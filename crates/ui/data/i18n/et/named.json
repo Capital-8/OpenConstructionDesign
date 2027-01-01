@@ -1,0 +1,20 @@
+{
+ "named.title": "Nimega väärtused",
+ "named.one": "nimega väärtus",
+ "named.empty": "Nimega väärtusi veel pole",
+ "named.empty_hint": "Andke mõõdule üks kord nimi, määrake, mida see juhib, ja muutke seda siin kogu hoones",
+ "named.field": "Väärtus või valem",
+ "named.help": "Pikkus, näiteks 3500, või valem nende nimedega: {names}",
+ "named.drives": "Juhib",
+ "named.storey": "Korrus taseme {what} kohal",
+ "named.spacing": "Telgede samm {what}",
+ "named.width": "Laius: {what}",
+ "named.height": "Kõrgus: {what}",
+ "named.sill": "Aknalaua kõrgus: {what}",
+ "named.add_storey": "Lisa korruse kõrgus",
+ "named.add_spacing": "Lisa telgede samm",
+ "named.add_openings": "Uste või akende mõõtude juhtimiseks valige need mudelis",
+ "named.release": "Vabasta",
+ "named.new": "Uus väärtus",
+ "named.used_by": "Kasutajad: {list}"
+}

@@ -1,0 +1,23 @@
+{
+ "settings_keys.reset_one": "Standartga qaytarish",
+ "settings_keys.reset_named": "Standartga qaytarish: {name}",
+ "settings_keys.reset_page": "Bu sahifani tiklash",
+ "settings_keys.reset_done": "Sozlamalar standartga qaytarildi.",
+ "settings_keys.this_project": "Dastur sozlamalarida emas, loyiha faylida saqlanadi.",
+ "settings_keys.scope_note": "Qatorda loyiha faylida saqlanadi deyilmagan bo'lsa, sozlamalar shu kompyuterdagi dasturga tegishli.",
+ "settings_keys.motion": "Harakat",
+ "settings_keys.motion_desc": "Interfeys animatsiyalari. Tizim kompyuter sozlamasiga amal qiladi.",
+ "settings_keys.motion.reduced": "Kamaytirilgan",
+ "settings_keys.motion.full": "To'liq",
+ "settings_keys.transfer": "Sozlamalarni boshqa kompyuterga ko'chirish",
+ "settings_keys.transfer_desc": "Bu sozlamalarni faylga saqlang yoki fayldan oling. So'nggi fayllar, papkalar, ismlar va SI ulanishlari shu yerda qoladi.",
+ "settings_keys.exported": "Sozlamalar {file} fayliga saqlandi.",
+ "settings_keys.export_failed": "{file} saqlanmadi: {why}. Boshqa papkani tanlang.",
+ "settings_keys.imported": "Sozlamalar {file} faylidan olindi. O'zgargan: {n}.",
+ "settings_keys.import_bad": "{file} sozlamalar fayli emas: hech narsa o'zgarmadi. Eksport bilan yaratilgan faylni tanlang.",
+ "settings_keys.kept": "{file} dagi ayrim qiymatlar tushunarsiz. Avvalgi fayl {copy} nomi bilan saqlab qolindi.",
+ "settings_keys.handle": "Tutqich: {i}/{n}",
+ "settings_keys.contrast": "Yuqori kontrast",
+ "settings_keys.contrast_desc": "Butun oynada matn va chegaralar aniqroq.",
+ "settings_keys.typed_lost": "Yozilgan matn yo‘qoladi."
+}
