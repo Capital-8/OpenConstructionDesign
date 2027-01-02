@@ -267,7 +267,7 @@ pub fn rich_tooltip_reason(
         }
         if !reason.is_empty() {
             ui.label(
-                egui::RichText::new(reason)
+                egui::RichText::new(crate::rtl::display(reason).into_owned())
                     .font(th.font(Role::Body))
                     .color(th.c("warning")),
             );
@@ -420,10 +420,25 @@ pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     }
 }
 
+/// `resp` of a control that folds something: a held Enter or Space clicks it once, not again with
+/// every repeat of the key. Ask for the click only after this.
+pub fn once_a_press(mut resp: egui::Response) -> egui::Response {
+    let pressed = |i: &egui::InputState, again: bool| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: Key::Enter | Key::Space, pressed: true, repeat, .. } if *repeat == again)
+        })
+    };
+    if resp.ctx.input(|i| pressed(i, true) && !pressed(i, false)) {
+        resp.flags.remove(egui::response::Flags::FAKE_PRIMARY_CLICKED);
+    }
+    resp
+}
+
 /// Section header of a panel: caps caption, chevron, hairline; click toggles `open`.
 pub fn section_header(ui: &mut Ui, th: &Theme, title: &str, open: &mut bool) -> egui::Response {
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, control::SECTION_H), Sense::click());
+    let resp = once_a_press(resp);
     if resp.clicked() {
         *open = !*open;
     }
