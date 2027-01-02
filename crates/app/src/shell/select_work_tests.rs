@@ -107,7 +107,22 @@ fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::Visu
     let first: Vec<_> = a.ed.selection.iter().take(waiting).filter_map(|&s| a.ed.element_range(s)).collect();
     assert_eq!(first.len(), waiting);
     a.view.unlit = ddc_render::selset::merge_ranges(first).into();
-    wide_lines(run(&mut a)) - chrome
+    let shapes = run(&mut a);
+    // for the log of a failed run: where the lines of each colour lie
+    let mut seen: Vec<(egui::Color32, usize, egui::Rect)> = vec![];
+    for s in &shapes {
+        if let egui::Shape::LineSegment { points, stroke } = &s.shape {
+            if stroke.width == crate::overlay::OUTLINE_PX {
+                let r = egui::Rect::from_two_pos(points[0], points[1]);
+                match seen.iter_mut().find(|x| x.0 == stroke.color) {
+                    Some(x) => (x.1, x.2) = (x.1 + 1, x.2.union(r)),
+                    None => seen.push((stroke.color, 1, r)),
+                }
+            }
+        }
+    }
+    eprintln!("{selected} selected, {waiting} waiting, {chrome} without selection: {seen:?}");
+    wide_lines(shapes) - chrome
 }
 
 #[test]

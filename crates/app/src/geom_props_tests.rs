@@ -422,6 +422,17 @@ pub(crate) fn fixture() -> Fx {
     Fx { ed, ids }
 }
 
+/// [`fixture`] with a whole storey above the ground level: its ramp top half a metre up would
+/// otherwise end every wall made without a height.
+pub(crate) fn storey_fixture() -> Fx {
+    let mut fx = fixture();
+    let levels = fx.ed.model.level_list().unwrap();
+    let top = levels.iter().find(|l| l.1 == "E5 ramp top").unwrap().0;
+    fx.ed.model.update_level(top, "E5 ramp top", 6.0).unwrap();
+    fx.ed.reload().unwrap();
+    fx
+}
+
 /// Two rebar types and stirrup sets on the fixture beam: one by spacing, one by count.
 fn rebar_sets(fx: &mut Fx) -> Vec<i64> {
     use ddc_model::{RebarHook, RebarLayout, RebarPath, RebarSetSpec};
