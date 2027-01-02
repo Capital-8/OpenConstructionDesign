@@ -312,6 +312,7 @@ pub(super) const WINDOWS_1: &[Window] = &[
     ("data.clash", || by_command("data.clash", "clash")),
     ("data.coordination", || by_command("data.coordination", "coordination")),
     ("site.properties", || by_command("site.properties", "topo_site")),
+    ("site.survey_point", || by_command("site.survey_point", "survey_point")),
     ("str.rebar_schedule", || by_command("str.rebar_schedule", "rebar.schedule")),
     ("view.print_sheets", || by_command("view.print_sheets", "sheet_print")),
 ];

@@ -267,7 +267,7 @@ pub fn rich_tooltip_reason(
         }
         if !reason.is_empty() {
             ui.label(
-                egui::RichText::new(reason)
+                egui::RichText::new(crate::rtl::display(reason).into_owned())
                     .font(th.font(Role::Body))
                     .color(th.c("warning")),
             );
