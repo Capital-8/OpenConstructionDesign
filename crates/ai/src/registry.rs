@@ -597,8 +597,8 @@ pub fn call_as(
     let spread = spread_shared(id, args);
     let args = spread.as_ref().unwrap_or(args);
     let named = find(id).and_then(|c| catalog::aliased(c.spec, args));
-    let args = named.as_ref().unwrap_or(args);
-    let out = match gate_as(id, args, caller, mode_ceiling(cx.mode), images) {
+    // judged by the names read, run with the words said: the host tells what it read
+    let out = match gate_as(id, named.as_ref().unwrap_or(args), caller, mode_ceiling(cx.mode), images) {
         Ok(cmd) => ensure_coded(host.call(cmd.id(), args, cx)),
         Err(e) => e.outcome(),
     };

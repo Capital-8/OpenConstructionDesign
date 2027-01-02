@@ -684,7 +684,8 @@ fn broken_ramp_stays_selectable_and_names_itself_when_blocking_a_level() {
     assert!(e.struct_fp.contains(code, id), "footprint from the axis");
     let mut l = Layer::default();
     l.sync(&e.model, e.level, 99, e.hosted);
-    assert!(l.polys.iter().any(|p| p.0 == Cls::Stair && p.2));
+    assert_eq!(l.polys.iter().filter(|p| p.0 == Cls::Unbuilt).count(), 6, "four sides and a cross");
+    assert!(!l.polys.iter().any(|p| p.0 == Cls::Stair));
     assert_eq!(l.labels.len(), 1, "marked in the plan");
     assert_eq!(l.labels[0].1, crate::tr("core_tools.ramp.broken_mark", &[]));
     // visible in warnings and in the human-readable text
@@ -1222,6 +1223,27 @@ fn roof_edges_all_sloped_space_toggles() {
 }
 
 #[test]
+fn a_new_roof_is_selected_and_the_next_roof_command_acts_on_it() {
+    use crate::roof_edge_tools::{exec, Cmd, Params};
+    let mut e = ed();
+    walls(&mut e);
+    arm(&mut e, Kind::Roof, Lang::En);
+    opts(&mut e).pick = true;
+    for _ in 0..2 {
+        click(&mut e, 3.0, 2.0);
+    }
+    let ids: Vec<i64> = {
+        let mut st = e.model.sql().prepare("SELECT id FROM roof ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(ids.len(), 2);
+    assert_eq!(e.selection, vec![crate::editor::Sel::Ext(crate::editor::structx::ROOF_CODE, ids[1])]);
+    assert!(exec(&mut e, Cmd::Soffit, &Params::default()), "{:?}", e.status);
+    assert_eq!(e.model.soffits(ids[1]).unwrap().len(), 1);
+    assert!(e.model.soffits(ids[0]).unwrap().is_empty());
+}
+
+#[test]
 fn roof_pick_one_undo() {
     let mut e = ed();
     walls(&mut e);
@@ -1310,4 +1332,27 @@ fn railing_and_stair_tools_take_the_numbers_the_ai_takes() {
     assert_eq!(a.height, h);
     assert!((a.baluster_spacing - a.baluster - d.gap()).abs() < 1e-9);
     assert_eq!(e.model.railing(made[1].1).unwrap().height, 1.3, "a named height stays");
+}
+
+/// A picked wall deleted meanwhile does not shift the name of the wall that is no part of the loop.
+#[test]
+fn the_stray_wall_is_named_by_its_own_id() {
+    let mut e = ed();
+    wall_segs(
+        &mut e,
+        &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0)), ((20.0, 0.0), (24.0, 0.0))],
+    );
+    let ids: Vec<i64> = e.walls.iter().map(|w| w.id).collect();
+    let stray = e.walls.iter().find(|w| w.a.x > 10.0).unwrap().id;
+    let gone = ids.iter().max().unwrap() + 100;
+    for kind in [Kind::Floor, Kind::Roof] {
+        arm(&mut e, kind, Lang::En);
+        let a = e.model_tool_mut().unwrap();
+        a.opts.walls = true;
+        a.picked = std::iter::once(gone).chain(ids.iter().copied().filter(|i| *i != stray)).chain([stray]).collect();
+        let a = e.model_tool().unwrap();
+        let r = if kind == Kind::Floor { super::floor::from_walls(&e, a) } else { super::roof::from_walls(&e, a) };
+        let want = crate::tr("tool.err.walls_stray", &[("id", stray.to_string().as_str())]);
+        assert_eq!(r.err(), Some(want), "{kind:?}");
+    }
 }
