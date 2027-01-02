@@ -84,6 +84,14 @@ pub(super) fn open(app: &mut EditorApp, ctx: &egui::Context, what: &str) -> Resu
             let id = used(app, Fam::Member)?;
             egui::DragAndDrop::set_payload(ctx, type_drag::TypeDrag { fam: Fam::Member, id });
         }
+        "keep" => {
+            const SHELF: &str = "family Slim Shelf\ncategory furniture\nhost floor\nparam Width length type 1200mm\ntype \"Wide\" Width=1200mm\ntype \"Small\" Width=600mm\nextrude Board rect(0, 0, Width, 300mm) z(0, 40mm) mat(\"Oak\")\nsymbol rect(0, 0, Width, 300mm)\n";
+            app.ed.model.load_family_def(SHELF, true).map_err(|e| e.to_string())?;
+            let dir = crate::complib::user_dir().ok_or("no library folder")?;
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            crate::complib::keep_in_user_dir(&dir, &SHELF.replace("300mm", "500mm"))?;
+            browser::open_library_family("Slim Shelf");
+        }
         "library" => library(app, arg)?,
         "close" => {
             browser::with(|s| {

@@ -1,0 +1,6 @@
+size 1366x900
+sample-demo house
+panel-demo select-wall
+panel-demo width props 420
+frames 12
+shot props_wall.png

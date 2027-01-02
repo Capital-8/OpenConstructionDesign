@@ -1,0 +1,5 @@
+size 1280x720
+frames 5
+panel-demo keep
+frames 40
+shot library_differs.png
