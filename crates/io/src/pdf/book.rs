@@ -12,7 +12,7 @@ use subsetter::GlyphRemapper;
 use super::font::FontSubset;
 use super::writer::{
     begin, content, end, font_objects, num, sheet_images, type0_body,
-    used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, EMBEDDED_FONT, PT_PER_MM,
+    full_font, metrics_font, used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, PT_PER_MM,
 };
 use super::{Item, PdfError, PdfImage, Sheet};
 use std::sync::Arc;
@@ -88,6 +88,7 @@ fn io_err(e: std::io::Error) -> PdfError {
 
 impl<W: Write> PdfBook<W> {
     pub fn new(mut w: W) -> Result<Self, PdfError> {
+        let font = full_font()?;
         let head = b"%PDF-1.5\n%\xE2\xE3\xCF\xD3\n";
         w.write_all(head).map_err(io_err)?;
         Ok(PdfBook {
@@ -96,7 +97,7 @@ impl<W: Write> PdfBook<W> {
             offs: vec![0; F1],
             pages: vec![],
             ocgs: vec![],
-            fonts: FontSubset::empty(EMBEDDED_FONT).map(|primary| Fonts {
+            fonts: FontSubset::empty(font).map(|primary| Fonts {
                 primary,
                 fallbacks: vec![],
             }),
@@ -156,7 +157,7 @@ impl<W: Write> PdfBook<W> {
         let used = used_chars(std::slice::from_ref(sh));
         let _ = f
             .primary
-            .grow(EMBEDDED_FONT, &mut self.remap, used.iter().copied());
+            .grow(metrics_font(), &mut self.remap, used.iter().copied());
         let has = |s: &FontSubset, c: char| s.char_cid.get(&c).is_some_and(|&g| g != 0);
         let mut rest: Vec<char> = used
             .iter()
@@ -209,7 +210,7 @@ impl<W: Write> PdfBook<W> {
 
     /// The font files in the order of the fonts: the primary, then the fallbacks.
     fn sources(&self) -> Vec<&[u8]> {
-        let mut v: Vec<&[u8]> = vec![EMBEDDED_FONT];
+        let mut v: Vec<&[u8]> = vec![metrics_font()];
         if let Some(c) = &self.candidates {
             v.extend(self.fallbacks.iter().map(|f| &*c[f.source]));
         }
@@ -221,7 +222,7 @@ impl<W: Write> PdfBook<W> {
         let Some(f) = &mut self.fonts else {
             return;
         };
-        let mut srcs: Vec<&[u8]> = vec![EMBEDDED_FONT];
+        let mut srcs: Vec<&[u8]> = vec![metrics_font()];
         if let Some(c) = &self.candidates {
             srcs.extend(self.fallbacks.iter().map(|fb| &*c[fb.source]));
         }
@@ -237,7 +238,7 @@ impl<W: Write> PdfBook<W> {
             }
         }
         let mut per = per.into_iter();
-        let _ = f.primary.grow_glyphs(EMBEDDED_FONT, &mut self.remap, per.next().unwrap_or_default());
+        let _ = f.primary.grow_glyphs(metrics_font(), &mut self.remap, per.next().unwrap_or_default());
         for (k, g) in per.enumerate() {
             let _ = f.fallbacks[k].grow_glyphs(srcs[k + 1], &mut self.fallbacks[k].remap, g);
         }
@@ -504,7 +505,7 @@ impl<W: Write> PdfBook<W> {
         let bad = || PdfError("font subset failed".into());
         fonts
             .primary
-            .seal(EMBEDDED_FONT, &self.remap)
+            .seal(metrics_font(), &self.remap)
             .ok_or_else(bad)?;
         let first = self.offs.len();
         let base = first + 1;

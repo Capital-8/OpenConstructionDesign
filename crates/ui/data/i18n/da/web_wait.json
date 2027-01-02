@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Dokumentets skrifttype indlæses…",
+ "web.wait.language": "Sproget indlæses…",
+ "web.wait.failed": "En programfil kunne ikke indlæses. Tjek netværket; der spørges efter den igen automatisk.",
+ "web.wait.font_missing": "Dokumentets skrifttype kunne ikke indlæses. Tjek netværket, og prøv igen."
+}

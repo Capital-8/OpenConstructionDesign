@@ -245,3 +245,28 @@ fn the_piece_between_three_walls_leaves_with_its_wall_and_without_the_door() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// Two walls of 20 cm, 4 m along their axes and 3 m high, mitred at a corner, a hole of 0.9 x
+/// 2.1 m in the first. From the node its 10 x 10 cm corner crosses the mitre: a triangle of
+/// 0.005 m2 stands in the neighbour. From the inner face of the neighbour nothing does.
+#[test]
+fn a_door_past_a_corner_opens_the_neighbour_too_and_one_that_ends_there_does_not() {
+    for (along, first, second) in [(0.0, 2.4 - 0.175 * 2.1, 2.4 - 0.005 * 2.1), (0.1, 2.4 - 0.18 * 2.1, 2.4)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let mut wall = |b: (f64, f64)| {
+            let spec = WallSpec { a: (0.0, 0.0), b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            m.add_wall(&spec).unwrap()
+        };
+        let ids = [wall((4.0, 0.0)), wall((0.0, 4.0))];
+        let hole = OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "void".into() };
+        m.add_opening(ids[0], &hole).unwrap();
+        let file = volumes(&export_ifc_with(&m, &IfcOptions::default()).unwrap().0);
+        for ((id, got), want) in ids.into_iter().zip(file).zip([first, second]) {
+            let q: f64 = m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [id], |r| r.get(0)).unwrap();
+            assert!((q - want).abs() < 1e-6, "from {along}: wall {id} counts {q}, by hand {want}");
+            assert!((got - want).abs() < 1e-5, "from {along}: wall {id} is {got} in the file, by hand {want}");
+        }
+    }
+}

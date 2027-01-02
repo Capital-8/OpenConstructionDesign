@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Loading the document font…",
+ "web.wait.language": "Loading the language…",
+ "web.wait.failed": "A file of the program could not be loaded. Check the network; it is asked again by itself.",
+ "web.wait.font_missing": "The document font could not be loaded. Check the network and try again."
+}

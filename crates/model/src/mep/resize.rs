@@ -165,9 +165,16 @@ impl Model {
                 *m = m.max(p.size);
             }
         }
+        let mut runs = vec![];
+        for r in &c.runs {
+            runs.push((r.run, self.mep_run(r.run)?));
+        }
         let mut out = vec![];
         for r in c.runs.iter().filter(|r| r.flow > 0.0) {
             let s = self.mep_run(r.run)?;
+            if super::reducer::connector_piece(r.run, &s, &ports, &runs) {
+                continue;
+            }
             let port = port_of.get(&r.run).copied().unwrap_or(0.0);
             let pick = candidates(&s).into_iter().find(|x| takes_port(x, port) && keeps(x, r.flow, limit));
             let Some(x) = pick else {

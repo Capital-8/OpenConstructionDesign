@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Dokumendi fondi laadimine…",
+ "web.wait.language": "Keele laadimine…",
+ "web.wait.failed": "Programmi faili ei õnnestunud laadida. Kontrollige võrku; seda küsitakse ise uuesti.",
+ "web.wait.font_missing": "Dokumendi fonti ei õnnestunud laadida. Kontrollige võrku ja proovige uuesti."
+}

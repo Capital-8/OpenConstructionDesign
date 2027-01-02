@@ -7,12 +7,16 @@ mod bitmap;
 mod book;
 mod embedded;
 mod font;
+mod ink;
 pub mod import;
 mod rtl;
 mod shape;
+mod tile;
 mod writer;
 
 pub use bitmap::picture;
+pub use ink::Ink;
+pub use tile::{tile_origins, tiles, TILE_OVERLAP_MM};
 pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
 pub(crate) use rtl::{first_strong_is_rtl, in_rtl};
@@ -20,9 +24,12 @@ pub(crate) use rtl::{first_strong_is_rtl, in_rtl};
 pub(crate) use shape::shaped_em;
 pub(crate) use shape::{measured_em, needs_shaping};
 pub(crate) use font::glyph_or_alike;
-pub use writer::{
-    cjk_fallback_fonts, export_pdf, export_pdf_with_font, export_pdf_with_fonts, EMBEDDED_FONT,
-};
+pub use writer::{cjk_fallback_fonts, export_pdf, export_pdf_with_font, export_pdf_with_fonts, FONT_MISSING};
+#[cfg(not(all(feature = "external-assets", target_arch = "wasm32")))]
+pub use writer::EMBEDDED_FONT;
+#[cfg(all(feature = "external-assets", target_arch = "wasm32"))]
+pub use writer::{font_ready, set_font, set_font_missing, take_font_wanted};
+pub(crate) use writer::{full_font, metrics_font};
 
 /// Export error (e.g. non-finite coordinates).
 #[derive(Debug, Clone, PartialEq)]
@@ -92,6 +99,19 @@ pub enum Item {
         image: std::sync::Arc<PdfImage>,
         layer: usize,
     },
+}
+
+impl Item {
+    pub fn layer_mut(&mut self) -> &mut usize {
+        match self {
+            Item::Polyline { layer, .. }
+            | Item::Arc { layer, .. }
+            | Item::Text { layer, .. }
+            | Item::Fill { layer, .. }
+            | Item::Image { layer, .. }
+            | Item::Picture { layer, .. } => layer,
+        }
+    }
 }
 
 /// Points of a circular arc counter-clockwise from `a0` to `a1` degrees, no chord farther than

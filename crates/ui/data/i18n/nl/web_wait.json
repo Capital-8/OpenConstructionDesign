@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Documentlettertype wordt geladen…",
+ "web.wait.language": "Taal wordt geladen…",
+ "web.wait.failed": "Een programmabestand kon niet worden geladen. Controleer het netwerk; het wordt vanzelf opnieuw opgevraagd.",
+ "web.wait.font_missing": "Het documentlettertype kon niet worden geladen. Controleer het netwerk en probeer het opnieuw."
+}

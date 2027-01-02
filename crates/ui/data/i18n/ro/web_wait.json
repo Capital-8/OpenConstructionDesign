@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Se încarcă fontul documentului…",
+ "web.wait.language": "Se încarcă limba…",
+ "web.wait.failed": "Un fișier al programului nu a putut fi încărcat. Verificați rețeaua; va fi cerut din nou automat.",
+ "web.wait.font_missing": "Fontul documentului nu a putut fi încărcat. Verificați rețeaua și încercați din nou."
+}

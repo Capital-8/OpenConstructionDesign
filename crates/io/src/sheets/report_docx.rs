@@ -178,6 +178,7 @@ impl Doc {
 
     /// A picture in the line with its caption; the caption stays on the page of the picture.
     fn picture(&mut self, p: &Picture) -> Result<(), SheetError> {
+        pdf::full_font().map_err(|e| SheetError(e.to_string()))?;
         self.pics.push(crate::svg::png(&pdf::picture(&p.sheet, PX_PER_MM)).map_err(SheetError)?);
         let n = self.pics.len();
         let emu = |mm: f64| (mm * 36_000.0).round() as i64;

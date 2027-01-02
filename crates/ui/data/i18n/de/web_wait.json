@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Dokumentschrift wird geladen…",
+ "web.wait.language": "Sprache wird geladen…",
+ "web.wait.failed": "Eine Programmdatei konnte nicht geladen werden. Prüfen Sie das Netzwerk; sie wird von selbst erneut angefragt.",
+ "web.wait.font_missing": "Die Dokumentschrift konnte nicht geladen werden. Prüfen Sie das Netzwerk und versuchen Sie es erneut."
+}

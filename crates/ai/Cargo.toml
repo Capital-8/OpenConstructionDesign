@@ -11,6 +11,8 @@ description = "AI assistant core: providers, wire protocols, conversation loop, 
 [features]
 # AI photo: request plan, dry-run and the one network call; off by default
 photo = []
+# browser build: refusal texts other than English come with the language files
+external-assets = []
 
 [dependencies]
 web-time.workspace = true

@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Učitava se font dokumenta…",
+ "web.wait.language": "Učitava se jezik…",
+ "web.wait.failed": "Datoteka programa nije se mogla učitati. Provjerite mrežu; ponovno će se zatražiti sama.",
+ "web.wait.font_missing": "Font dokumenta nije se mogao učitati. Provjerite mrežu i pokušajte ponovno."
+}

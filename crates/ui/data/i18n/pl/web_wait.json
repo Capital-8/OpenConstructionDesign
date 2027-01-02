@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Wczytywanie czcionki dokumentu…",
+ "web.wait.language": "Wczytywanie języka…",
+ "web.wait.failed": "Nie udało się wczytać pliku programu. Sprawdź sieć; zostanie on ponownie pobrany automatycznie.",
+ "web.wait.font_missing": "Nie udało się wczytać czcionki dokumentu. Sprawdź sieć i spróbuj ponownie."
+}

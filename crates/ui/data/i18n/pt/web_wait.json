@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "A carregar o tipo de letra do documento…",
+ "web.wait.language": "A carregar o idioma…",
+ "web.wait.failed": "Não foi possível carregar um ficheiro do programa. Verifique a rede; será pedido de novo automaticamente.",
+ "web.wait.font_missing": "Não foi possível carregar o tipo de letra do documento. Verifique a rede e tente novamente."
+}

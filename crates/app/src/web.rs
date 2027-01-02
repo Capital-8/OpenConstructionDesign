@@ -17,6 +17,9 @@ use wasm_bindgen::prelude::*;
 
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
+use crate::web_wait::{Card, Files, Wait, DOC_FONT};
+use ddc_ui::i18n::Lang;
+use std::sync::Mutex;
 
 /// Generator brief of the example offered on an empty start (Germany, residential).
 const EXAMPLE_DE: &str = include_str!("../../io/contract/examples/brief.de-residential.json");
@@ -24,6 +27,8 @@ const EXAMPLE_DE: &str = include_str!("../../io/contract/examples/brief.de-resid
 #[derive(Default)]
 struct Host {
     on_change: Option<js_sys::Function>,
+    /// Keys read by their place, with the text they wrote, for the next frame.
+    placed: Vec<(String, egui::Event)>,
     /// `host.ai(request_json) -> Promise<reply_json>`, wire `ddc-web-bridge/1`.
     ai: Option<js_sys::Function>,
     view_only: bool,
@@ -52,7 +57,149 @@ struct Host {
     frames: u64,
 }
 
+/// How long after the first picture the document font is fetched.
+const IDLE_MS: f64 = 3000.0;
+
 static AI_MAILBOX: OnceLock<Arc<Mailbox>> = OnceLock::new();
+
+struct Bundle;
+
+impl Files for Bundle {
+    fn ready(&self, path: &str) -> bool {
+        ddc_ui::assets::has(path)
+    }
+    fn failed_for(&self, path: &str) -> Option<std::time::Duration> {
+        ddc_ui::assets::failed_for(path)
+    }
+    fn fetch(&mut self, path: &str) {
+        ddc_ui::assets::retry(path);
+        let _ = ddc_ui::assets::get(path);
+    }
+}
+
+static WAIT: Mutex<Wait> = Mutex::new(Wait::new());
+/// The language to switch to once its file is here, and whether the person picked it in the editor.
+static NEXT_LANG: Mutex<Option<(Lang, bool)>> = Mutex::new(None);
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True when the switch to `lang` waits for its file.
+pub(crate) fn defer_lang(lang: Lang, current: Lang) -> bool {
+    let paths = language_files(lang);
+    if lang == current || paths.iter().all(|p| ddc_ui::assets::has(p)) {
+        *lock(&NEXT_LANG) = None;
+        return false;
+    }
+    {
+        let mut next = lock(&NEXT_LANG);
+        let picked = next.is_some_and(|n| n.0 == lang && n.1);
+        *next = Some((lang, picked));
+    }
+    // a new choice, or one taken again after Cancel
+    let mut wait = lock(&WAIT);
+    for path in &paths {
+        wait.choose(path);
+        wait.want(&mut Bundle, path);
+    }
+    true
+}
+
+/// The files of `lang`: its own and its base language's; English is built in.
+fn language_files(lang: Lang) -> Vec<String> {
+    let all = std::iter::once(lang).chain(lang.parent());
+    all.filter(|l| *l != Lang::En).map(|l| ddc_ui::assets::locale_path(l.code())).collect()
+}
+
+/// The switch just deferred was picked in the editor: the empty project follows it on arrival.
+pub(crate) fn follow_when_loaded() {
+    if let Some(next) = lock(&NEXT_LANG).as_mut() {
+        next.1 = true;
+    }
+}
+
+/// The language files names are written from: the one on its way and the document's own.
+fn languages(a: &EditorApp) -> Vec<String> {
+    let next = lock(&NEXT_LANG).map(|n| n.0);
+    let document = a.ed.model.document_lang().ok().flatten().map(|l| Lang::from_code(&l));
+    next.into_iter().chain(document).flat_map(language_files).collect()
+}
+
+/// True when command `id` runs later, once the font or language file it needs is here.
+pub(crate) fn hold_command(a: &EditorApp, id: &str) -> bool {
+    let languages = languages(a);
+    lock(&WAIT).hold(&mut Bundle, id, &languages)
+}
+
+/// Cancel of a language card: the switch is dropped, and Settings shows what is on screen.
+fn keep_language(a: &mut EditorApp, path: &str) {
+    let next = lock(&NEXT_LANG).take_if(|n| language_files(n.0).iter().any(|p| p == path));
+    if next.is_some_and(|n| n.1) {
+        a.prefs.lang = a.sh.cat.lang.code().into();
+    }
+}
+
+/// Before the frame: asks again for what failed, runs what waited, and keeps keys and dropped
+/// files from the project while the card is up.
+fn wait_before(a: &mut EditorApp, ctx: &egui::Context, idle: bool) -> Option<(Card, Vec<String>)> {
+    let languages = languages(a);
+    let (released, card) = {
+        let mut wait = lock(&WAIT);
+        languages.iter().for_each(|p| wait.want(&mut Bundle, p));
+        if idle {
+            wait.want(&mut Bundle, DOC_FONT);
+        }
+        wait.tick(&mut Bundle);
+        if let Some(due) = wait.next_due(&Bundle) {
+            ctx.request_repaint_after(due);
+        }
+        (wait.released(&Bundle, &languages), wait.card(&Bundle, &languages))
+    };
+    if !ddc_io::pdf::font_ready() {
+        ddc_io::pdf::set_font_missing(a.sh.cat.t("web.wait.font_missing"));
+    }
+    if let Some(id) = released {
+        a.run(&id);
+    }
+    if card.is_some() {
+        ctx.input_mut(|i| {
+            use egui::Event::{Cut, Key, Paste, Text};
+            i.events.retain(|e| !matches!(e, Key { .. } | Text(_) | Paste(_) | Cut));
+            i.raw.dropped_files.clear();
+        });
+    }
+    card.map(|c| (c, languages))
+}
+
+fn wait_card(a: &mut EditorApp, ctx: &egui::Context, card: Card) {
+    let (path, failed) = match card {
+        Card::Loading(p) => (p, false),
+        Card::Failed(p) => (p, true),
+    };
+    let key = match (failed, path == DOC_FONT) {
+        (true, _) => "web.wait.failed",
+        (false, true) => "web.wait.font",
+        (false, false) => "web.wait.language",
+    };
+    egui::Modal::new(egui::Id::new("ddc.web_wait")).show(ctx, |ui| {
+        ui.set_max_width(360.0);
+        ui.label(a.sh.cat.t(key));
+        ui.horizontal(|ui| {
+            if failed {
+                if ui.button(a.sh.cat.t("ai.common.retry")).clicked() {
+                    lock(&WAIT).retry_now(&mut Bundle);
+                }
+            } else {
+                ui.spinner();
+            }
+            if ui.button(a.sh.cat.t("ai.common.cancel")).clicked() {
+                lock(&WAIT).cancel(&Bundle, &path);
+                keep_language(a, &path);
+            }
+        });
+    });
+}
 
 /// Bundle paths `ddc_ui::assets` asked for, sent to the page after the frame.
 static ASSET_ASKS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -62,6 +209,10 @@ fn take_asset_asks() -> Vec<String> {
     HOOK.call_once(|| {
         ddc_ui::assets::set_hook(|p| ASSET_ASKS.lock().unwrap_or_else(|e| e.into_inner()).push(p.to_owned()))
     });
+    // an export was refused, or words were asked in a language not here yet
+    let words = ddc_io::words::take_wanted().into_iter().map(|l| ddc_ui::assets::locale_path(&l));
+    let font = ddc_io::pdf::take_font_wanted().then(|| DOC_FONT.to_owned());
+    words.chain(font).for_each(|p| lock(&WAIT).want(&mut Bundle, &p));
     std::mem::take(&mut *ASSET_ASKS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
@@ -122,6 +273,13 @@ impl eframe::App for WebApp {
     // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
     // that is not `css * dpr` moves every cursor ray off the point under it
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        for (text, key) in std::mem::take(&mut self.host.borrow_mut().placed) {
+            // the desktop sends a key before its text
+            match raw.events.iter().position(|e| matches!(e, egui::Event::Text(t) if *t == text)) {
+                Some(i) => raw.events.insert(i, key),
+                None => raw.events.push(key),
+            }
+        }
         self.app.input_frames.apply(ctx, raw);
         crate::plan_view::tab_guard(&self.app, ctx, raw);
         crate::list_click::guard(ctx, raw);
@@ -138,7 +296,13 @@ impl eframe::App for WebApp {
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // quiet fetch of the document font, well after the first picture
+        let idle = self.host.borrow().first_frame_ms.is_some_and(|t| now_ms() - t > IDLE_MS);
+        let waiting = wait_before(&mut self.app, ctx, idle);
         self.app.ui(ctx, frame.wgpu_render_state());
+        if let Some((card, _)) = waiting {
+            wait_card(&mut self.app, ctx, card);
+        }
         crate::web_keep::tick(&mut self.app, ctx);
         crate::web_stop::copy_kept(self.app.web_keep.as_ref().is_some_and(|k| k.any()));
         crate::web_stop::drawn();
@@ -158,6 +322,7 @@ impl eframe::App for WebApp {
         }
         if h.first_frame_ms.is_none() {
             h.first_frame_ms = Some(now_ms());
+            ctx.request_repaint_after(std::time::Duration::from_millis(IDLE_MS as u64 + 100));
         }
         if let Some(f) = h.ai.clone() {
             for (id, req) in ai_mailbox().take_outbox() {
@@ -304,16 +469,40 @@ impl WebEditor {
             // before the canvas hears the key: the browser's own find, history or help stays shut
             let (runner, host) = (self.runner.clone(), self.host.clone());
             let keep = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |e: web_sys::KeyboardEvent| {
-                let Some(key) = egui::Key::from_name(&e.key()) else { return };
+                let Some((key, by_place)) = ddc_ui::keymap::page_key(&e.key(), &e.code()) else { return };
                 let command = e.ctrl_key() || e.meta_key();
                 let m = egui::Modifiers { alt: e.alt_key(), ctrl: e.ctrl_key(), shift: e.shift_key(), mac_cmd: e.meta_key(), command };
-                let ours = host.try_borrow().ok().and_then(|h| h.ctx.clone()).is_some_and(|c| c.input(|i| i.focused));
-                if ours && runner.app_mut::<WebApp>().is_some_and(|w| ddc_ui::keymap::page_keeps(&w.app.quick.bind, key, m)) {
+                let ctx = host.try_borrow().ok().and_then(|h| h.ctx.clone());
+                let Some(ctx) = ctx.filter(|c| c.input(|i| i.focused)) else { return };
+                let pressed = e.type_() == "keydown";
+                // the toolkit drops such a key: without this Ctrl+Z is dead under another alphabet
+                if by_place && !e.is_composing() {
+                    if let Ok(mut h) = host.try_borrow_mut() {
+                        let event = egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers: m };
+                        h.placed.push((e.key(), event));
+                    }
+                    ctx.request_repaint();
+                }
+                if pressed && runner.app_mut::<WebApp>().is_some_and(|w| ddc_ui::keymap::page_keeps(&w.app.quick.bind, key, m)) {
                     e.prevent_default();
                 }
-            });
-            w.add_event_listener_with_callback_and_bool("keydown", keep.into_js_value().unchecked_ref(), true)?;
+            })
+            .into_js_value();
+            for kind in ["keydown", "keyup"] {
+                w.add_event_listener_with_callback_and_bool(kind, keep.unchecked_ref(), true)?;
+            }
         }
+        // a lost graphics context leaves a black canvas and no error: say so, after a last copy
+        let runner = self.runner.clone();
+        let lost = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+            let Some(mut w) = runner.app_mut::<WebApp>() else { return };
+            crate::web_keep::now(&mut w.app);
+            let offered = !w.app.ed.is_dirty() || w.app.web_keep.as_ref().is_some_and(|k| k.will_offer());
+            drop(w);
+            crate::web_stop::copy_kept(offered);
+            crate::web_stop::notice();
+        });
+        canvas.add_event_listener_with_callback("webglcontextlost", lost.into_js_value().unchecked_ref())?;
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         // the browser canvas is drawn with one sample per pixel
@@ -327,11 +516,7 @@ impl WebEditor {
         let runner = self.runner.clone();
         // `None` after a stop or `destroy`: nothing is left to ask about
         crate::web_stop::ask_before_leaving(move || {
-            runner.app_mut::<WebApp>().is_some_and(|mut w| {
-                crate::web_keep::now(&mut w.app);
-                let (ed, kept) = (&w.app.ed, &w.app.web_keep);
-                ed.is_dirty() && !kept.as_ref().is_some_and(|k| k.holds(ed.revision))
-            })
+            runner.app_mut::<WebApp>().is_some_and(|mut w| crate::web_keep::leaving(&mut w.app))
         })?;
         let runner = self.runner.clone();
         crate::web_stop::when_hidden(move || {
@@ -351,7 +536,10 @@ impl WebEditor {
                     let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
                     // settings and window places of the last visit, from the browser's own storage
                     let saved = crate::web_local::get(crate::prefs::WEB_KEY);
+                    crate::web_library::refresh(std::path::Path::new(crate::web_library::DIR));
                     let mut app = EditorApp::with_saved(ed, rs, backend, saved.as_deref());
+                    crate::host_units::detect();
+                    app.start_new_units();
                     crate::ui_kit::load_dialog_geometry_text(&crate::web_local::get(crate::ui_kit::dialog::WEB_KEY).unwrap_or_default());
                     if !crate::web_stop::hosted() {
                         let store = crate::web_keep::idb::Idb::new(cc.egui_ctx.clone());
@@ -489,13 +677,13 @@ impl WebEditor {
 
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        let m = Model::from_bytes(bytes).map_err(err)?;
+        let m = Model::project_from_bytes(bytes).map_err(err)?;
         self.adopt(m)
     }
 
     /// `load_model` in two calls, so the page answers between reading the file and showing it.
     pub fn read_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        *self.read.borrow_mut() = Some(Model::from_bytes(bytes).map_err(err)?);
+        *self.read.borrow_mut() = Some(Model::project_from_bytes(bytes).map_err(err)?);
         Ok(())
     }
 
@@ -579,6 +767,14 @@ impl WebEditor {
         self.with(|a| a.ed.set_host_name(name))
     }
 
+    /// The network is back: failed bundle files are asked for at once.
+    pub fn online(&self) {
+        lock(&WAIT).retry_now(&mut Bundle);
+        if let Some(ctx) = self.host.borrow().ctx.clone() {
+            ctx.request_repaint();
+        }
+    }
+
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
     /// en shows English until its bundle files arrive (`on_assets`, `add_asset`).
     pub fn set_locale(&self, code: &str) -> Result<(), JsValue> {
@@ -608,8 +804,24 @@ impl WebEditor {
             return Err(err(format!("{path}: not a bundle asset")));
         }
         ddc_ui::assets::add(path, bytes.to_vec());
+        if path == DOC_FONT {
+            ddc_ui::assets::get(path).into_iter().for_each(ddc_io::pdf::set_font);
+        }
+        if let Some(code) = path.strip_prefix("i18n/").and_then(|n| n.strip_suffix(".json")) {
+            ddc_io::words::add_bundle(code, bytes);
+            ddc_ai::refusal::add_bundle(code, bytes);
+        }
         self.with(|a| {
-            a.set_lang(a.sh.cat.lang);
+            let next = *lock(&NEXT_LANG);
+            let complete = |n: &(Lang, bool)| {
+                let files = language_files(n.0);
+                files.iter().any(|p| p == path) && files.iter().all(|p| ddc_ui::assets::has(p))
+            };
+            match next.filter(complete) {
+                Some((_, true)) => a.lang_changed(),
+                Some((lang, false)) => a.set_lang(lang),
+                None => crate::set_ui_lang(a.sh.cat.lang),
+            }
             // read in English while the file was on its way
             crate::help::texts_arrived();
             a.chrome.start.drop_news();
@@ -619,6 +831,7 @@ impl WebEditor {
     /// A bundle file asked for through `on_assets` could not be fetched: a next font is not held up.
     pub fn asset_failed(&self, path: &str) {
         ddc_ui::assets::fail(path);
+        lock(&WAIT).note(path);
         if let Some(ctx) = self.host.borrow().ctx.clone() {
             ctx.request_repaint();
         }

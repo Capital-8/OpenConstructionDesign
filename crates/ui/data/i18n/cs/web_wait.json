@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Načítá se písmo dokumentu…",
+ "web.wait.language": "Načítá se jazyk…",
+ "web.wait.failed": "Soubor programu se nepodařilo načíst. Zkontrolujte síť; bude vyžádán znovu automaticky.",
+ "web.wait.font_missing": "Písmo dokumentu se nepodařilo načíst. Zkontrolujte síť a zkuste to znovu."
+}

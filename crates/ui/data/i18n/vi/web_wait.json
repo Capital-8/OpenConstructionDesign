@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Đang tải phông chữ của tài liệu…",
+ "web.wait.language": "Đang tải ngôn ngữ…",
+ "web.wait.failed": "Không tải được một tệp của chương trình. Hãy kiểm tra mạng; tệp sẽ tự được yêu cầu lại.",
+ "web.wait.font_missing": "Không tải được phông chữ của tài liệu. Hãy kiểm tra mạng rồi thử lại."
+}

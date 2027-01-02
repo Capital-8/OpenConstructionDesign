@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Memuat font dokumen…",
+ "web.wait.language": "Memuat bahasa…",
+ "web.wait.failed": "Sebuah file program tidak dapat dimuat. Periksa jaringan; file akan diminta lagi secara otomatis.",
+ "web.wait.font_missing": "Font dokumen tidak dapat dimuat. Periksa jaringan dan coba lagi."
+}

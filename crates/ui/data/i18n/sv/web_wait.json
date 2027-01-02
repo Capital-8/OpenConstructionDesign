@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Dokumentets teckensnitt läses in…",
+ "web.wait.language": "Språket läses in…",
+ "web.wait.failed": "En programfil kunde inte läsas in. Kontrollera nätverket; den begärs igen av sig själv.",
+ "web.wait.font_missing": "Dokumentets teckensnitt kunde inte läsas in. Kontrollera nätverket och försök igen."
+}

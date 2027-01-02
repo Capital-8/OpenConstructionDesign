@@ -3,7 +3,7 @@
 //! A sheet as a picture, for files that take no vector page: lines at their weight, even-odd
 //! fills and the letters of the PDF fonts in the order and shape the PDF writes them.
 
-use super::{embedded, shape, Item, PdfImage, Sheet, EMBEDDED_FONT};
+use super::{embedded, shape, writer::metrics_font, Item, PdfImage, Sheet};
 
 /// Scan lines per pixel row; across, the coverage is exact.
 const SUB: usize = 4;
@@ -163,7 +163,7 @@ pub fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
     let (mut faces, mut datas): (Vec<ttf_parser::Face>, Vec<&[u8]>) = (vec![], vec![]);
     let kana = |i: &Item| matches!(i, Item::Text { string, .. } if string.chars().any(embedded::is_kana));
     let order = embedded::visit_order(more.len(), sheet.items.iter().any(kana));
-    for data in std::iter::once(EMBEDDED_FONT).chain(order.iter().map(|k| more[*k].as_ref())) {
+    for data in std::iter::once(metrics_font()).chain(order.iter().map(|k| more[*k].as_ref())) {
         if let Ok(f) = ttf_parser::Face::parse(data, 0) {
             faces.push(f);
             datas.push(data);

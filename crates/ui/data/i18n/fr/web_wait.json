@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Chargement de la police du document…",
+ "web.wait.language": "Chargement de la langue…",
+ "web.wait.failed": "Un fichier du programme n'a pas pu être chargé. Vérifiez le réseau ; il sera redemandé automatiquement.",
+ "web.wait.font_missing": "La police du document n'a pas pu être chargée. Vérifiez le réseau et réessayez."
+}

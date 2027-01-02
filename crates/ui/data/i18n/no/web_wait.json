@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Laster inn dokumentets skrift…",
+ "web.wait.language": "Laster inn språket…",
+ "web.wait.failed": "En programfil kunne ikke lastes inn. Kontroller nettverket; den blir forespurt på nytt av seg selv.",
+ "web.wait.font_missing": "Dokumentets skrift kunne ikke lastes inn. Kontroller nettverket og prøv igjen."
+}

@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Belge yazı tipi yükleniyor…",
+ "web.wait.language": "Dil yükleniyor…",
+ "web.wait.failed": "Bir program dosyası yüklenemedi. Ağı kontrol edin; dosya kendiliğinden yeniden istenir.",
+ "web.wait.font_missing": "Belge yazı tipi yüklenemedi. Ağı kontrol edip yeniden deneyin."
+}

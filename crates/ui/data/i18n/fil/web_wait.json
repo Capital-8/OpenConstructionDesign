@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Nilo-load ang font ng dokumento…",
+ "web.wait.language": "Nilo-load ang wika…",
+ "web.wait.failed": "Hindi na-load ang isang file ng programa. Suriin ang network; kusa itong hihilingin muli.",
+ "web.wait.font_missing": "Hindi na-load ang font ng dokumento. Suriin ang network at subukang muli."
+}

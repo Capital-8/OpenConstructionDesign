@@ -62,9 +62,12 @@ class BundleManifest(unittest.TestCase):
             (ui / "assets/fonts/i18n" / f).write_bytes(b"ttf")
         for f in ["DDCSans-Regular.ttf", "IBMPlexSans-Regular.ttf"]:
             (ui / "assets/fonts" / f).write_bytes(b"ttf")
+        (ui.parent / "io/assets/fonts").mkdir(parents=True)
+        (ui.parent / "io/assets/fonts" / bm.DOC_FONT).write_bytes(b"ttf")
         self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoEmoji.ttf",
                                                      "fonts/NotoSansSC.ttf",
-                                                     "fonts/IBMPlexSans-Regular.ttf"])
+                                                     "fonts/IBMPlexSans-Regular.ttf",
+                                                     f"fonts/{bm.DOC_FONT}"])
         (ui.parents[1] / "NOTICE").write_text("n", encoding="utf-8")
         (ui / "assets/fonts/OFL.txt").write_text("o", encoding="utf-8")
         self.assertEqual(bm.assets(self.dist, ui)[-2:], ["licenses/NOTICE.txt", "licenses/OFL.txt"])
@@ -196,6 +199,18 @@ class BundleManifest(unittest.TestCase):
         self.assertEqual(long, ["env=DDC_VER", "env=REDIRECT_DDC_VER"])
         self.assertRegex(text, r'<Files "manifest\.json">\s*Header set Cache-Control "no-cache"')
         self.assertRegex(text, r'<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"')
+
+    def test_a_page_without_its_version_fails_the_site_check(self):
+        app = self.dist / "app"
+        self.write()
+        (app / "editor").mkdir(parents=True)
+        (app / "editor" / bm.MANIFEST).write_bytes((self.dist / bm.MANIFEST).read_bytes())
+        page = (WEB / "demo.html").read_text(encoding="utf-8")
+        said = lambda: [p for p in bm.site_problems(app) if p.startswith("index.html")]
+        (app / "index.html").write_text(page, encoding="utf-8")
+        self.assertEqual(len(said()), 1)
+        (app / "index.html").write_text(page.replace("__VERSION__", "2.1.6"), encoding="utf-8")
+        self.assertEqual(said(), [])
 
     def test_other_content_under_a_served_version_is_refused(self):
         import hashlib, subprocess

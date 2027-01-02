@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "A dokumentum betűtípusának betöltése…",
+ "web.wait.language": "A nyelv betöltése…",
+ "web.wait.failed": "A program egyik fájlja nem tölthető be. Ellenőrizze a hálózatot; a program magától újra lekéri.",
+ "web.wait.font_missing": "A dokumentum betűtípusa nem tölthető be. Ellenőrizze a hálózatot, és próbálja újra."
+}

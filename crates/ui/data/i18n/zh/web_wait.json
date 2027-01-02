@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "正在加载文档字体…",
+ "web.wait.language": "正在加载语言…",
+ "web.wait.failed": "无法加载程序文件。请检查网络；程序会自动重新请求。",
+ "web.wait.font_missing": "无法加载文档字体。请检查网络后重试。"
+}

@@ -1,0 +1,6 @@
+{
+ "web.wait.font": "Ladataan asiakirjan fonttia…",
+ "web.wait.language": "Ladataan kieltä…",
+ "web.wait.failed": "Ohjelman tiedostoa ei voitu ladata. Tarkista verkko; sitä pyydetään itsestään uudelleen.",
+ "web.wait.font_missing": "Asiakirjan fonttia ei voitu ladata. Tarkista verkko ja yritä uudelleen."
+}

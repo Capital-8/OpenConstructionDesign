@@ -485,7 +485,8 @@ pub fn cjk_fallback_fonts() -> Vec<Vec<u8>> {
 /// face that has it (`embedded`): Arabic, Hebrew, Thai, Devanagari, Bengali, Chinese, Japanese, Korean.
 pub fn export_pdf(sheets: &[Sheet]) -> Result<Vec<u8>, super::PdfError> {
     let used = used_chars(sheets);
-    let need = ttf_parser::Face::parse(EMBEDDED_FONT, 0)
+    let font = full_font()?;
+    let need = ttf_parser::Face::parse(font, 0)
         .ok()
         .is_some_and(|face| {
             used.iter()
@@ -494,11 +495,131 @@ pub fn export_pdf(sheets: &[Sheet]) -> Result<Vec<u8>, super::PdfError> {
     let all = if need { super::embedded::candidates() } else { Vec::new() };
     let order = super::embedded::visit_order(all.len(), used.iter().any(|&c| super::embedded::is_kana(c)));
     let refs: Vec<&[u8]> = order.iter().map(|&i| all[i].as_ref()).collect();
-    export_pdf_with_fonts(sheets, Some(EMBEDDED_FONT), &refs)
+    export_pdf_with_fonts(sheets, Some(font), &refs)
 }
 
 /// A static: a const is copied into every crate that reads it.
+#[cfg(not(all(feature = "external-assets", target_arch = "wasm32")))]
 pub static EMBEDDED_FONT: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
+
+/// The same font without its outlines (build.rs): the same widths and shaping, nothing to draw.
+#[cfg(any(test, all(feature = "external-assets", target_arch = "wasm32")))]
+static METRICS_FONT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/noto_metrics.ttf"));
+
+pub const FONT_MISSING: &str =
+    "the font of the document is not loaded yet; try again in a moment, and check the network if it keeps failing";
+
+/// [`FONT_MISSING`] in the words of the interface, once it has said them.
+#[cfg(any(test, all(feature = "external-assets", target_arch = "wasm32")))]
+static MISSING_SAID: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+#[cfg(any(test, all(feature = "external-assets", target_arch = "wasm32")))]
+pub fn set_font_missing(text: impl Into<String>) {
+    *MISSING_SAID.lock().unwrap_or_else(|e| e.into_inner()) = text.into();
+}
+
+#[cfg(all(feature = "external-assets", target_arch = "wasm32"))]
+mod fetched {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::OnceLock;
+
+    static FONT: OnceLock<&'static [u8]> = OnceLock::new();
+    static WANTED: AtomicBool = AtomicBool::new(false);
+
+    /// Hands over the font file the page fetched.
+    pub fn set_font(bytes: &'static [u8]) {
+        let _ = FONT.set(bytes);
+    }
+
+    pub fn font_ready() -> bool {
+        FONT.get().is_some()
+    }
+
+    /// True once after an export was refused for want of the font.
+    pub fn take_font_wanted() -> bool {
+        WANTED.swap(false, Ordering::Relaxed)
+    }
+
+    pub(super) fn get() -> Option<&'static [u8]> {
+        FONT.get().copied()
+    }
+
+    pub(super) fn want() {
+        WANTED.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(all(feature = "external-assets", target_arch = "wasm32"))]
+pub use fetched::{font_ready, set_font, take_font_wanted};
+
+/// The font a document is drawn with; refused until it is there.
+pub(crate) fn full_font() -> Result<&'static [u8], super::PdfError> {
+    #[cfg(not(all(feature = "external-assets", target_arch = "wasm32")))]
+    {
+        Ok(EMBEDDED_FONT)
+    }
+    #[cfg(all(feature = "external-assets", target_arch = "wasm32"))]
+    {
+        required(fetched::get()).inspect_err(|_| fetched::want())
+    }
+}
+
+#[cfg(any(test, all(feature = "external-assets", target_arch = "wasm32")))]
+fn required(font: Option<&'static [u8]>) -> Result<&'static [u8], super::PdfError> {
+    font.ok_or_else(|| {
+        let said = MISSING_SAID.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        super::PdfError(if said.is_empty() { FONT_MISSING.into() } else { said })
+    })
+}
+
+/// For measuring text: the full font where it is there, else its widths alone.
+pub(crate) fn metrics_font() -> &'static [u8] {
+    #[cfg(not(all(feature = "external-assets", target_arch = "wasm32")))]
+    {
+        EMBEDDED_FONT
+    }
+    #[cfg(all(feature = "external-assets", target_arch = "wasm32"))]
+    {
+        fetched::get().unwrap_or(METRICS_FONT)
+    }
+}
+
+#[cfg(test)]
+mod font_tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_font_refuses_with_a_clear_text() {
+        assert_eq!(required(None).unwrap_err().0, FONT_MISSING);
+        assert_eq!(required(Some(EMBEDDED_FONT)), Ok(EMBEDDED_FONT));
+        set_font_missing("Schrift fehlt");
+        assert_eq!(required(None).unwrap_err().0, "Schrift fehlt");
+        set_font_missing("");
+    }
+
+    #[test]
+    fn the_widths_alone_measure_every_character_as_the_font_does() {
+        let (full, thin) = (ttf_parser::Face::parse(EMBEDDED_FONT, 0).unwrap(), ttf_parser::Face::parse(METRICS_FONT, 0).unwrap());
+        assert!(METRICS_FONT.len() < EMBEDDED_FONT.len() / 2);
+        assert_eq!(full.units_per_em(), thin.units_per_em());
+        for c in (0..=0x10FFFF).filter_map(char::from_u32) {
+            let w = |f: &ttf_parser::Face| super::super::font::glyph_or_alike(f, c).map(|g| (g, f.glyph_hor_advance(g)));
+            assert_eq!(w(&full), w(&thin), "{c:?}");
+        }
+    }
+
+    /// Kerning, joining and conjuncts come out the same too.
+    #[test]
+    fn the_widths_alone_shape_as_the_font_does() {
+        for s in ["AVATAR To. 12", "\u{627}\u{644}\u{637}\u{627}\u{628}\u{642} 2 AV", "\u{5E7}\u{5D5}\u{5DE}\u{5D4} A-1", "\u{928}\u{915}\u{94D}\u{937}\u{93E} 3"] {
+            let em = |primary: &'static [u8]| {
+                let faces: Vec<&[u8]> = std::iter::once(primary).chain(crate::pdf::SCRIPTS).collect();
+                super::super::shape::width_em(s, &faces)
+            };
+            assert_eq!(em(EMBEDDED_FONT), em(METRICS_FONT), "{s}");
+        }
+    }
+}
 
 /// Sheet export: one sheet — one page. OCGs are shared by the document, unique by name
 /// (visibility is taken from the first sheet with such a layer). `font` — TrueType data;
