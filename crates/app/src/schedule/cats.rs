@@ -19,10 +19,13 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("len", tl(lang, "sched.col.length"), K::Len, E::No),
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
+                col("limits_rooms", tl(lang, "sched.col.limits_rooms"), K::Text, E::No),
             ],
             concat!(
                 "SELECT c.id, t.name, CASE WHEN c.structural THEN 'yes' ELSE 'no' END, ",
-                "q.length, q.volume, q.surface FROM col c JOIN member_type t ON t.id=c.mtype ",
+                "q.length, q.volume, q.surface, CASE WHEN EXISTS(SELECT 1 FROM prop p WHERE p.kind='col' ",
+                "AND p.ref=c.id AND p.key='DDC_Column.LimitsRooms' AND p.value=1) THEN 'yes' ELSE 'no' END ",
+                "FROM col c JOIN member_type t ON t.id=c.mtype ",
                 "LEFT JOIN member_qty q ON q.kind='",
                 ddc_model::kind_column!(),
                 "' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id"
@@ -275,7 +278,7 @@ pub fn points_len(s: &str) -> f64 {
 }
 
 /// Columns whose SQL value is a stable code, shown through the catalog (`sch.val.<code>`).
-const CODED: [&str; 4] = ["structural", "kind", "domain", "shape"];
+const CODED: [&str; 5] = ["structural", "kind", "domain", "shape", "limits_rooms"];
 
 /// Key of the components' IFC class column.
 pub const IFC_COL: &str = "ifc";
@@ -487,14 +490,12 @@ fn rebar(ed: &Editor, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
 
 /// Weight of members: volume times the density of the material (a column's or beam's type, or
 /// each part of the other structural kinds); blank where a material has none, so a total never
-/// passes a partial sum off as the whole.
+/// passes a partial sum off as the whole. Weights by a guessed density are named in a column.
 fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Row]) {
     let Some(vi) = cols.iter().position(|c| c.key == "vol") else { return };
-    let mut rho: std::collections::HashMap<String, Option<f64>> = std::collections::HashMap::new();
-    let mut density = |m: &str| -> Option<f64> {
-        *rho.entry(m.to_string()).or_insert_with(|| {
-            ed.model.material(m).ok().and_then(|x| x.spec.density).filter(|d| d.is_finite() && *d > 0.0)
-        })
+    let mut rho: std::collections::HashMap<String, Option<ddc_model::MassDensity>> = std::collections::HashMap::new();
+    let mut density = |m: &str| {
+        *rho.entry(m.to_string()).or_insert_with(|| ed.model.mass_density(m).ok().flatten())
     };
     let table = match cat {
         Cat::Columns => Some("col"),
@@ -503,6 +504,7 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     };
     // element id -> kg, or None when one of its materials has no density
     let mut kgs: std::collections::HashMap<i64, Option<f64>> = std::collections::HashMap::new();
+    let mut guessed = std::collections::HashSet::new();
     match table {
         Some(table) => {
             let mats: Vec<(i64, String)> = ed
@@ -513,7 +515,11 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
                 .unwrap_or_default();
             for r in rows.iter() {
                 if let (Some(m), Val::N(v)) = (mats.iter().find(|x| x.0 == r.id), &r.vals[vi]) {
-                    kgs.insert(r.id, density(&m.1).map(|d| v * d));
+                    let d = density(&m.1);
+                    if d.is_some_and(|d| d.guessed) {
+                        guessed.insert(r.id);
+                    }
+                    kgs.insert(r.id, d.map(|d| v * d.kg_m3));
                 }
             }
         }
@@ -536,7 +542,11 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
                 .unwrap_or_default();
             for (id, m, v) in parts {
                 let v = v.unwrap_or(0.0);
-                let part = m.as_deref().and_then(&mut density).map(|d| v * d);
+                let d = m.as_deref().and_then(&mut density);
+                if d.is_some_and(|d| d.guessed) {
+                    guessed.insert(id);
+                }
+                let part = d.map(|d| v * d.kg_m3);
                 let e = kgs.entry(id).or_insert(Some(0.0));
                 *e = match (*e, part) {
                     (Some(a), Some(b)) if v.is_finite() => Some(a + b),
@@ -548,11 +558,21 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     for r in rows.iter_mut() {
         let kg = match kgs.get(&r.id) {
             Some(Some(k)) => Val::N(*k),
-            _ => Val::T(String::new()),
+            _ => {
+                guessed.remove(&r.id);
+                Val::T(String::new())
+            }
         };
         r.vals.push(kg);
     }
     cols.push(col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No));
+    if rows.iter().any(|r| guessed.contains(&r.id)) {
+        let word = tl(lang, "fam_params.density_guess");
+        for r in rows.iter_mut() {
+            r.vals.push(Val::T(if guessed.contains(&r.id) { word.clone() } else { String::new() }));
+        }
+        cols.push(col("kg_by", tl(lang, "view_gfx.mat.density"), K::Text, E::No));
+    }
 }
 
 /// Whole and cut tiles of the ceilings laid out in a grid.

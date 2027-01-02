@@ -256,6 +256,12 @@ fn tab_to(a: &mut EditorApp, ctx: &egui::Context, th: &mut ddc_ui::Theme, names:
     false
 }
 
+/// Name of the control that has the focus.
+fn focused(ctx: &egui::Context, p: &Probe) -> Option<String> {
+    let f = ctx.memory(|m| m.focused())?;
+    p.controls.iter().find(|c| c.id == f.value()).map(|c| c.label.clone())
+}
+
 /// The keyboard reaches the chevron of a panel and Enter or Space folds it; the strip it
 /// leaves takes the focus and opens it again by the same keys.
 #[test]
@@ -288,13 +294,19 @@ fn the_keyboard_folds_and_unfolds_a_panel() {
         }
         let strip = panel_fold::text(&a.sh.cat, d, true, None).unwrap().name;
         let own = a.sh.cat.t(d.name_key);
-        if !tab_to(&mut a, &ctx, &mut th, &[strip.as_str(), own.as_str()]) {
-            bad.push(format!("{id}: Tab never reaches the strip {strip:?}"));
+        let now = focused(&ctx, &settle(&mut a, &ctx, &mut th));
+        if now.as_ref() != Some(&strip) && now.as_ref() != Some(&own) {
+            bad.push(format!("{id}: the focus is on {now:?}, not on the strip {strip:?}"));
             continue;
         }
         press(&mut a, &ctx, &mut th, key);
         if panel_fold::collapsed(&a.prefs, id) {
             bad.push(format!("{id}: {key:?} on the strip did not open it"));
+            continue;
+        }
+        let now = focused(&ctx, &settle(&mut a, &ctx, &mut th));
+        if now.as_ref() != Some(&chev) {
+            bad.push(format!("{id}: opened, the focus is on {now:?}, not on {chev:?}"));
         }
     }
     assert!(bad.is_empty(), "{} problems:
