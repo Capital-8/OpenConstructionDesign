@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.5 (2026-12-31)
+## 2.1.5 (2027-01-01)
 
 ### What changes in existing projects
 
@@ -25,6 +25,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Windows at corners of walls: a window reaching past the end of its wall at a corner could be taken off the schedule volume with more than it really cuts; the volume of such walls can get slightly larger, also in existing projects.
 - Stairs and railings: flights now meet a landing thinner than one riser, so the volume of such stairs grows by 4 to 5 %; stringers reach the landing; closed railings and railings that step up at a landing no longer count one post twice.
 - Floors: two openings that touch in one corner are now both cut, so area and volume of such floors get smaller. Roofs with equal slopes over T and U plans have no doubled faces inside. Three or more beams meeting without a column no longer stand in each other, so their volumes change a little.
+- A hipped roof with different slopes whose ridge almost vanishes now gives a closed body.
 - Curtain wall figures change as soon as an old project is opened; beam figures change only after the recompute. Values set by hand stay.
 - Family rules: a value that breaks a rule of its family is now refused with the reason; before, it was stored.
 - A project upgraded by 2.1.5 no longer opens in 2.1.4 and older; those versions say so and leave the file unchanged. 2.1.5 keeps the previous version of the file as a backup when it upgrades it.

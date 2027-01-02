@@ -9,7 +9,7 @@ on:
   # a new workflow cannot be dispatched before it is on main: run on pushes of the packaging files
   push:
     paths: ['packaging/**', '.github/workflows/installers-test.yml']
-    branches-ignore: ['fix/install-path-214', 'fix/installer-215']   # run by hand
+    branches-ignore: ['ci/**', 'fix/install-path-214', 'fix/installer-215']   # run by hand
 permissions:
   contents: read
 jobs:

@@ -1263,7 +1263,14 @@ impl Mitre {
             });
         }
         let flat: Vec<V2> = part.iter().map(|p| v2(p.x, p.y)).collect();
-        (flat.len() >= 3 && poly::area(&flat).abs() >= 1e-9).then_some(flat)
+        if flat.len() < 3 {
+            return None;
+        }
+        let area = poly::area(&flat).abs();
+        let longest = (0..flat.len()).map(|i| (flat[(i + 1) % flat.len()] - flat[i]).len()).fold(0.0, f64::max);
+        // corners weld at 1e-6: a cell narrower than a tenth of that folds up, a wider one left
+        // out is a hole
+        (area >= 1e-9 || 2.0 * area > 1e-7 * longest).then_some(flat)
     }
 }
 
@@ -2188,6 +2195,40 @@ mod tests {
 
     /// Two faces that cross in height along one line of the plan: of their upright sides only what
     /// one body shows beside the other is left.
+    /// The body of a hipped roof on walls 3 m high, closed; its volume.
+    fn hipped_body(w: f64, d: f64, degs: [f64; 4], t: f64) -> f64 {
+        let slopes = degs.map(Some).to_vec();
+        let f = Footprint { ring: rect(w, d), slopes, overhang: 0.0, base_z: 3.0, mansard: None };
+        let m = f.build().unwrap().mesh(t);
+        if let Err(e) = crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()) {
+            panic!("{w} x {d}, {degs:?}, {t}: {e}");
+        }
+        m.volume()
+    }
+
+    /// The end faces meet at x = 3.45 where the ridge between 29 and 28 degrees starts: the top
+    /// ridge ends at y = 2.6458000, the one of the underside runs at y = 2.6457925. The underside
+    /// has a cell of 19 x 7.5 micrometres between them.
+    #[test]
+    fn a_hipped_roof_whose_ridge_almost_vanishes_is_closed() {
+        let v = hipped_body(6.9, 5.4, [29.0, 23.0, 28.0, 23.0], 0.2);
+        assert!((v - 8.2886302).abs() < 1e-6, "{v}");
+        // a cell under a micrometre wide
+        hipped_body(5.2999986495802895, 5.3, [14.0, 14.0, 45.0, 45.0], 0.1);
+    }
+
+    #[test]
+    fn hipped_roofs_near_a_vanishing_ridge_are_closed() {
+        let step = [-1.0, 0.0, 1.0];
+        for (dw, dd) in step.iter().flat_map(|a| step.map(|b| (*a, b))) {
+            for k in 0..81 {
+                let s = |p: usize| step[k / 3usize.pow(p as u32) % 3];
+                let degs = [29.0 + s(0), 23.0 + s(1), 28.0 + s(2), 23.0 + s(3)];
+                hipped_body((69.0 + dw) / 10.0, (54.0 + dd) / 10.0, degs, 0.2);
+            }
+        }
+    }
+
     #[test]
     fn a_step_inside_a_roof_has_no_two_sides_on_each_other() {
         let face = |x0: f64, z: fn(f64) -> f64| RoofFace {
