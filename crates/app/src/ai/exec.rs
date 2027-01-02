@@ -331,20 +331,41 @@ fn made_table(cat: ddc_ops::Cat) -> String {
     ddc_model::ref_table(cat).unwrap_or(cat.key()).to_string()
 }
 
+thread_local! {
+    static NO_WELL: std::cell::RefCell<std::collections::BTreeMap<i64, String>> = Default::default();
+}
+
+/// Keeps why stair `id` got no opening, for the plan card and the agent; `None` forgets it.
+pub(crate) fn note_no_well(id: i64, why: Option<String>) {
+    NO_WELL.with(|w| match why {
+        Some(why) => w.borrow_mut().insert(id, why),
+        None => w.borrow_mut().remove(&id),
+    });
+}
+
+pub(crate) fn no_well(id: i64) -> Option<String> {
+    NO_WELL.with(|w| w.borrow().get(&id).cloned())
+}
+
 fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
     match e {
-        NewResolved::Opening { wall, spec, swing } => m.add_opening_with(*wall, spec, *swing),
+        NewResolved::Opening { wall, spec, swing } => {
+            m.opening_under_top(*wall, None, spec)?;
+            m.add_opening_with(*wall, spec, *swing)
+        }
         NewResolved::Room(s) => m.add_room(s),
         NewResolved::Ceiling(s) => m.add_ceiling(s),
         NewResolved::Roof(s) => m.add_roof(s),
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
-            let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
+            use crate::fault::Said as _;
+            note_no_well(id, m.cut_stair_well(id, ddc_model::WELL_MARGIN).err().map(|e| e.in_words()));
             Ok(id)
         }
         NewResolved::ProjectStair(s, own) => {
             let id = m.add_stair(s)?;
-            let _ = m.cut_stair_well_but(id, ddc_model::WELL_MARGIN, own);
+            use crate::fault::Said as _;
+            note_no_well(id, m.cut_stair_well_but(id, ddc_model::WELL_MARGIN, own).err().map(|e| e.in_words()));
             Ok(id)
         }
         NewResolved::Mep(s) => m.add_mep_run(s),
@@ -429,6 +450,15 @@ fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
     };
     let by_panel = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, wall, .. } if host(m, *id) == Some(*wall));
     let standing = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, .. } if host(m, *id).is_some());
+    // the top of a wall changed in the same step is not known yet
+    let reshaped = |w: i64| edits.iter().any(|e| matches!(e, Edit::Wall { id, .. } if *id == w));
+    for e in edits {
+        match e {
+            Edit::Opening { id, wall, spec } if !reshaped(*wall) => m.opening_under_top(*wall, Some(*id), spec)?,
+            Edit::NewOpening { wall, spec, .. } if !reshaped(*wall) => m.opening_under_top(*wall, None, spec)?,
+            _ => {}
+        }
+    }
     if !edits.iter().any(|e| standing(&*m, e)) {
         return m.apply_edits(edits);
     }
@@ -487,7 +517,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Walls { specs, .. } => m.add_walls_bound(specs, &[])?,
         ModelStep::ArcWalls { specs, bulges, .. } => m.add_walls_bound(specs, bulges)?,
         ModelStep::Slabs { specs, .. } => m.add_slabs(specs)?,
-        ModelStep::Columns { specs, .. } => m.add_columns(specs)?,
+        ModelStep::Columns { specs, .. } => m.add_room_columns(specs)?,
         ModelStep::Beams { specs, .. } => m.add_beams(specs)?,
         ModelStep::Comps { specs, .. } => {
             let ids = m.add_components(specs)?;
@@ -586,7 +616,12 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             m.type_openings(t)?;
             vec![]
         }
-        ModelStep::Openings { specs, .. } => m.add_openings_with(specs)?,
+        ModelStep::Openings { specs, .. } => {
+            for (wall, o, _) in specs {
+                m.opening_under_top(*wall, None, o)?;
+            }
+            m.add_openings_with(specs)?
+        }
         ModelStep::Rooms { specs, .. } => m.add_rooms(specs)?,
         ModelStep::Splines { specs, .. } => specs
             .iter()
@@ -848,11 +883,12 @@ fn run_stamped(
     m: &mut Model,
     steps: &[ModelStep],
     src: Option<&ddc_model::ValueSrc>,
+    access: &super::access::Access,
 ) -> Result<(), Error> {
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
-    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
+    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || access.held(m, |m| run_steps(m, steps, src))));
     r?;
     // no card stands before a tool, a batch or a changed model: the error takes the step back
     super::rel_value::refuse_misfit(m, &torn)
@@ -1025,9 +1061,11 @@ pub fn apply_begin(
     let top = ed.model.op_top()?;
     let pushes = ed.pushes;
     let steps = p.steps.clone();
+    // as the project allows it now: a person's redo of this step is not asked again
+    let access = super::access::Access::of(&ed.model)?;
     let op = OpFn(Arc::new(move |m: &mut Model| {
         // `src` keeps its time: a redo records the same values as the Apply did
-        let body = |m: &mut Model| run_stamped(m, &steps, src.as_ref());
+        let body = |m: &mut Model| run_stamped(m, &steps, src.as_ref(), &access);
         match &merge {
             Some((id, note)) => m.atomic_merge("wall_ai_plan", *id, note.as_deref(), body),
             None => m.atomic("wall_ai_plan", body),
