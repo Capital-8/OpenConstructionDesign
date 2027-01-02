@@ -5,6 +5,7 @@
 //! says that deletions are not detected; a file with no key in common is refused. The assistant's
 //! `merge_copy` opens the same window with its picks set.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -15,13 +16,14 @@ use ddc_model::merge::{
     prepare_merge, preview_file, Lineage, MergeConflict, MergeError, MergePlan, MergeReport,
     Prepared,
 };
-use ddc_model::source::{show, Pick};
+use ddc_model::source::Pick;
 use ddc_ui::notify::Level;
 use egui::{self, RichText};
 
 use super::job::{working_body, Cancel, Job, Polled};
-use super::{elided, file_label, kind_label, num, pick_project, select, work_dir};
+use super::{elided, file_label, kind_label, merge_words, num, pick_project, select, work_dir};
 use crate::editor::OpFn;
+use crate::project::MergeStep;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
@@ -34,6 +36,15 @@ enum Stage {
     Working(PathBuf, Job<Ready>),
     Refused(String),
     Review(Box<Review>),
+    /// The write is on its way; the task card shows it.
+    Applying(Box<Applying>),
+}
+
+struct Applying {
+    review: Box<Review>,
+    report: Arc<Mutex<Option<MergeReport>>>,
+    step: MergeStep,
+    done: Arc<Mutex<Option<Result<(), ddc_model::Error>>>>,
 }
 
 struct Review {
@@ -95,7 +106,7 @@ pub(super) fn probe(w: &MergeWin) -> super::WinProbe {
     match &w.stage {
         Stage::Closed if w.pending.is_some() => P::Working,
         Stage::Closed => P::Closed,
-        Stage::Working(..) => P::Working,
+        Stage::Working(..) | Stage::Applying(_) => P::Working,
         Stage::Refused(m) => P::Refused(m.clone()),
         Stage::Review(r) => P::Shown {
             source: r.prepared.source.clone(),
@@ -111,11 +122,16 @@ pub fn start(a: &mut EditorApp) {
     }
 }
 
+pub(super) fn with(w: &mut MergeWin, path: PathBuf) {
+    w.pending = Some(path);
+    w.preset = None;
+}
+
 fn begin(w: &mut MergeWin, a: &mut EditorApp, path: PathBuf) {
     let line = match a.ed.model.merge_lineage() {
         Ok(l) => l,
         Err(e) => {
-            w.stage = Stage::Refused(e.to_string());
+            w.stage = Stage::Refused(e.in_words());
             return;
         }
     };
@@ -184,9 +200,9 @@ fn refusal(a: &EditorApp, e: &MergeError) -> String {
     let c = &a.sh.cat;
     match e {
         MergeError::NoCommonBase => c.t("merge.no_base"),
-        MergeError::Newer { .. } => c.t("merge.newer"),
+        MergeError::Newer { .. } => format!("{} ({e})", c.t("merge.newer")),
         MergeError::Damaged(_) => c.t("merge.damaged"),
-        MergeError::Model(e) => c.tf("merge.failed", &[("e", &e.to_string())]),
+        MergeError::Model(e) => c.tf("merge.failed", &[("e", &e.in_words())]),
     }
 }
 
@@ -217,7 +233,7 @@ fn poll(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                     plan,
                     error: None,
                 })),
-                Err(e) => Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &e.to_string())])),
+                Err(e) => Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &e.in_words())])),
             }
         }
         Err(e) => Stage::Refused(refusal(a, &e)),
@@ -298,7 +314,8 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                 let mut pick = picks.get(&key).copied().unwrap_or(Pick::Mine);
                 ui.push_id((&cf.table, cf.id), |ui| {
                     ui.horizontal(|ui| {
-                        let name = format!("{} #{}", kind_label(a, &cf.table), cf.id);
+                        let called = a.ed.model.row_name(&cf.table, cf.id).unwrap_or_else(|| format!("#{}", cf.id));
+                        let name = format!("{} {called}", kind_label(a, &cf.table));
                         if crate::ui_kit::link(ui, &name).on_hover_text(c.t("merge.show")).clicked() {
                             out.push(Row::Show(cf.table.clone(), cf.id));
                         }
@@ -313,6 +330,7 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                         });
                     });
                     if !cf.fields.is_empty() {
+                        let of = |t: &str, id: i64| a.ed.model.row_name(t, id);
                         let text: Vec<String> = cf
                             .fields
                             .iter()
@@ -320,9 +338,9 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                                 c.tf(
                                     "merge.field",
                                     &[
-                                        ("f", &f.field),
-                                        ("mine", &show(&f.mine)),
-                                        ("theirs", &show(&f.theirs)),
+                                        ("f", &merge_words::field(c, &f.field)),
+                                        ("mine", &merge_words::value(c, &of, &f.field, &f.mine)),
+                                        ("theirs", &merge_words::value(c, &of, &f.field, &f.theirs)),
                                     ],
                                 )
                             })
@@ -344,32 +362,6 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                 }
             }
         });
-}
-
-fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
-    let p = r.prepared.clone();
-    let plan = r.plan.clone();
-    let picks: Vec<(String, i64, Pick)> = r
-        .picks
-        .iter()
-        .map(|((t, id), k)| (t.clone(), *id, *k))
-        .collect();
-    let out: Arc<Mutex<Option<MergeReport>>> = Arc::default();
-    let slot = out.clone();
-    let f = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
-        let rep = m.merge_apply(&p, &plan, &picks)?;
-        if let Ok(mut g) = slot.lock() {
-            *g = Some(rep);
-        }
-        Ok(())
-    }));
-    a.ed.run_op(f).map_err(|e| e.to_string())?;
-    crate::far_note::arrived(a);
-    Ok(out
-        .lock()
-        .ok()
-        .and_then(|mut g| g.take())
-        .unwrap_or_default())
 }
 
 /// Same file by name or, when the spellings differ (8.3 short names, `\?\` prefix), by canonical path.
@@ -394,13 +386,14 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         begin(w, a, p);
     }
     poll(w, a, ctx);
+    finish(w, a);
     let title = a.sh.cat.t("merge.title");
     let mut close = false;
     let mut cancel = false;
     let mut applied = None;
     let mut rows = vec![];
     match &mut w.stage {
-        Stage::Closed => {}
+        Stage::Closed | Stage::Applying(_) => {}
         Stage::Working(path, job) => {
             let text = a.sh.cat.tf("merge.working", &[("file", &file_label(path))]);
             let mut open = true;
@@ -506,6 +499,14 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         close |= press_apply(w, a);
     }
     if close {
+        if let Stage::Review(r) = &w.stage {
+            if r.plan.nothing {
+                // all of it is here already: true as long as the newest step stands
+                if let Ok(top) = a.ed.model.op_mark_at(0) {
+                    crate::project_ui::merged(a, &r.prepared.source, Arc::new(Mutex::new(top)));
+                }
+            }
+        }
         w.stage = Stage::Closed;
     }
 }
@@ -540,67 +541,126 @@ fn kinds(a: &EditorApp, list: &[(&'static str, usize)]) -> String {
     list.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
-/// Apply pressed on the review: one undo step, a toast, and true to close the window.
+/// Apply pressed on the review: one undo step, written off the window's thread where there are
+/// threads. True when it is already applied and the window closed.
 pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
-    let Stage::Review(r) = &mut w.stage else {
+    let review = match std::mem::take(&mut w.stage) {
+        Stage::Review(r) => r,
+        other => {
+            w.stage = other;
+            return false;
+        }
+    };
+    let p = review.prepared.clone();
+    let plan = review.plan.clone();
+    let picks: Vec<(String, i64, Pick)> = review.picks.iter().map(|((t, id), k)| (t.clone(), *id, *k)).collect();
+    let report: Arc<Mutex<Option<MergeReport>>> = Arc::default();
+    let slot = report.clone();
+    let step = MergeStep::default();
+    let written = step.clone();
+    // runs again on redo: the step has another mark then
+    let f = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+        let rep = m.merge_apply(&p, &plan, &picks)?;
+        if let Ok(mut s) = written.lock() {
+            *s = m.op_mark_at(0)?;
+        }
+        if let Ok(mut g) = slot.lock() {
+            *g = Some(rep);
+        }
+        Ok(())
+    }));
+    let done: Arc<Mutex<Option<Result<(), ddc_model::Error>>>> = Arc::default();
+    let out = done.clone();
+    w.stage = Stage::Applying(Box::new(Applying { review, report, step, done }));
+    let then: crate::ai::apply_job::Then = Box::new(move |_, r| {
+        if let Ok(mut g) = out.lock() {
+            *g = Some(r);
+        }
+    });
+    crate::ai::apply_job::request_op(&mut a.ed, "merge.title", f, then);
+    finish(w, a)
+}
+
+/// Says how a finished Apply went: applied (true, the window closes), or back to the review with
+/// the picks as they were.
+pub(super) fn finish(w: &mut MergeWin, a: &mut EditorApp) -> bool {
+    let Stage::Applying(x) = &w.stage else {
         return false;
     };
-    match apply(a, r) {
-        Ok(rep) => {
-            let msg = a.sh.cat.tf(
-                "merge.done",
-                &[
-                    ("added", &rep.added.to_string()),
-                    ("changed", &rep.changed.to_string()),
-                    ("deleted", &rep.deleted.to_string()),
-                    ("skipped", &rep.skipped.to_string()),
-                ],
-            );
-            let msg = if rep.locked > 0 {
-                let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
-                format!("{msg} {more}")
-            } else {
-                msg
-            };
-            let msg = if rep.marks_left > 0 {
-                let more = a.sh.cat.tf("merge.marks_left", &[("n", &rep.marks_left.to_string())]);
-                format!("{msg} {more}")
-            } else {
-                msg
-            };
-            let msg = if rep.gaps_left > 0 {
-                let more = a.sh.cat.tf("merge.gaps_left", &[("n", &rep.gaps_left.to_string())]);
-                format!("{msg} {more}")
-            } else {
-                msg
-            };
-            let msg = if rep.settings_left > 0 {
-                let more = a.sh.cat.tf("merge.settings_left", &[("n", &rep.settings_left.to_string())]);
-                format!("{msg} {more}")
-            } else {
-                msg
-            };
-            let msg = if rep.areas_left > 0 {
-                format!("{msg} {}: {}.", a.sh.cat.t("clip.why.area"), rep.areas_left)
-            } else {
-                msg
-            };
-            let msg = if rep.kept_mine > 0 {
-                format!("{msg} {} ({}): {}.", a.sh.cat.t("merge.conflicts"), a.sh.cat.t("merge.mine"), rep.kept_mine)
-            } else {
-                msg
-            };
-            let msg = if rep.left_out.is_empty() {
-                msg
-            } else {
-                format!("{msg} {}", a.sh.cat.tf("merge.left_out", &[("list", &kinds(a, &rep.left_out))]))
-            };
-            a.sh.toasts.push(Level::Info, msg, None);
+    let Some(result) = x.done.lock().ok().and_then(|mut g| g.take()) else {
+        // the project was replaced under a queued Apply: its reply is gone, nothing will answer
+        if Arc::strong_count(&x.done) == 1 {
             w.stage = Stage::Closed;
+        }
+        return false;
+    };
+    let Stage::Applying(x) = std::mem::take(&mut w.stage) else {
+        return false;
+    };
+    let Applying { mut review, report, step, .. } = *x;
+    match result {
+        Ok(()) => {
+            crate::far_note::arrived(a);
+            let rep = report.lock().ok().and_then(|mut g| g.take()).unwrap_or_default();
+        let msg = a.sh.cat.tf(
+            "merge.done",
+            &[
+                ("added", &rep.added.to_string()),
+                ("changed", &rep.changed.to_string()),
+                ("deleted", &rep.deleted.to_string()),
+                ("skipped", &rep.skipped.to_string()),
+            ],
+        );
+        let msg = if rep.locked > 0 {
+            let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
+            format!("{msg} {more}")
+        } else {
+            msg
+        };
+        let msg = if rep.marks_left > 0 {
+            let more = a.sh.cat.tf("merge.marks_left", &[("n", &rep.marks_left.to_string())]);
+            format!("{msg} {more}")
+        } else {
+            msg
+        };
+        let msg = if rep.gaps_left > 0 {
+            let more = a.sh.cat.tf("merge.gaps_left", &[("n", &rep.gaps_left.to_string())]);
+            format!("{msg} {more}")
+        } else {
+            msg
+        };
+        let msg = if rep.settings_left > 0 {
+            let more = a.sh.cat.tf("merge.settings_left", &[("n", &rep.settings_left.to_string())]);
+            format!("{msg} {more}")
+        } else {
+            msg
+        };
+        let msg = if rep.areas_left > 0 {
+            format!("{msg} {}: {}.", a.sh.cat.t("clip.why.area"), rep.areas_left)
+        } else {
+            msg
+        };
+        let msg = if rep.kept_mine > 0 {
+            format!("{msg} {} ({}): {}.", a.sh.cat.t("merge.conflicts"), a.sh.cat.t("merge.mine"), rep.kept_mine)
+        } else {
+            msg
+        };
+        let msg = if rep.left_out.is_empty() {
+            msg
+        } else {
+            format!("{msg} {}", a.sh.cat.tf("merge.left_out", &[("list", &kinds(a, &rep.left_out))]))
+        };
+            a.sh.toasts.push(Level::Info, msg, None);
+            crate::project_ui::merged(a, &review.prepared.source, step);
             true
         }
         Err(e) => {
-            r.error = Some(a.sh.cat.tf("merge.failed", &[("e", &e)]));
+            if matches!(e, ddc_model::Error::Cancelled) {
+                a.sh.toasts.push(Level::Info, a.sh.cat.t("collab.cancelled"), None);
+            } else {
+                review.error = Some(a.sh.cat.tf("merge.failed", &[("e", &e.in_words())]));
+            }
+            w.stage = Stage::Review(review);
             false
         }
     }
@@ -678,6 +738,20 @@ mod tests {
         let line = m.merge_lineage().unwrap();
         drop(m);
         (line, mine, theirs)
+    }
+
+    #[test]
+    fn a_copy_of_a_newer_format_is_refused_with_the_format_it_needs() {
+        let d = scratch("newer");
+        let (line, mine, theirs) = pair(&d);
+        let next = crate::collab::claim_newer(&rusqlite::Connection::open(&theirs).unwrap());
+        let got = worker(&line, &theirs, &d.join("work"), mine.to_str(), &Cancel::default());
+        let e = got.expect("not cancelled").err().expect("refused");
+        assert!(matches!(e, MergeError::Newer { .. }), "{e}");
+        let a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let said = refusal(&a, &e);
+        assert!(said.starts_with(&a.sh.cat.t("merge.newer")), "{said}");
+        assert!(said.contains(&crate::collab::newer_words(next)), "{said}");
     }
 
     #[test]
@@ -764,5 +838,74 @@ mod tests {
         assert!(plan.is_none(), "no model file given: preview runs on the UI side");
         assert!(prepared.their.starts_with(&work) && prepared.their.is_file());
         assert_eq!(std::fs::read(&mine).unwrap(), before);
+    }
+
+    /// A review of a copy that has one level more, over an open project.
+    fn reviewed(tag: &str) -> (EditorApp, MergeWin) {
+        let d = scratch(tag);
+        let (line, mine, theirs) = pair(&d);
+        Model::open(theirs.to_str().unwrap()).unwrap().add_level("L2", 3.0).unwrap();
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model = Model::open(mine.to_str().unwrap()).unwrap();
+        ed.reload().unwrap();
+        let a = EditorApp::new(ed, None, "test".into());
+        let prepared = prepare_merge(&line, &theirs, &d.join("work")).unwrap();
+        let plan = a.ed.model.merge_preview(&prepared).unwrap();
+        let review = Review { prepared, plan, picks: HashMap::new(), error: None };
+        let w = MergeWin { stage: Stage::Review(Box::new(review)), pending: None, preset: None };
+        (a, w)
+    }
+
+    fn levels(a: &EditorApp) -> usize {
+        a.ed.model.level_list().unwrap().len()
+    }
+
+    #[test]
+    fn applying_runs_off_the_window_thread_and_is_one_undo_step() {
+        let (mut a, mut w) = reviewed("apply");
+        let (go, wait) = std::sync::mpsc::channel();
+        crate::ai::apply_job::HOLD.with(|h| *h.borrow_mut() = Some(wait));
+        assert!(!press_apply(&mut w, &mut a));
+        assert!(!crate::ai::apply_job::away(), "the rest of the frame reads the model");
+        assert_eq!(levels(&a), 1);
+        crate::ai::apply_job::step(&mut a);
+        assert!(crate::ai::apply_job::running());
+        assert!(matches!(w.stage, Stage::Applying(_)));
+        go.send(()).unwrap();
+        crate::ai::apply_job::settle(&mut a);
+        assert!(finish(&mut w, &mut a));
+        assert!(matches!(w.stage, Stage::Closed));
+        assert_eq!(levels(&a), 2);
+        a.ed.undo();
+        assert_eq!(levels(&a), 1);
+    }
+
+    #[test]
+    fn an_apply_queued_for_a_replaced_project_is_dropped_with_it() {
+        let (mut a, mut w) = reviewed("applyswap");
+        assert!(!press_apply(&mut w, &mut a));
+        let mut other = Model::open(":memory:").unwrap();
+        other.add_level("N1", 0.0).unwrap();
+        a.ed.swap_model(other, None).unwrap();
+        crate::ai::apply_job::settle(&mut a);
+        assert!(!finish(&mut w, &mut a));
+        assert!(matches!(w.stage, Stage::Closed));
+        assert_eq!(levels(&a), 1);
+    }
+
+    #[test]
+    fn a_cancelled_apply_changes_nothing_and_returns_to_the_review() {
+        let (mut a, mut w) = reviewed("applycancel");
+        let (go, wait) = std::sync::mpsc::channel();
+        crate::ai::apply_job::HOLD.with(|h| *h.borrow_mut() = Some(wait));
+        assert!(!press_apply(&mut w, &mut a));
+        crate::ai::apply_job::step(&mut a);
+        crate::ai::apply_job::cancel();
+        go.send(()).unwrap();
+        crate::ai::apply_job::settle(&mut a);
+        assert!(!finish(&mut w, &mut a));
+        assert_eq!(levels(&a), 1);
+        let Stage::Review(r) = &w.stage else { panic!("the review is back") };
+        assert!(r.error.is_none());
     }
 }
