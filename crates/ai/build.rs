@@ -18,10 +18,16 @@ fn main() {
         .collect();
     // English first: the fallback of every lookup
     locales.sort_by_key(|l| (l != "en", l.clone()));
+    // browser build: English is compiled in, the rest come with their language files
+    let late = env::var_os("CARGO_FEATURE_EXTERNAL_ASSETS").is_some() && env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "wasm32";
     let mut out = String::from("const BUNDLES: &[(&str, &str)] = &[\n");
     for l in &locales {
         let f = format!("{rel}/{l}/ai_refusal.json");
         println!("cargo:rerun-if-changed={f}");
+        if late && l != "en" {
+            out.push_str(&format!("    ({l:?}, \"\"),\n"));
+            continue;
+        }
         out.push_str(&format!(
             "    ({l:?}, include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/\", {f:?}))),\n"
         ));

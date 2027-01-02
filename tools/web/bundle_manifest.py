@@ -46,6 +46,8 @@ TERMS = ("LICENSE", "NOTICE", "DATA_LICENSES.md", "THIRD_PARTY_LICENSES.txt")
 BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmojiMarks.ttf",
                   "NotoLanguageNames.ttf"}
 BUILT_IN_LOCALES = {"en"}
+# fetched for exports and prints: DOC_FONT in crates/app/src/web.rs
+DOC_FONT = "NotoSans-Regular.ttf"
 
 
 def _is(doc, t):
@@ -143,6 +145,7 @@ def assets(dist, ui):
                                            ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         out.append(rel)
     faces = sorted((ui / "assets/fonts/i18n").glob("*.ttf")) + sorted((ui / "assets/fonts").glob("IBMPlexSans-*.ttf"))
+    faces.append(ui.parent / "io/assets/fonts" / DOC_FONT)
     for f in faces:
         if f.name in BUILT_IN_FONTS:
             continue
@@ -273,6 +276,9 @@ def site_problems(app):
             same = False
         if not same:
             out.append(f"{rel}: does not unpack to its file")
+    page = app / "index.html"
+    if page.is_file() and 'const V = "__VERSION__"' in page.read_text(encoding="utf-8"):
+        out.append("index.html: asks for its files without a version, an update would mix two builds")
     if not (app / ".htaccess").is_file():
         out.append(".htaccess: missing")
     return out
@@ -393,7 +399,7 @@ def served_conflicts(app, listing):
 
 def entry_text(version):
     """ddc-editor.js: entry.js with its version and device.js written in, so a host needs no further file."""
-    text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { lookOnly, lookOnlyNote } from "./device.js";\n'
+    text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { attachTouch, lookOnly, lookOnlyNote } from "./device.js";\n'
     if text.count(line) != 1:
         raise ValueError("entry.js does not import device.js in the expected line")
     return text.replace(line, (HERE / "device.js").read_text(encoding="utf-8")).replace("__VERSION__", version)

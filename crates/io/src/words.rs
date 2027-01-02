@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Words io writes into a model or a book (default type, family and room names, sheet notes),
 //! from the UI catalogs: `crates/ui/data/i18n/<locale>/io_words.json`, embedded at build time.
-use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::{Mutex, OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/io_words.rs"));
 
@@ -17,6 +17,45 @@ fn tables() -> &'static BTreeMap<&'static str, HashMap<String, String>> {
     })
 }
 
+type Table = HashMap<String, String>;
+
+/// Browser build: only English is compiled in, the rest arrive with their language file.
+static LATE: Mutex<BTreeMap<String, &'static Table>> = Mutex::new(BTreeMap::new());
+static WANTED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn table(lang: &str) -> Option<&'static Table> {
+    if let Some(t) = tables().get(lang) {
+        return Some(t);
+    }
+    if let Some(t) = LATE.lock().unwrap_or_else(|e| e.into_inner()).get(lang) {
+        return Some(*t);
+    }
+    if WORD_FILES.iter().any(|(l, t)| *l == lang && t.is_empty()) {
+        WANTED.lock().unwrap_or_else(|e| e.into_inner()).insert(lang.to_string());
+    }
+    None
+}
+
+/// Takes the words of `lang` out of its merged catalog file.
+pub fn add_bundle(lang: &str, json: &[u8]) {
+    let (Some(en), Ok(all)) = (tables().get("en"), serde_json::from_slice::<BTreeMap<String, serde_json::Value>>(json))
+    else {
+        return;
+    };
+    let words: Table = all
+        .into_iter()
+        .filter(|(k, _)| en.contains_key(k))
+        .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
+        .collect();
+    // kept for the session, like the file it came from
+    LATE.lock().unwrap_or_else(|e| e.into_inner()).insert(lang.to_string(), Box::leak(Box::new(words)));
+}
+
+/// Languages words were asked in before their file was there.
+pub fn take_wanted() -> Vec<String> {
+    std::mem::take(&mut *WANTED.lock().unwrap_or_else(|e| e.into_inner())).into_iter().collect()
+}
+
 /// The text of `key` in locale `lang` (`de`, `pt-BR`), its base language, then English; the key
 /// itself when no bundle has it.
 pub fn text(lang: &str, key: &str) -> String {
@@ -24,7 +63,7 @@ pub fn text(lang: &str, key: &str) -> String {
     let base = lang.split(['-', '_']).next().unwrap_or(lang);
     [lang, base, "en"]
         .iter()
-        .find_map(|l| tables().get(l)?.get(key))
+        .find_map(|l| table(l)?.get(key))
         .map_or_else(|| key.to_string(), String::clone)
 }
 
@@ -118,6 +157,15 @@ pub(crate) fn density_note(m: &ddc_model::Model, name: &str, kg_m3: f64, imperia
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_language_file_that_arrives_later_supplies_its_words() {
+        let key = tables()["en"].keys().next().unwrap().clone();
+        assert_eq!(text("qq", &key), tables()["en"][&key]);
+        add_bundle("qq", format!("{{{key:?}: \"later\", \"other.key\": \"x\"}}").as_bytes());
+        assert_eq!(text("qq", &key), "later");
+        assert_eq!(text("qq", "other.key"), "other.key");
+    }
 
     #[test]
     fn every_word_has_an_english_source_and_unknown_locales_fall_back() {

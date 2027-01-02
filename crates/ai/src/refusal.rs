@@ -259,7 +259,24 @@ fn bundle(lang_code: &str) -> Option<&'static Map<String, J>> {
     let all = B.get_or_init(|| {
         BUNDLES.iter().map(|(_, s)| serde_json::from_str::<Map<String, J>>(s).unwrap_or_default()).collect()
     });
+    if let Some(t) = LATE.lock().unwrap_or_else(|e| e.into_inner()).get(lang_code) {
+        return Some(*t);
+    }
     BUNDLES.iter().position(|b| b.0 == lang_code).map(|at| &all[at])
+}
+
+/// Browser build: only English is compiled in, the rest arrive with their language file.
+static LATE: std::sync::Mutex<std::collections::BTreeMap<String, &'static Map<String, J>>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Takes the refusal texts of `lang_code` out of its merged catalog file.
+pub fn add_bundle(lang_code: &str, json: &[u8]) {
+    let (Some(en), Ok(mut all)) = (bundle("en"), serde_json::from_slice::<Map<String, J>>(json)) else {
+        return;
+    };
+    all.retain(|k, _| en.contains_key(k));
+    // kept for the session, like the file it came from
+    LATE.lock().unwrap_or_else(|e| e.into_inner()).insert(lang_code.to_string(), Box::leak(Box::new(all)));
 }
 
 /// A refusal text in a session language, `{name}` filled from `args`; a key missing in that
@@ -291,6 +308,14 @@ pub fn text_keys() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_language_file_that_arrives_later_supplies_its_refusals() {
+        let key = msg_key(AI_CODES[0]);
+        add_bundle("qq", format!("{{{key:?}: \"later\", \"other.key\": \"x\"}}").as_bytes());
+        assert_eq!(bundle("qq").and_then(|b| b.get(key)?.as_str()), Some("later"));
+        assert_eq!(bundle("qq").map(Map::len), Some(1));
+    }
 
     #[test]
     fn refusal_codes_stable() {

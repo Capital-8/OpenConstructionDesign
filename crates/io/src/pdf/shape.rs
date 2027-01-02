@@ -218,7 +218,7 @@ pub(crate) fn measured_em(s: &str) -> f64 {
     if let Some(w) = KEPT.with(|k| k.borrow().get(s).copied()) {
         return w;
     }
-    let faces: Vec<&[u8]> = std::iter::once(super::EMBEDDED_FONT).chain(super::SCRIPTS).collect();
+    let faces: Vec<&[u8]> = std::iter::once(super::metrics_font()).chain(super::SCRIPTS).collect();
     let w = width_em(s, &faces);
     KEPT.with(|k| {
         let mut k = k.borrow_mut();

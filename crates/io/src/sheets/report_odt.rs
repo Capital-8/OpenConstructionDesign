@@ -215,6 +215,7 @@ impl Doc {
 
     /// A picture in the line with its caption.
     fn picture(&mut self, p: &Picture) -> Result<(), SheetError> {
+        pdf::full_font().map_err(|e| SheetError(e.to_string()))?;
         self.pics.push(crate::svg::png(&pdf::picture(&p.sheet, PX_PER_MM)).map_err(SheetError)?);
         let n = self.pics.len();
         let alt = esc(&p.caption);

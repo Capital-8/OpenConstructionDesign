@@ -87,7 +87,7 @@ gui = ["dep:eframe", "dep:pollster", "dep:winit", "ddc-render/gpu"]
 # the full desktop product: window, ERP link, scripts, OS dialogs, clipboard key wiping
 desktop = ["gui", "link", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md
-web = ["gui", "ddc-ui/external-assets"]
+web = ["gui", "ddc-ui/external-assets", "ddc-io/external-assets", "ddc-ai/external-assets"]
 # SQL statement counter of the model for tests/frame_budget.rs
 test-hooks = ["ddc-model/test-hooks"]
 # ERP link: in `desktop` and in the browser build; contacts nothing until the user connects
